@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KIT_THEME_FILE, MAX_THEME_CHAIN, kitParentMismatches, kitThemeParents, themeParentProblems } from '../src/themeParents.ts';
+import { KIT_THEME_FILE, MAX_THEME_CHAIN, kitParentMismatches, kitThemeHandoffs, kitThemeParents, themeParentProblems } from '../src/themeParents.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 let failed = 0;
@@ -71,16 +71,37 @@ check('mismatch: equal', kitParentMismatches({ pit: 'march' }, { pit: 'march' })
 check('mismatch: other parent', kitParentMismatches({ pit: 'plains' }, { pit: 'march' }).length === 1);
 check('mismatch: missing in the data', kitParentMismatches({}, { pit: 'march' }).length === 1);
 check('mismatch: missing in the kit', kitParentMismatches({ pit: 'march', a: 'b' }, { pit: 'march' }).length === 1);
+// Phase 4 (DECISIONS DR18 [R7]): the kit's PARENTS_PENDING_DATA line counts as kit parents; a theme the kit file does not
+// list at all is an asset handoff, not a mismatch; a listed theme with another (or no) parent still fails.
+const withPending = kitThemeParents(sample.replace('BASE_THEME = "plains"',
+  'BASE_THEME = "plains"\nPARENTS_PENDING_DATA: dict[str, str] = {"march": "plains"}'));
+check('kit reader: pending parents', JSON.stringify(withPending.parents) === JSON.stringify({ pit: 'march', march: 'plains' }));
+throws('kit reader: a parent in THEMES and pending', sample.replace('BASE_THEME = "plains"',
+  'PARENTS_PENDING_DATA: dict[str, str] = {"pit": "march"}'));
+check('handoff: absent from the kit', kitThemeHandoffs({ pit: 'march', hollow: 'pit' }, ['plains', 'march', 'pit']).join() === 'hollow');
+check('handoff: absent passes', kitParentMismatches({ pit: 'march', hollow: 'pit' }, { pit: 'march' }, ['plains', 'march', 'pit']).length === 0);
+check('handoff: present with no parent fails', kitParentMismatches({ pit: 'march', march: 'plains' }, { pit: 'march' }, ['plains', 'march', 'pit']).length === 1);
+check('handoff: present with another parent fails', kitParentMismatches({ pit: 'plains' }, { pit: 'march' }, ['plains', 'march', 'pit']).length === 1);
+// A theme without a terrain style passes when its chain reaches one (Phase 4 [R7]: hangwood -> march).
+const styledOnly = new Set(['plains', 'march']);
+check('styled chain', themeParentProblems({ pit: 'march' }, known, 'themeParents', styledOnly).length === 0);
+check('unstyled chain', themeParentProblems({ a: 'b' }, known, 'themeParents', styledOnly).some(p => p.includes('has a terrain style')));
 
 // the committed tables: the data's parents pass the checks and equal the kit's
 const styles = JSON.parse(readFileSync(resolve(repoRoot, 'unreal/Data/terrain_styles.json'), 'utf8'));
 const kit = kitThemeParents(readFileSync(resolve(repoRoot, KIT_THEME_FILE), 'utf8'));
-const shipped = themeParentProblems(styles.themeParents, new Set(Object.keys(styles.themes)), 'terrain_styles.json themeParents');
+const enums = readFileSync(resolve(repoRoot, 'unreal/Source/AbyssCore/Public/abyss/base/Enums.h'), 'utf8');
+const mapThemes = [.../ABYSS_ENUM_STRINGS\(MapTheme,([^)]*)\)/.exec(enums)[1].matchAll(/"([a-z0-9_]+)"/g)].map(m => m[1]);
+const styledThemes = new Set(Object.keys(styles.themes));
+const shipped = themeParentProblems(styles.themeParents, new Set([...styledThemes, ...mapThemes]), 'terrain_styles.json themeParents',
+  styledThemes);
 check('shipped: valid', shipped.length === 0, shipped.join('; '));
 check('shipped: pit -> march', styles.themeParents.pit === 'march');
-const diff = kitParentMismatches(styles.themeParents, kit.parents);
+const diff = kitParentMismatches(styles.themeParents, kit.parents, kit.themes);
 check('shipped: equals kit/theme.py', diff.length === 0, diff.join('; '));
-check('shipped: every kit theme with a parent is a terrain style', Object.keys(kit.parents).every(t => t in styles.themes));
+check('shipped: every kit theme with a parent is a theme the core knows', Object.keys(kit.parents).every(t => mapThemes.includes(t)));
+check('shipped: hangwood -> march, barrow -> hangwood (Phase 4 R7)', styles.themeParents.hangwood === 'march' &&
+  styles.themeParents.barrow === 'hangwood');
 
 console.log(`theme_parents_test: ${cases - failed} / ${cases} passed`);
 process.exit(failed === 0 ? 0 : 1);

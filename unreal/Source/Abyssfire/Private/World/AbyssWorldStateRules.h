@@ -33,6 +33,7 @@
 
 #include "abyss/base/Enums.h"
 #include "abyss/base/Json.h"
+#include "abyss/data/MonsterData.h"
 #include "abyss/data/QuestData.h"
 #include "abyss/data/StoryData.h"
 
@@ -76,6 +77,26 @@ namespace AbyssWorldStateRules
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * DECISIONS DR18 [R1]: the dawn of the hero's zone's chapter row (DataStore::FindChapter; a sub-dungeon reads its
+	 * parent's row). A row with a dawnFlag dawns once that flag is in Flags (Chapter 2: the Barrow's cleansedFlag, which no
+	 * closing quest sets); a row without one keeps ChapterDawn on its closing quest (Chapter 1: rf_chapter_dawn, the flag
+	 * q_rf_last_toll sets - the same answer either way). No row: never.
+	 */
+	inline bool ChapterRowDawn(const abyss::ChapterDef* Row, const abyss::QuestDef* ClosingQuest,
+		const std::vector<std::string>* Flags, bool bTurnedIn)
+	{
+		if (Row == nullptr)
+		{
+			return false;
+		}
+		if (!Row->dawnFlag.empty())
+		{
+			return HasFlag(Flags, Row->dawnFlag);
+		}
+		return ChapterDawn(ClosingQuest, Flags, bTurnedIn);
 	}
 
 	// =================================================================================================================

@@ -192,8 +192,8 @@ compiles every `Private/**/Abyss*Rules.h` after the UE / Windows / Apple macros)
   from the plain ids). The terrain style (`terrain_styles.json themes.march`) and `MI_AF_Terrain_March` follow the
   presentation theme (the procedural `M_AF_Terrain` in march colours until the content build made the instance).
 * **Mood** (`AAbyssZoneActor::UpdateMood`, every frame from the world builder): the zone's mood (themeByZone), its
-  `<theme>_dawn` mood once `monster_ai.json chapterCompleteQuest` is turned in (march -> march_dawn; a naming convention
-  until W2's flag), and a map `regions` mood (the Breach Rim, r 16 around (15, 95)) blended in over the last 4 tiles of its
+  `<theme>_dawn` mood once the hero zone's chapter row dawns (DR18 [R1], `AbyssWorldStateRules::ChapterRowDawn`: the
+  row's `dawnFlag` in `Snapshot::worldFlags`, else its closing quest's flags / turn-in; march -> march_dawn), and a map `regions` mood (the Breach Rim, r 16 around (15, 95)) blended in over the last 4 tiles of its
   radius (smoothstep). Sun colour, fog and grade are re-applied only when the blend moved by more than 0.01. The dominant
   mood (region weight >= .5 to enter, < .4 to leave) brings its `port.moodWeather` ambience, else the zone's weather; the
   world builder swaps the ambience loop when its recipe or tint changes. The weather tint colours the recipe only in a

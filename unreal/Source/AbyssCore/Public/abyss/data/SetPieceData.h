@@ -101,6 +101,12 @@ struct SetPieceDef {
   // Tile on a 4-neighbour); the wall block under it stays. Every other piece stands on open ground.
   bool onWall = false;
   std::string note;
+  // Phase 4 [R5] (set_pieces.json pieces[].when; DECISIONS DR18): the piece stands only while `whenFlag` is set (when not
+  // empty) and `whenNotFlag` is not (when not empty) - world flags only, so the presentation decides from
+  // Snapshot::worldFlags (abyss/world/SetPieces.h SetPieceShownNow). No `when`: always.
+  bool hasWhen = false;
+  std::string whenFlag;
+  std::string whenNotFlag;
 };
 
 struct SetPieceZoneDef {

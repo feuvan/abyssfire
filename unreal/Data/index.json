@@ -30,8 +30,8 @@
     {
       "file": "assets.json",
       "counts": {"entries": 10},
-      "bytes": 2138470,
-      "sha256": "5f8ddd656bae4266dd3af92e36de64e40af0469502c6809358c462b6b999df2b"
+      "bytes": 2172113,
+      "sha256": "f83f1746abe215c667f62ed566b1306f0c3a88afa114815961799d35dbdab50b"
     },
     {
       "file": "audio_cues.json",
@@ -182,8 +182,8 @@
     {
       "file": "monster_ai.json",
       "counts": {"constants": 25},
-      "bytes": 2433,
-      "sha256": "5e43584d871dc5d2f7530dbb5b6fd65db3cc9d6c16b9e7c1e24d58395b459e52"
+      "bytes": 2602,
+      "sha256": "6d72ef362fa9226bf5a1902a26a3697acb4332627e80c5e7e4ecc93beb9f269f"
     },
     {
       "file": "monsters.json",
@@ -194,8 +194,8 @@
     {
       "file": "music.json",
       "counts": {"themes": 6, "scores": 6, "bgmFiles": 15},
-      "bytes": 8069,
-      "sha256": "2a663d59f3c6e82fbb6fcf53ddeedcd39244ddc09d70ea8807725c98c633153f"
+      "bytes": 8068,
+      "sha256": "4cdffd1a404481ee50560721275f1a511a26f7779045e88b1eaa408746c3dc32"
     },
     {
       "file": "npcs.json",
@@ -301,9 +301,9 @@
     },
     {
       "file": "terrain_styles.json",
-      "counts": {"themes": 7, "themeParents": 1},
-      "bytes": 26521,
-      "sha256": "68d21c3157832e89bf9e69ac8830ec1131aea468e27f4985bbbdf6c7110aa8ef"
+      "counts": {"themes": 7, "themeParents": 3},
+      "bytes": 26648,
+      "sha256": "daa054915f797c1e96ba019c3fdf6e98fc7e5752ed29a634c499e989ab23fd3a"
     },
     {
       "file": "ui_theme.json",
@@ -314,8 +314,8 @@
     {
       "file": "world_constants.json",
       "counts": {"constants": 20},
-      "bytes": 1823,
-      "sha256": "791a310597bae6e6a289a98fe03b8df32244cd496f92f112b0ccd0dee25fb23b"
+      "bytes": 1840,
+      "sha256": "be35db0c7c7cf06e0906731dee1bcd48ef4678a293f4c8eda1f3f877f2b174a4"
     },
     {
       "file": "zone_moods.json",

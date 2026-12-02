@@ -16,7 +16,7 @@ import { makeHuntDefinition } from '../../../../../src/systems/QuestHunts';
 import { ZoneScene } from '../../../../../src/scenes/ZoneScene';
 import * as StoryDirectorMod from '../../../../../src/systems/StoryDirector';
 import { STORY_TRIGGERS, BOSS_INTROS } from '../../../../../src/data/story/script';
-import { EmeraldPlainsMap } from '../../../../../src/data/maps';
+import { AllMaps } from '../../../../../src/data/maps';
 import type { MonsterDefinition } from '../../../../../src/data/types';
 import type { RemakeOnHitStatus, RemakeMonsterAbility, RemakeAbilityShape, RemakeAbilityStatus, RemakeOnDeath, RemakeCorpse,
   RemakeRiseAgain, RemakeMonsterPhase, RemakeKite, RemakeBlock, RemakeMorale, RemakeAura,
@@ -24,7 +24,7 @@ import type { RemakeOnHitStatus, RemakeMonsterAbility, RemakeAbilityShape, Remak
 import { CHAPTER_CONFIG } from '../../../../GameData/config';
 import { isHandAuthored, subDungeons } from '../subdungeons';
 import { assert, assertSource, plain, withRandom, type TableResult } from '../util';
-import { gateRemakeValues, noteConfig, remakeFeatureOn, remakeStatusTypes, withholdRemakeFields } from '../remake';
+import { gateRemakeValues, noteConfig, remakeFeatureOn, remakeStatusTypes, requireTableFeature, withholdRemakeFields } from '../remake';
 
 const ZS = 'src/scenes/ZoneScene.ts';
 const exp = <T>(mod: unknown, name: string): T => {
@@ -40,25 +40,39 @@ type Source = 'zone' | 'dungeon' | 'miniBoss' | 'subDungeonBoss';
  * spawns once per zone visit (role `storyBoss`, never respawns within a visit) and not after its quest is turned in,
  * except as a farmable boss once the chapter is complete (once per visit). "Chapter complete" = the quest whose
  * turn-in plays the chapter finale cutscene. Explicit data so the C++ never hardcodes the boss or the chapter rule.
- * The ids come from unreal/GameData/config.ts (the remake's chapter config); every one is checked below.
- */
-const FINALE_TRIGGER = STORY_TRIGGERS.find(t => t.on === 'quest_turned_in' && t.cutscene === CHAPTER_CONFIG.chapterFinaleCutscene);
-const STORY_BOSS = {
-  monsterId: CHAPTER_CONFIG.storyBoss.monsterId,
-  oncePerVisit: true,
-  notAfterQuestTurnIn: CHAPTER_CONFIG.storyBoss.notAfterQuestTurnIn,
-  farmableAfterChapter: true,
-  chapterCompleteQuest: FINALE_TRIGGER && 'questId' in FINALE_TRIGGER ? FINALE_TRIGGER.questId : '',
-  chapterFinaleCutscene: CHAPTER_CONFIG.chapterFinaleCutscene,
-  decision: 'M7',
-};
-assert(STORY_BOSS.chapterCompleteQuest === CHAPTER_CONFIG.chapterCompleteQuest,
-  `M7 / GameData/config.ts: the quest_turned_in trigger of ${STORY_BOSS.chapterFinaleCutscene} is ` +
-  `'${STORY_BOSS.chapterCompleteQuest}', not chapterCompleteQuest '${CHAPTER_CONFIG.chapterCompleteQuest}'`);
-assert(EmeraldPlainsMap.spawns.some(sp => sp.monsterId === STORY_BOSS.monsterId), 'M7: the story boss is not an emerald_plains spawn');
-assert(BOSS_INTROS.some(b => b.monsterId === STORY_BOSS.monsterId), 'M7: the story boss has no boss intro');
-assert(AllQuests.some(q => q.id === STORY_BOSS.notAfterQuestTurnIn && q.objectives.some(o => o.type === 'kill' && o.targetId === STORY_BOSS.monsterId)),
-  'M7: notAfterQuestTurnIn must be the quest that kills the story boss');
+ * DECISIONS DR18 [R1]: one row per chapter (GameData/config.ts `chapters`, monster_ai.json port.chapters); every id of
+ * every row is checked below. */
+const CHAPTERS = CHAPTER_CONFIG.chapters.map((row, i) => {
+  const where = `GameData/config.ts chapters[${i}] (${row.zone})`;
+  const finale = STORY_TRIGGERS.find(t => t.on === 'quest_turned_in' && t.cutscene === row.chapterFinaleCutscene);
+  const out = {
+    zone: row.zone,
+    storyBoss: {
+      monsterId: row.storyBoss.monsterId,
+      oncePerVisit: true,
+      notAfterQuestTurnIn: row.storyBoss.notAfterQuestTurnIn,
+      farmableAfterChapter: true,
+    },
+    chapterCompleteQuest: finale && 'questId' in finale ? finale.questId : '',
+    chapterFinaleCutscene: row.chapterFinaleCutscene,
+    dawnFlag: row.dawnFlag ?? '',
+    decision: 'M7, DR18',
+  };
+  assert(out.chapterCompleteQuest === row.chapterCompleteQuest,
+    `M7 / ${where}: the quest_turned_in trigger of ${row.chapterFinaleCutscene} is ` +
+    `'${out.chapterCompleteQuest}', not chapterCompleteQuest '${row.chapterCompleteQuest}'`);
+  const map = (AllMaps as Record<string, { spawns: readonly { monsterId: string }[] } | undefined>)[row.zone];
+  assert(map, `${where}: unknown zone '${row.zone}'`);
+  assert(map.spawns.some(sp => sp.monsterId === row.storyBoss.monsterId), `M7 / ${where}: the story boss is not a ${row.zone} spawn`);
+  assert(BOSS_INTROS.some(b => b.monsterId === row.storyBoss.monsterId), `M7 / ${where}: the story boss has no boss intro`);
+  assert(AllQuests.some(q => q.id === row.storyBoss.notAfterQuestTurnIn && q.zone === row.zone &&
+    q.objectives.some(o => o.type === 'kill' && o.targetId === row.storyBoss.monsterId)),
+    `M7 / ${where}: notAfterQuestTurnIn must be the quest of ${row.zone} that kills the story boss`);
+  assert(CHAPTER_CONFIG.chapters.findIndex(r => r.zone === row.zone) === i, `${where}: a second row for ${row.zone}`);
+  return out;
+});
+/** DR18 [R1]: whether `id` is the story boss of any chapter row (the boss wind-up floor). */
+const isAnyStoryBoss = (id: string): boolean => CHAPTER_CONFIG.chapters.some(r => r.storyBoss.monsterId === id);
 
 /**
  * DECISIONS overrides applied to the exported definitions (web value kept in `overrides`). Empty since the dark remake's
@@ -518,6 +532,14 @@ function checkK4Monster(def: MonsterDefinition, where: string): string[] {
     }
     assert(p.stinger === undefined || (typeof p.stinger === 'string' && p.stinger !== ''), `${at}.stinger: an empty stinger id`);
   });
+  // Phase 4 [R6] (LoadMonsters.cpp -> MonsterDef::tether): the base tether, a phase-row leash's shape.
+  const tether = (def as MonsterDefinition & { tether?: { centre?: { col: number; row: number }; radius: number } }).tether;
+  if (tether !== undefined) {
+    checkKeys(tether, ['centre', 'radius'], `${where}.tether`);
+    checkCentre(tether.centre, `${where}.tether.centre`);
+    assert(isNum(tether.radius) && tether.radius > 0 && tether.radius <= MAX_PHASE_RADIUS,
+      `${where}.tether.radius: expected 0 < radius <= ${MAX_PHASE_RADIUS}`);
+  }
   for (const a of d.abilities ?? []) {
     const listed = a.phases ?? [];
     if (listed.length > 0 && listed.every(ph => ph > rows.length)) {
@@ -608,7 +630,7 @@ export function exportMonsters(): TableResult[] {
       return;
     }
     gateRemakeValues('monster', def, `monsters.${def.id}`);
-    const boss = !!def.isMiniBoss || !!def.isSubDungeonMiniBoss || def.id === STORY_BOSS.monsterId;
+    const boss = !!def.isMiniBoss || !!def.isSubDungeonMiniBoss || isAnyStoryBoss(def.id);
     summonedIds.push(...checkK2Monster(def, `monsters.${def.id}`, boss).map(id => [def.id, id] as [string, string]));
     summonedIds.push(...checkK3Monster(def, `monsters.${def.id}`).map(id => [def.id, id] as [string, string]));
     summonedIds.push(...checkK4Monster(def, `monsters.${def.id}`).map(id => [def.id, id] as [string, string]));
@@ -668,7 +690,8 @@ export function exportMonsters(): TableResult[] {
   const webFinalBoss = exp<string>(StoryDirectorMod, 'FINAL_BOSS');
   const finalBoss = CHAPTER_CONFIG.finalBoss ?? webFinalBoss;
   assert(defs[finalBoss], `GameData/config.ts finalBoss: unknown monster '${finalBoss}'`);
-  for (const key of ['storyBoss', 'chapterCompleteQuest', 'chapterFinaleCutscene'] as const) noteConfig(['monster_ai.json'], key);
+  requireTableFeature('config.chapters', 'monster_ai.json port.chapters');
+  noteConfig(['monster_ai.json'], 'chapters');
   noteConfig(['monster_ai.json'], 'finalBoss', webFinalBoss);
 
   // ── minibosses.json ──
@@ -741,7 +764,10 @@ export function exportMonsters(): TableResult[] {
       respawnAnchor: 'original spawn (no drift), decision M3',
       noRespawn: ['ambush', 'rescue', 'defendWave', 'hunt', 'huntMinion', 'miniBoss', 'storyBoss', 'labyrinth'],
       miniBossOncePerVisit: true,
-      storyBoss: STORY_BOSS,
+      // DECISIONS DR18 [R1]: the chapter table (row 0 = Chapter 1; GameData/config.ts chapters).
+      chapters: CHAPTERS,
+      // DECISIONS DR18 [R4]: a dormant entry respawns as one group, dormant, out of the hero's sight (MonsterSystem).
+      dormantRespawn: { heroFartherThan: 16, retryMs: 5000, decision: 'DR18' },
       patrolTimeoutMs: 4000, placementTries: 8, decisionRobustness: 'M10',
       // Dark remake (DECISIONS DR17 item 27): a patrol target is refused within safe radius + patrolCampAggroMul x the
       // monster's aggroRange of a camp (MonsterAI.h MonsterPatrolTargetAllowed), and so is a respawn's tile
@@ -798,7 +824,7 @@ export function exportMonsters(): TableResult[] {
     {
       file: 'monster_ai.json',
       source: ['src/entities/Monster.ts', ZS, 'src/systems/StoryDirector.ts', 'src/systems/QuestHunts.ts'],
-      // port.storyBoss.chapterCompleteQuest: the quest_turned_in trigger of the finale cutscene.
+      // port.chapters[].chapterCompleteQuest: the quest_turned_in trigger of each row's finale cutscene.
       deps: ['src/data/story/script.ts'],
       data: ai,
       counts: { constants: Object.keys(ai).length },

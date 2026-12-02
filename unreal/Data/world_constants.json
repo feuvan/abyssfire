@@ -56,9 +56,11 @@
     "decision": "W5",
     "note": "trees, boulders, tents, walls, wells, statues block walking; small decor does not"
   },
-  "sealedChapter2Gate": {
-    "exitTo": "twilight_forest",
-    "messageKey": "zone.exit.sealedChapter2",
-    "decision": "W7 (port string, i18n PORT_STRINGS)"
-  }
+  "sealedGates": [
+    {
+      "exitTo": "twilight_forest",
+      "messageKey": "zone.exit.sealedChapter2",
+      "decision": "W7, DR18 (port string, i18n PORT_STRINGS)"
+    }
+  ]
 }

@@ -974,9 +974,8 @@ TEST_SUITE("save") {
   // that set `transitioning`, so BuildSave runs with CanSave() false. Only a Dying hero is rewritten to camps[0]; the
   // zone change save keeps the live hero (old zone, position, HP / MP), and so does any save inside the 400 ms fade.
   TEST_CASE("GameSim: the zone-change save keeps the live hero in the old zone; only a Dying hero is respawned (C12)") {
-    const DataStore& data = SaveTestData();
+    const DataStore& data = test::GatesOpenData();  // the emerald_plains exit transitions (no W7 sealed gate, DR18)
     SimConfig cfg;
-    cfg.milestone1 = false;  // the emerald_plains exit transitions (no W7 sealed gate)
     auto sim = GameSim::Create(data, cfg);
     REQUIRE(sim != nullptr);
     REQUIRE(sim->NewGame(ClassId::Warrior, Difficulty::Normal, 5, 1));

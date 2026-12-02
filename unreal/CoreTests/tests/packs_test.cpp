@@ -161,7 +161,7 @@ size_t K5PlainSpawn(const DataStore& data, int32_t minCount) {
   for (size_t i = 0; i < map->spawns.size(); ++i) {
     const MapSpawnDef& s = map->spawns[i];
     const MonsterDef* d = data.Monsters().FindForZone(map->id, s.monsterId);
-    if (d == nullptr || d->elite || s.monsterId == data.Monsters().ai.storyBossId || s.count < minCount) continue;
+    if (d == nullptr || d->elite || s.monsterId == data.Monsters().ai.chapters.at(0).storyBossId || s.count < minCount) continue;
     return i;
   }
   FAIL("no plain spawn entry");
@@ -677,7 +677,7 @@ TEST_SUITE("monsters") {
       INFO(r2.Summary());
       CHECK(r2.Ok());
     }
-    const std::string story = base.Monsters().ai.storyBossId;  // read, never spelled
+    const std::string story = base.Monsters().ai.chapters.at(0).storyBossId;  // read, never spelled
     REQUIRE(!story.empty());
     size_t storyEntry = map->spawns.size();
     for (size_t k = 0; k < map->spawns.size(); ++k) {

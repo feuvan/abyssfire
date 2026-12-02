@@ -767,7 +767,7 @@ TEST_SUITE("monsters") {
   TEST_CASE("K4 data: no tether passes the M1 leash any more (2F review: a bound fight's leash covers it); a hunt's unreachable phases warn") {
     const DataStore& real = test::RealData();
     const MonsterAiDef& ai = real.Monsters().ai;
-    const std::string boss = ai.storyBossId;  // read, never spelled
+    const std::string boss = ai.chapters.at(0).storyBossId;  // read, never spelled
     REQUIRE(!boss.empty());
     TilePos home{-1, -1};
     for (const MapDef& m : real.World().maps) {
@@ -2403,7 +2403,7 @@ TEST_SUITE("monsters") {
   // GameSim wiring: the step hook, the snapshot, the boss bar's ticks
   // =================================================================================================================
   TEST_CASE("K4 wiring: GameSim steps TickPhases; the snapshot shows the phase, the arena and the boss bar's ticks") {
-    const std::string boss = test::RealData().Monsters().ai.storyBossId;  // read, never spelled
+    const std::string boss = test::RealData().Monsters().ai.chapters.at(0).storyBossId;  // read, never spelled
     REQUIRE(!boss.empty());
     static std::unique_ptr<DataStore> store;
     if (store == nullptr) {
@@ -2484,7 +2484,7 @@ TEST_SUITE("monsters") {
   }
 
   TEST_CASE("K4 wiring: a zone spawn's default centres are its authored tile, whatever tile M10's jitter placed it on") {
-    const std::string boss = test::RealData().Monsters().ai.storyBossId;  // read, never spelled
+    const std::string boss = test::RealData().Monsters().ai.chapters.at(0).storyBossId;  // read, never spelled
     REQUIRE(!boss.empty());
     static std::unique_ptr<DataStore> store;
     if (store == nullptr) {

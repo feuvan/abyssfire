@@ -725,3 +725,50 @@ TEST_SUITE("theme")
 		CHECK(BrightnessToEv(0.f) == doctest::Approx(-1.0));
 	}
 }
+
+TEST_SUITE("theme")
+{
+	// DECISIONS DR18 [R7] (chapter2.md 15): Chapter 2's presentation themes and moods are names the theme rules resolve by
+	// string, like march / pit: the parent chain from the shipped style table, the terrain style along it (no style of
+	// their own until the art lane's terrain.hangwood / terrain.barrow: an asset handoff), the `_dawn` / `_cleansed`
+	// conventions once their mood rows exist (content), and nothing at all while they do not.
+	TEST_CASE("Chapter 2 themes (DR18 R7): chains, terrain style fallback, dawn and cleansed moods by name")
+	{
+		const abyss::JsonValue* Styles = Data().RawTable("terrain_styles.json");
+		REQUIRE(Styles != nullptr);
+		using Names = std::vector<std::string>;
+		CHECK(ThemeChain(Styles, "hangwood") == Names{ "hangwood", "march" });
+		CHECK(ThemeChain(Styles, "barrow") == Names{ "barrow", "hangwood", "march" });
+		CHECK_FALSE(ThemeChainCut(Styles, "barrow"));
+		CHECK(StyleThemeName(Styles, ThemeChain(Styles, "hangwood"), "forest") == "march");
+		CHECK(StyleThemeName(Styles, ThemeChain(Styles, "barrow"), "forest") == "march");
+		// An id's lookup under the barrow walks barrow -> hangwood -> march -> the plain id.
+		const std::vector<std::string> Order = ExpandThemed({ "exit_portal" }, ThemeChain(Styles, "barrow"));
+		CHECK(Order == Names{ "exit_portal@barrow", "exit_portal@hangwood", "exit_portal@march", "exit_portal" });
+
+		abyss::MapDef Map;
+		Map.hasPresentationTheme = true;
+		Map.presentationTheme = abyss::MapTheme::Hangwood;
+		CHECK(ThemeOf(&Map) == "hangwood");
+		abyss::ZoneMoodTables Moods = Data().World().moods;
+		abyss::MapTheme Out = abyss::MapTheme::Plains;
+		// The shipped data has no Chapter 2 mood rows yet: no dawn, no cleansed mood, the base mood stays.
+		const bool bShippedDawn = Moods.moods[static_cast<size_t>(abyss::MapTheme::HangwoodDawn)].defined;
+		CHECK(FindDawnMood(Moods, &Map, Out) == bShippedDawn);
+		// With rows (the content lane's), the conventions name them.
+		for (const abyss::MapTheme T : { abyss::MapTheme::HangwoodDawn, abyss::MapTheme::BarrowCleansed, abyss::MapTheme::GallowsOak })
+		{
+			Moods.moods[static_cast<size_t>(T)] = Moods.moods[static_cast<size_t>(abyss::MapTheme::MarchDawn)];
+			Moods.moods[static_cast<size_t>(T)].defined = true;
+		}
+		REQUIRE(FindDawnMood(Moods, &Map, Out));
+		CHECK(Out == abyss::MapTheme::HangwoodDawn);
+		CHECK(DawnMood(Moods, &Map, abyss::MapTheme::Hangwood, true) == abyss::MapTheme::HangwoodDawn);
+		CHECK(DawnMood(Moods, &Map, abyss::MapTheme::Hangwood, false) == abyss::MapTheme::Hangwood);
+		REQUIRE(FindCleansedMood(Moods, abyss::MapTheme::Barrow, Out));
+		CHECK(Out == abyss::MapTheme::BarrowCleansed);
+		CHECK_FALSE(FindCleansedMood(Moods, abyss::MapTheme::Hangwood, Out));   // no hangwood_cleansed name
+		Map.presentationTheme = abyss::MapTheme::Barrow;
+		CHECK_FALSE(FindDawnMood(Moods, &Map, Out));                            // no barrow_dawn name
+	}
+}

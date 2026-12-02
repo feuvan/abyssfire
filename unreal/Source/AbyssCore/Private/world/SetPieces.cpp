@@ -2,6 +2,7 @@
 
 #include "abyss/world/SetPieces.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "abyss/base/Math.h"
@@ -176,6 +177,13 @@ void SetPieceCoveredTiles(const SetPiecePlacement& p, double minXCm, double minY
       if (lx >= x0 && lx <= x1 && ly >= y0 && ly <= y1) out.push_back(TilePos{col, r});
     }
   }
+}
+
+bool SetPieceShownNow(const SetPieceDef& def, std::span<const std::string> flags) {
+  if (!def.hasWhen) return true;
+  const auto has = [&](const std::string& f) { return std::binary_search(flags.begin(), flags.end(), f); };
+  if (!def.whenFlag.empty() && !has(def.whenFlag)) return false;
+  return def.whenNotFlag.empty() || !has(def.whenNotFlag);
 }
 
 }  // namespace abyss

@@ -26,7 +26,7 @@ import { CHAPTER_CONFIG } from '../../../../GameData/config';
 import { assert, assertSource, plain, type TableResult } from '../util';
 import { noteConfig, overrideById, overrideEntries, requireTableFeature, withholdRemakeFields } from '../remake';
 import { AllQuests } from '../../../../../src/data/quests/all_quests';
-import { cleanseFlagsOf, flagsSetByQuests, subDungeons } from '../subdungeons';
+import { cleanseFlagsOf, flagsSetByQuests, storyBossOfZone, subDungeons } from '../subdungeons';
 import { MonstersByZone, getMonsterDef } from '../../../../../src/data/monsters';
 
 const ZS = 'src/scenes/ZoneScene.ts';
@@ -63,7 +63,7 @@ type Leaf = { kind: 'flag' | 'notFlag' | 'quest'; id: string; state?: string };
 type Condition = { all: Leaf[]; any: Leaf[] };
 
 /** A condition's shape (the loader's rules): known keys, at least one, `state` with `quest`, `any` leaves of one kind. */
-function readCondition(c: unknown, where: string): Condition {
+export function readCondition(c: unknown, where: string): Condition {
   assert(c && typeof c === 'object' && !Array.isArray(c), `${where}: expected a condition object`);
   const o = c as Record<string, unknown>;
   const leafOf = (n: Record<string, unknown>, at: string, known: string[]): Leaf[] => {
@@ -94,6 +94,35 @@ function readCondition(c: unknown, where: string): Condition {
   }
   assert(all.length + any.length > 0, `${where}: an empty condition (omit it)`);
   return { all, any };
+}
+
+/**
+ * W7 / DECISIONS DR18 [R1] (LoadWorld.cpp -> WorldConstants::sealedGates; DataStore::Finalize): GameData/config.ts
+ * `sealedGates` as world_constants.json writes them. Each closes a zone proper, once; its openWhen is a K6 condition
+ * (readCondition) naming known quests (a flag no quest sets never opens it: a warning).
+ */
+function sealedGates(): Record<string, unknown>[] {
+  requireTableFeature('config.chapters', 'world_constants.json sealedGates');
+  noteConfig(['world_constants.json'], 'sealedGates');
+  const questIds = new Set((AllQuests as unknown as QuestLike[]).map(q => q.id));
+  const setters = flagsSetByQuests(AllQuests as unknown as QuestLike[]);
+  const seen = new Set<string>();
+  return CHAPTER_CONFIG.sealedGates.map((g, i) => {
+    const where = `GameData/config.ts sealedGates[${i}]`;
+    assert((AllMaps as Record<string, unknown>)[g.exitTo] !== undefined, `${where}.exitTo: unknown zone '${g.exitTo}'`);
+    assert(!seen.has(g.exitTo), `${where}.exitTo: a second gate to '${g.exitTo}'`);
+    seen.add(g.exitTo);
+    assert(typeof g.messageKey === 'string' && g.messageKey !== '', `${where}.messageKey: empty`);
+    if (g.openWhen !== undefined) {
+      const cond = readCondition(g.openWhen, `${where}.openWhen`);
+      for (const l of [...cond.all, ...cond.any]) {
+        if (l.kind === 'quest') assert(questIds.has(l.id), `${where}.openWhen: unknown quest '${l.id}'`);
+        else if (!setters.has(l.id)) console.warn(`  warning: ${where}.openWhen: no quest sets flag '${l.id}' (setsFlags)`);
+      }
+    }
+    return { exitTo: g.exitTo, messageKey: g.messageKey, ...(g.openWhen !== undefined ? { openWhen: plain(g.openWhen) } : {}),
+      decision: 'W7, DR18 (port string, i18n PORT_STRINGS)' };
+  });
 }
 
 type QuestLike = { id: string; prereqQuests?: string[]; setsFlags?: string[]; reacceptable?: boolean;
@@ -264,7 +293,7 @@ function checkAmbushChampion(zone: string, c: Record<string, unknown>): void {
   }
   assert(typeof c.chance === 'number' && c.chance > 0 && c.chance <= 1, `${where}.chance: expected 0 < chance <= 1`);
   assert(Array.isArray(c.mix) && c.mix.length > 0, `${where}.mix: a champion pack needs members`);
-  const storyBoss = CHAPTER_CONFIG.storyBoss.monsterId;
+  const storyBoss = storyBossOfZone(zone);  // DR18 [R1]: the zone's chapter row
   let total = 0;
   (c.mix as Record<string, unknown>[]).forEach((e, i) => {
     for (const k of Object.keys(e)) assert(['monsterId', 'count'].includes(k), `${where}.mix[${i}]: unknown field '${k}'`);
@@ -296,7 +325,7 @@ function checkAmbushVariants(zone: string, list: unknown): void {
   const where = `random_events.json zones.${zone}.ambushVariants`;
   requireTableFeature('events.ambushVariants', where);
   assert(Array.isArray(list), `${where}: expected an array`);
-  const storyBoss = CHAPTER_CONFIG.storyBoss.monsterId;
+  const storyBoss = storyBossOfZone(zone);  // DR18 [R1]
   (list as Record<string, unknown>[]).forEach((v, i) => {
     for (const k of Object.keys(v)) assert(['whenFlag', 'monsters'].includes(k), `${where}[${i}]: unknown field '${k}'`);
     assert(typeof v.whenFlag === 'string' && v.whenFlag !== '', `${where}[${i}].whenFlag: an empty flag id`);
@@ -446,10 +475,10 @@ export function exportWorld(): TableResult[] {
     'y: pos.y - 40, radius: 70, color: 0xff6600, intensity: 0.65, flicker: true,');
 
   // ── world_constants.json ──
-  const gate = CHAPTER_CONFIG.sealedGate;
-  noteConfig(['world_constants.json'], 'sealedGate');
-  assert(AllMaps[gate.exitTo] && Object.values(AllMaps).some(m => m.exits.some(e => e.targetMap === gate.exitTo)),
-    `GameData/config.ts sealedGate.exitTo: no exit leads to '${gate.exitTo}'`);
+  for (const gate of CHAPTER_CONFIG.sealedGates) {
+    assert(AllMaps[gate.exitTo] && Object.values(AllMaps).some(m => m.exits.some(e => e.targetMap === gate.exitTo)),
+      `GameData/config.ts sealedGates: no exit leads to '${gate.exitTo}'`);
+  }
   assertSource(ZS, 'if (dSq < 2.25) {', 'this.mapData.safeZoneRadius ?? 9,', 'this.cameras.main.fadeIn(400);',
     'this.time.delayedCall(1100, () => {', 'this.time.delayedCall(1500, () => {',
     'if (subEntrance && distanceSq(this.player.tileCol, this.player.tileRow, subEntrance.col, subEntrance.row) <= 9) {',
@@ -573,8 +602,8 @@ export function exportWorld(): TableResult[] {
         interact: { lootRadiusSq: 4, hiddenChestRadiusSq: 4, puzzleRadiusSq: 4, npcRange: 3, npcPickRadiusSq: 3.24, entranceRadiusSq: 9, touchTalkRange: 2.5,
           walkThenAct: true, decision: 'W8, Q6' },
         tallDecorBlocks: { decision: 'W5', note: 'trees, boulders, tents, walls, wells, statues block walking; small decor does not' },
-        sealedChapter2Gate: { exitTo: CHAPTER_CONFIG.sealedGate.exitTo, messageKey: CHAPTER_CONFIG.sealedGate.messageKey,
-          decision: 'W7 (port string, i18n PORT_STRINGS)' },
+        // W7 / DR18 [R1]: sealed while openWhen does not hold (none = for good); milestone1 no longer seals any exit.
+        sealedGates: sealedGates(),
       },
       counts: { constants: 20 },
     },

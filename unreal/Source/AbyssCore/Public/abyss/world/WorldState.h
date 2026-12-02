@@ -53,6 +53,10 @@ ABYSS_API bool WorldLeafHolds(const WorldConditionLeaf& leaf, const WorldStateVi
 // Every leaf of `all`, and one of `any` when it is not empty.
 ABYSS_API bool WorldConditionHolds(const WorldCondition& c, const WorldStateView& w);
 
+// ---- sealed gates (DECISIONS W7 / DR18 [R1]) ----
+// The gate is closed now: no openWhen, or its openWhen does not hold.
+ABYSS_API bool SealedGateClosed(const SealedGateDef& gate, const WorldStateView& w);
+
 // ---- NPCs ----
 // The keys of the lines the NPC says now: its `lines` whose `when` holds, in data order. Empty when it has no `lines` (the
 // caller keeps the web's `dialogue`) or when none holds.

@@ -215,6 +215,10 @@ bool WorldConditionHolds(const WorldCondition& c, const WorldStateView& w) {
   return false;
 }
 
+bool SealedGateClosed(const SealedGateDef& gate, const WorldStateView& w) {
+  return !gate.hasOpenWhen || !WorldConditionHolds(gate.openWhen, w);
+}
+
 // ---- NPCs ----
 
 std::vector<std::string> NpcLinesNow(const NpcDef& npc, const WorldStateView& w) {

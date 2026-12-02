@@ -18,7 +18,8 @@ import { AllLoreEntries } from '../../../../../src/data/loreCollectibles';
 import { SET_PIECE_ZONES, type SetPieceAnchor, type SetPieceDef, type SetPieceFacing } from '../../../../GameData/setPieces';
 import type { QuestDefinition } from '../../../../GameData/types';
 import { assert, plain, type Ctx, type TableResult } from '../util';
-import { isHandAuthored, subDungeons } from '../subdungeons';
+import { flagsSetByQuests, isHandAuthored, subDungeons } from '../subdungeons';
+import { requireTableFeature } from '../remake';
 
 interface MapLike {
   cols: number;
@@ -48,6 +49,7 @@ export function exportSetPieces(ctx: Ctx): TableResult[] {
   const cueIds = audio ? new Set(Object.keys((audio.cues ?? {}) as object)) : null;
   const quests = new Map((AllQuests as QuestDefinition[]).map(q => [q.id, q]));
   const lore = new Map(AllLoreEntries.map(l => [l.id, l]));
+  const flagSetters = flagsSetByQuests(AllQuests as unknown as { setsFlags?: string[]; objectives: { type: string; targetId: string }[] }[]);
 
   const zonesOut: Record<string, unknown> = {};
   let pieceCount = 0;
@@ -137,6 +139,21 @@ export function exportSetPieces(ctx: Ctx): TableResult[] {
         assert(own === undefined || own === WALL, `${where}: onWall, but tile [${a.col}, ${a.row}] is no wall tile`);
         assert(faced === undefined || faced !== WALL, `${where}: onWall, but it faces a wall tile`);
       }
+      // Phase 4 [R5] (LoadSetPieces.cpp -> SetPieceDef::when; DataStore::Finalize): flags only, at least one, each set by
+      // some quest (setsFlags or a cleanse), not the same flag twice. Written only when authored (Chapter 1's pieces keep
+      // their bytes).
+      if (p.when !== undefined) {
+        requireTableFeature('setPiece.when', `${where}.when`);
+        const w = p.when as Record<string, unknown>;
+        for (const k of Object.keys(w)) assert(k === 'flag' || k === 'notFlag', `${where}.when: unknown field '${k}' (flag | notFlag)`);
+        assert(w.flag !== undefined || w.notFlag !== undefined, `${where}.when: an empty condition (omit it)`);
+        for (const k of ['flag', 'notFlag'] as const) {
+          if (w[k] === undefined) continue;
+          assert(typeof w[k] === 'string' && w[k] !== '', `${where}.when.${k}: an empty flag id`);
+          assert(flagSetters.has(w[k] as string), `${where}.when.${k}: no quest sets flag '${String(w[k])}' (setsFlags or a cleanse)`);
+        }
+        assert(w.flag === undefined || w.flag !== w.notFlag, `${where}.when: flag and notFlag name the same flag (never shown)`);
+      }
       return plain({
         id: p.id,
         area: p.area,
@@ -163,6 +180,7 @@ export function exportSetPieces(ctx: Ctx): TableResult[] {
         yieldsToDefendTarget: p.yieldsToDefendTarget ?? false,
         onWall: p.onWall ?? false,
         note: p.note ?? '',
+        ...(p.when !== undefined ? { when: { ...p.when } } : {}),
       });
     });
     pieceCount += pieces.length;

@@ -212,7 +212,10 @@ TEST_SUITE("minimap")
 		CHECK(PaletteFor(&Table, "vault").Style == "march");
 		CHECK(PaletteFor(&Table, "a").Style.empty());
 
-		// the shipped table: every row names two terrain styles, and the Pit's is the art kit's (kit/theme.py: march)
+		// the shipped table: every row names themes the core knows (MapTheme), every chain reaches a terrain style, and the
+		// Pit's is the art kit's (kit/theme.py: march). DECISIONS DR18 [R7]: Chapter 2's hangwood (-> march) and barrow
+		// (-> hangwood) have no terrain style of their own until the art lane's terrain.hangwood / terrain.barrow (an asset
+		// handoff): their ground is the march's along the chain.
 		REQUIRE(Styles() != nullptr);
 		const abyss::JsonValue& Parents = Styles()->Get("themeParents");
 		REQUIRE(Parents.IsObject());
@@ -221,10 +224,20 @@ TEST_SUITE("minimap")
 		{
 			++Rows;
 			CAPTURE(std::string(Row.key));
-			CHECK(Styles()->Get("themes").Get(Row.key).IsObject());
-			CHECK(Styles()->Get("themes").Get(Row.value.AsString()).IsObject());
+			abyss::MapTheme Key{};
+			abyss::MapTheme Parent{};
+			CHECK(abyss::ParseEnum(Row.key, Key));
+			CHECK(abyss::ParseEnum(Row.value.AsString(), Parent));
+			const std::vector<std::string> Chain = StyleChain(Styles(), std::string(Row.key));
+			CHECK(std::any_of(Chain.begin(), Chain.end(),
+				[](const std::string& T) { return Styles()->Get("themes").Get(T).IsObject(); }));
+			CHECK_FALSE(PaletteFor(Styles(), std::string(Row.key)).Style.empty());
 		}
-		CHECK(Rows >= 1);
+		CHECK(Rows >= 3);
+		CHECK(ParentTheme(Styles(), "pit") == "march");
+		CHECK(ParentTheme(Styles(), "hangwood") == "march");
+		CHECK(ParentTheme(Styles(), "barrow") == "hangwood");
+		CHECK(PaletteFor(Styles(), "barrow").Style == "march");
 	}
 
 	TEST_CASE("colour helpers")

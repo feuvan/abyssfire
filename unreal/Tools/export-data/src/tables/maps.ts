@@ -20,10 +20,9 @@ import { MiniBossByZone } from '../../../../../src/data/miniBosses';
 import type { MapData as RemakeMapData, MapSpawn as RemakeMapSpawn, MonsterDefinition as RemakeMonster,
   QuestDefinition as RemakeQuest, SubDungeonMapData as RemakeSubDungeon } from '../../../../GameData/types';
 import { AllQuests } from '../../../../../src/data/quests/all_quests';
-import { CHAPTER_CONFIG } from '../../../../GameData/config';
 import { assert, plain, sha256, formatJson, SCHEMA_VERSION, type TableResult, type GoldenFile } from '../util';
 import { withholdRemakeFields, noteRequiredKey } from '../remake';
-import { flagsSetByQuests, isHandAuthored } from '../subdungeons';
+import { flagsSetByQuests, isHandAuthored, storyBossOfZone } from '../subdungeons';
 
 const exp = <T>(mod: unknown, name: string): T => {
   const v = (mod as Record<string, unknown>)[`__expose_${name}`];
@@ -81,7 +80,7 @@ function checkSpawns(where: string, zoneId: string, spawns: readonly RemakeMapSp
   const id = zoneId;
   const knownMonster = (monsterId: string) => !!((MonstersByZone[id] ?? []).find(m => m.id === monsterId) ??
     getMonsterDef(monsterId) ?? Object.values(MiniBossByZone).find(m => m.id === monsterId));
-  const storyBoss = CHAPTER_CONFIG.storyBoss.monsterId;
+  const storyBoss = storyBossOfZone(zoneId);  // DR18 [R1]: the zone's chapter row
   const flagSetters = flagsSetByQuests(AllQuests as RemakeQuest[]);
   spawns.forEach((sp, i) => {
     const at = `${where}.spawns[${i}]`;

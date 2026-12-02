@@ -33,7 +33,7 @@ export type RemakeKind = 'monster' | 'quest' | 'map' | 'subDungeon' | 'npc' | 'c
  * Remake-only fields (implementation-plan.md §2.6), by record kind. `path` is dotted; `[]` walks an array. A field is
  * written to unreal/Data only once its `feature` is in REMAKE_SCHEMA. Add a row when a package introduces a field.
  */
-export const REMAKE_FIELDS: readonly { kind: RemakeKind; path: string; feature: string; wave: 1 | 2 | 3 }[] = [
+export const REMAKE_FIELDS: readonly { kind: RemakeKind; path: string; feature: string; wave: 1 | 2 | 3 | 4 }[] = [
   { kind: 'monster', path: 'family', feature: 'monster.family', wave: 1 },
   { kind: 'monster', path: 'damageType', feature: 'monster.damageType', wave: 1 },
   { kind: 'monster', path: 'abilities', feature: 'monster.abilities', wave: 2 },
@@ -90,6 +90,9 @@ export const REMAKE_FIELDS: readonly { kind: RemakeKind; path: string; feature: 
   // sub-dungeon's spawn is registered too; tables/maps.ts refuses it there, as LoadWorld.cpp / DataStore::Finalize do.
   { kind: 'map', path: 'spawns[].at', feature: 'map.spawnAt', wave: 3 },
   { kind: 'subDungeon', path: 'spawns[].at', feature: 'map.spawnAt', wave: 3 },
+  // Phase 4 (chapter2.md §20 [R6]; DECISIONS DR18): a monster's base tether {centre?, radius}, in force in phase 0
+  // (LoadMonsters.cpp -> MonsterDef::tether; MonsterSystem::ApplyPhaseRow).
+  { kind: 'monster', path: 'tether', feature: 'monster.tether', wave: 4 },
   { kind: 'npc', path: 'lines', feature: 'npc.lines', wave: 2 },
   { kind: 'npc', path: 'visibleWhen', feature: 'npc.visibleWhen', wave: 2 },
   { kind: 'cutscene', path: 'steps[].anim', feature: 'story.focusAnim', wave: 1 },
@@ -97,7 +100,7 @@ export const REMAKE_FIELDS: readonly { kind: RemakeKind; path: string; feature: 
 ];
 
 /** Remake-only values of existing fields: a record using one before its feature lands fails the export. */
-export const REMAKE_VALUES: readonly { kind: RemakeKind; path: string; value: string; feature: string; wave: 1 | 2 | 3 }[] = [
+export const REMAKE_VALUES: readonly { kind: RemakeKind; path: string; value: string; feature: string; wave: 1 | 2 | 3 | 4 }[] = [
   { kind: 'quest', path: 'objectives[].type', value: 'clear_area', feature: 'quest.clearArea', wave: 3 },
   // K2 parses every ability kind; K2 runs circle / cone / line / ring / bolt / hazard, K3 raise / summon, K5 buff / call
   // (MonsterAbilities.h AbilityKindRuns); each of these landed with its package, which added its feature to REMAKE_SCHEMA
@@ -119,12 +122,22 @@ export const REMAKE_VALUES: readonly { kind: RemakeKind; path: string; value: st
  * table that applies the override calls `requireTableFeature` when one is used, so it fails until REMAKE_SCHEMA lists
  * the feature (the core reads it).
  */
-export const REMAKE_TABLE_FEATURES: readonly { table: OverridePath; field: string; feature: string; wave: 1 | 2 | 3 }[] = [
+export const REMAKE_TABLE_FEATURES: readonly { table: OverridePath | GameDataTable; field: string; feature: string;
+  wave: 1 | 2 | 3 | 4 }[] = [
   { table: 'randomEvents', field: 'ambushChampion', feature: 'events.ambushChampion', wave: 2 },
   // 2F review: ambush variants by world flag, and the champion pack's notFlag.
   { table: 'randomEvents', field: 'ambushVariants', feature: 'events.ambushVariants', wave: 2 },
   { table: 'statusEffects', field: 'add.ashnumb', feature: 'status.ashnumb', wave: 2 },
+  // Phase 4 (chapter2.md §20; DECISIONS DR18). [R1] GameData/config.ts `chapters` and `sealedGates` (monster_ai.json
+  // port.chapters, world_constants.json sealedGates: LoadMonsters.cpp / LoadWorld.cpp): the core reads only the table
+  // shape, so both tables need the feature whenever they are written. [R5] GameData/setPieces.ts `when` (set_pieces.json
+  // pieces[].when: LoadSetPieces.cpp -> SetPieceDef::when).
+  { table: 'config', field: 'chapters', feature: 'config.chapters', wave: 4 },
+  { table: 'config', field: 'sealedGates', feature: 'config.chapters', wave: 4 },
+  { table: 'setPieces', field: 'when', feature: 'setPiece.when', wave: 4 },
 ];
+/** GameData modules whose own fields REMAKE_TABLE_FEATURES gates (no REMAKE_OVERRIDES path): config.ts, setPieces.ts. */
+export type GameDataTable = 'config' | 'setPieces';
 
 const KNOWN_FEATURES = new Set([...REMAKE_FIELDS.map(f => f.feature), ...REMAKE_VALUES.map(v => v.feature),
   ...REMAKE_TABLE_FEATURES.map(f => f.feature)]);
@@ -394,10 +407,13 @@ export function overrideById<T extends { id: string }>(path: OverridePath, files
  * it).
  */
 const CONFIG_BASELINE: Omit<ChapterConfig, 'finalBoss'> = {
-  storyBoss: { monsterId: 'goblin_chief', notAfterQuestTurnIn: 'q_find_goblin_chief' },
-  chapterCompleteQuest: 'q_secure_plains',
-  chapterFinaleCutscene: 'cs_ep_finale',
-  sealedGate: { exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2' },
+  chapters: [{
+    zone: 'emerald_plains',
+    storyBoss: { monsterId: 'goblin_chief', notAfterQuestTurnIn: 'q_find_goblin_chief' },
+    chapterCompleteQuest: 'q_secure_plains',
+    chapterFinaleCutscene: 'cs_ep_finale',
+  }],
+  sealedGates: [{ exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2' }],
 };
 
 /** Records `config.<key>` in `files`' remake blocks when GameData/config.ts changes it (see CONFIG_BASELINE). */

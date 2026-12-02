@@ -1000,9 +1000,15 @@
       "palisade": {"kind": "darkStakes", "wood": 2761244, "band": 4866616, "accent": 6164498}
     }
   },
-  "themeParents": {"pit": "march"},
+  "themeParents": {"pit": "march", "hangwood": "march", "barrow": "hangwood"},
   "remake": {
     "source": ["unreal/GameData/world.ts"],
-    "added": ["terrainStyles.march", "terrainStyles.pit", "themeParents.pit"]
+    "added": [
+      "terrainStyles.march",
+      "terrainStyles.pit",
+      "themeParents.pit",
+      "themeParents.hangwood",
+      "themeParents.barrow"
+    ]
   }
 }

@@ -312,6 +312,13 @@ export interface MonsterDefinition extends Web.MonsterDefinition {
   morale?: RemakeMorale;
   /** [W2] Aura (K5). Feature `monster.aura`. */
   aura?: RemakeAura;
+  /**
+   * [Phase 4, R6] A base tether (chapter2.md §20; DECISIONS DR18): the K4 leash's goal clamp in force in phase 0 (a
+   * phase row's own `leash` holds only while that row is the phase; a row without one has no tether). `centre`
+   * defaults to the monster's authored spawn tile; 0 < radius <= 30. A tethered monster's fight is bound (M1 measures
+   * from its home over the tether's reach). Feature `monster.tether`.
+   */
+  tether?: { centre?: { col: number; row: number }; radius: number };
 }
 
 /** One defend wave: exactly these monsters (K1 `SpawnDefendWave`). */

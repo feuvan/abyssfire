@@ -741,6 +741,17 @@ MonsterDef ReadMonsterDef(const JNode& n, bool withDerived) {
     }
     m.phases.push_back(std::move(phase));
   }
+  // Phase 4 [R6] (monster.tether): the base tether, a phase leash's shape (0 < radius <= 30, an optional centre).
+  if (n.Has("tether")) {
+    const JNode t = n.Child("tether");
+    LoadMonsterCheckKeys(t, {"centre", "radius"}, "tether");
+    m.tether.present = true;
+    ReadPhaseCentre(t, m.tether.hasCentre, m.tether.centre);
+    m.tether.radius = t.Num("radius");
+    if (!(m.tether.radius > 0) || !(m.tether.radius <= kLoadPhaseMaxRadius)) {
+      t.Child("radius").Error("expected 0 < radius <= 30");
+    }
+  }
   // Dark remake K5 (monster.packAggro, monster.kite, monster.block, monster.morale, monster.aura).
   ReadMonsterK5(n, m);
   if (withDerived) {
@@ -943,12 +954,33 @@ void LoadMonsterAiFile(const JNode& r, MonsterTables& out) {
   a.provokeDurationMs = p.Child("provoke").Num("durationMs");
   a.noRespawnRoles = p.StrList("noRespawn");
   a.miniBossOncePerVisit = p.Bool("miniBossOncePerVisit");
-  const JNode sb = p.Child("storyBoss");
-  a.storyBossId = sb.Str("monsterId");
-  a.storyBossOncePerVisit = sb.Bool("oncePerVisit");
-  a.storyBossNotAfterQuestTurnIn = sb.Str("notAfterQuestTurnIn");
-  a.storyBossFarmableAfterChapter = sb.Bool("farmableAfterChapter");
-  a.chapterCompleteQuest = sb.Str("chapterCompleteQuest");
+  // DR18 [R1]: the chapter table (row 0 = Chapter 1); DataStore::Finalize checks the ids against the other tables.
+  a.chapters.clear();
+  for (const JNode& c : p.Items("chapters")) {
+    ChapterDef d;
+    d.zone = c.Str("zone");
+    if (d.zone.empty()) c.Child("zone").Error("a chapter row names its zone");
+    const JNode sb = c.Child("storyBoss");
+    d.storyBossId = sb.Str("monsterId");
+    d.storyBossOncePerVisit = sb.Bool("oncePerVisit");
+    d.storyBossNotAfterQuestTurnIn = sb.Str("notAfterQuestTurnIn");
+    d.storyBossFarmableAfterChapter = sb.Bool("farmableAfterChapter");
+    d.chapterCompleteQuest = c.Str("chapterCompleteQuest");
+    d.chapterFinaleCutscene = c.Str("chapterFinaleCutscene", "");
+    d.dawnFlag = c.Str("dawnFlag", "");
+    for (const ChapterDef& o : a.chapters) {
+      if (o.zone == d.zone) c.Child("zone").Error("a second chapter row for zone '" + d.zone + "'");
+    }
+    a.chapters.push_back(std::move(d));
+  }
+  // DR18 [R4]: a dormant entry's group respawn (optional block; the defaults are the spec's 16 tiles / 5 s).
+  if (p.Has("dormantRespawn")) {
+    const JNode dr = p.Child("dormantRespawn");
+    a.dormantRespawnHeroFartherThan = dr.Num("heroFartherThan", a.dormantRespawnHeroFartherThan);
+    a.dormantRespawnRetryMs = dr.Num("retryMs", a.dormantRespawnRetryMs);
+    if (!(a.dormantRespawnHeroFartherThan >= 0)) dr.Child("heroFartherThan").Error("expected >= 0");
+    if (!(a.dormantRespawnRetryMs > 0)) dr.Child("retryMs").Error("expected > 0");
+  }
   for (const std::string& role : a.noRespawnRoles) {
     MonsterRole parsed{};
     if (!ParseEnum(role, parsed)) p.Child("noRespawn").Error("unknown monster role '" + role + "'");

@@ -1524,7 +1524,7 @@ TEST_SUITE("world") {
   // ===================================================================================================================
 
   TEST_CASE("exits 9.2: strict 1.5-tile trigger, W8 arming, W7 sealed gate message, transition after the fade") {
-    WorldRig w(5, /*milestone1=*/false);
+    WorldRig w(5, /*milestone1=*/true, "", false, {}, test::GatesOpenData());  // DR18: no gate (milestone1 seals none)
     REQUIRE(w.ok);
     REQUIRE_FALSE(w.zone.Exits()[0].sealed);
     w.Step();  // the hero starts far away: armed
@@ -1553,7 +1553,7 @@ TEST_SUITE("world") {
   }
 
   TEST_CASE("exits W8: arriving inside an exit trigger never bounces; it fires after walking > sqrt(6) away") {
-    WorldRig w(5, /*milestone1=*/false, ch1::kZone, true, AtExit(-1));
+    WorldRig w(5, /*milestone1=*/true, ch1::kZone, true, AtExit(-1), test::GatesOpenData());
     REQUIRE(w.ok);
     w.Step(30);
     CHECK_FALSE(w.zone.Exits()[0].armed);
@@ -1578,7 +1578,7 @@ TEST_SUITE("world") {
     // fails loudly if the exit ever moves).
     const Vec2 exact6(116.55052350684032, 60.008056640625);
     REQUIRE(DistSq(exact6, AtExit()) == 6.0);
-    WorldRig w(5, /*milestone1=*/false, ch1::kZone, true, AtExit(-1));
+    WorldRig w(5, /*milestone1=*/true, ch1::kZone, true, AtExit(-1), test::GatesOpenData());
     REQUIRE(w.ok);
     w.Step();
     REQUIRE_FALSE(w.zone.Exits()[0].armed);
@@ -1591,9 +1591,8 @@ TEST_SUITE("world") {
   }
 
   TEST_CASE("tick order (world 17 step 10): exit proximity runs before exploration, lore and the soul echo claim") {
-    SimConfig cfg;
-    cfg.milestone1 = false;
-    auto sim = GameSim::Create(test::RealData(), cfg);
+    SimConfig cfg;  // DR18: the gate table, not milestone1, seals the exit: the data without gates
+    auto sim = GameSim::Create(test::GatesOpenData(), cfg);
     REQUIRE(sim != nullptr);
     REQUIRE(sim->NewGame(ClassId::Warrior, Difficulty::Normal, 9, 1));
     SimContext& ctx = sim->Context();
@@ -1639,7 +1638,7 @@ TEST_SUITE("world") {
     CHECK_FALSE(w.h.session.transitioning);
     CHECK(w.Count<EvBanner>() == 1);
     CHECK(w.Last<EvBanner>()->kind == BannerKind::ComingSoon);
-    CHECK(w.Last<EvBanner>()->title.key == WD().World().constants.sealedGateMessageKey);
+    CHECK(w.Last<EvBanner>()->title.key == WD().World().constants.SealedGateTo("twilight_forest")->messageKey);
     CHECK(w.Logged("zone.exit.sealedChapter2"));
     w.Place({114, 60});
     w.Step();

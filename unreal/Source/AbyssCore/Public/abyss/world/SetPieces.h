@@ -10,6 +10,8 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
+#include <string>
 #include <vector>
 
 #include "abyss/base/Platform.h"
@@ -44,6 +46,11 @@ ABYSS_API bool ResolveSetPieceAnchor(const SetPieceDef& def, const MapDef& map, 
 // whose anchor does not resolve is skipped (DataStore::Finalize reports it).
 ABYSS_API void ExpandSetPieces(const SetPieceZoneDef& zone, const MapDef& map, const DataStore& data,
                                const SetPieceFrame& frame, std::vector<SetPiecePlacement>& out);
+
+// Phase 4 [R5] (DECISIONS DR18): whether the piece stands now - no `when`, or its flag is in `flags` (sorted, as
+// Snapshot::worldFlags / SessionState::worldFlags keep them) and its notFlag is not. ExpandSetPieces places every piece;
+// the presentation shows a placement only while this holds for its def.
+ABYSS_API bool SetPieceShownNow(const SetPieceDef& def, std::span<const std::string> flags);
 
 // The front direction (unit, tile space) of a placement.
 ABYSS_API Vec2 SetPieceFront(const SetPiecePlacement& p, const SetPieceFrame& frame);

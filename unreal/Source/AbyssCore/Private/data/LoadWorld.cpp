@@ -473,8 +473,22 @@ void LoadWorldConstantsFile(const JNode& r, WorldTables& out) {
   w.entranceRadiusSq = i.Num("entranceRadiusSq");
   w.touchTalkRange = i.Num("touchTalkRange");
   w.walkThenAct = i.Bool("walkThenAct");
-  w.sealedGateExitTo = r.Child("sealedChapter2Gate").Str("exitTo");
-  w.sealedGateMessageKey = r.Child("sealedChapter2Gate").Str("messageKey");
+  // W7 / DR18 [R1]: the sealed gates (no openWhen = sealed for good); Finalize checks maps, keys, quests and flags.
+  w.sealedGates.clear();
+  for (const JNode& g : r.Items("sealedGates")) {
+    SealedGateDef d;
+    d.exitTo = g.Str("exitTo");
+    d.messageKey = g.Str("messageKey");
+    if (d.exitTo.empty()) g.Child("exitTo").Error("a sealed gate names the zone it closes");
+    if (g.Has("openWhen")) {
+      d.hasOpenWhen = true;
+      d.openWhen = ReadK6Condition(g.Child("openWhen"));
+    }
+    for (const SealedGateDef& o : w.sealedGates) {
+      if (o.exitTo == d.exitTo) g.Child("exitTo").Error("a second sealed gate to '" + d.exitTo + "'");
+    }
+    w.sealedGates.push_back(std::move(d));
+  }
 }
 
 void LoadRandomEventsFile(const JNode& r, WorldTables& out) {

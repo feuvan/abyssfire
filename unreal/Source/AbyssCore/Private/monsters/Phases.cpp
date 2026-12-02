@@ -80,6 +80,7 @@ double ArenaTickDamage(double heroMaxHp, double dpsPctMaxHp, double tickMs, doub
 }
 
 bool PhaseTableBindsFight(const MonsterDef& def) {
+  if (def.tether.present) return true;  // Phase 4 [R6]: a base tether binds the fight from the first moment
   for (const MonsterPhaseDef& row : def.phases) {
     if (row.arena.present || row.leash.present) return true;
   }
@@ -89,6 +90,10 @@ bool PhaseTableBindsFight(const MonsterDef& def) {
 double PhaseFightReach(const MonsterDef& def, TilePos home, double attackExitMul) {
   double reach = 0;
   const Vec2 h = home.Center();
+  if (def.tether.present) {  // Phase 4 [R6]: the base tether counts like a row's
+    const double off = def.tether.hasCentre ? Dist(def.tether.centre.Center(), h) : 0.0;
+    reach = off + def.tether.radius + kTetherSlackTiles;
+  }
   for (const MonsterPhaseDef& row : def.phases) {
     if (row.arena.present) {
       const double off = row.arena.hasCentre ? Dist(row.arena.centre.Center(), h) : 0.0;

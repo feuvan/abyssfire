@@ -49,7 +49,8 @@ struct NpcPlacement {
 struct ExitState {
   MapExitDef def;
   bool armed = false;   // W8: hero has been > sqrt(6) tiles away since entering
-  bool sealed = false;  // W7: shows the sealed gate, never transitions in milestone 1
+  bool sealed = false;  // W7 / DR18: a sealed gate (its openWhen does not hold): shows its line, never transitions
+  int32_t gate = -1;    // DR18 [R1]: the WorldConstants::sealedGates row of its target (-1 = none)
 };
 
 struct InteractTarget {
@@ -102,6 +103,10 @@ class ABYSS_API ZoneRuntime {
   // (EnterZone sets the first state silently; GameSim's zone entry announces only the visible NPCs). Returns how many
   // changed; with `emit` each change emits EvEntitySpawned / EvEntityDespawned{Removed}.
   int32_t RefreshNpcVisibility(bool emit);
+  // DECISIONS DR18 [R1]: re-evaluates every exit's sealed gate (WorldConstants::sealedGates: sealed while its openWhen
+  // does not hold, against the session's world flags and quest states); EnterZone and every Tick (before the exits).
+  // Returns how many exits changed.
+  int32_t RefreshExitSeals();
   void OnTimer(const Timer& t);
 
   // ---- input ----

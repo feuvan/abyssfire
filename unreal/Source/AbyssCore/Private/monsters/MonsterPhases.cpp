@@ -56,12 +56,15 @@ void MonsterSystem::ApplyPhaseRow(MonsterInstance& m) {
   m.phaseSpeedMul = row != nullptr ? row->speedMul : 1.0;
   m.phaseAttackSpeedMul = row != nullptr ? row->attackSpeedMul : 1.0;
   m.phaseDamageTakenMul = row != nullptr ? row->damageTakenMul : 1.0;
-  const bool tether = row != nullptr && row->leash.present;
-  const Vec2 centre = tether ? PhaseCentre(row->leash.hasCentre, row->leash.centre, m) : Vec2();
+  // The row's leash while a row holds; Phase 4 [R6]: in phase 0 the definition's base tether (a row without a leash has
+  // none: the base tether is phase 0's only).
+  const PhaseLeashDef* leash = row != nullptr ? &row->leash : (m.phase == 0 ? &m.def.tether : nullptr);
+  const bool tether = leash != nullptr && leash->present;
+  const Vec2 centre = tether ? PhaseCentre(leash->hasCentre, leash->centre, m) : Vec2();
   if (tether != m.hasTether || centre != m.tetherCentre) m.path.clear();  // re-plan toward the new goal
   m.hasTether = tether;
   m.tetherCentre = centre;
-  m.tetherRadius = tether ? row->leash.radius : 0.0;
+  m.tetherRadius = tether ? leash->radius : 0.0;
 }
 
 void MonsterSystem::EnterPhase(MonsterInstance& m, int32_t row) {

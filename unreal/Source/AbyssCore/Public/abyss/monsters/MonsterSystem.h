@@ -41,7 +41,9 @@ struct Snapshot;
 struct SaveData;
 struct SubDungeonDef;
 
-enum class MonsterTimerKind : uint16_t { Respawn = 1 };
+// Respawn: one dead monster (entity). DormantEntry (Phase 4 [R4]): a dormant spawn entry's group respawn (param = the
+// entry's index into the zone's MapDef::spawns).
+enum class MonsterTimerKind : uint16_t { Respawn = 1, DormantEntry = 2 };
 
 struct MonsterSpawnParams {
   const MonsterDef* baseDef = nullptr;  // pre-difficulty definition (the system scales it)
@@ -64,6 +66,7 @@ struct MonsterSpawnParams {
   bool dormant = false;
   double dormantWakeRange = 0;
   bool dormantRise = true;
+  bool dormantEntry = false;            // Phase 4 [R4]: MonsterInstance::dormantEntry (respawns with its whole entry)
   bool hasFacing = false;
   Vec2 facing{1, 0};
   // K6: affixes given instead of a roll (a champion pack's shared roll); it keeps those its family may roll
@@ -99,9 +102,9 @@ class ABYSS_API MonsterSystem {
 
   // ---- zone lifecycle ----
   // Zone entry spawn order (monsters 6.1): zone spawns -> (NPCs etc. elsewhere) -> mini-boss -> hunts (announce=false).
-  // M7 story boss (MonsterAiDef storyBoss*): the spawn entries of storyBossId get MonsterRole::StoryBoss (never
-  // respawn in the visit) and are skipped when storyBossNotAfterQuestTurnIn is turned in, unless chapterCompleteQuest is
-  // turned in too and storyBossFarmableAfterChapter.
+  // M7 story boss (the zone's ChapterDef row, DR18 [R1]): the spawn entries of storyBossId get MonsterRole::StoryBoss
+  // (never respawn in the visit) and are skipped when storyBossNotAfterQuestTurnIn is turned in, unless
+  // chapterCompleteQuest is turned in too and storyBossFarmableAfterChapter.
   // Placement per monster (M10, FIX Q16): up to placementTries tiles spawn +/- spawnJitter (2 RngStream::Ai draws each,
   // col first, clamped to [1, size - 2]; walkable and outside every camp radius), else the anchor when walkable; elites
   // roll their affixes right after their placement (web draw order).
@@ -121,7 +124,7 @@ class ABYSS_API MonsterSystem {
   // The same rule for the M7 story boss (review fix of 1B part 3): when an open quest of this zone still needs it (an
   // unfinished Kill objective on storyBossId), none is alive and StoryBossBlocked() is false, its spawn entries spawn
   // again at their anchor tiles (count each, no placement draw; affixes roll as at zone entry; an unwalkable anchor is
-  // skipped) with the StoryBoss role (Regular when monster_ai port.storyBoss.oncePerVisit is false). A hero who killed
+  // skipped) with the StoryBoss role (Regular when the row's storyBoss.oncePerVisit is false). A hero who killed
   // the boss before taking its quest can still finish it in the same visit. A dead boss whose respawn timer is pending
   // (oncePerVisit false: the Regular role respawns) is left to that respawn, so there is never a second one.
   // Trigger: QuestAcceptedMsg.
@@ -356,6 +359,10 @@ class ABYSS_API MonsterSystem {
   double RiseMsFor(const MonsterDef& def) const;
 
   // ---- queries (alive filtering is explicit) ----
+  // DR18 [R1]: the chapter row of the zone the monsters stand in (DataStore::FindChapter; nullptr = none).
+  const ChapterDef* ZoneChapter() const;
+  // DR18 [R4]: a dormant entry's group respawn (MonsterTimerKind::DormantEntry) is queued for this entry.
+  bool DormantEntryRespawnPending(int32_t entry) const;
   MonsterInstance* Find(EntityId id);
   const MonsterInstance* Find(EntityId id) const;
   std::span<const MonsterInstance> All() const { return monsters_; }  // includes dead entries until respawn/unload
@@ -393,6 +400,16 @@ class ABYSS_API MonsterSystem {
  private:
   void Respawn(EntityId deadId);
   bool RespawnPending(EntityId deadId) const;  // a MonsterTimerKind::Respawn timer for this dead instance is queued
+  // Phase 4 [R4] (DECISIONS DR18; MonsterAiDef::dormantRespawn*): a member of a dormant entry (MonsterInstance::
+  // dormantEntry) died. When no member of its entry is alive and no group respawn is queued, one is queued respawnDelayMs
+  // later (MonsterTimerKind::DormantEntry, param = the entry). Members never respawn one by one.
+  void QueueDormantEntryRespawn(int32_t entry);
+  // The queued group respawn is due: while the hero stands within dormantRespawnHeroFartherThan tiles of the entry's
+  // anchor (not strictly farther) it is retried dormantRespawnRetryMs later; else every dead member comes back at once,
+  // dormant (the entry's wake range, rise and facing), on its formation tile - a `line`'s tile, else the tile it first
+  // stood on (no placement draw; elites re-roll their affixes as a respawn does). With a spawn variant active by then the
+  // members come back as the variant instead (Respawn, awake: a variant drops the dormant block, R4 (b)).
+  void RespawnDormantEntry(int32_t entry);
   // K3 helpers (header "K3").
   struct PendingRise {
     uint32_t corpse = 0;

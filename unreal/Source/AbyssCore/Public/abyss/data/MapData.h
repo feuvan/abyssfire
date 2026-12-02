@@ -8,11 +8,13 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "abyss/base/Enums.h"
 #include "abyss/base/Platform.h"
 #include "abyss/base/Types.h"
+#include "abyss/data/WorldStateData.h"
 
 namespace abyss {
 
@@ -331,6 +333,16 @@ struct MapGenDef {
   const MapThemeDef& Theme(MapTheme t) const { return themes[static_cast<size_t>(t)]; }
 };
 
+// DECISIONS W7 / DR18 [R1]: one sealed gate (world_constants.json sealedGates[]): the exits to `exitTo` stay sealed until
+// `openWhen` holds (a K6 condition on the world flags and quest states; none = sealed for good) and show `messageKey`
+// (i18n, checked by Finalize) when the hero walks onto them.
+struct SealedGateDef {
+  std::string exitTo;
+  std::string messageKey;
+  bool hasOpenWhen = false;
+  WorldCondition openWhen;
+};
+
 // world_constants.json (world 19 + decisions S4/S5/W1/W3/W5/W7/W8).
 struct WorldConstants {
   double tileWidthPx = 64, tileHeightPx = 32, portUnitsPerTile = 100;
@@ -356,8 +368,16 @@ struct WorldConstants {
   double lootRadiusSq = 4, hiddenChestRadiusSq = 4, puzzleRadiusSq = 4;
   double npcRange = 3, npcPickRadiusSq = 3.24, entranceRadiusSq = 9, touchTalkRange = 2.5;
   bool walkThenAct = true;
-  std::string sealedGateExitTo = "twilight_forest";  // W7
-  std::string sealedGateMessageKey;                  // W7 i18n key (zone.exit.sealedChapter2), checked by Finalize
+  // W7 as amended by DECISIONS DR18 [R1]: the sealed gates (world_constants.json sealedGates, GameData/config.ts). An exit
+  // whose targetMap is a gate's exitTo is sealed while the gate's openWhen does not hold (no openWhen: always); walking
+  // onto it shows messageKey. The gates no longer read SimConfig::milestone1 (which only hides the Ember Tower).
+  std::vector<SealedGateDef> sealedGates;
+  const SealedGateDef* SealedGateTo(std::string_view exitTo) const {
+    for (const SealedGateDef& g : sealedGates) {
+      if (g.exitTo == exitTo) return &g;
+    }
+    return nullptr;
+  }
 };
 
 // random_events.json (world 13).

@@ -18,9 +18,8 @@ import { AllMaps } from '../../../../../src/data/maps';
 import { CH1_ROUTE } from '../../../../GameData/autopilot/ch1';
 import type { ApCondition, ApStep, ApTile, AutoPilotRoute } from '../../../../GameData/autopilot/types';
 import type { QuestDefinition } from '../../../../GameData/types';
-import { CHAPTER_CONFIG } from '../../../../GameData/config';
 import { assert, plain, type TableResult } from '../util';
-import { isHandAuthored, subDungeons } from '../subdungeons';
+import { isHandAuthored, storyBossOfZone, subDungeons } from '../subdungeons';
 
 const ROUTES: readonly AutoPilotRoute[] = [CH1_ROUTE];
 
@@ -131,7 +130,8 @@ function checkRoute(r: AutoPilotRoute): void {
         break;
       case 'boss':
         if (s.role === 'storyBoss') {
-          assert(zoneMonsters.has(CHAPTER_CONFIG.storyBoss.monsterId), `${where}: the story boss does not live in ${r.zone}`);
+          const boss = storyBossOfZone(r.zone);  // DR18 [R1]: the route zone's chapter row
+          assert(boss !== '' && zoneMonsters.has(boss), `${where}: the story boss does not live in ${r.zone}`);
         } else if (s.role === 'miniBoss') {
           assert(MiniBossByZone[r.zone], `${where}: ${r.zone} has no mini-boss`);
         } else {

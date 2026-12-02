@@ -1433,10 +1433,12 @@ void AAbyssZoneActor::UpdateMood(const abyss::Snapshot& Snap, const abyss::DataS
 	In.GeneratorTheme = Theme;
 	// Dawn (2G stage H, AbyssWorldStateRules::ChapterDawn): a world flag the closing quest sets (rf_chapter_dawn, the flag
 	// the core's dawn spawn variants read) is set; a closing quest without flags keeps Wave 1's rule (its turn-in).
-	const std::string& ChapterQuest = Data.Monsters().ai.chapterCompleteQuest;
+	// DR18 [R1]: the row of the hero's zone (its dawnFlag, else its closing quest's flags / turn-in).
+	const abyss::ChapterDef* ChapterRow = Data.FindChapter(Snap.zone.mapId);
+	const std::string ChapterQuest = ChapterRow != nullptr ? ChapterRow->chapterCompleteQuest : std::string();
 	const abyss::QuestDef* ClosingQuest = ChapterQuest.empty() ? nullptr : Data.FindQuest(ChapterQuest);
 	const bool bClosingTurnedIn = ClosingQuest != nullptr && Snap.quests != nullptr && Snap.quests->IsTurnedIn(ChapterQuest);
-	In.bChapterComplete = AbyssWorldStateRules::ChapterDawn(ClosingQuest, Snap.worldFlags, bClosingTurnedIn);
+	In.bChapterComplete = AbyssWorldStateRules::ChapterRowDawn(ChapterRow, ClosingQuest, Snap.worldFlags, bClosingTurnedIn);
 	In.bHasHero = true;
 	In.HeroCol = Snap.hero.pos.x;
 	In.HeroRow = Snap.hero.pos.y;

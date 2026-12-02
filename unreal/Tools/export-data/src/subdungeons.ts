@@ -6,6 +6,7 @@
  */
 import { AllSubDungeons } from '../../../../src/data/subDungeons';
 import type { SubDungeonMapData } from '../../../GameData/types';
+import { CHAPTER_CONFIG, type ChapterRow } from '../../../GameData/config';
 
 export const subDungeons = (): Readonly<Record<string, SubDungeonMapData>> =>
   AllSubDungeons as unknown as Record<string, SubDungeonMapData>;
@@ -26,3 +27,17 @@ export function cleanseFlagsOf(q: { objectives: readonly ObjectiveLike[] }): str
 export function flagsSetByQuests(quests: readonly { setsFlags?: string[]; objectives: readonly ObjectiveLike[] }[]): Set<string> {
   return new Set(quests.flatMap(q => [...(q.setsFlags ?? []), ...cleanseFlagsOf(q)]));
 }
+
+/**
+ * DECISIONS DR18 [R1] (DataStore::FindChapter): the chapter row of a zone; a sub-dungeon reads its parent zone's row.
+ * undefined: the zone belongs to no chapter.
+ */
+export function chapterOfZone(zoneId: string): ChapterRow | undefined {
+  const own = CHAPTER_CONFIG.chapters.find(r => r.zone === zoneId);
+  if (own) return own;
+  const parent = (subDungeons()[zoneId] as { parentZone?: string } | undefined)?.parentZone;
+  return parent ? CHAPTER_CONFIG.chapters.find(r => r.zone === parent) : undefined;
+}
+
+/** The story boss of the zone's chapter row ('' = none). */
+export const storyBossOfZone = (zoneId: string): string => chapterOfZone(zoneId)?.storyBoss.monsterId ?? '';

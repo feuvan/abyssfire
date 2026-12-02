@@ -179,4 +179,8 @@ void LoadAbyssRunFile(const JNode& r, AbyssRunTables& out);
 void LoadAutoPilotRoutesFile(const JNode& r, AutoPilotRouteTables& out);
 void LoadSetPiecesFile(const JNode& r, SetPieceTables& out);
 
+// A K6 condition object (WorldStateData.h; npcs.json `visibleWhen`, world_constants.json sealedGates[].openWhen):
+// {flag?, notFlag?, quest + state?, any?}, at least one key (LoadQuests.cpp).
+WorldCondition ReadK6Condition(const JNode& n);
+
 }  // namespace abyss::dataload

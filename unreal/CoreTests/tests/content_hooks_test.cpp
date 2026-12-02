@@ -148,9 +148,9 @@ const Picks& P() {
     const DataStore& d = test::RealData();
     Picks r;
     r.zone = d.World().defaultMap;
-    r.storyBoss = d.Monsters().ai.storyBossId;
+    r.storyBoss = d.Monsters().ai.chapters.at(0).storyBossId;
     REQUIRE_FALSE(r.storyBoss.empty());
-    r.bossQuest = d.Monsters().ai.storyBossNotAfterQuestTurnIn;
+    r.bossQuest = d.Monsters().ai.chapters.at(0).storyBossNotAfterQuestTurnIn;
     REQUIRE_FALSE(r.bossQuest.empty());
     const BossIntroDef* intro = d.Story().BossIntroFor(r.storyBoss);
     REQUIRE(intro != nullptr);
@@ -261,7 +261,9 @@ DataEdits HookEdits() {
     At(d, {"defs"})->Set(kSynthBoss, std::move(copy));
   });
   e.emplace_back("monster_ai.json",
-                 [](JsonValue& d) { At(d, {"port", "storyBoss"})->Set("monsterId", Str(kSynthBoss)); });
+                 [](JsonValue& d) {
+                   At(d, {"port", "chapters"})->MutableItems()[0].FindMutable("storyBoss")->Set("monsterId", Str(kSynthBoss));
+                 });
   e.emplace_back("story.json", [&p](JsonValue& d) {
     ById(*At(d, {"bossIntros"}), p.storyBoss, "monsterId")->Set("monsterId", Str(kSynthBoss));
     JsonValue& steps = *At(d, {"cutscenes", p.bossCutscene, "steps"});
@@ -302,13 +304,16 @@ const DataStore& HookData() {
   return *store;
 }
 
-// HookData with monster_ai port.storyBoss.oncePerVisit off: the story boss spawns with the Regular role and respawns
+// HookData with monster_ai port.chapters[0].storyBoss.oncePerVisit off: the story boss spawns with the Regular role and respawns
 // like any regular after respawnDelayMs.
 const DataStore& RespawningBossData() {
   static const std::unique_ptr<DataStore> store = [] {
     DataEdits e = HookEdits();
     e.emplace_back("monster_ai.json",
-                   [](JsonValue& d) { At(d, {"port", "storyBoss"})->Set("oncePerVisit", JsonValue::Bool(false)); });
+                   [](JsonValue& d) {
+                     At(d, {"port", "chapters"})->MutableItems()[0].FindMutable("storyBoss")->Set(
+                         "oncePerVisit", JsonValue::Bool(false));
+                   });
     DataLoadReport report;
     std::unique_ptr<DataStore> s = LoadEdited(e, report);
     INFO(report.Summary(20));
@@ -507,7 +512,7 @@ TEST_SUITE("data") {
     CHECK(focus.hasAnim);
     CHECK(focus.anim == AnimAction::Roar);
     CHECK(focus.target.id == kSynthBoss);
-    CHECK(d.Monsters().ai.storyBossId == kSynthBoss);
+    CHECK(d.Monsters().ai.chapters.at(0).storyBossId == kSynthBoss);
   }
 
   TEST_CASE("K1 loaders: malformed hooks are refused with their file and path") {
@@ -881,7 +886,7 @@ TEST_SUITE("monsters") {
     const Picks& p = P();
     const DataStore& d = HookData();
     const MonsterAiDef& ai = d.Monsters().ai;
-    REQUIRE(ai.storyBossId == kSynthBoss);
+    REQUIRE(ai.chapters.at(0).storyBossId == kSynthBoss);
     HookMonsterRig rig(d, p.zone, 67, Vec2(60, 60));
     REQUIRE(rig.ok);
     rig.monsters.SpawnZonePopulation();
@@ -902,16 +907,16 @@ TEST_SUITE("monsters") {
     rig.h.Step(static_cast<int>(ai.respawnDelayMs / kSimStepMs) + 600);
     CHECK(rig.AliveOf(kSynthBoss).empty());
     // Its quest turned in: the next visit has no boss.
-    REQUIRE_FALSE(ai.storyBossNotAfterQuestTurnIn.empty());
-    rig.quests.Load({Record(d, ai.storyBossNotAfterQuestTurnIn, QuestStatus::TurnedIn)});
+    REQUIRE_FALSE(ai.chapters.at(0).storyBossNotAfterQuestTurnIn.empty());
+    rig.quests.Load({Record(d, ai.chapters.at(0).storyBossNotAfterQuestTurnIn, QuestStatus::TurnedIn)});
     rig.monsters.SpawnZonePopulation();
     CHECK(rig.AliveOf(kSynthBoss).empty());
     // The chapter complete too: farmable again (once per visit), when the data says so.
-    REQUIRE_FALSE(ai.chapterCompleteQuest.empty());
-    rig.quests.Load({Record(d, ai.storyBossNotAfterQuestTurnIn, QuestStatus::TurnedIn),
-                     Record(d, ai.chapterCompleteQuest, QuestStatus::TurnedIn)});
+    REQUIRE_FALSE(ai.chapters.at(0).chapterCompleteQuest.empty());
+    rig.quests.Load({Record(d, ai.chapters.at(0).storyBossNotAfterQuestTurnIn, QuestStatus::TurnedIn),
+                     Record(d, ai.chapters.at(0).chapterCompleteQuest, QuestStatus::TurnedIn)});
     rig.monsters.SpawnZonePopulation();
-    CHECK(rig.AliveOf(kSynthBoss).size() == (ai.storyBossFarmableAfterChapter ? 1u : 0u));
+    CHECK(rig.AliveOf(kSynthBoss).size() == (ai.chapters.at(0).storyBossFarmableAfterChapter ? 1u : 0u));
   }
 }
 
@@ -920,7 +925,7 @@ TEST_SUITE("monsters") {
     const Picks& p = P();
     const DataStore& d = HookData();
     const MonsterAiDef& ai = d.Monsters().ai;
-    REQUIRE(ai.storyBossId == kSynthBoss);
+    REQUIRE(ai.chapters.at(0).storyBossId == kSynthBoss);
     const MapDef* map = d.FindMap(p.zone);
     REQUIRE(map != nullptr);
     std::vector<TilePos> anchors;
@@ -1008,8 +1013,8 @@ TEST_SUITE("monsters") {
     const Picks& p = P();
     const DataStore& d = RespawningBossData();
     const MonsterAiDef& ai = d.Monsters().ai;
-    REQUIRE(ai.storyBossId == kSynthBoss);
-    REQUIRE_FALSE(ai.storyBossOncePerVisit);
+    REQUIRE(ai.chapters.at(0).storyBossId == kSynthBoss);
+    REQUIRE_FALSE(ai.chapters.at(0).storyBossOncePerVisit);
     std::unique_ptr<GameSim> sim = StartOn(d, 29);
     SimContext& ctx = sim->Context();
     const auto aliveBosses = [&ctx] {
@@ -1343,7 +1348,7 @@ std::set<std::string> Chapter1ContentIds(const DataStore& d) {
     monsters.insert(z->monsterIds.begin(), z->monsterIds.end());
   }
   if (const MiniBossEntry* m = d.Monsters().MiniBossFor(zone)) monsters.insert(m->monsterId);
-  if (!d.Monsters().ai.storyBossId.empty()) monsters.insert(d.Monsters().ai.storyBossId);
+  if (!d.Monsters().ai.chapters.at(0).storyBossId.empty()) monsters.insert(d.Monsters().ai.chapters.at(0).storyBossId);
   for (const HuntDef& h : d.Monsters().hunts) {
     if (quests.count(h.questId) == 0) continue;
     ids.insert(h.huntId);
@@ -1433,7 +1438,7 @@ TEST_SUITE("world") {
     const DataStore& d = test::RealData();
     const std::set<std::string> ids = Chapter1ContentIds(d);
     CHECK(ids.size() >= 20);  // the gate looks for something
-    CHECK(ids.count(d.Monsters().ai.storyBossId) == 1);
+    CHECK(ids.count(d.Monsters().ai.chapters.at(0).storyBossId) == 1);
     // Every id family the gate covers is represented in the live chapter (an empty family would gate nothing).
     const MapDef* zoneMap = d.FindMap(d.World().defaultMap);
     REQUIRE(zoneMap != nullptr);
@@ -1490,7 +1495,7 @@ TEST_SUITE("world") {
     }
     CHECK(scanned > 100);
     INFO("Chapter 1 content ids hard-coded in the core (read them from data: GameData/config.ts, monster_ai.json "
-         "port.storyBoss, the quest / story tables):\n"
+         "port.chapters, the quest / story tables):\n"
          << spelled);
     CHECK(spelled.empty());
     for (const GateExemption& e : kGateExemptions) {

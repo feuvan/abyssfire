@@ -132,6 +132,24 @@ SetPieceDef SpReadPiece(const JNode& p) {
     }
   }
   d.note = p.Str("note", "");
+  // Phase 4 [R5]: {flag?, notFlag?}, at least one, not the same flag twice (DataStore::Finalize checks that a quest sets
+  // each).
+  if (p.Has("when")) {
+    const JNode w = p.Child("when");
+    d.hasWhen = true;
+    if (!w.V().IsObject()) {
+      w.Error("expected {flag?, notFlag?}");
+    } else {
+      for (const auto& member : w.SelfMembers()) {
+        const std::string& key = member.first;
+        if (key != "flag" && key != "notFlag") w.Error("unknown key '" + key + "' (flag | notFlag)");
+      }
+      d.whenFlag = w.Str("flag", "");
+      d.whenNotFlag = w.Str("notFlag", "");
+      if (d.whenFlag.empty() && d.whenNotFlag.empty()) w.Error("an empty condition (omit it)");
+      if (!d.whenFlag.empty() && d.whenFlag == d.whenNotFlag) w.Error("flag and notFlag name the same flag (never shown)");
+    }
+  }
   return d;
 }
 

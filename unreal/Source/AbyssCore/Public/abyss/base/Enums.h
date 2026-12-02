@@ -34,7 +34,13 @@ enum class AnimRig : uint8_t { Humanoid, Slime, Beast, Large, Flying, Serpentine
 // stays Plains, so the golden maps do not move). Pit and PitCleansed (K7, DECISIONS DR17: the Pit of the Faithful's
 // presentation theme, whose art parent is March, and the mood it shows once its cleansed flag is set) are of the same
 // kind: a hand-authored sub-dungeon names them, no generator reads them.
-enum class MapTheme : uint8_t { Plains, Forest, Mountain, Desert, Abyss, March, MarchDawn, BreachRim, Pit, PitCleansed };
+// Generator, presentation and mood themes. Appended only (saves and tables name them by string; arrays index them).
+// Phase 4 [R7] (chapter2.md 15; DECISIONS DR18): Chapter 2's presentation themes hangwood (parent march) and barrow
+// (parent hangwood) and its moods hangwood_dawn, gallows_oak (a region) and barrow_cleansed.
+enum class MapTheme : uint8_t {
+  Plains, Forest, Mountain, Desert, Abyss, March, MarchDawn, BreachRim, Pit, PitCleansed,
+  Hangwood, HangwoodDawn, GallowsOak, Barrow, BarrowCleansed
+};
 enum class AutoLootMode : uint8_t { Off, All, Magic, Rare, Legendary };
 enum class LocaleId : uint8_t { ZhCN, ZhTW, En };
 // Hero skill trees are data (skill_trees.json); this is the hero/monster/pet "side" of a hit.
@@ -63,7 +69,7 @@ ABYSS_ENUM_STRINGS(HitWeight, "tick", "light", "normal", "heavy", "crit", "kill"
 ABYSS_ENUM_STRINGS(AnimRig, "humanoid", "slime", "beast", "large", "flying", "serpentine", "demonic", "warrior", "mage",
                    "rogue")
 ABYSS_ENUM_STRINGS(MapTheme, "plains", "forest", "mountain", "desert", "abyss", "march", "march_dawn", "breach_rim", "pit",
-                   "pit_cleansed")
+                   "pit_cleansed", "hangwood", "hangwood_dawn", "gallows_oak", "barrow", "barrow_cleansed")
 ABYSS_ENUM_STRINGS(AutoLootMode, "off", "all", "magic", "rare", "legendary")
 ABYSS_ENUM_STRINGS(LocaleId, "zh-CN", "zh-TW", "en")
 ABYSS_ENUM_STRINGS(Faction, "hero", "monster", "neutral")

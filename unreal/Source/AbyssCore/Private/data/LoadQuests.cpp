@@ -616,4 +616,7 @@ void LoadLoreFile(const JNode& r, LoreTables& out) {
   out.pickupRangeSq = r.Num("pickupRangeSq");
 }
 
+// DR18: the K6 condition reader for the other loaders (world_constants.json sealedGates[].openWhen).
+WorldCondition ReadK6Condition(const JNode& n) { return ReadWorldCondition(n); }
+
 }  // namespace abyss::dataload

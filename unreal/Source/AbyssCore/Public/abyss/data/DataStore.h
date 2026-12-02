@@ -121,6 +121,9 @@ class ABYSS_API DataStore {
   const QuestDef* FindQuest(std::string_view id) const { return quests_.Find(id); }
   const NpcDef* FindNpc(std::string_view id) const { return npcs_.Find(id); }
   const PetDef* FindPet(std::string_view id) const { return pets_.Find(id); }
+  // DECISIONS DR18 [R1]: the chapter row of a zone (monster_ai.json port.chapters); a sub-dungeon reads the row of its
+  // parent zone. nullptr: the zone belongs to no chapter (no story boss, no dawn).
+  const ChapterDef* FindChapter(std::string_view zoneOrSubDungeon) const;
 
  private:
   void Reset();

@@ -197,13 +197,13 @@ export function exportAudio(): TableResult[] {
     director: { zoneFadeSec: 2.0, stateFadeSec: 1.5, fadeInSec: 1.0, victoryHoldMs: 3000, combatOffDelayMs: 1500,
       port: { bossVictoryHoldMs: 8000, trueDebounce: true, exploreResumesPosition: true, bossCh1Score: 'boss_ch1',
         // audio 10.4 rule 4: boss def id -> boss score; a boss without an entry keeps the combat track. The Chapter 1
-        // story boss (unreal/GameData/config.ts, DECISIONS M7) scores boss_ch1.
-        bossMusic: { [CHAPTER_CONFIG.storyBoss.monsterId]: 'boss_ch1' }, decision: 'A2, A5' } },
+        // story boss (unreal/GameData/config.ts chapters[0], DECISIONS M7 / DR18) scores boss_ch1.
+        bossMusic: { [CHAPTER_CONFIG.chapters[0].storyBoss.monsterId]: 'boss_ch1' }, decision: 'A2, A5' } },
     settingsDefaults: plain(exp<Record<string, unknown>>(AudioManagerMod, 'DEFAULT_SETTINGS')),
     portSettingsDefaults: { musicVolume: 0.6, sfxVolume: 0.8, loudnessLufs: -16, decision: 'A3' },
     bgmFiles: plain(__BGM_MANIFEST__),
   };
-  noteConfig(['music.json'], 'storyBoss');
+  noteConfig(['music.json'], 'chapters');
   return [
     {
       file: 'audio_cues.json',

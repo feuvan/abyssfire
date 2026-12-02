@@ -170,8 +170,8 @@ names so CMake needs no change; both compilers, ASan, the shared-library build).
 | Labelled reward choices | `QuestRewardDef.choiceLabels` (keys aligned with `choices`); the view carries them | `QuestData.h`, loader, `Rewards` view | loader; length must equal `choices` |
 | Monster anim actions | `AnimAction` += `Roar`, `Taunt`, `Stun`, `Attack02`, `Cast02`, `Rise`; the mini-boss plays `Taunt` while its pre-fight dialogue holds it; a story `focus` step with `anim` emits the action on the monster | `SimTypes.h`, `MonsterSystem.cpp` (:186 / :537), `StoryDirector.cpp`, `StoryData.h` | enum strings; Taunt during the hold; story step emits |
 | Sealed sub-dungeon entrance | `InteractKind::SubDungeon` handled: a sealed entrance logs its `sealedTextKey` (a toast) and does nothing else | `QuestWorld.cpp` / interaction dispatch, `MapData.h` | interact → log line, no zone change |
-| Story-boss config | `monster_ai.json port.storyBoss` already drives M7; verify no Chapter 1 id is hard-coded in the core (grep gate) | — | a test that M7 works with a synthetic boss id |
-| Remaining hard-coded content | `MapData.h:223` `sealedGateExitTo`, `:307` `defaultMap` stay (zone ids are kept) | — | — |
+| Story-boss config | *Superseded by DR18 [R1] (4K):* `monster_ai.json port.chapters[]` (one row per chapter, `MonsterAiDef::chapters`) drives M7; `port.storyBoss` is gone. Originally: `port.storyBoss` already drives M7; verify no Chapter 1 id is hard-coded in the core (grep gate) | — | a test that M7 works with a synthetic boss id |
+| Remaining hard-coded content | `MapData.h` `defaultMap` stays (zone ids are kept). *Superseded by DR18 [R1] (4K):* the former `sealedGateExitTo` is now the `WorldConstants::sealedGates` table (`std::vector<SealedGateDef>`, data `sealedGates[]`) | — | — |
 
 ### K2 Monster abilities and telegraphs [W2] (~4-5 tasks; activates the inert `bossSkills`, M9)
 
@@ -612,7 +612,7 @@ manifest moves hit timing, so the seeds differ by manifest):
   checkpoint before its step, re-taken and completed; M5's gate brought down before its step, re-taken and held; an
   escort step for a quest never accepted fails at once.
 - **Story boss (R2).** `SpawnStoryBossForQuests` leaves a dead boss whose respawn timer is pending to that respawn
-  (`port.storyBoss.oncePerVisit` false makes him a Regular): no second boss on the quest's accept. Test
+  (`port.storyBoss.oncePerVisit` false, now the chapter row's `port.chapters[].storyBoss.oncePerVisit` since DR18, makes him a Regular): no second boss on the quest's accept. Test
   (`content_hooks_test`): the flag flipped, kill, accept, past `respawnDelayMs` -> exactly one alive.
 - **Escort catch-up (Q9).** No catch-up tile when the hero's tile is walkable but no ring tile shares its component (it
   used to fall back to `findWalkableNear` and re-teleport the escort into another component every 2 s), and no
@@ -3032,6 +3032,46 @@ stage P review.
 One content + art + audio pass per chapter when it is built in 3D (story-bible.md §7, monsters.md §6), each starting
 with its own `content_ch<N>_test.cpp`, the first member of its new rig family, and the W7 sealed gate opening only after
 Chapter 2's dark pass ships. The Labyrinth's curses re-voiced as oaths need the Labyrinth runtime first.
+
+Chapter 2 (the Hanging Wood) is specified in `chapter2.md`; its work packages are §21 there (4A content, 4K core, 4T
+tests and bot, 4R-1..3 art, 4U UE, 4AU audio, 4G gate).
+
+**4K notes (Chapter 2 core, 2026-12; pending review; DECISIONS DR18).** [R1] [R4] [R5] [R6] [R7] of chapter2.md §20 and
+the section's core "still unverified" items, built on synthetic fixtures; no Chapter 2 content is authored.
+
+| Request | As built | Where | Tests (`CoreTests/tests/chapter2_core_test.cpp` unless named) |
+|---|---|---|---|
+| [R1] chapter table | `config.ts chapters[]` → `monster_ai.json port.chapters[]` → `MonsterAiDef::chapters` (`ChapterDef`), read per zone by `DataStore::FindChapter` (a sub-dungeon: its parent's row); M7, the Q4 questArea fix, the spawn checks, the wind-up floor and the UE dawn (`AbyssWorldStateRules::ChapterRowDawn`) read the hero zone's row; Chapter 1 = row 0 | `MonsterData.h`, `DataStore.cpp`, `LoadMonsters.cpp`, `MonsterSystem.cpp`, `AbyssZoneActor.cpp`; exporter `tables/monsters.ts`, `subdungeons.ts` (`chapterOfZone`) | *C2 R1: the shipped table…*, *a second chapter loads…*, *the loader and Finalize refuse…*, *M7 runs per chapter row…*; PresentationTests *dawn per chapter row* |
+| [R1] sealed gates | `config.ts sealedGates[] {exitTo, messageKey, openWhen?}` → `world_constants.json sealedGates` → `WorldConstants::sealedGates`; `ZoneRuntime::RefreshExitSeals` on entry and every tick; `milestone1` no longer seals | `MapData.h`, `LoadWorld.cpp`, `WorldState.cpp` (`SealedGateClosed`), `Zone.cpp`; exporter `tables/world.ts` | *a sealed gate opens by its openWhen, whatever milestone1 says*, *through the sim, the gate opens…*; `world_test` exits (data without gates: `test::GatesOpenData`) |
+| [R4] dormant respawn | the entry respawns as one group (`MonsterTimerKind::DormantEntry`), dormant, on its formation, only with the hero > 16 tiles from the anchor (retry 5 s; `port.dormantRespawn`); a variant drops the dormant block | `MonsterSystem.cpp` (`QueueDormantEntryRespawn`, `RespawnDormantEntry`), `Monster.h` (`dormantEntry`) | *C2 R4: …as one group…*, *woken and fought…*, *(b): a spawn variant drops…*, *without a line…*, *replay* (digest pinned, GCC = Clang) |
+| [R5] set-piece `when` | `SetPieceDef::when {flag?, notFlag?}`; `SetPieceShownNow(def, worldFlags)` | `SetPieceData.h`, `LoadSetPieces.cpp`, `SetPieces.cpp`; exporter `tables/setpieces.ts` | *C2 R5: set_pieces.json `when`…* |
+| [R6] base tether | `MonsterDef::tether {centre?, radius}` in force in phase 0 (`ApplyPhaseRow`), binds the fight, snapshot `hasTether / tetherCentre / tetherRadius` | `MonsterData.h`, `LoadMonsters.cpp`, `MonsterPhases.cpp`, `Phases.cpp`, `Snapshot.h`; exporter `tables/monsters.ts` | *C2 R6: tether loads…*, *the base tether holds in phase 0…*, *a monster without a tether is untouched* |
+| [R7] five themes | `MapTheme` + `hangwood`, `hangwood_dawn`, `gallows_oak`, `barrow`, `barrow_cleansed`; `themeParents` hangwood → march, barrow → hangwood; the exporter's kit comparison reads `PARENTS_PENDING_DATA` and records a theme absent from `kit/theme.py` as an asset handoff | `Enums.h`; `GameData/world.ts`; exporter `themeParents.ts`, `tables/ui.ts` (`theme_parents_test.mjs`) | *C2 R7: the five MapTheme names…*; PresentationTests *Chapter 2 themes (DR18 R7)*, minimap *theme parents…* |
+| unverified (core) | all eight hold as data today: `at` × 6, a dormant line on a generated map, a dormant guard with a line, ring `innerRadius` on a mini-boss, `count: 0` variants, phase summons without `enterAction`, a `cleansedFlag` read by variants and the dawn, `onWall` on a generated zone | — | *C2 unverified: …* (eight cases) |
+
+- **Chapter 1 stays bit-identical.** Replay digests and content pins unchanged; the 20-seed sweeps (bases 1000 / 7000,
+  frame-perfect and reaction-limited (`ABYSS_PT_REACTION_MS=400 ABYSS_PT_NO_DODGE=1`), with and without the Pit
+  (`ABYSS_PT_NO_PIT=1`): 8 sweeps × 60 runs) dump final saves and stats lines byte-identical to the pre-4K tree and
+  between GCC and Clang (DR18 (7)).
+- **PresentationTests pins moved by data, not by 4K:** `corpse_test` counts SK_Mon_MoonHound (4R-1's assets.json, which
+  this package's export regenerated: 15 blocks, 13 drawn); `minimap_test` accepts a parent-table theme without a style
+  of its own whose chain reaches one.
+- **Handoffs.** 4A: the Chapter 2 rows (`chapters[1]` = `{twilight_forest, volgan / q_kill_werewolf_alpha,
+  q_seal_dark_source, cs_tf_finale, hw_barrow_cleansed}`), `tether` on Volgan (5) and Wystan (1.5), `when` on the set
+  pieces, the five mood rows, the pets slice. 4G: `openWhen {flag: rf_chapter_dawn}` on the `twilight_forest` gate and a
+  second gate `{anvil_mountains, zone.exit.sealedChapter3}` with its i18n key. 4U: show set pieces by
+  `SetPieceShownNow` on `Snapshot::worldFlags`; draw the chain from `MonsterView::hasTether / tetherCentre`; a gate that
+  opens mid-visit only flips its exit marker's `sealed` in the snapshot (no event: rebuild the exit's effect spot when it
+  changes); `MonsterView::dormantEntry` means the entry never rises one by one. Art: `kit/theme.py` THEMES parents
+  (moving PARENTS_PENDING_DATA in), `terrain.hangwood` / `terrain.barrow` and their `terrainStyles` rows (until then
+  both grounds are the march's along the chain).
+- **For R2 / R3 / R8 (next package).** [R2]: `StoryTriggerOn` has four kinds (`StoryData.h`); `EvWorldFlag` exists
+  (`Events.h`) and `storySeen` already makes a beat once, so `flag_set` is a new enum value, a loader key `flag` and a
+  `StoryDirector` subscription. [R3]: `QuestDef::choiceLabels` is the aligned-array precedent (`QuestData.h`); the
+  picked slot's flag joins the `setsFlags` path at turn-in. [R8]: the bot picks its route by `World().defaultMap`
+  (`AutoPilot.cpp` `AutoPilotRoutes().ForZone(defaultMap)`); a route per zone wants that keyed by the hero's zone and the
+  exporter's `checkRoute` already reads the story boss of the route zone's chapter row (`storyBossOfZone`). The bot's
+  "dormant entry as one pull" can read `MonsterView::dormantEntry`.
 
 ### Size
 

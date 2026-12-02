@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "abyss/base/Enums.h"
@@ -396,6 +397,11 @@ struct MonsterDef {
   MonsterRiseAgainDef riseAgain;
   // ---- dark remake K4 (remake schema monster.phases) ----
   std::vector<MonsterPhaseDef> phases;
+  // ---- Phase 4 [R6] (remake schema monster.tether; DECISIONS DR18) ----
+  // A base tether: the phase leash's goal clamp in force in phase 0 (MonsterSystem::ApplyPhaseRow). A phase row's own
+  // `leash` replaces it while that row is the phase; a row without one has no tether (the chain snaps). The centre
+  // defaults to the authored spawn tile (homeTile). A tethered monster's fight is bound (Phases.h PhaseTableBindsFight).
+  PhaseLeashDef tether;
   // ---- dark remake K5 (remake schema monster.packAggro / kite / block / morale / aura) ----
   // Pack aggro: when another living member of its pack within this many tiles is provoked (M2) or enters Chase, this
   // monster is provoked too, once per trigger (it does not pass the alarm on). 0 = it keeps to itself (K7: except
@@ -439,6 +445,24 @@ struct HuntDef {
   // `hunts[].abilities`), after its base's in its definition (MakeHuntDefinition; Hungerbell's supper bell).
   std::vector<MonsterAbilityDef> abilities;
   MonsterDef defNormal;  // makeHuntDefinition result before difficulty scaling / affixes
+};
+
+// Dark remake [R1] (DECISIONS DR18; chapter2.md 20): one row of the chapter table (monster_ai.json port.chapters,
+// exported from GameData/config.ts `chapters`). Each chapter names its zone, its M7 story boss - a regular zone spawn of
+// `storyBossId` in that zone gets MonsterRole::StoryBoss in SpawnZonePopulation: it spawns at most once per zone visit
+// (never respawns within the visit) and not at all once `storyBossNotAfterQuestTurnIn` is turned in, unless the chapter
+// is complete (`chapterCompleteQuest` turned in) and storyBossFarmableAfterChapter, in which case it spawns once per
+// visit again - the cutscene its completion plays and the world flag the presentation's dawn reads (`dawnFlag`; "" =
+// the closing quest's own flags, else its turn-in: AbyssWorldStateRules::ChapterDawn).
+struct ChapterDef {
+  std::string zone;
+  std::string storyBossId;
+  bool storyBossOncePerVisit = true;
+  std::string storyBossNotAfterQuestTurnIn;  // the quest that kills it
+  bool storyBossFarmableAfterChapter = true;
+  std::string chapterCompleteQuest;          // its turn-in plays the chapter finale
+  std::string chapterFinaleCutscene;
+  std::string dawnFlag;
 };
 
 // monster_ai.json (monsters-ai.md 17 + port decisions).
@@ -502,15 +526,30 @@ struct MonsterAiDef {
   double provokeDurationMs = 5000;                 // M2
   std::vector<std::string> noRespawnRoles;         // M4 role names (MonsterRole spellings, incl. storyBoss)
   bool miniBossOncePerVisit = true;                // M7
-  // M7 story boss (monster_ai.json port.storyBoss): a regular zone spawn of `storyBossId` gets MonsterRole::StoryBoss
-  // in SpawnZonePopulation: it spawns at most once per zone visit (never respawns within the visit) and not at all once
-  // `storyBossNotAfterQuestTurnIn` is turned in, unless the chapter is complete (`chapterCompleteQuest` turned in) and
-  // storyBossFarmableAfterChapter, in which case it spawns once per visit again.
-  std::string storyBossId;                         // the chapter's story boss (GameData/config.ts storyBoss)
-  bool storyBossOncePerVisit = true;
-  std::string storyBossNotAfterQuestTurnIn;        // the quest that kills it
-  bool storyBossFarmableAfterChapter = true;
-  std::string chapterCompleteQuest;                // its turn-in plays the chapter finale (GameData/config.ts)
+  // M7 story boss and the chapter table (DECISIONS DR18 [R1]; monster_ai.json port.chapters, GameData/config.ts
+  // chapters; ChapterDef above). Row 0 is Chapter 1. Every reader takes the row of the hero's zone (DataStore::
+  // FindChapter: a sub-dungeon reads its parent zone's row), never a single global boss.
+  std::vector<ChapterDef> chapters;
+  // Dark remake [R4] (DECISIONS DR18; monster_ai.json port.dormantRespawn): a dormant entry's members never respawn one
+  // by one. Once the last of them is dead the whole entry comes back together respawnDelayMs later, dormant, on its
+  // formation tiles - but only while the hero stands farther than heroFartherThan tiles from the entry's anchor; else
+  // the try is repeated every retryMs (MonsterSystem::RespawnDormantEntry).
+  double dormantRespawnHeroFartherThan = 16;
+  double dormantRespawnRetryMs = 5000;
+  // The chapter row whose zone is `zone` (exact match; DataStore::FindChapter also resolves a sub-dungeon), nullptr.
+  const ChapterDef* ChapterOfZone(std::string_view zone) const {
+    for (const ChapterDef& c : chapters) {
+      if (c.zone == zone) return &c;
+    }
+    return nullptr;
+  }
+  // Whether `monsterId` is the story boss of any chapter row.
+  bool IsAnyStoryBoss(std::string_view monsterId) const {
+    for (const ChapterDef& c : chapters) {
+      if (!c.storyBossId.empty() && c.storyBossId == monsterId) return true;
+    }
+    return false;
+  }
   double patrolTimeoutMs = 4000;                   // M10
   // Dark remake (monster_ai.json port.patrolCampAggroMul; DECISIONS DR17 item 27): a patrol target is refused when its
   // tile lies within safe radius + patrolCampAggroMul x the monster's aggroRange of a camp (strict, like InSafeZone), so

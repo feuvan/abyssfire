@@ -103,6 +103,12 @@ export interface SetPieceDef {
   readonly yieldsToDefendTarget?: boolean;
   /** A wall overlay: anchored on a wall tile, facing a floor neighbour (the crypt kit's niches, lamps, curtains). */
   readonly onWall?: boolean;
+  /**
+   * Phase 4 [R5] (chapter2.md §20; DECISIONS DR18): the piece stands only while `flag` is set and `notFlag` is not
+   * (world flags only, so UE decides from Snapshot::worldFlags; abyss/world/SetPieces.h SetPieceShownNow). Each names a
+   * flag some quest sets (setsFlags or a cleanse); at least one key. Feature `setPiece.when`.
+   */
+  readonly when?: { readonly flag?: string; readonly notFlag?: string };
   /** Design note (exported). */
   readonly note?: string;
 }

@@ -83,6 +83,12 @@ const JsonValue* DataStore::RawTable(std::string_view fileName) const {
   return nullptr;
 }
 
+const ChapterDef* DataStore::FindChapter(std::string_view zoneOrSubDungeon) const {
+  if (const ChapterDef* c = monsters_.ai.ChapterOfZone(zoneOrSubDungeon)) return c;
+  const SubDungeonDef* sd = world_.FindSubDungeon(zoneOrSubDungeon);
+  return sd != nullptr ? monsters_.ai.ChapterOfZone(sd->parentZone) : nullptr;
+}
+
 bool DataStore::LoadAll(const DataFileReader& read, DataLoadReport& report) {
   Reset();
   report = DataLoadReport{};
@@ -379,7 +385,7 @@ bool DataStore::Finalize(DataLoadReport& report) {
       }
     };
     for (const MonsterDef& m : monsters_.defs) {
-      const bool boss = m.isMiniBoss || m.isSubDungeonMiniBoss || m.id == monsters_.ai.storyBossId;
+      const bool boss = m.isMiniBoss || m.isSubDungeonMiniBoss || monsters_.ai.IsAnyStoryBoss(m.id);  // DR18
       checkAbilities(m, "monsters.json", "defs." + m.id, boss);
     }
     for (const HuntDef& h : monsters_.hunts) checkAbilities(h.defNormal, "quest_hunts.json", "defsNormal." + h.huntId, false);
@@ -521,6 +527,8 @@ bool DataStore::Finalize(DataLoadReport& report) {
     const MapDef& m = *zoneMap;
     const std::string& path = zonePath;
     const bool subDungeonMap = world_.FindSubDungeon(m.id) != nullptr && zoneMap != world_.FindMapProper(m.id);
+    const ChapterDef* zoneChapter = FindChapter(m.id);  // DR18 [R1]: the story boss of this zone's chapter row
+    const std::string zoneBoss = zoneChapter != nullptr ? zoneChapter->storyBossId : std::string();
     if (m.cols < 1 || m.rows < 1 || m.cols > kMaxMapDim || m.rows > kMaxMapDim) {
       ck.Error("maps.json", path, StrCat("map size ", m.cols, "x", m.rows, " outside 1..", kMaxMapDim));
       continue;  // positions cannot be checked against a bad grid
@@ -559,7 +567,7 @@ bool DataStore::Finalize(DataLoadReport& report) {
         if (!monsters_.Find(e.monsterId)) {
           ck.Error("maps.json", StrCat(spPath, ".mix[", k, "].monsterId"), "unknown monster '" + e.monsterId + "'");
         }
-        if (!monsters_.ai.storyBossId.empty() && e.monsterId == monsters_.ai.storyBossId) {
+        if (!zoneBoss.empty() && e.monsterId == zoneBoss) {
           ck.Error("maps.json", StrCat(spPath, ".mix[", k, "].monsterId"), "the story boss keeps a spawn entry of its own");
         }
       }
@@ -582,7 +590,7 @@ bool DataStore::Finalize(DataLoadReport& report) {
         if (!member) {
           ck.Error("maps.json", spPath + ".leader", "'" + sp.leader.monsterId + "' is not a member of the pack");
         }
-        if (!monsters_.ai.storyBossId.empty() && sp.mix.empty() && sp.monsterId == monsters_.ai.storyBossId) {
+        if (!zoneBoss.empty() && sp.mix.empty() && sp.monsterId == zoneBoss) {
           ck.Error("maps.json", spPath + ".leader", "the story boss keeps a spawn entry of its own");
         }
       }
@@ -814,14 +822,51 @@ bool DataStore::Finalize(DataLoadReport& report) {
                StrCat("footprint ", a.footprintW, "x", a.footprintH, " outside 1..", kMaxFootprintTiles));
     }
   }
-  // M7 story boss data (monster_ai.json port.storyBoss).
+  // M7 story boss data and the chapter table (monster_ai.json port.chapters; DECISIONS DR18 [R1]): each row names a
+  // zone proper, a monster of that zone, quests of that zone (the boss's quest kills it), a known finale cutscene (its
+  // dawn flag is checked with the K6 flags below, once the cleanse flags are resolved).
   {
     const MonsterAiDef& ai = monsters_.ai;
-    if (!ai.storyBossId.empty() && !monsters_.Find(ai.storyBossId)) {
-      ck.Error("monster_ai.json", "port.storyBoss.monsterId", "unknown monster '" + ai.storyBossId + "'");
-    }
-    for (const std::string* q : {&ai.storyBossNotAfterQuestTurnIn, &ai.chapterCompleteQuest}) {
-      if (!q->empty() && !quests_.Find(*q)) ck.Error("monster_ai.json", "port.storyBoss", "unknown quest '" + *q + "'");
+    for (size_t i = 0; i < ai.chapters.size(); ++i) {
+      const ChapterDef& c = ai.chapters[i];
+      const std::string path = StrCat("port.chapters[", i, "]");
+      if (!world_.FindMapProper(c.zone)) ck.Error("monster_ai.json", path + ".zone", notProper(c.zone));
+      if (!c.storyBossId.empty()) {
+        if (!monsters_.Find(c.storyBossId)) {
+          ck.Error("monster_ai.json", path + ".storyBoss.monsterId", "unknown monster '" + c.storyBossId + "'");
+        } else if (const MapDef* m = world_.FindMapProper(c.zone)) {
+          bool spawned = false;
+          for (const MapSpawnDef& sp : m->spawns) spawned = spawned || sp.monsterId == c.storyBossId;
+          if (!spawned) {
+            ck.Error("monster_ai.json", path + ".storyBoss.monsterId",
+                     "'" + c.storyBossId + "' has no spawn entry of its own on '" + c.zone + "'");
+          }
+        }
+      }
+      for (const auto& [q, key] : {std::pair<const std::string*, const char*>{&c.storyBossNotAfterQuestTurnIn,
+                                                                             ".storyBoss.notAfterQuestTurnIn"},
+                                   {&c.chapterCompleteQuest, ".chapterCompleteQuest"}}) {
+        if (q->empty()) continue;
+        const QuestDef* qd = quests_.Find(*q);
+        if (qd == nullptr) {
+          ck.Error("monster_ai.json", path + key, "unknown quest '" + *q + "'");
+        } else if (qd->zone != c.zone) {
+          ck.Error("monster_ai.json", path + key, "'" + *q + "' is a quest of '" + qd->zone + "', not of '" + c.zone + "'");
+        }
+      }
+      if (const QuestDef* qd = quests_.Find(c.storyBossNotAfterQuestTurnIn); qd != nullptr && !c.storyBossId.empty()) {
+        bool kills = false;
+        for (const QuestObjectiveDef& o : qd->objectives) {
+          kills = kills || (o.type == ObjectiveType::Kill && o.targetId == c.storyBossId);
+        }
+        if (!kills) {
+          ck.Error("monster_ai.json", path + ".storyBoss.notAfterQuestTurnIn",
+                   "'" + qd->id + "' has no kill objective on '" + c.storyBossId + "'");
+        }
+      }
+      if (!c.chapterFinaleCutscene.empty() && story_.FindCutscene(c.chapterFinaleCutscene) == nullptr) {
+        ck.Error("monster_ai.json", path + ".chapterFinaleCutscene", "unknown cutscene '" + c.chapterFinaleCutscene + "'");
+      }
     }
   }
   for (const ZoneEventDataDef& z : world_.randomEvents.zones) {
@@ -1012,12 +1057,14 @@ bool DataStore::Finalize(DataLoadReport& report) {
     }
   }
   // Q4 data fix: centre the story boss quest's questArea (q_find_goblin_chief) on the boss's spawn (DECISIONS Q4). The
-  // quest and the boss come from monster_ai.json port.storyBoss (M7), not from literals.
+  // quest and the boss come from the chapter row of the quest's zone (monster_ai.json port.chapters, M7 / DR18), not
+  // from literals.
   for (QuestDef& q : quests_.quests) {
-    if (q.id != monsters_.ai.storyBossNotAfterQuestTurnIn || !q.hasQuestArea) continue;
+    const ChapterDef* ch = monsters_.ai.ChapterOfZone(q.zone);
+    if (ch == nullptr || q.id != ch->storyBossNotAfterQuestTurnIn || !q.hasQuestArea) continue;
     if (const MapDef* m = world_.FindMap(q.zone)) {
       for (const MapSpawnDef& sp : m->spawns) {
-        if (sp.monsterId == monsters_.ai.storyBossId) {
+        if (sp.monsterId == ch->storyBossId) {
           q.questArea.col = sp.pos.col;
           q.questArea.row = sp.pos.row;
           break;
@@ -1025,10 +1072,24 @@ bool DataStore::Finalize(DataLoadReport& report) {
       }
     }
   }
-  if (!i18n_.Lookup(LocaleId::ZhCN, world_.constants.sealedGateMessageKey) ||
-      !i18n_.Lookup(LocaleId::En, world_.constants.sealedGateMessageKey)) {
-    ck.Error("world_constants.json", "sealedChapter2Gate.messageKey",
-             "i18n key missing in zh-CN or en: " + world_.constants.sealedGateMessageKey);
+  // W7 / DR18 [R1]: every sealed gate closes a zone proper with a line in zh-CN and en; its openWhen names known quests
+  // (a flag no quest sets never opens it: a warning).
+  for (size_t i = 0; i < world_.constants.sealedGates.size(); ++i) {
+    const SealedGateDef& g = world_.constants.sealedGates[i];
+    const std::string path = StrCat("sealedGates[", i, "]");
+    if (!world_.FindMapProper(g.exitTo)) ck.Error("world_constants.json", path + ".exitTo", notProper(g.exitTo));
+    if (!i18n_.Lookup(LocaleId::ZhCN, g.messageKey) || !i18n_.Lookup(LocaleId::En, g.messageKey)) {
+      ck.Error("world_constants.json", path + ".messageKey", "i18n key missing in zh-CN or en: " + g.messageKey);
+    }
+    for (const std::vector<WorldConditionLeaf>* leaves : {&g.openWhen.all, &g.openWhen.any}) {
+      for (const WorldConditionLeaf& l : *leaves) {
+        if (l.kind == WorldLeafKind::Quest) {
+          if (!quests_.Find(l.id)) ck.Error("world_constants.json", path + ".openWhen", "unknown quest '" + l.id + "'");
+        } else if (QuestsSettingFlag(quests_, l.id).empty()) {
+          ck.Warn("world_constants.json", path + ".openWhen", "no quest sets flag '" + l.id + "' (setsFlags)");
+        }
+      }
+    }
   }
   for (const AchievementDef& a : quests_.achievements) {
     if (a.type == AchievementType::Kill && !a.targetId.empty() && !monsters_.Find(a.targetId)) {
@@ -1135,6 +1196,13 @@ bool DataStore::Finalize(DataLoadReport& report) {
     // a flag by its setsFlags on its turn-in or (K7) by a clear_area objective, whose zone's cleansedFlag it sets when
     // the area is cleansed (QuestsSettingFlag knows both).
     const auto flagSet = [&](const std::string& flag) { return !QuestsSettingFlag(quests_, flag).empty(); };
+    // DR18 [R1]: a chapter's dawn flag no quest sets (setsFlags or a cleanse) never dawns.
+    for (size_t i = 0; i < monsters_.ai.chapters.size(); ++i) {
+      const std::string& flag = monsters_.ai.chapters[i].dawnFlag;
+      if (!flag.empty() && !flagSet(flag)) {
+        ck.Warn("monster_ai.json", StrCat("port.chapters[", i, "].dawnFlag"), "no quest sets flag '" + flag + "' (setsFlags)");
+      }
+    }
     const auto checkCondition = [&](const WorldCondition& c, const std::string& path) {
       for (const std::vector<WorldConditionLeaf>* leaves : {&c.all, &c.any}) {
         for (const WorldConditionLeaf& l : *leaves) {
@@ -1167,9 +1235,10 @@ bool DataStore::Finalize(DataLoadReport& report) {
     }
     // Spawn variants: a known monster of the zone, never the story boss, never on the story boss's own entry (its
     // once-per-visit spawn reads the entry's monsterId); a flag no quest sets warns.
-    const std::string& storyBoss = monsters_.ai.storyBossId;
     for (const auto& [zoneMap, zonePath] : zoneMaps) {
       const MapDef& m = *zoneMap;
+      const ChapterDef* chapter = FindChapter(m.id);  // DR18 [R1]: the zone's own story boss
+      const std::string storyBoss = chapter != nullptr ? chapter->storyBossId : std::string();
       for (size_t i = 0; i < m.spawns.size(); ++i) {
         const MapSpawnDef& sp = m.spawns[i];
         if (sp.variants.empty()) continue;
@@ -1197,6 +1266,8 @@ bool DataStore::Finalize(DataLoadReport& report) {
       for (size_t k = 0; k < z.ambushVariants.size(); ++k) {
         const ZoneEventDataDef::AmbushVariantDef& v = z.ambushVariants[k];
         const std::string vPath = StrCat("zones.", z.zoneId, ".ambushVariants[", k, "]");
+        const ChapterDef* chapter = monsters_.ai.ChapterOfZone(z.zoneId);  // DR18 [R1]: the zone's own story boss
+        const std::string storyBoss = chapter != nullptr ? chapter->storyBossId : std::string();
         for (const std::string& id : v.monsters) {
           if (!monsters_.FindForZone(z.zoneId, id)) {
             ck.Error("random_events.json", vPath + ".monsters", "unknown monster '" + id + "'");
@@ -1217,6 +1288,8 @@ bool DataStore::Finalize(DataLoadReport& report) {
     for (const ZoneEventDataDef& z : world_.randomEvents.zones) {
       if (!z.ambushChampion.present) continue;
       const std::string path = "zones." + z.zoneId + ".ambushChampion.mix";
+      const ChapterDef* chapter = monsters_.ai.ChapterOfZone(z.zoneId);  // DR18 [R1]
+      const std::string storyBoss = chapter != nullptr ? chapter->storyBossId : std::string();
       for (const MapSpawnMixDef& e : z.ambushChampion.mix) {
         if (!monsters_.FindForZone(z.zoneId, e.monsterId)) {
           ck.Error("random_events.json", path, "unknown monster '" + e.monsterId + "'");
@@ -1435,6 +1508,12 @@ bool DataStore::Finalize(DataLoadReport& report) {
             ck.Warn(kFile, pp + ".anchor", "'" + p.ref + "' is no defend quest of " + z.zone);
           }
           break;
+        }
+      }
+      // Phase 4 [R5]: a `when` flag no quest sets (setsFlags or a cleanse) would never hold (or never stop holding).
+      for (const std::string* f : {&p.whenFlag, &p.whenNotFlag}) {
+        if (!f->empty() && QuestsSettingFlag(quests_, *f).empty()) {
+          ck.Warn(kFile, pp + ".when", "no quest sets flag '" + *f + "' (setsFlags)");
         }
       }
       for (const std::string& id : p.echoes) {

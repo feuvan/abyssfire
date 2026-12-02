@@ -146,6 +146,15 @@ struct MonsterView {
   bool dormant = false;
   // K7 (3B review): a sub-dungeon guardian that has paid on this save (MonsterInstance::spent): its kill gives nothing.
   bool spent = false;
+  // Phase 4 [R6] (DECISIONS DR18; appended): the tether in force now (MonsterInstance::hasTether: phase 0's base tether,
+  // else the current row's leash): its chase goals stay within tetherRadius of tetherCentre (UE: the chain drawn as a
+  // cable from the monster to the centre; a tether that drops with a phase change is the chain snapping, EvMonsterPhase).
+  bool hasTether = false;
+  Vec2 tetherCentre;
+  double tetherRadius = 0;
+  // Phase 4 [R4] (DECISIONS DR18; appended): it belongs to a dormant spawn entry (MapSpawnDormantDef without an active
+  // variant) - its kill does not respawn it alone: the whole entry comes back dormant out of the hero's sight.
+  bool dormantEntry = false;
 };
 
 struct NpcView {

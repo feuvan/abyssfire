@@ -112,10 +112,14 @@ bool ZoneRuntime::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target)
   for (const MapExitDef& e : map->exits) {
     ExitState s;
     s.def = e;
-    s.sealed = ctx_.config.milestone1 && e.targetMap == wc.sealedGateExitTo;
+    // DR18 [R1]: the gate table, not SimConfig::milestone1 (which only hides the Ember Tower now).
+    for (size_t g = 0; g < wc.sealedGates.size(); ++g) {
+      if (wc.sealedGates[g].exitTo == e.targetMap) s.gate = static_cast<int32_t>(g);
+    }
     s.armed = false;  // W8: armed once the hero has been > sqrt(6) tiles away since entering (first Tick)
     exits_.push_back(std::move(s));
   }
+  RefreshExitSeals();
 
   pending_ = PendingInteraction{};
   prompt_ = InteractTarget{};
@@ -189,6 +193,7 @@ bool ZoneRuntime::TakePendingTransition(std::string& mapId, Vec2& target) {
 void ZoneRuntime::Tick() {
   if (map_ == nullptr) return;
   RefreshNpcVisibility(/*emit=*/true);
+  RefreshExitSeals();
   TickExits();
   TickPending();
   TickPrompt();
@@ -214,6 +219,19 @@ int32_t ZoneRuntime::RefreshNpcVisibility(bool emit) {
   return changed;
 }
 
+int32_t ZoneRuntime::RefreshExitSeals() {
+  int32_t changed = 0;
+  const std::vector<SealedGateDef>& gates = ctx_.data.World().constants.sealedGates;
+  const WorldStateView w{ctx_.session.worldFlags, ctx_.sys.quests};
+  for (ExitState& e : exits_) {
+    const bool sealed = e.gate >= 0 && static_cast<size_t>(e.gate) < gates.size() &&
+                        SealedGateClosed(gates[static_cast<size_t>(e.gate)], w);
+    changed += sealed != e.sealed ? 1 : 0;
+    e.sealed = sealed;
+  }
+  return changed;
+}
+
 void ZoneRuntime::TickExits() {
   // checkExitProximity (9.2) with W7 (sealed gate) and W8 (armed after > sqrt(6) tiles away since entering).
   if (!zone_impl::ZoneHeroAlive(ctx_) || ctx_.session.transitioning) return;
@@ -228,10 +246,11 @@ void ZoneRuntime::TickExits() {
   for (ExitState& e : exits_) {
     if (!e.armed || !(DistSq(hero, e.def.pos.Center()) < wc.exitRadiusSq)) continue;
     if (e.sealed) {
-      // W7: the sealed gate to chapter 2 shows the coming-soon line; it re-arms once the hero walks away.
+      // W7 / DR18: a sealed gate shows its coming-soon line; it re-arms once the hero walks away.
       e.armed = false;
-      ctx_.events.Emit(EvBanner{BannerKind::ComingSoon, MakeLoc(wc.sealedGateMessageKey), LocText{}});
-      ctx_.events.Log(MakeLoc(wc.sealedGateMessageKey), LogType::System);
+      const std::string& key = wc.sealedGates[static_cast<size_t>(e.gate)].messageKey;
+      ctx_.events.Emit(EvBanner{BannerKind::ComingSoon, MakeLoc(key), LocText{}});
+      ctx_.events.Log(MakeLoc(key), LogType::System);
     } else {
       // K7: the exit of a sub-dungeon returns to its parent (world 9.2 "sub-dungeon: exit"; the web's exit line).
       if (ctx_.data.World().FindSubDungeon(map_->id) != nullptr) {

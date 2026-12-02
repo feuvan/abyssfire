@@ -13,7 +13,8 @@
 //   (or list none).
 // * Arena (ringShrink): its radius goes linearly from fromR to toR over overMs, then stays; the hero hurts strictly
 //   outside it (the edge is inside), every arenaTickMs, for dpsPctMaxHp percent of its maximum life per second.
-// * Tether: a goal inside the circle stays; one outside becomes the circle's point nearest it.
+// * Tether: a goal inside the circle stays; one outside becomes the circle's point nearest it. Phase 4 [R6]: a monster's
+//   base tether (MonsterDef::tether) is phase 0's; a row's leash holds while that row is the phase.
 #pragma once
 
 #include <cstddef>
@@ -57,13 +58,14 @@ ABYSS_API Vec2 TetherGoal(Vec2 centre, double radius, Vec2 target);
 inline constexpr double kTetherSlackTiles = 0.25;
 
 // 2F review (DECISIONS M1 amendment): a bound fight - a phase table with an arena or a tether in any row (Valdras's
-// dais). Such a monster measures its M1 leash from its authored spawn tile (MonsterInstance::homeTile, the dais; not
-// the M10-jittered spawn anchor) over at least PhaseFightReach, so a hero who stays inside the ring (or the monster
-// inside its tether) never sends it home to heal and reset (MonsterAI.h MonsterLeashCentre / MonsterLeashRange).
+// dais), or (Phase 4 [R6]) a base tether. Such a monster measures its M1 leash from its authored spawn tile
+// (MonsterInstance::homeTile, the dais; not the M10-jittered spawn anchor) over at least PhaseFightReach, so a hero who
+// stays inside the ring (or the monster inside its tether) never sends it home to heal and reset (MonsterAI.h
+// MonsterLeashCentre / MonsterLeashRange).
 ABYSS_API bool PhaseTableBindsFight(const MonsterDef& def);
 // The reach of a bound fight from `home`, tiles (0 when not bound): per row, an arena's |centre - home| + fromR + the
 // monster's swing reach (attackRange x attackExitMul: it fights a hero standing on the ring's edge from inside), a
-// tether's |centre - home| + radius + kTetherSlackTiles; the largest.
+// tether's (a row's or the base one) |centre - home| + radius + kTetherSlackTiles; the largest.
 ABYSS_API double PhaseFightReach(const MonsterDef& def, TilePos home, double attackExitMul);
 
 // Damage a monster takes through its phase's damageTakenMul: `amount` itself at x1, else floor(amount x mul) and never

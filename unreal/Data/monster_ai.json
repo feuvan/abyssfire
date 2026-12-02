@@ -48,15 +48,22 @@
     "respawnAnchor": "original spawn (no drift), decision M3",
     "noRespawn": ["ambush", "rescue", "defendWave", "hunt", "huntMinion", "miniBoss", "storyBoss", "labyrinth"],
     "miniBossOncePerVisit": true,
-    "storyBoss": {
-      "monsterId": "valdras",
-      "oncePerVisit": true,
-      "notAfterQuestTurnIn": "q_rf_marshal",
-      "farmableAfterChapter": true,
-      "chapterCompleteQuest": "q_rf_last_toll",
-      "chapterFinaleCutscene": "cs_rf_finale",
-      "decision": "M7"
-    },
+    "chapters": [
+      {
+        "zone": "emerald_plains",
+        "storyBoss": {
+          "monsterId": "valdras",
+          "oncePerVisit": true,
+          "notAfterQuestTurnIn": "q_rf_marshal",
+          "farmableAfterChapter": true
+        },
+        "chapterCompleteQuest": "q_rf_last_toll",
+        "chapterFinaleCutscene": "cs_rf_finale",
+        "dawnFlag": "rf_chapter_dawn",
+        "decision": "M7, DR18"
+      }
+    ],
+    "dormantRespawn": {"heroFartherThan": 16, "retryMs": 5000, "decision": "DR18"},
     "patrolTimeoutMs": 4000,
     "placementTries": 8,
     "decisionRobustness": "M10",
@@ -68,6 +75,6 @@
   "remake": {
     "source": ["unreal/GameData/config.ts", "unreal/GameData/story/script.ts"],
     "modules": {"src/data/story/script.ts": "unreal/GameData/story/script.ts"},
-    "replaced": ["config.storyBoss", "config.chapterCompleteQuest", "config.chapterFinaleCutscene"]
+    "replaced": ["config.chapters"]
   }
 }

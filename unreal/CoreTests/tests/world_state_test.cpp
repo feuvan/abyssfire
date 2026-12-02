@@ -235,7 +235,7 @@ size_t K6PlainSpawn(const DataStore& data, int32_t minCount) {
   for (size_t i = 0; i < map->spawns.size(); ++i) {
     const MapSpawnDef& s = map->spawns[i];
     const MonsterDef* d = data.Monsters().FindForZone(map->id, s.monsterId);
-    if (d == nullptr || d->elite || s.monsterId == data.Monsters().ai.storyBossId || s.count < minCount ||
+    if (d == nullptr || d->elite || s.monsterId == data.Monsters().ai.chapters.at(0).storyBossId || s.count < minCount ||
         !s.mix.empty()) {
       continue;
     }
@@ -926,7 +926,7 @@ TEST_SUITE("world") {
     // members are monsters of the zone and never the story boss.
     {
       const DataStore& real = test::RealData();
-      const std::string& boss = real.Monsters().ai.storyBossId;
+      const std::string& boss = real.Monsters().ai.chapters.at(0).storyBossId;
       const MapDef* map = real.FindMap(test::ch1::kZone);
       REQUIRE(map != nullptr);
       size_t bossEntry = map->spawns.size();
@@ -2694,7 +2694,7 @@ TEST_SUITE("world") {
       CHECK(K6HasIssue(r.errors, "random_events.json", b.path, b.text));
     }
     // Finalize: known monsters of the zone, never the story boss; a flag no quest sets warns.
-    const std::string boss = test::RealData().Monsters().ai.storyBossId;
+    const std::string boss = test::RealData().Monsters().ai.chapters.at(0).storyBossId;
     {
       const DataLoadReport r = K6BadLoad("random_events.json", withBlocks("", StrCat(R"([{"whenFlag": ")", kFlagBell,
           R"(", "monsters": ["fx_k6_nobody", ")", boss, R"("]}])")));
@@ -2764,7 +2764,7 @@ TEST_SUITE("world") {
   TEST_CASE("2F review: a named boss's affix roll is pinned from its first fight until it dies; saves carry the pins") {
     const DataStore& real = test::RealData();
     // The plains' two named bosses, read from the data (never spelled here).
-    const std::string boss = real.Monsters().ai.storyBossId;
+    const std::string boss = real.Monsters().ai.chapters.at(0).storyBossId;
     const MiniBossEntry* mb = real.Monsters().MiniBossFor(test::ch1::kZone);
     REQUIRE(mb != nullptr);
     const std::string herd = mb->monsterId;

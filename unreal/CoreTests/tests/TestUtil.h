@@ -92,4 +92,30 @@ inline const DataStore& RealData() {
   return store;
 }
 
+// The real tables with no sealed gate (world_constants.json sealedGates emptied). DECISIONS DR18 [R1]: the W7 gate no
+// longer reads SimConfig::milestone1, so a test that walks through the Chapter 1 exit loads this instead of switching
+// milestone1 off. Loaded once per test process.
+inline const DataStore& GatesOpenData() {
+  static DataStore store;
+  static bool loaded = false;
+  if (!loaded) {
+    DataLoadReport report;
+    const bool ok = store.LoadAll(
+        [](std::string_view name, std::string& out) {
+          out = ReadFile(DataDir() + "/" + std::string(name));
+          if (name == "world_constants.json" && !out.empty()) {
+            JsonValue doc;
+            if (!ParseJson(out, doc)) return false;
+            doc.Set("sealedGates", JsonValue::Array());
+            out = WriteJson(doc);
+          }
+          return !out.empty();
+        },
+        report);
+    loaded = true;
+    if (!ok) Log(LogLevel::Error, report.Summary());
+  }
+  return store;
+}
+
 }  // namespace abyss::test

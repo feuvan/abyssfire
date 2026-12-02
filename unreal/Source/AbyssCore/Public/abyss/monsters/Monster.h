@@ -25,7 +25,7 @@ enum class MonsterState : uint8_t { Idle, Patrol, Chase, Attack, Returning, Dead
 ABYSS_ENUM_STRINGS(MonsterState, "idle", "patrol", "chase", "attack", "returning", "dead", "flee")
 
 // Why a monster exists; drives respawn eligibility (M4/W9), affix rolls and loot floors (monsters 1.2).
-// StoryBoss (M7): the zone spawn of MonsterAiDef::storyBossId (Ch1 goblin_chief); once per visit, no respawn.
+// StoryBoss (M7): the zone spawn of its chapter row's storyBossId (ChapterDef, DR18); once per visit, no respawn.
 // Raised (dark remake K3, appended): a body stood up from a corpse by a raise or the Unburied rise, or summoned (a summon
 // ability, an on-death spawn): no exp, gold, loot, quest drop, embers or pet exp; never respawns; collapses (dies without
 // a kill) when its raiser (MonsterInstance::raiserId) dies.
@@ -190,11 +190,14 @@ struct ABYSS_API MonsterInstance {
   int32_t spawnEntry = -1;
   int32_t spawnMember = -1;
   // K7 (MapData.h MapSpawnDormantDef; MonsterSystem::WakeDormant): it stands dormant - no patrol (no draw), and it
-  // notices the hero only within dormantWakeRange (in place of def.aggroRange) - until it first leaves Idle. A respawn
-  // (never in a sub-dungeon) comes back awake.
+  // notices the hero only within dormantWakeRange (in place of def.aggroRange) - until it first leaves Idle. Phase 4
+  // [R4]: `dormantEntry` - it stands for a dormant entry (no spawn variant active when it spawned): it never respawns
+  // alone; once its whole entry is dead the entry comes back together, dormant, out of the hero's sight
+  // (MonsterSystem::RespawnDormantEntry; never in a sub-dungeon, where nothing respawns).
   bool dormant = false;
   double dormantWakeRange = 0;
   bool dormantRise = true;
+  bool dormantEntry = false;
   // K6: one more equipment item of this quality its kill drops after its regular loot (a champion pack's leader with
   // AmbushChampionDef::leaderLoot; Normal = none; MonsterKilledMsg::guaranteedLoot). Not carried over by a respawn.
   ItemQuality guaranteedLoot = ItemQuality::Normal;

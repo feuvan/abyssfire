@@ -6,17 +6,49 @@
  * Phase 0 kept today's (web) values; the content switch (C1) points them at the remake's ids: 1B part 1 (world data)
  * made Lord-Marshal Valdras the story boss (Docs/dark-remake/chapter1.md §11), 1B part 2 (narrative) the quests and the
  * finale: M4 `q_rf_marshal` kills him, M5 `q_rf_last_toll` completes the chapter and plays `cs_rf_finale`.
+ *
+ * Phase 4 (DECISIONS DR18 [R1]): the single story boss / chapter quest became the `chapters` table (one row per chapter
+ * zone) and the single sealed gate the `sealedGates` table with an optional `openWhen`.
  */
-export interface ChapterConfig {
+import type { RemakeCondition } from './types';
+
+/**
+ * DECISIONS DR18 [R1] (chapter2.md §20): one row of the chapter table. The row of the hero's zone (a sub-dungeon reads
+ * its parent zone's row) drives M7, the boss wind-up floor, the Q4 questArea fix and the UE dawn rule.
+ */
+export interface ChapterRow {
+  /** The chapter's zone (a zone proper). */
+  readonly zone: string;
   /** DECISIONS M7: spawns once per zone visit and not after `notAfterQuestTurnIn` (the quest that kills it). */
   readonly storyBoss: { readonly monsterId: string; readonly notAfterQuestTurnIn: string };
   /** The quest whose turn-in completes the chapter; its `quest_turned_in` trigger plays `chapterFinaleCutscene`. */
   readonly chapterCompleteQuest: string;
   readonly chapterFinaleCutscene: string;
+  /**
+   * The world flag the UE dawn mood waits for (`<theme>_dawn`). Unset: the closing quest's own flags, else its turn-in
+   * (AbyssWorldStateRules::ChapterRowDawn).
+   */
+  readonly dawnFlag?: string;
+}
+
+/**
+ * DECISIONS W7 as amended by DR18 [R1]: an exit to `exitTo` stays sealed (it shows `messageKey`) until `openWhen` holds
+ * (a K6 condition on world flags and quest states); no `openWhen` = sealed for good. The gate no longer reads
+ * `milestone1`, which only hides the Ember Tower.
+ */
+export interface SealedGateRow {
+  readonly exitTo: string;
+  readonly messageKey: string;
+  readonly openWhen?: RemakeCondition;
+}
+
+export interface ChapterConfig {
+  /** DR18 [R1]: the chapter table; row 0 is Chapter 1. */
+  readonly chapters: readonly ChapterRow[];
   /** The game's final boss (story.json / monster_ai.json `finalBoss`). Unset: the web StoryDirector's FINAL_BOSS. */
   readonly finalBoss?: string;
-  /** DECISIONS W7: the exit that stays sealed in milestone 1 and the toast it shows. */
-  readonly sealedGate: { readonly exitTo: string; readonly messageKey: string };
+  /** DECISIONS W7 / DR18: the sealed gates and the toasts they show. */
+  readonly sealedGates: readonly SealedGateRow[];
   /**
    * DECISIONS DR3 (saves): beats whose id the remake kept but whose content it rewrote. A save older than `version`
    * (its `contentVersion`) forgets them on load, so they play again (story.json `contentUpgrade`; the core's
@@ -26,10 +58,18 @@ export interface ChapterConfig {
 }
 
 export const CHAPTER_CONFIG: ChapterConfig = {
-  storyBoss: { monsterId: 'valdras', notAfterQuestTurnIn: 'q_rf_marshal' },
-  chapterCompleteQuest: 'q_rf_last_toll',
-  chapterFinaleCutscene: 'cs_rf_finale',
-  sealedGate: { exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2' },
+  chapters: [
+    // Chapter 1, the Red Field (chapter1.md): M4 kills Valdras, M5 completes the chapter and sets the dawn flag.
+    {
+      zone: 'emerald_plains',
+      storyBoss: { monsterId: 'valdras', notAfterQuestTurnIn: 'q_rf_marshal' },
+      chapterCompleteQuest: 'q_rf_last_toll',
+      chapterFinaleCutscene: 'cs_rf_finale',
+      dawnFlag: 'rf_chapter_dawn',
+    },
+  ],
+  // The Chapter 2 gate stays shut until the content switch (chapter2.md §21 4G) gives it `openWhen {flag: 'rf_chapter_dawn'}`.
+  sealedGates: [{ exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2' }],
   // The remade prologue (six slides) and the Red Field's chapter card keep their web beat ids.
   contentUpgrade: { version: 2, replayBeats: ['prologue', 'chapter_emerald_plains'] },
 };

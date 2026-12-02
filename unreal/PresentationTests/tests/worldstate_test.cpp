@@ -35,7 +35,8 @@ namespace
 
 	const abyss::QuestDef* ClosingQuest()
 	{
-		return Data().FindQuest(Data().Monsters().ai.chapterCompleteQuest);
+		const abyss::ChapterDef* Row = Data().FindChapter("emerald_plains");   // DR18 [R1]: the zone's chapter row
+		return Row != nullptr ? Data().FindQuest(Row->chapterCompleteQuest) : nullptr;
 	}
 
 	abyss::MapTheme BaseMoodAt(std::string_view ZoneId, bool bDawn)
@@ -97,6 +98,43 @@ TEST_SUITE("worldstate")
 		CHECK(ChapterDawn(&NoFlags, &None, true));
 		CHECK_FALSE(ChapterDawn(&NoFlags, &Dawn, false));
 		CHECK_FALSE(ChapterDawn(nullptr, &Dawn, true));
+	}
+
+	TEST_CASE("dawn per chapter row (DR18 R1): the row's dawnFlag, else its closing quest; no row, no dawn")
+	{
+		const abyss::ChapterDef* Row = Data().FindChapter("emerald_plains");
+		REQUIRE(Row != nullptr);
+		const abyss::QuestDef* Closing = ClosingQuest();
+		REQUIRE(Closing != nullptr);
+		const std::vector<std::string> None;
+		const std::vector<std::string> Dawn = { "rf_chapter_dawn" };
+		// Chapter 1's row names the flag its closing quest sets: the same answer as ChapterDawn, either way.
+		CHECK(Row->dawnFlag == Closing->setsFlags[0]);
+		for (const bool bTurnedIn : { false, true })
+		{
+			CHECK(ChapterRowDawn(Row, Closing, &None, bTurnedIn) == ChapterDawn(Closing, &None, bTurnedIn));
+			CHECK(ChapterRowDawn(Row, Closing, &Dawn, bTurnedIn) == ChapterDawn(Closing, &Dawn, bTurnedIn));
+		}
+		// A sub-dungeon reads its parent's row (the Pit has no dawn mood of its own, so nothing changes there).
+		for (const abyss::SubDungeonDef& Sd : Data().World().subDungeons)
+		{
+			CHECK(Data().FindChapter(Sd.id) == Data().FindChapter(Sd.parentZone));
+		}
+		// A row whose dawn is a flag no closing quest sets (Chapter 2: the Barrow's cleansedFlag): that flag decides, the
+		// closing quest's turn-in does not.
+		abyss::ChapterDef Cleansed = *Row;
+		Cleansed.dawnFlag = "fx_cleansed";
+		const std::vector<std::string> Clean = { "fx_cleansed" };
+		CHECK_FALSE(ChapterRowDawn(&Cleansed, Closing, &Dawn, true));
+		CHECK(ChapterRowDawn(&Cleansed, Closing, &Clean, false));
+		// Without a dawnFlag: Wave 1's rule on the closing quest.
+		abyss::ChapterDef NoFlag = *Row;
+		NoFlag.dawnFlag.clear();
+		CHECK(ChapterRowDawn(&NoFlag, Closing, &Dawn, false));
+		CHECK_FALSE(ChapterRowDawn(&NoFlag, Closing, &None, true));
+		// A zone outside every chapter (the web's later zones today): never.
+		CHECK(Data().FindChapter("twilight_forest") == nullptr);
+		CHECK_FALSE(ChapterRowDawn(nullptr, Closing, &Dawn, true));
 	}
 
 	TEST_CASE("flag lookups in the sorted set")

@@ -531,7 +531,11 @@ export const REMAKE_OVERRIDES: RemakeOverrides = {
   },
   terrainStyles: { add: { march: MARCH_TERRAIN, pit: PIT_TERRAIN } },
   // The Pit is the march underground (implementation-plan 3C / 3D): what it does not have of its own it takes from `march`.
-  themeParents: { add: { pit: 'march' } },
+  // Phase 4 [R7] (chapter2.md §15; DECISIONS DR18): the Hanging Wood's presentation theme under the march, its Barrow
+  // under the wood (kit/theme.py PARENTS_PENDING_DATA agrees). Neither has a terrain style yet: the art lane's
+  // terrain.hangwood / terrain.barrow (and their terrainStyles rows) are an asset handoff; until then both fall back
+  // along the chain to the march's style.
+  themeParents: { add: { pit: 'march', hangwood: 'march', barrow: 'hangwood' } },
   // monsters.md §4 (Wave 2, K6): 麻灰 Ashnumb, from breach-blood contact: each stack -10 % healing received, at most 5,
   // slowed 20 % at 5; one shared 6 s timer refreshed by every landed hit; the antidote cleanses it.
   statusEffects: {

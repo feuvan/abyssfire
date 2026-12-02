@@ -233,9 +233,13 @@ TEST_CASE("world tables") {
   CHECK(w.constants.cameraPitchDeg == -50);
   CHECK(w.randomEvents.types.size() == 5);
   // W7: the sealed gate message is an i18n key.
-  CHECK(w.constants.sealedGateMessageKey == "zone.exit.sealedChapter2");
-  CHECK(test::RealData().Strings().Lookup(LocaleId::ZhCN, w.constants.sealedGateMessageKey) != nullptr);
-  CHECK(test::RealData().Strings().Lookup(LocaleId::En, w.constants.sealedGateMessageKey) != nullptr);
+  // W7 / DR18 [R1]: the gate table (the Chapter 2 gate stays shut until the content switch gives it an openWhen).
+  REQUIRE(w.constants.sealedGates.size() >= 1);
+  const SealedGateDef* gate = w.constants.SealedGateTo("twilight_forest");
+  REQUIRE(gate != nullptr);
+  CHECK(gate->messageKey == "zone.exit.sealedChapter2");
+  CHECK(test::RealData().Strings().Lookup(LocaleId::ZhCN, gate->messageKey) != nullptr);
+  CHECK(test::RealData().Strings().Lookup(LocaleId::En, gate->messageKey) != nullptr);
   MapTheme t{};
   CHECK(w.moods.ThemeFor("ember_tower", t));
   CHECK(t == MapTheme::Plains);

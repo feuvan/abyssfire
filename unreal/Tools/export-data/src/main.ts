@@ -86,6 +86,13 @@ type TableOut = TableResult[] | { tables: TableResult[]; golden: GoldenFile[] };
  * Stage H: a map spawn's `at` (LoadWorld.cpp -> MapSpawnDef::pos, with the entry's col / row kept as
  * MapSpawnDef::generatorAnchor: MapGen reads the anchor, so a pack moves without the golden map). A generated map only,
  * a walkable tile of the generated map outside every camp's safe radius; checked by tables/maps.ts.
+ *
+ * Phase 4, package 4K (chapter2.md §20; DECISIONS DR18): `config.chapters` - GameData/config.ts `chapters` (monster_ai.json
+ * port.chapters -> MonsterAiDef::chapters, read per zone by DataStore::FindChapter) and `sealedGates` with `openWhen`
+ * (world_constants.json sealedGates -> WorldConstants::sealedGates; ZoneRuntime::RefreshExitSeals); `monster.tether` - a
+ * monster's base tether in phase 0 (LoadMonsters.cpp -> MonsterDef::tether); `setPiece.when` - a set piece shown by
+ * world flags (LoadSetPieces.cpp -> SetPieceDef::when; world/SetPieces.h SetPieceShownNow). Checked by tables/monsters.ts,
+ * tables/world.ts and tables/setpieces.ts.
  */
 export const REMAKE_SCHEMA: readonly string[] = [
   'quest.progressKey', 'quest.choiceLabels', 'quest.defendWaves', 'quest.defendApproach',
@@ -104,6 +111,9 @@ export const REMAKE_SCHEMA: readonly string[] = [
   'events.ambushVariants',
   'quest.objectiveZone', 'quest.clearArea', 'subDungeon.map', 'subDungeon.cleansedFlag', 'map.spawnDormant',
   'subDungeon.spawnGuard',
+  // Phase 4 (package 4K, chapter2.md §20; DECISIONS DR18): [R1] the chapter table and the sealed gates, [R6] a monster's
+  // base tether, [R5] a set piece's `when`.
+  'config.chapters', 'monster.tether', 'setPiece.when',
 ];
 
 export interface RunOptions {

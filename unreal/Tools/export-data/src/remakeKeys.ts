@@ -40,7 +40,7 @@ const monster = {
     lootTable: true, bossSkills: true, animCategory: true } satisfies Exact<KeysOf<Web.MonsterDefinition>>,
   remake: { family: true, damageType: true, onHitStatus: true, projectileColor: true, abilities: true, hitCapHeroMaxHpPct: true,
     onDeath: true, corpse: true, riseAgain: true, phases: true, packAggro: true, kite: true, block: true, morale: true,
-    aura: true } satisfies Exact<MonsterRemade>,
+    aura: true, tether: true } satisfies Exact<MonsterRemade>,
 };
 
 const quest = {

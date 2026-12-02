@@ -380,16 +380,16 @@ TEST_SUITE("monsters") {
 
   TEST_CASE("M7 story boss is data: id, quests and the storyBoss role") {
     const MonsterAiDef& ai = MAi();
-    CHECK(ai.storyBossId == "valdras");
-    CHECK(ai.storyBossNotAfterQuestTurnIn == "q_rf_marshal");  // M4, the Sleepless Marshal (slot q_find_goblin_chief)
-    CHECK(ai.chapterCompleteQuest == "q_rf_last_toll");
-    CHECK(ai.storyBossOncePerVisit);
-    CHECK(ai.storyBossFarmableAfterChapter);
+    CHECK(ai.chapters.at(0).storyBossId == "valdras");
+    CHECK(ai.chapters.at(0).storyBossNotAfterQuestTurnIn == "q_rf_marshal");  // M4, the Sleepless Marshal (slot q_find_goblin_chief)
+    CHECK(ai.chapters.at(0).chapterCompleteQuest == "q_rf_last_toll");
+    CHECK(ai.chapters.at(0).storyBossOncePerVisit);
+    CHECK(ai.chapters.at(0).storyBossFarmableAfterChapter);
     CHECK(std::find(ai.noRespawnRoles.begin(), ai.noRespawnRoles.end(), "storyBoss") != ai.noRespawnRoles.end());
     MonsterRole r{};
     CHECK(ParseEnum("storyBoss", r));
     CHECK(r == MonsterRole::StoryBoss);
-    const QuestDef* q = MD().FindQuest(ai.storyBossNotAfterQuestTurnIn);
+    const QuestDef* q = MD().FindQuest(ai.chapters.at(0).storyBossNotAfterQuestTurnIn);
     REQUIRE(q != nullptr);
     CHECK(q->questArea.col == 15);
     CHECK(q->questArea.row == 95);
@@ -5610,9 +5610,9 @@ TEST_SUITE("data") {
     REQUIRE(d.Homestead().FindBuilding("herb_garden") != nullptr);
     CHECK(d.Homestead().FindBuilding("herb_garden")->unlockQuest == test::ch1::kQuestM5);
     const MonsterAiDef& ai = d.Monsters().ai;
-    CHECK(ai.storyBossId == test::ch1::kStoryBoss);
-    CHECK(ai.storyBossNotAfterQuestTurnIn == test::ch1::kQuestM4);
-    CHECK(ai.chapterCompleteQuest == test::ch1::kQuestM5);
+    CHECK(ai.chapters.at(0).storyBossId == test::ch1::kStoryBoss);
+    CHECK(ai.chapters.at(0).storyBossNotAfterQuestTurnIn == test::ch1::kQuestM4);
+    CHECK(ai.chapters.at(0).chapterCompleteQuest == test::ch1::kQuestM5);
     REQUIRE(d.Audio().music.BossScore(test::ch1::kStoryBoss) != nullptr);
     // (from world_test.cpp "10.4 rule 4") the story boss is the one scored boss, with the Chapter 1 boss track.
     REQUIRE(d.Audio().music.bossMusic.size() == 1);

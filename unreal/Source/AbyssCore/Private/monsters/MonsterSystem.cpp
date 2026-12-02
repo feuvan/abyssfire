@@ -175,14 +175,20 @@ bool MonsterSystem::RoleNeverRespawns(MonsterRole role) const {
   return false;
 }
 
+const ChapterDef* MonsterSystem::ZoneChapter() const {
+  const ZoneRuntime* zone = ctx_.sys.zone;
+  if (zone == nullptr || !zone->HasZone()) return nullptr;
+  return ctx_.data.FindChapter(zone->MapId());
+}
+
 bool MonsterSystem::StoryBossBlocked() const {
-  const MonsterAiDef& ai = ctx_.data.Monsters().ai;
+  const ChapterDef* ch = ZoneChapter();
   const QuestSystem* quests = ctx_.sys.quests;
-  if (quests == nullptr || ai.storyBossNotAfterQuestTurnIn.empty()) return false;
-  if (!quests->IsTurnedIn(ai.storyBossNotAfterQuestTurnIn)) return false;
+  if (ch == nullptr || quests == nullptr || ch->storyBossNotAfterQuestTurnIn.empty()) return false;
+  if (!quests->IsTurnedIn(ch->storyBossNotAfterQuestTurnIn)) return false;
   // Chapter complete: farmable again (once per visit).
-  return !(ai.storyBossFarmableAfterChapter && !ai.chapterCompleteQuest.empty() &&
-           quests->IsTurnedIn(ai.chapterCompleteQuest));
+  return !(ch->storyBossFarmableAfterChapter && !ch->chapterCompleteQuest.empty() &&
+           quests->IsTurnedIn(ch->chapterCompleteQuest));
 }
 
 void MonsterSystem::SpawnZonePopulation() {
@@ -197,6 +203,8 @@ void MonsterSystem::SpawnZonePopulation() {
   const int32_t cols = world_.cols > 0 ? world_.cols : map.cols;
   const int32_t rows = world_.rows > 0 ? world_.rows : map.rows;
   const bool storyBlocked = StoryBossBlocked();
+  const ChapterDef* chapter = ZoneChapter();  // DR18 [R1]: the story boss of this zone's chapter row
+  const std::string storyBossId = chapter != nullptr ? chapter->storyBossId : std::string();
   // K7: a cleansed sub-dungeon stays empty (no draw); in a sub-dungeon the elites roll the parent zone's affix count.
   const SubDungeonDef* subDungeon = ZoneSubDungeon();
   if (ZoneCleansed()) {
@@ -210,6 +218,8 @@ void MonsterSystem::SpawnZonePopulation() {
     // K6: a spawn variant whose world flag is set replaces the members (`count` x its monster, no leader).
     std::vector<SpawnMember> members;
     ExpandSpawnMembersNow(spawn, ctx_.session.worldFlags, members);
+    // Phase 4 [R4] (b): a spawn variant drops the entry's dormant block (its monsters have no hang pose / Rise).
+    const bool dormantNow = spawn.dormant.present && ActiveSpawnVariant(spawn, ctx_.session.worldFlags) == nullptr;
     const uint32_t pack = members.empty() ? 0 : NewPackId();
     const MonsterDef* base = nullptr;
     MonsterRole role = MonsterRole::Regular;
@@ -219,12 +229,12 @@ void MonsterSystem::SpawnZonePopulation() {
         base = tables.FindForZone(zoneId, members[i].monsterId);
         if (base == nullptr) continue;
         role = MonsterRole::Regular;
-        if (!ai.storyBossId.empty() && base->id == ai.storyBossId) {
+        if (!storyBossId.empty() && base->id == storyBossId) {
           if (storyBlocked) {  // M7: not after its quest is turned in (unless the chapter is complete)
             base = nullptr;
             continue;
           }
-          if (ai.storyBossOncePerVisit) role = MonsterRole::StoryBoss;  // never respawns within the visit
+          if (chapter->storyBossOncePerVisit) role = MonsterRole::StoryBoss;  // never respawns within the visit
         }
         def = ScaleMonsterForDifficulty(*base, ctx_.data.Combat().difficulty, ctx_.session.difficulty);
       }
@@ -234,7 +244,7 @@ void MonsterSystem::SpawnZonePopulation() {
       // anchor + i x the step (no draw; the anchor when that tile is not walkable).
       bool placed = false;
       TilePos tile = spawn.pos;
-      const bool formation = spawn.dormant.present && spawn.dormant.hasLine;
+      const bool formation = dormantNow && spawn.dormant.hasLine;
       if (formation) {
         const TilePos at = DormantLineTile(spawn, static_cast<int32_t>(i));
         if (Walkable(at.col, at.row)) {
@@ -242,7 +252,14 @@ void MonsterSystem::SpawnZonePopulation() {
           placed = true;
         }
       }
-      for (int32_t attempt = 0; !formation && attempt < ai.placementTries; ++attempt) {
+      // Phase 4 [R6]: a tethered monster stands inside its tether from the first moment - on its tether's centre when
+      // that is authored and walkable, else on the anchor (no placement draw either way).
+      const bool tethered = !formation && def.tether.present;
+      if (tethered && def.tether.hasCentre && Walkable(def.tether.centre.col, def.tether.centre.row)) {
+        tile = def.tether.centre;
+        placed = true;
+      }
+      for (int32_t attempt = 0; !formation && !tethered && attempt < ai.placementTries; ++attempt) {
         const int32_t c = Clamp(spawn.pos.col + rng.RandomInt(-ai.spawnJitter, ai.spawnJitter), 1, cols - 2);
         const int32_t r = Clamp(spawn.pos.row + rng.RandomInt(-ai.spawnJitter, ai.spawnJitter), 1, rows - 2);
         if (!Walkable(c, r)) continue;
@@ -268,8 +285,9 @@ void MonsterSystem::SpawnZonePopulation() {
       p.spawnEntry = static_cast<int32_t>(entry);  // K6
       p.spawnMember = static_cast<int32_t>(i);
       if (subDungeon != nullptr) p.affixZone = subDungeon->parentZone;  // K7
-      if (spawn.dormant.present) {  // K7
+      if (dormantNow) {  // K7 (Phase 4 [R4]: not under a spawn variant)
         p.dormant = true;
+        p.dormantEntry = true;
         p.dormantWakeRange = spawn.dormant.wakeRange;
         p.dormantRise = spawn.dormant.rise;
         if (spawn.dormant.hasFace) {
@@ -350,24 +368,28 @@ std::vector<EntityId> MonsterSystem::SpawnStoryBossForQuests() {
   std::vector<EntityId> out;
   ZoneRuntime* zone = ctx_.sys.zone;
   const MonsterTables& tables = ctx_.data.Monsters();
-  const MonsterAiDef& ai = tables.ai;
-  if (ctx_.sys.quests == nullptr || zone == nullptr || !zone->HasZone() || ai.storyBossId.empty()) return out;
+  const ChapterDef* chapter = ZoneChapter();  // DR18 [R1]: this zone's chapter row
+  if (ctx_.sys.quests == nullptr || zone == nullptr || !zone->HasZone() || chapter == nullptr ||
+      chapter->storyBossId.empty()) {
+    return out;
+  }
+  const std::string& storyBossId = chapter->storyBossId;
   if (ctx_.data.World().FindSubDungeon(zone->MapId()) != nullptr) return out;
   if (StoryBossBlocked()) return out;  // M7: away after its quest (until the chapter is done)
   for (const MonsterInstance& m : monsters_) {
-    if (m.def.id != ai.storyBossId) continue;
+    if (m.def.id != storyBossId) continue;
     if (m.IsAlive()) return out;
     // A dead one with its respawn timer pending comes back by itself (oncePerVisit off: the Regular role respawns
     // after respawnDelayMs), so spawning another now would make two.
     if (RespawnPending(m.id)) return out;
   }
-  if (!OpenQuestNeedsKill(ai.storyBossId)) return out;
+  if (!OpenQuestNeedsKill(storyBossId)) return out;
   EnsureZoneGrid();
   const MapDef& map = zone->Map();
   const std::string zoneId = zone->MapId();
   for (const MapSpawnDef& spawn : map.spawns) {  // its spawn entries, at their anchors (no placement draw)
     const MonsterDef* base = tables.FindForZone(zoneId, spawn.monsterId);
-    if (base == nullptr || base->id != ai.storyBossId) continue;
+    if (base == nullptr || base->id != storyBossId) continue;
     if (!Walkable(spawn.pos.col, spawn.pos.row)) continue;
     const MonsterDef def = ScaleMonsterForDifficulty(*base, ctx_.data.Combat().difficulty, ctx_.session.difficulty);
     for (int32_t i = 0; i < spawn.count; ++i) {
@@ -375,7 +397,7 @@ std::vector<EntityId> MonsterSystem::SpawnStoryBossForQuests() {
       p.baseDef = &def;
       p.alreadyScaled = true;
       p.tile = spawn.pos;
-      p.role = ai.storyBossOncePerVisit ? MonsterRole::StoryBoss : MonsterRole::Regular;
+      p.role = chapter->storyBossOncePerVisit ? MonsterRole::StoryBoss : MonsterRole::Regular;
       p.rollAffixes = def.elite;
       const EntityId id = Spawn(p);
       if (id != kNoEntity) out.push_back(id);
@@ -460,6 +482,7 @@ MonsterInstance MonsterSystem::MakeInstance(const MonsterDef& def, TilePos tile,
   m.state = MonsterState::Idle;
   m.active = false;  // joins the activity set at its next refresh (3.8)
   PhaseAbilitiesOff(def, 0, m.abilityOff);  // K4: abilities its phase table switches on later start off
+  ApplyPhaseRow(m);  // Phase 4 [R6]: phase 0's base tether (re-applied wherever the home tile moves)
   return m;
 }
 
@@ -534,7 +557,10 @@ EntityId MonsterSystem::Spawn(const MonsterSpawnParams& p) {
                              ? *p.baseDef
                              : ScaleMonsterForDifficulty(*p.baseDef, ctx_.data.Combat().difficulty, ctx_.session.difficulty);
   MonsterInstance m = MakeInstance(def, p.tile, p.role);
-  if (p.hasHome) m.homeTile = p.home;
+  if (p.hasHome) {
+    m.homeTile = p.home;
+    ApplyPhaseRow(m);  // [R6]: the base tether's default centre is the authored home
+  }
   m.packId = p.packId;  // K5
   m.packLeader = p.packLeader;
   m.spawnEntry = p.spawnEntry;  // K6
@@ -542,6 +568,7 @@ EntityId MonsterSystem::Spawn(const MonsterSpawnParams& p) {
   m.dormant = p.dormant;  // K7
   m.dormantWakeRange = p.dormantWakeRange;
   m.dormantRise = p.dormantRise;
+  m.dormantEntry = p.dormantEntry;  // Phase 4 [R4]
   if (p.hasFacing) m.heading = p.facing;
   m.guaranteedLoot = p.guaranteedLoot;
   m.spent = p.spent;  // K7 (3B review)
@@ -1105,6 +1132,7 @@ void MonsterSystem::TickEliteBehaviours() {
 void MonsterSystem::OnTimer(const Timer& t) {
   if (t.owner != TimerOwner::Monsters) return;
   if (t.kind == static_cast<uint16_t>(MonsterTimerKind::Respawn)) Respawn(t.entity);
+  if (t.kind == static_cast<uint16_t>(MonsterTimerKind::DormantEntry)) RespawnDormantEntry(t.param);  // Phase 4 [R4]
 }
 
 // =====================================================================================================================
@@ -1252,8 +1280,103 @@ void MonsterSystem::OnMonsterKilled(const MonsterKilledMsg& msg) {
     }
     return;
   }
+  if (m->dormantEntry) {  // Phase 4 [R4]: the entry comes back as one, never member by member
+    QueueDormantEntryRespawn(m->spawnEntry);
+    return;
+  }
   ctx_.timers.Schedule(ctx_.Now() + ctx_.data.Monsters().ai.respawnDelayMs, TimerOwner::Monsters,
                        static_cast<uint16_t>(MonsterTimerKind::Respawn), msg.monster);
+}
+
+bool MonsterSystem::DormantEntryRespawnPending(int32_t entry) const {
+  for (const Timer& t : ctx_.timers.Pending()) {
+    if (t.owner == TimerOwner::Monsters && t.kind == static_cast<uint16_t>(MonsterTimerKind::DormantEntry) &&
+        t.param == entry) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void MonsterSystem::QueueDormantEntryRespawn(int32_t entry) {
+  if (entry < 0) return;
+  for (const MonsterInstance& o : monsters_) {
+    if (o.dormantEntry && o.spawnEntry == entry && o.IsAlive()) return;  // the entry still stands
+  }
+  if (DormantEntryRespawnPending(entry)) return;
+  ctx_.timers.Schedule(ctx_.Now() + ctx_.data.Monsters().ai.respawnDelayMs, TimerOwner::Monsters,
+                       static_cast<uint16_t>(MonsterTimerKind::DormantEntry), kNoEntity, kNoEntity, entry);
+}
+
+void MonsterSystem::RespawnDormantEntry(int32_t entry) {
+  ZoneRuntime* zone = ctx_.sys.zone;
+  if (entry < 0 || zone == nullptr || !zone->HasZone()) return;
+  const std::vector<MapSpawnDef>& spawns = zone->Map().spawns;
+  if (static_cast<size_t>(entry) >= spawns.size()) return;
+  const MapSpawnDef& spawn = spawns[static_cast<size_t>(entry)];
+  const MonsterAiDef& ai = ctx_.data.Monsters().ai;
+  // Nothing is ever seen going back up (chapter2.md 1): only while the hero stands farther than the limit from the
+  // anchor; else the try comes again retryMs later.
+  if (ctx_.sys.hero != nullptr) {
+    const double limit = ai.dormantRespawnHeroFartherThan;
+    if (!(DistSq(ctx_.sys.hero->Position(), spawn.pos.Center()) > limit * limit)) {
+      ctx_.timers.Schedule(ctx_.Now() + ai.dormantRespawnRetryMs, TimerOwner::Monsters,
+                           static_cast<uint16_t>(MonsterTimerKind::DormantEntry), kNoEntity, kNoEntity, entry);
+      return;
+    }
+  }
+  std::vector<EntityId> dead;
+  for (const MonsterInstance& o : monsters_) {
+    if (!o.dormantEntry || o.spawnEntry != entry) continue;
+    if (o.IsAlive()) return;  // a member stands again (nothing brings one back alone; kept as a guard)
+    dead.push_back(o.id);
+  }
+  // R4 (b): a spawn variant active by now replaces the entry's members, awake, slot by slot (Respawn reads it).
+  if (ActiveSpawnVariant(spawn, ctx_.session.worldFlags) != nullptr) {
+    for (const EntityId id : dead) Respawn(id);
+    return;
+  }
+  EnsureZoneGrid();
+  for (const EntityId deadId : dead) {
+    const int32_t found = IndexOf(deadId);
+    if (found < 0) continue;
+    const size_t idx = static_cast<size_t>(found);
+    const MonsterInstance& was = monsters_[idx];
+    // Its formation tile: the line's (when walkable; else the anchor, as at the zone's population), else the tile it
+    // first stood on (its spawn anchor). No placement draw.
+    TilePos tile = was.spawnAnchor;
+    if (spawn.dormant.hasLine) {
+      const TilePos at = DormantLineTile(spawn, was.spawnMember);
+      tile = Walkable(at.col, at.row) ? at : spawn.pos;
+    }
+    MonsterInstance fresh = MakeInstance(was.originalDef, tile, was.role);
+    fresh.spawnAnchor = was.spawnAnchor;
+    fresh.homeTile = was.homeTile;
+    ApplyPhaseRow(fresh);  // [R6]: the base tether round the authored home
+    fresh.huntId = was.huntId;
+    fresh.visualScale = was.visualScale;
+    fresh.noRespawn = was.noRespawn;
+    fresh.packId = was.packId;  // the same pack: it wakes as one again (PackAlarm)
+    fresh.packLeader = was.packLeader;
+    fresh.spawnEntry = was.spawnEntry;
+    fresh.spawnMember = was.spawnMember;
+    fresh.dormant = true;
+    fresh.dormantEntry = true;
+    fresh.dormantWakeRange = spawn.dormant.wakeRange;
+    fresh.dormantRise = spawn.dormant.rise;
+    if (spawn.dormant.hasFace) {
+      const double a = spawn.dormant.faceDeg * (kPi / 180.0);
+      fresh.heading = Vec2(DetCos(a), DetSin(a));  // Det*: bit-identical on every platform
+    }
+    if (fresh.originalDef.elite) RollAffixesInto(fresh, CurrentZoneId());  // re-rolled, never compounded
+    grid_.Remove(deadId);
+    ctx_.events.Emit(EvEntityDespawned{deadId, EntityKind::Monster, DespawnReason::Died});
+    monsters_[idx] = std::move(fresh);
+    IndexRemove(deadId);
+    IndexAdd(monsters_[idx].id, static_cast<uint32_t>(idx));
+    grid_.Insert(monsters_[idx].id, monsters_[idx].pos);
+    EmitSpawned(monsters_[idx]);
+  }
 }
 
 bool MonsterSystem::RespawnPending(EntityId deadId) const {
@@ -1297,7 +1420,10 @@ void MonsterSystem::Respawn(EntityId deadId) {
   // The margin of MonsterPatrolTargetAllowed for the monster that comes back (< 0: no rule).
   const double freshAggro = variant != nullptr ? variantDef.aggroRange : monsters_[idx].originalDef.aggroRange;
   const double keepOff = ai.patrolCampAggroMul >= 0 ? ai.patrolCampAggroMul * (std::max)(0.0, freshAggro) : -1.0;
-  for (int32_t attempt = 0; attempt < ai.placementTries; ++attempt) {
+  // Phase 4 [R6]: a tethered monster comes back inside its tether (its centre, else its anchor; no draw).
+  const PhaseLeashDef& tether = variant != nullptr ? variantDef.tether : monsters_[idx].originalDef.tether;
+  if (tether.present && tether.hasCentre && Walkable(tether.centre.col, tether.centre.row)) tile = tether.centre;
+  for (int32_t attempt = 0; !tether.present && attempt < ai.placementTries; ++attempt) {
     const int32_t tc = anchor.col + rng.RandomInt(-ai.respawnJitter, ai.respawnJitter);
     const int32_t tr = anchor.row + rng.RandomInt(-ai.respawnJitter, ai.respawnJitter);
     if (!Walkable(tc, tr)) continue;
@@ -1313,6 +1439,7 @@ void MonsterSystem::Respawn(EntityId deadId) {
   MonsterInstance fresh = MakeInstance(variant != nullptr ? variantDef : dead.originalDef, tile, dead.role);
   fresh.spawnAnchor = anchor;  // fresh id, full HP, idle, no swing yet
   fresh.homeTile = dead.homeTile;
+  ApplyPhaseRow(fresh);  // [R6]: the base tether round the authored home
   fresh.huntId = dead.huntId;
   fresh.visualScale = dead.visualScale;
   fresh.noRespawn = dead.noRespawn;
@@ -1913,6 +2040,10 @@ void MonsterSystem::FillSnapshot(Snapshot& out) const {
     v.leashCentre = MonsterLeashCentre(m);
     v.leashRange = MonsterLeashRange(m, ctx_.data.Monsters().ai);
     v.dormant = m.dormant && m.IsAlive();  // K7
+    v.hasTether = m.hasTether;  // Phase 4 [R6]
+    v.tetherCentre = m.tetherCentre;
+    v.tetherRadius = m.tetherRadius;
+    v.dormantEntry = m.dormantEntry;  // Phase 4 [R4]
   }
   // K4: the arenas the monsters' phases lit (list order).
   for (const MonsterInstance& m : monsters_) {
