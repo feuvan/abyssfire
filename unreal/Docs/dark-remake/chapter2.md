@@ -4,9 +4,11 @@
 > bible, see §22 O1), 120 × 120, Lv 13-20, the Phase 4 counterpart of [chapter1.md](chapter1.md). Status: **design
 > spec, revision 2, nothing built** (2026-11). Revision 2 applies a three-part review (buildability against the core as
 > it stands, story and zh-CN voice, fight and pacing); what changed and what was not taken is in §24. The spec names
-> **eight core requests** (§20, **[R1]**-**[R8]**), each with a fallback except [R1], [R7] and [R8]. Tiles marked
-> *provisional* were checked for walkability on today's golden grid (`CoreTests/golden/maps/twilight_forest.json`), not
-> on the re-baselined one (§14). No number in this document has been run through the core.
+> **eight core requests** (§20, **[R1]**-**[R8]**), each with a fallback except [R1], [R7] and [R8]; the 4A dry run
+> added a ninth, **[R9]** (a per-camp safe radius). Tiles marked
+> *provisional* were checked for walkability on the web's golden grid; **the 4A dry run (DECISIONS DR19, 2026-12) then
+> generated the re-baselined grid and re-checked every tile this document names** (§14 *Dry run*: five tiles moved,
+> one request added). Apart from those tiles, no number in this document has been run through the core.
 
 ## 0. At a glance
 
@@ -164,12 +166,12 @@ the spawn entry keeps its generator tile *a* and stands at *b* through the spawn
 | The Rope Road | 绳道 | playerStart (3,58); west exit (0,58) → `emerald_plains` (118,60) | — | the road from the Red Field; the first bundles on the boughs (set dressing; no hostile within 12 tiles of the start) |
 | The Hollow Mill (hub) | 空磨坊 | camp 1 (18,52), safe r9 | — | the fire, the stopped wheel, forty refugees |
 | The First Stump | 头桩 | story decoration (15,75) | — | the oak the miller's grandfather cut down so no one could be hung from it |
-| The Sunk Wheel | 沉轮沼 | spawn (15,45 → 14,40) | 13 | Fenbound in the mill-pond; 12.6 tiles from the camp centre, 10.2 from S3's gather centre |
+| The Sunk Wheel | 沉轮沼 | spawn (15,45 → 22,37) | 13 | Fenbound in the mill-pond; 15.5 tiles from the camp centre (every placement ≥ 12.0), 12.2 from S3's gather centre |
 | The Empty Graves | 空坟场 | explore (10,29) r10; gather area (12,30) r8 | — | graves dug for people who cannot be kept down; S3's rope-ends; S8 clue (20,25) |
 | The Low Boughs | 低枝林 | spawn (25,15); explore (26,10) **r4**; echo (27,9) | 14 | the first Hanged: eight bundles over the path, which drop as one (M1) |
-| The Middle Boughs | 中枝林 | spawn (80,18 → 38,22) | 14 | six more, hung in a line across the lantern road (M2) |
+| The Middle Boughs | 中枝林 | spawn (80,18 → 39,22) | 14 | six more, hung in a line across the lantern road, (39,17)-(39,22) (M2) |
 | The Cutting Oak | 割绳橡 | defend target (40,35) | — | where Gret works at night; S7 |
-| The Lantern Row | 灯道 | explore (44,27) **r5**; story decoration (48,28) | — | seven lit poles; the chant is heard from here. 11.4 tiles from the Cantor |
+| The Lantern Row | 灯道 | explore (42,27) **r5**; story decoration (48,28) | — | seven lit poles; the chant is heard from here. 13.3 tiles from the Cantor |
 | The Chantry of Lamps | 灯祠 | mini-boss (55,30); echo (57,28) | 17 | a ruined Lamp-Bearer chapel; the Cantor; six bundles laid in a row (corpse seeds) |
 | Mosswick | 苔井村 | spawn (40,40 → 46,48) | 16 | a hamlet that emptied two winters ago; the long-turned Moon-Sick; 14.3 tiles from the Cutting Oak |
 | The Mill-Stream ford | 浅滩 | S8 clue (50,40) | — | the stream runs silver-green |
@@ -181,13 +183,13 @@ the spawn entry keeps its generator tile *a* and stands at *b* through the spawn
 | Ashcoat's Den | 灰鬃窝 | spawn (20,95); hunt (22,96) | 15-17 | the second hound pack, two leaders; S1 |
 | The Owl Wood | 鸮林 | gather (86,50) r8; clue (80,44) | — | S5 |
 | The Dry Font | 枯月盆 | story decoration (72,60) | — | a moon-font with the ring scraped off |
-| The Dark Lantern | 熄灯庐 | camp 3 (100,62); lore (96,58) | — | Bran's hut; one unlit lantern on the door; his master's notes |
-| The Chain Watch | 守链岗 | spawn (100,65 → 97,74) | 16-17 | the Lamp-Bearers who still feed the wolf, on the road from the Dark Lantern to the oak (M4); 12.4 tiles from camp 3, 17.5 from the dais |
+| The Dark Lantern | 熄灯庐 | camp 3 (100,62); lore (97,59) | — | Bran's hut; one unlit lantern on the door; his master's notes |
+| The Chain Watch | 守链岗 | spawn (100,65 → 101,77) | 16-17 | the Lamp-Bearers who still feed the wolf, on the road from the Dark Lantern to the oak (M4); 15.0 tiles from camp 3 (every placement ≥ 12.0), 17.0 from the dais |
 | The Kennel Ruins | 犬舍废墟 | spawn (85,80 → 78,74); echo (76,84) | 15-16 | the temple kennels: Moon-Sick and loose hounds; 20 tiles from the oak |
 | The Gallows-Oak | 绞架橡 | storyBoss (90,90); lore (80,89) | 19 | the Mother Oak, the chain, Volgan |
 | The Barrow mouth | 根口 | entrance (79,95), return (80,96) | — | where a root as thick as a cart breaks the ground; 12.1 tiles from the dais |
 | The Moon Shrine | 月祠 | hidden area (110,15) r5; hidden lore (109,24) | — | the priestesses' shrine and the Scraped Stone (optional; nothing guards it) |
-| The Crow Carts | 鸦车 | camp 2 (105,100), **safe r4** | — | a Gleaner cart sent ahead; 18.0 tiles from the dais |
+| The Crow Carts | 鸦车 | camp 2 (105,100), **safe r4** (needs [R9]; r9 until then) | — | a Gleaner cart sent ahead; 18.0 tiles from the dais |
 | East road | 东山路 | exit (119,119) → `anvil_mountains` | — | sealed until Chapter 3's pass |
 
 **The route** (the bot's; steps and every turn-in in §19): mill → the three places of M1 (the first drop) → mill → M2
@@ -415,7 +417,7 @@ words.
 | Behaviour | Spawn entries are `dormant {wakeRange: 2.5, rise: true}`: each hangs as a bundle over its tile and the entry **wakes as one** (K7). Then plain chase / attack. **绳鞭 Rope Lash** `rope_lash`: kind `line`, 3.5 × 1 toward the hero, `Attack02` at 700 ms, × 1.2, slow 30 % for 1.5 s (it whips its trailing rope at the legs), cooldown 6 s, `rangeMax` 3.5 (a ranged special past its 1.9-tile swing reach) |
 | Two clips for one core action | The core plays the action `Rise` (clip name "Rise", root time from that clip's length) both when a dormant member wakes and when a corpse is raised. Those are opposite motions here, so the asset ships **`Drop`** (the rope parts, it lands crouched and stands) and **`Rise`** (a laid bundle gets up), both exactly 900 ms, and UE picks `Drop` when the monster was `dormant` in the snapshot before the event (a rule in `AbyssMonsterLookRules.h`, tested; no core change). The Cantor's and Wystan's raised Hanged play `Rise`; a phase summon of `hanged_one` plays `Drop` as its spawn intro |
 | On death | folds into its shroud; `corpse {leaves: 'corpse'}` (the Cantor raises it; a fire killing blow burns it) |
-| Packs, spawns | the Low Boughs (25,15) × 8 and the Middle Boughs (38,22) × 6, both dormant; S7's three waves (wave members arrive walking); the Barrow's Hanging Gallery (a dormant line of six) and the keeper's guard. Not in the ambush pool (an ambush member appears standing, which is not how the Hanged arrive) |
+| Packs, spawns | the Low Boughs (25,15) × 8 and the Middle Boughs (39,22) × 6, both dormant; S7's three waves (wave members arrive walking); the Barrow's Hanging Gallery (a dormant line of six) and the keeper's guard. Not in the ambush pool (an ambush member appears standing, which is not how the Hanged arrive) |
 | Never | no upward motion, no rope at a neck, no mechanic that lifts or holds the hero (§1) |
 | Sound | a rope creak when the hero comes within `wakeRange` + 3 tiles of a dormant entry (UE, from the snapshot's `dormant` members), linen, the thud of a landing |
 | Art brief | **Shroud variant of the Unburied kit** through `monsters/wooddead.py` and `monsters/hanged_one.py` (~2.25 tasks with the kit layer and clips). The wrapped silhouette must read at the W1 camera as a bound sack with a rope tail, not as a person: shoulders rounded by the wrapping, feet bound together until the Drop (the binding tears on landing so it can walk). A 1.2 m rope tail on a cloth chain from the upper back. Clips: `Idle_Hang` (dormant: the bundle turns a few degrees and back, 4000 ms), `Drop` 900 ms (rope parts 200, lands 520), `Rise` 900 ms, `Walk` (short bound steps), `Attack01` 1000 ms / Contact 600, `Attack02` 1200 / **Contact 700**, `Hurt` 300, `Death` 900 (the shroud empties), `Stun` 700. Budget 7k / 3k |
@@ -426,7 +428,7 @@ words.
 |---|---|
 | Behaviour | Slow chase from water and reeds. **泥缚 Mire Grasp** `mire_grasp`: kind `circle`, r 1.6 at where the hero stood (`heroAtWindup`), `Cast01` at 800 ms, × 1.1, slow 35 % for 2 s, cooldown 7 s |
 | On death | `onDeath {kind: 'puddle', shape {radius: 1.6}, dmg: 6, damageType: 'poison', puddle {durationMs: 4000, tickMs: 500}, capHeroMaxHpPct: 20}`: it sinks and leaves bog water that poisons whoever stands in it. `corpse {leaves: 'none'}` (nothing to raise). Where it matters: S7's waves 2 and 3 put the puddles round the ladder the hero has to hold |
-| Packs, spawns | the Sunk Wheel (14,40) × 8; S7 waves 2 and 3 |
+| Packs, spawns | the Sunk Wheel (22,37) × 8; S7 waves 2 and 3 |
 | Sound | water pouring off linen, a long exhale |
 | Art brief | **Variant** through `monsters/fenbound.py` (~1.25 tasks): the same shroud, black with bog water to the chest (#2A2E26), reeds and a mill-weight tied to one ankle (people the Lamp-Bearers put in the pond). Wading `Walk`; `Attack01` 1700 / Contact 800; `Cast01` 1400 / **Contact 800** (both arms into the ground); `Death` 1200 (sinks through a puddle decal). Budget 7k / 3k |
 
@@ -440,7 +442,7 @@ iron-shod poles. They talk: 「照——」 before a lantern is raised. Voice fa
 | | |
 |---|---|
 | Behaviour | Ranged (6.0): a thrown hooked weight (`projectileColor` #D8D2C0), `kite {min: 3, max: 6}`. **抛网 Net** `throw_net`: kind `circle`, r 1.6 at `heroAtWindup`, `Cast01` at 900 ms, `dmgMul: 0` (a status-only strike), slow 60 % for 2.5 s, `rangeMax` 6, cooldown 9 s. `morale {fleeOnLeaderDeathMs: 5000, fleeRadius: 8}`: netters run when their warden goes down |
-| Packs, spawns | the Lamp Line (70,50) × 3 with two wardens; the Chain Watch (97,74) × 3 with one warden; the ambush champion pack; rescue-event guards |
+| Packs, spawns | the Lamp Line (70,50) × 3 with two wardens; the Chain Watch (101,77) × 3 with one warden; the ambush champion pack; rescue-event guards |
 | Art brief | **Variant of the Living kit** through `monsters/lamp_bearers.py` (~1.5 tasks, the net included): black gambeson, hood, crimson cord; a weighted net over the left shoulder (cloth chain), a bag of hooked weights. `Attack01` 1500 / Release 600; `Cast01` 1500 / **Contact 900** (the net opens in the air at 600). Budget 7k / 3k |
 
 #### `lamp_warden` 执灯卫 / Lamp-Bearer Warden — zone control, pack leader
@@ -527,7 +529,7 @@ Rewards: exp / gold; main gear choices rare; embers 2 per main turn-in unless st
 | Field | Value |
 |---|---|
 | Listed on | `quest_scout` (tree `accept_road` or the quest card) |
-| Objectives | 1. explore `zone_hw_low_boughs` 低枝林 / the Low Boughs (26,10) **r4** · 2. explore `zone_hw_empty_graves` 空坟场 / the Empty Graves (10,29) r10 · 3. explore `zone_hw_lantern_row` 灯道 / the Lantern Row (44,27) **r5** |
+| Objectives | 1. explore `zone_hw_low_boughs` 低枝林 / the Low Boughs (26,10) **r4** · 2. explore `zone_hw_empty_graves` 空坟场 / the Empty Graves (10,29) r10 · 3. explore `zone_hw_lantern_row` 灯道 / the Lantern Row (42,27) **r5** |
 | Rewards | 420 exp / 60 gold |
 
 | Line | zh-CN | en |
@@ -539,9 +541,10 @@ Rewards: exp / gold; main gear choices rare; embers 2 per main turn-in unless st
 Beat: the Low Boughs' explore spot is 5.1 tiles north of the pack's anchor and the straight line from the mill to it
 runs under the bundles (at row 15 the line is at col 25), so with r4 a hero who walks from the mill reaches the
 pack before the circle: **the first drop is M1's** (the content test pins the geometry; a hero who circles round from
-the north can still miss it, and then M2 or the walk back delivers it). The Lantern Row's spot is 11.4 tiles from
-the Cantor and its circle ends 6.4 tiles from him, coming from the west: the chant is heard (the chant bed, §16) and
-he is not pulled (aggro 8). The web spot at (58,26) r10 put a Lv 13 hero 5.6-7.8 tiles from a 2400 HP elite two quests
+the north can still miss it, and then M2 or the walk back delivers it). The Lantern Row's spot is 13.3 tiles from
+the Cantor and its circle ends 8.3 tiles from him: the chant is heard (the chant bed, §16) and he is not pulled (aggro
+8) from any tile of it. (Revision 2 put the spot at (44,27), whose circle ended 6.4 tiles from him, inside his aggro;
+the dry run moved it two tiles west, DR19.) The web spot at (58,26) r10 put a Lv 13 hero 5.6-7.8 tiles from a 2400 HP elite two quests
 early.
 
 ### M2 `q_kill_undead` 空绳 / Empty Ropes — kill, L14, prereq M1
@@ -1032,7 +1035,7 @@ not cured"). **No quest can be stranded by a flag**: after the cleanse the only 
 ### 9.1 The Gallows-Oak (surface region `gallows_oak`)
 
 A 14-tile mood region round (90,90): darker, a moon-tarnish uplight from between the roots, no ambient chant, music
-silent inside 16 tiles until the intro. No regular entry stands inside it (the Chain Watch is 17.5 tiles off and the
+silent inside 16 tiles until the intro. No regular entry stands inside it (the Chain Watch is 17.0 tiles off and the
 Kennel Ruins 20, both through `at`).
 
 - **The oak blocks because it stands on a wall.** A story decoration never blocks (the generator keeps its tile
@@ -1050,7 +1053,9 @@ Kennel Ruins 20, both through `at`).
   Volgan's aggro (9), so leaving the Barrow after the chapter does not start a fight with a farmable boss.
 - **No camp inside the fight.** Volgan's bound fight reaches max(8, 10 + 2.6) = 12.6 tiles from the dais. The Crow
   Carts' safe circle (r4, §3.1) begins 14.0 tiles out. The content test pins the general rule: no camp's safe circle
-  intersects a bound fight's reach (Chapter 1 moved Valdras's leash for the same class of defect).
+  intersects a bound fight's reach (Chapter 1 moved Valdras's leash for the same class of defect). **Needs [R9]**: the
+  core has one safe radius per map, so until a camp carries its own the Crow Carts' circle is r9 and begins 9.0 tiles
+  from the dais, inside the reach (the dry run's finding; the content test pins both numbers).
 
 ### 9.2 根冢 / The Root Barrow (`sub_hw_barrow`)
 
@@ -1181,7 +1186,7 @@ and leaves a pool to avoid inside a closing ring. Wystan then asks for the Canto
 |---|---|---|---|---|---|
 | `lore_hw_01` | order post | (50,65) | 执灯令 / The Lamp-Bearers' Writ | 凡月下行礼者，以巫论处，悬于其所拜之树。——奉圣主印 | Whoever keeps a rite under the moon is a witch, to be hung from the tree she prayed at. — Under the Hierarch's seal |
 | `lore_hw_02` | rune pillar, hidden | (109,24) | 被凿的石 / The Scraped Stone | 祠前的石头上刻着六行名字。第六行被凿平了。凿得很旧，也很仔细。石面上还留着拓过的墨痕。 | Six lines of names are cut in the stone before the shrine. The sixth is chiselled flat. The work is old, and careful. The face still carries the ink of a rubbing. |
-| `lore_hw_03` | old scroll | **(96,58)**, at the Dark Lantern (moved from (25,105), hidden, in the far south-west) | 首灯手记 / The First Lamp's Notes | 我怕死。树不会死。那个声音说，树里还有地方。今夜我去母橡。——威斯坦 | I am afraid to die. A tree does not die. The voice says there is room in the tree. Tonight I go to the Mother Oak. — Wystan |
+| `lore_hw_03` | old scroll | **(97,59)**, inside the Dark Lantern's camp (moved from (25,105), hidden, in the far south-west) | 首灯手记 / The First Lamp's Notes | 我怕死。树不会死。那个声音说，树里还有地方。今夜我去母橡。——威斯坦 | I am afraid to die. A tree does not die. The voice says there is room in the tree. Tonight I go to the Mother Oak. — Wystan |
 | `lore_hw_04` | crystal shard | (80,89) | 月井碎片 / Shard of the Moon Well | 一片冷的银。照得出你的脸，照不出月亮。 | A sliver of cold silver. It shows your face. It does not show the moon. |
 | `lore_hw_echo_01` | echo | **(27,9)**, by the Low Boughs' explore spot, north of the pack | 她指的那棵树 / The Tree She Pointed To | 一个双手被反绑的影子仰着头：“他们问我拜的是哪棵树。我指给他们看了。” | A shade with bound hands looks up: "They asked which tree I prayed at. I showed them." |
 | `lore_hw_echo_02` | echo | (57,28) | 举灯的人 / The One Holding the Lamp | 一个影子把灯举到一张不在那儿的脸前：“灯照着，就不算黑。灯照着，就不算错。” | A shade holds a lamp up to a face that is not there: "With the lamp on it, it isn't dark. With the lamp on it, it isn't wrong." |
@@ -1240,23 +1245,56 @@ of the four lore tiles, the mini-boss tile (55,30), and the questAreas, objectiv
 defend target of §5-6 that the table below does not list.
 
 **One planned re-baseline of `twilight_forest`** (inside the content switch, the counterpart of DR4). Its first step
-in 4A is to run the generator with these inputs and re-check every tile this document names; until then every tile
-below is provisional.
+in 4A was to run the generator with these inputs and re-check every tile this document names: done (the dry run,
+DECISIONS DR19, *Dry run* below); the tiles below are the verified ones.
 
 | Change | Kind |
 |---|---|
 | M5: the explore location (19,64) r8 is removed; questArea (19,64) → (80,94) | −1 landmark, one moved |
 | `subDungeonEntrances` gains `entrance_hw_barrow` (79,95) | generator input |
-| M1: the Chantry explore (58,26) r10 → the Lantern Row (44,27) r5; the Low Boughs explore keeps its tile, r10 → r4 | one landmark moved |
+| M1: the Chantry explore (58,26) r10 → the Lantern Row (42,27) r5; the Low Boughs explore keeps its tile, r10 → r4 | one landmark moved |
 | M2: questArea (30,30) r15 → (26,31) r17 | one landmark moved |
 | S6: questArea (40,88) → (70,50) | one landmark moved |
 | S8: a fourth clue (30,90) | +1 |
-| `lore_hw_03` (25,105) → (96,58) | one landmark moved |
+| `lore_hw_03` (25,105) → (97,59) | one landmark moved |
 | echo lore `lore_hw_echo_01..03` at (27,9) (57,28) (76,84) | +3 (margin 2) |
-| camp 2 `safeZoneRadius` 9 → 4 | a generator input if the camp clearing reads it (to check) |
+| camp 2 `safeZoneRadius` 9 → 4 | not a generator input (the camp clearing is a fixed 13 × 13); not data either: the core has one radius per map, [R9] |
 
 A dry run of the draft's (smaller) list against today's generator changed 7 tiles of 14400 and left every tile that
-this document names as a wall still a wall; this list is longer and has not been run.
+this document names as a wall still a wall.
+
+**Dry run** (4A step 1, DECISIONS DR19, 2026-12). The list above, run through the real generator (the exporter's TS
+`MapGenerator` and the core's `GenerateMap`, bit-identical), changes **22 tiles of 14400** against the web map: golden
+`tilesSha b9e09c362391a2a5`, `decorSha 0083fde3063240d1`, **11672** walkable (web 69726f1529497960 / 2badccd8450f9f42 /
+11668), 1323 decorations, 37 generator landmarks (web 33: + 3 echoes, - M5's explore, + the fourth clue's location and
+clue). Every tile this document names as a wall is still one (the oak's trunk (90,87), (108,74), (56,34), (48,80),
+(46,94)); the arena counts hold (15 walls within 8 of the dais and 6 within 6; 21 of the Chantry's 149). Every tile it
+names as open ground was checked on the raw grid and on the built one (camp blockers and tall decorations, W5 / W11):
+walkable, reached from playerStart, and every leg of §2's route has an A* path; every walkable tile within 10 of the
+dais is reached from the dais. Five tiles failed and moved to the nearest tile that passes, and one rule needs a core
+request:
+
+| What | Old → new | Why |
+|---|---|---|
+| M1 explore, the Lantern Row | (44,27) r5 → **(42,27)** r5 | the circle ended 6.4 tiles from the Cantor, inside his aggro 8; now 8.3 (a landmark: re-baselined with the rest) |
+| `lore_hw_03` | (96,58) → **(97,59)** | open camp ground on the raw grid, but under the Dark Lantern's corner torch and barrel on the built grid (W11), so not reachable; (97,59) is the nearest open tile, inside the camp (golden-neutral: the camp is placed over the clearing) |
+| entry 3 `at`, the Sunk Wheel | (14,40) → **(22,37)** | its ±3 placement box reached 9.06 tiles from the mill's centre and 7.0 from S3's gather centre; Chapter 1's bar (DR17 item 7) is every member ≥ 12 from a camp and from playerStart. Now 12.04 and 8.06; 7.2 from M2's questArea centre (inside r17) |
+| entry 10 `at`, the Chain Watch | (97,74) → **(101,77)** | its box reached 9.0 from the Dark Lantern's centre; now 12.0, and 12.8 from the dais (outside Volgan's reach 12.6) |
+| entry 4 `at` and its dormant line | (38,22), line (38,17)-(38,22) → **(39,22)**, line **(39,17)-(39,22)** | (38,20) is a wall |
+| the Crow Carts' safe r4 | — | **[R9]**: the core has one `safeZoneRadius` per map; with the zone's 9 the circle begins 9.0 from the dais, inside Volgan's reach 12.6 |
+
+`at` and the line are not generator inputs, so only the first move touched the golden. Checked and holding as
+written: every pack's stand tile ≥ 12 from each camp centre and from playerStart, ≥ 11 from the defend target, ≥ 9 from
+each field NPC, outside both gather areas (and, for the whole placement box, outside both gather areas and Volgan's
+reach); no M1 circle reaches into the Cantor's aggro; `echo_01` is 6.3 tiles from the Low Boughs' tile (wake 2.5);
+the Barrow mouth 12.08 and its return 11.66 from the dais; the hound anchors within 6 of the dais. On the DR17 (27)
+patrol ring (safe radius + the monster's aggro): the Sunk Wheel (15.5 from the mill, ring 13) and the Chain Watch
+(15.0 from the Dark Lantern, ring 16 / 17 for the warden / netters) stand at or inside their rings, so most of their
+patrol targets toward the camp are refused and they keep to their ground; that is the rule working, not a defect.
+`CoreTests/tests/content_ch2_test.cpp` pins all of it. The three echoes ship with spriteType `carved_stone` until the
+art lane authors their `MI_AF_Echo` figures (asset handoff; the presentation test requires figures for every echo
+lore); spriteType is not a generator input. Not yet re-pinned (no pin exists): the gather-spot hashes
+(`q_spider_nest:0`, `q_pet_owl:0`) and the bot's coordinates, which land with their content.
 
 Re-pins: the exporter's `SPEC_GOLDEN` hash for the zone, `world_test` pins that name it, gather-spot hashes
 (`q_spider_nest:0`, `q_pet_owl:0`), the bot's coordinates. Hunt tiles, spawn `at`, mixes, corpse seeds, regions, set
@@ -1269,14 +1307,14 @@ between two main objectives.
 |---|---|---|---|---|---|---|
 | 1 | (25,15) | — | the Low Boughs | `hanged_one` × 8, `dormant {wakeRange: 2.5, rise: true}` | cleansed → `moon_hound` × 3 [R4] | M1 |
 | 2 | (40,40) | (46,48) | Mosswick | `moonsick` × 6 | cleansed → `moonsick` × 3 | M3's road east |
-| 3 | (15,45) | (14,40) | the Sunk Wheel | `fenbound` × 8 | cleansed → 0 | M2 |
-| 4 | (80,18) | (38,22) | the Middle Boughs | `hanged_one` × 6, `dormant {wakeRange: 2.5, rise: true, line {dCol: 0, dRow: -1}}` from (38,22): a line across the lantern road, tiles (38,17)-(38,22) to be confirmed on the new grid | cleansed → 0 | M2 |
+| 3 | (15,45) | (22,37) | the Sunk Wheel | `fenbound` × 8 | cleansed → 0 | M2 |
+| 4 | (80,18) | (39,22) | the Middle Boughs | `hanged_one` × 6, `dormant {wakeRange: 2.5, rise: true, line {dCol: 0, dRow: -1}}` from (39,22): a line across the lantern road, tiles (39,17)-(39,22) (verified) | cleansed → 0 | M2 |
 | 5 | (95,40) | (70,50) | the Lamp Line | `lamp_netter` × 5 as `mix [lamp_netter × 3, lamp_warden × 2]`, `leader lamp_warden` | — | M3's road east; S6 |
 | 6 | (30,70) | — | the Wolf Run | `moon_hound` × 6 as `mix [moon_hound × 5, hound_packleader × 1]`, `leader hound_packleader` | `hw_volgan_down` → `moon_hound` × 3 | S2 |
 | 7 | (20,95) | — | Ashcoat's Den | `moon_hound` × 6 as `mix [moon_hound × 4, hound_packleader × 2]`, `leader hound_packleader`: one leads, the second still howls when the first is dead, so one kill does not finish the pack | `hw_volgan_down` → `moon_hound` × 3 | S1 |
 | 8 | (85,80) | (78,74) | the Kennel Ruins | `moonsick` × 6 as `mix [moonsick × 4, moon_hound × 2]` | — | the walk home; `lore_hw_echo_03` |
 | 9 | (90,90) | — | the Gallows-Oak | `volgan` × 1 (storyBoss) | — | M4 |
-| 10 | (100,65) | (97,74) | the Chain Watch | `lamp_netter` × 4 as `mix [lamp_netter × 3, lamp_warden × 1]`, `leader lamp_warden` | — | M4 (objective 1) |
+| 10 | (100,65) | (101,77) | the Chain Watch | `lamp_netter` × 4 as `mix [lamp_netter × 3, lamp_warden × 1]`, `leader lamp_warden` | — | M4 (objective 1) |
 
 Why `at`: entry 3's web tile is 7.6 tiles from the hub centre, entry 10's is 3 tiles from camp 3, entry 2's is 5 tiles
 from S7's defend target, and entries 4, 5 and 10 stood on no quest's path (15 of the draft's 56 monsters were off the
@@ -1284,7 +1322,8 @@ route, the whole Lamp-Bearer family among them). The draft's `at` for entry 10, 
 exporter refuses.
 
 Rules the content test pins: every `at` tile, formation tile, corpse seed, hunt tile, clue, lore and return tile is
-walkable on the generated grid; every pack stands ≥ 12 tiles from every camp centre and from playerStart; none within
+walkable on the generated grid (raw and built); every pack stands ≥ 12 tiles from every camp centre and from
+playerStart, and so does every open tile of its ±3 placement box (Chapter 1's bar, DR17 item 7); none within
 11 tiles of the defend target; none within 9 tiles of a field NPC or inside a gather area; no explore circle reaches
 inside a mini-boss's aggro; no lore tile lies within a dormant entry's wake range of its anchor.
 
@@ -1621,13 +1660,22 @@ event per route; an `exit` step for the seam run; a `choice` field on a turn-in;
 save; the UE `-abyssautotest=chapter2` scenario. Two bot behaviours are work, not checks: stepping **into** an
 inner-radius ring's safe disc when that is nearer than its outer edge, and treating a dormant entry as one pull.
 
+**[R9] A per-camp safe radius** (added by the 4A dry run, DECISIONS DR19). `MapDef::safeZoneRadius` is one number per
+map (`safeZoneRadiusEffective`, read by `ZoneRuntime::SafeZoneRadius` / `InSafeZone`, the patrol ring and the `at`
+check in `DataStore::Finalize`); a camp has only a tile and its NPCs. Wanted: `camps[].safeZoneRadius?` (absent = the
+map's), read wherever the safe circle of that camp is tested. Used by the Crow Carts (r4, §3.1, §9.1). Fallback: move
+camp 2 (a generator input: a second re-baseline, rejected as F6 was) or accept the Crow Carts' r9 circle inside
+Volgan's reach and shorten his reach to 9 (his leash would then fall inside his tether's chain throw); the content test
+pins today's 9.0 so that [R9] or the fallback re-pins it.
+
 **Checked and found to work as data today** (no request): `rope_lash`, `mire_grasp`, the Fenbound's puddle,
 `throw_net` (`dmgMul` 0 with a status), `lamplight` (a hazard as a ranged special), the dash lines, a one-row phase
 table, the Cantor's raise / aura / ring / kite, phase summons at anchors, `ringShrink`, mixes and leaders, hunts with
 `revealAfterPrevious` and minions, hunt abilities, a kill objective on a mini-boss and on a hunt, `clear_area` after
 0, `zone_entered` on a sub-dungeon, `whileQuest`, dialogue `prereqQuests` / reward / `questTrigger`, a tree offering
-another NPC's quest, defend waves with compositions and `approachDeg`, permanent rewards, a per-camp
-`safeZoneRadius`, `prereqQuests` with two entries, K6 conditions with `any`.
+another NPC's quest, defend waves with compositions and `approachDeg`, permanent rewards, `prereqQuests` with two
+entries, K6 conditions with `any`. (Revision 2 listed "a per-camp `safeZoneRadius`" here; the dry run found the core
+has one radius per map: [R9].)
 
 **Still unverified** (each a first task of its package; a failure becomes a bug or a small request): `at` on six
 entries; a dormant `line` on a generated map (entry 4); a `guard` entry that is itself dormant with a `line`; a ring
@@ -1650,7 +1698,7 @@ lanes; no two packages own a file at the same time.
 | WP | Owner | Scope | Owns | Depends | Acceptance |
 |---|---|---|---|---|---|
 | **4A Content data** | content | first the re-baseline dry run and the tile re-check (§14); then the zone's remake modules: map, roster, quests, NPCs (with §3.4's Chapter 1 amendment), the two trees, mini-boss, sub-dungeon and its tiles, lore, story script, overrides (moods, events, themes, the Labyrinth row, the pets slice), set pieces, config rows, i18n (`ch2Quests`, `ch2Npcs`, `ch2Story`, `ch2World`), the bot route. Two new redirects (`src/data/maps/twilight_forest.ts`, `src/data/monsters/twilight_forest.ts`) and their snapshot digests. Exporter walkability checks for corpse seeds and hunt tiles | `unreal/GameData/**` (Chapter 2 entries and new files), `unreal/Tools/export-data/**` (redirects, the `abyssRun` override, registry rows for [R1]-[R7] behind `REMAKE_SCHEMA`) | — | data `--check`, web-untouched; fields the core cannot read yet are withheld |
-| **4K Core** | core | [R1]-[R7]; the unverified list of §20 as tests | `unreal/Source/AbyssCore/**` (not `tools/`) | 4A (ids) | core, core-asan, core-shared; Chapter 1 playthrough dumps byte-identical before the Chapter 2 data is switched on |
+| **4K Core** | core | [R1]-[R7], [R9]; the unverified list of §20 as tests | `unreal/Source/AbyssCore/**` (not `tools/`) | 4A (ids) | core, core-asan, core-shared; Chapter 1 playthrough dumps byte-identical before the Chapter 2 data is switched on |
 | **4T Tests and bot** | core | [R8]; **measure the hero first** (§4.0); `content_ch2_test.cpp`; the entry fixtures; the Chapter 2 playthrough leg and pins on both routes; sweeps; setting §4.0's placeholders | `unreal/CoreTests/**`, `unreal/Source/AbyssCore/**/tools/**`, `GameData/autopilot/ch2.ts` (after 4A hands it over) | 4A, 4K; §22 O3 | §19; DR9-form numbers recorded in DECISIONS |
 | **4R-1 Rig family** | art | SKEL_Quadruped, its clip library, `moon_hound`, the palettes and `theme.py` rows, the hue audit with the two new accents (first, so that a hue clash is found before any other asset) | `Art/blender/kit/skel_quadruped.py`, `kit/theme.py`, `monsters/qclips.py`, `monsters/moon_hound.py`, `palettes/*_Hangwood.json`, `vfx/hue_audit.py` | 4A (ids); §22 O1 (names on portraits and banners) | kit, ship, darkest-tile gate on the root tile, review |
 | **4R-2 Roster** | art | the other monsters, the Cantor, Volgan, Wystan, husks, lineup | `Art/blender/monsters/<new files>` | 4R-1 | ship per asset, coherence, review against §1's rules |
@@ -1778,7 +1826,7 @@ the code, the golden grid and the shipped Chapter 1 data before it was applied.
 | F2 levels | the roster at the arriving hero's level (§4.0) |
 | F3, F10, F13 the main-path hero, the budget, the cadence | S7 on the main path, a gear choice on M3, the table rebuilt per step, a main-path sweep (§18) |
 | F4 the route against the ramp | every entry on a path; the Lamp-Bearers on M3's road and in M4 (§4.7, §14) |
-| F6 a camp inside the fight | safe r4 and reach 12.6 (§3.1, §9.1) |
+| F6 a camp inside the fight | safe r4 and reach 12.6 (§3.1, §9.1); the per-camp radius is [R9] (dry run) |
 | F9, F14 the route, the reveal 82 tiles from its speaker | turn-ins moved to Bran, trees offer across NPCs, the route written out (§0, §19) |
 | F11, F12 two answers; repeats | the hound outruns the hero; the Moon-Sick has a cone and a turn; two hunts with their own abilities; the Den differs from the Run |
 | F15 scope | cuts taken (~6 tasks), a size table with a review allowance (§21) |
@@ -1789,7 +1837,7 @@ the code, the golden grid and the shipped Chapter 1 data before it was applied.
 |---|---|
 | M3: request blocking set pieces | not requested: a wall tile already blocks (§9.1) |
 | F2: raise the Barrow's roster to its label | no `raiseToLevel` exists in the core runtime; the Barrow is three rooms and the keeper is the fight |
-| F6: move the Crow Carts 24 tiles off | a camp tile is a generator input with a clearing; the per-camp safe radius does the same job |
+| F6: move the Crow Carts 24 tiles off | a camp tile is a generator input with a clearing; the per-camp safe radius does the same job (it does not exist yet: [R9], found by the dry run) |
 | F8: end the chapter at Volgan | kept as §22 O2's alternative; the bible's third figure needs a place |
 | F9: a portal that goes to the hub | not requested: the route has no round trip any more |
 | F3: move about 600 exp from side to main | 160 moved and S7 (260) put on the main path; the rest left, with the main-path route swept and its ceilings stated |

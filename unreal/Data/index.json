@@ -113,21 +113,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 2821},
-      "bytes": 235042,
-      "sha256": "2e513bac1d2eebbb318dffa6f486ec5442afca11d696763650084d9ced72f796"
+      "counts": {"keys": 2829},
+      "bytes": 235923,
+      "sha256": "9e29c680dba2f4b7e353f8e404ef73c712e00d78b6f174e684802eefb8aeb88a"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 2820},
-      "bytes": 227013,
-      "sha256": "f49e478ab629f462f529f5c90d7821886070f5898cfaee228eb537fe5639084a"
+      "counts": {"keys": 2828},
+      "bytes": 227852,
+      "sha256": "5dae2e51a97f4412f6e469c4e3f8caa819ffc151e1c35176fd754e81c2061989"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 2820},
-      "bytes": 227180,
-      "sha256": "763dabf9c70fa73c49114d086af0305ad0bd2b5cd29e555e45080a4edb44a2d4"
+      "counts": {"keys": 2828},
+      "bytes": 228019,
+      "sha256": "8a0b37a462e967def66cd3a9c626cf5c8570cecb56182cdf9f919e491fddf2a3"
     },
     {
       "file": "item_bases.json",
@@ -157,9 +157,9 @@
     },
     {
       "file": "lore.json",
-      "counts": {"entries": 24},
-      "bytes": 11293,
-      "sha256": "12e6f3e09244cfcb66e69ada87136a8508cbd8796885dee83c4ad2a0571d507c"
+      "counts": {"entries": 27},
+      "bytes": 12332,
+      "sha256": "38dc022ee0e31938032e334a55c454721ec0f8bf575a4c8dc984b381ac271599"
     },
     {
       "file": "map_gen.json",
@@ -170,8 +170,8 @@
     {
       "file": "maps.json",
       "counts": {"maps": 6, "subDungeons": 3},
-      "bytes": 54313,
-      "sha256": "41f5dcc45f0da93709cd9c62d37a49fc499e646474569d44587bc268bd1db322"
+      "bytes": 55485,
+      "sha256": "5d51e502b1d24dec36cec7807de55312683de6b0bd65a83e61cc3fd59cbf60e3"
     },
     {
       "file": "minibosses.json",
@@ -230,8 +230,8 @@
     {
       "file": "quests.json",
       "counts": {"quests": 59, "emeraldPlains": 12, "hunts": 18},
-      "bytes": 92593,
-      "sha256": "92e41ad952bd7f6249e278f940171ee79c1f995c31ed058e8d887985e4a9f78d"
+      "bytes": 92665,
+      "sha256": "62db8f675bc4af18fc60265d8fc9fe030db7d4a770ac15ff4662d5a1aa7de900"
     },
     {
       "file": "random_events.json",
@@ -314,8 +314,8 @@
     {
       "file": "world_constants.json",
       "counts": {"constants": 20},
-      "bytes": 1840,
-      "sha256": "be35db0c7c7cf06e0906731dee1bcd48ef4678a293f4c8eda1f3f877f2b174a4"
+      "bytes": 2101,
+      "sha256": "fcf5454fd57cdd9a62651f369125b427806f75a41887cc48c325624a0c76caeb"
     },
     {
       "file": "zone_moods.json",
@@ -331,7 +331,7 @@
     },
     {
       "path": "CoreTests/golden/maps/twilight_forest.json",
-      "sha256": "bdade8bc1754483673ecab6fcb587679778cde2ac8f883e9ee2fce963578e6bd"
+      "sha256": "5dcb384557bbdd258eca4753207074226a1d5de84e133f1f9d9bb84f74528190"
     },
     {
       "path": "CoreTests/golden/maps/anvil_mountains.json",

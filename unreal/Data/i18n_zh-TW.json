@@ -134,7 +134,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2820,
+  "keyCount": 2828,
   "strings": {
     "boot.title": "淵  火",
     "boot.subtitle": "A B Y S S F I R E",
@@ -1048,7 +1048,6 @@
     "data.questTarget.zone_forest_north": "森林北部",
     "data.questTarget.zone_forest_graveyard": "廢棄墓地",
     "data.questTarget.zone_forest_ruins": "古老遺跡",
-    "data.questTarget.zone_dark_source": "黑暗之源",
     "data.questTarget.zone_scout_camp": "斥候營地",
     "data.questTarget.zone_mine_entrance": "礦洞入口",
     "data.questTarget.zone_forge_hall": "鍛造大廳",
@@ -2955,13 +2954,22 @@
     "story.cs_rf_finale.9": "第一盞燈。很好，孩子。一直走下去。",
     "story.cs_rf_finale.10": "東邊的林子裡，還有活人在等消息。",
     "story.cs_rf_finale.12": "我去那座塔。那裡的火，不要人償。傷員要藥圃，藥圃得有人守。",
-    "story.cs_rf_finale.13": "願鐘聲護你。……我會一直聽著它。"
+    "story.cs_rf_finale.13": "願鐘聲護你。……我會一直聽著它。",
+    "data.lore.lore_hw_echo_01.name": "她指的那棵樹",
+    "data.lore.lore_hw_echo_01.text": "一個雙手被反綁的影子仰著頭：“他們問我拜的是哪棵樹。我指給他們看了。”",
+    "data.lore.lore_hw_echo_02.name": "舉燈的人",
+    "data.lore.lore_hw_echo_02.text": "一個影子把燈舉到一張不在那兒的臉前：“燈照著，就不算黑。燈照著，就不算錯。”",
+    "data.lore.lore_hw_echo_03.name": "別吃",
+    "data.lore.lore_hw_echo_03.text": "一個跪著的影子，一隻手平伸著，停在狼頭的高度：“別吃，沃爾甘。……別吃。”",
+    "zone.exit.sealedChapter3": "第三章即將開放",
+    "data.subDungeonEntrance.entrance_hw_barrow": "根冢",
+    "data.subDungeonSealed.entrance_hw_barrow": "一條車轅粗的樹根從地裡拱出來，把洞口堵死了。"
   },
   "remake": {
     "source": ["unreal/GameData", "unreal/GameData/i18n/zh-CN.ts", "unreal/GameData/i18n/zhTWExtra.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 241,
+    "stringsAdded": 250,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",
@@ -3016,6 +3024,7 @@
       "data.questTarget.zone_goblin_camp",
       "data.questTarget.zone_east_plains",
       "data.questTarget.zone_south_plains",
+      "data.questTarget.zone_dark_source",
       "data.questTarget.escort_merchant",
       "data.questTarget.clue_pendant_fence",
       "data.questTarget.clue_pendant_cloth",
@@ -3126,6 +3135,6 @@
       "story.cs_boss_goblin_chief.3",
       "story.cs_boss_goblin_chief.5"
     ],
-    "zhTWSupplement": {"keys": 339, "changed": 138, "chars": 259, "phrases": 230}
+    "zhTWSupplement": {"keys": 348, "changed": 142, "chars": 259, "phrases": 230}
   }
 }

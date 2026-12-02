@@ -225,15 +225,51 @@
       "bgColor": "#141a22",
       "spawns": [
         {"col": 25, "row": 15, "monsterId": "skeleton", "count": 8},
-        {"col": 40, "row": 40, "monsterId": "zombie", "count": 6},
-        {"col": 15, "row": 45, "monsterId": "zombie", "count": 8},
-        {"col": 80, "row": 18, "monsterId": "skeleton", "count": 6},
-        {"col": 95, "row": 40, "monsterId": "skeleton", "count": 5},
+        {
+          "col": 40,
+          "row": 40,
+          "at": {"col": 46, "row": 48},
+          "monsterId": "zombie",
+          "count": 6
+        },
+        {
+          "col": 15,
+          "row": 45,
+          "at": {"col": 22, "row": 37},
+          "monsterId": "zombie",
+          "count": 8
+        },
+        {
+          "col": 80,
+          "row": 18,
+          "at": {"col": 39, "row": 22},
+          "monsterId": "skeleton",
+          "count": 6
+        },
+        {
+          "col": 95,
+          "row": 40,
+          "at": {"col": 70, "row": 50},
+          "monsterId": "skeleton",
+          "count": 5
+        },
         {"col": 30, "row": 70, "monsterId": "werewolf", "count": 6},
         {"col": 20, "row": 95, "monsterId": "werewolf", "count": 6},
-        {"col": 85, "row": 80, "monsterId": "werewolf", "count": 6},
+        {
+          "col": 85,
+          "row": 80,
+          "at": {"col": 78, "row": 74},
+          "monsterId": "werewolf",
+          "count": 6
+        },
         {"col": 90, "row": 90, "monsterId": "werewolf_alpha", "count": 1},
-        {"col": 100, "row": 65, "monsterId": "zombie", "count": 4}
+        {
+          "col": 100,
+          "row": 65,
+          "at": {"col": 101, "row": 77},
+          "monsterId": "zombie",
+          "count": 4
+        }
       ],
       "camps": [
         {
@@ -280,6 +316,17 @@
           ]
         }
       ],
+      "subDungeonEntrances": [
+        {
+          "id": "entrance_hw_barrow",
+          "name": "根冢",
+          "col": 79,
+          "row": 95,
+          "targetSubDungeon": "sub_hw_barrow",
+          "sealed": true,
+          "sealedTextKey": "data.subDungeonSealed.entrance_hw_barrow"
+        }
+      ],
       "storyDecorations": [
         {
           "id": "story_tf_skeletal_patrol",
@@ -313,17 +360,19 @@
         "avoid": [
           {"col": 50, "row": 65, "margin": 2},
           {"col": 109, "row": 24, "margin": 2},
-          {"col": 25, "row": 105, "margin": 2},
+          {"col": 97, "row": 59, "margin": 2},
           {"col": 80, "row": 89, "margin": 2},
+          {"col": 27, "row": 9, "margin": 2},
+          {"col": 57, "row": 28, "margin": 2},
+          {"col": 76, "row": 84, "margin": 2},
           {"col": 55, "row": 30, "margin": 5},
           {"col": 26, "row": 10, "margin": 3},
           {"col": 10, "row": 29, "margin": 3},
-          {"col": 58, "row": 26, "margin": 3},
-          {"col": 30, "row": 30, "margin": 4},
+          {"col": 42, "row": 27, "margin": 3},
+          {"col": 26, "row": 31, "margin": 4},
           {"col": 100, "row": 62, "margin": 4},
           {"col": 58, "row": 58, "margin": 4},
-          {"col": 19, "row": 64, "margin": 3},
-          {"col": 19, "row": 64, "margin": 4},
+          {"col": 80, "row": 94, "margin": 4},
           {"col": 22, "row": 94, "margin": 4},
           {"col": 30, "row": 60, "margin": 3},
           {"col": 36, "row": 70, "margin": 3},
@@ -334,16 +383,18 @@
           {"col": 86, "row": 50, "margin": 3},
           {"col": 80, "row": 44, "margin": 3},
           {"col": 84, "row": 48, "margin": 4},
-          {"col": 40, "row": 88, "margin": 4},
+          {"col": 70, "row": 50, "margin": 4},
           {"col": 40, "row": 35, "margin": 4},
           {"col": 40, "row": 35, "margin": 6},
           {"col": 20, "row": 25, "margin": 3},
           {"col": 50, "row": 40, "margin": 3},
           {"col": 15, "row": 60, "margin": 3},
+          {"col": 30, "row": 90, "margin": 3},
           {"col": 30, "row": 40, "margin": 4},
           {"col": 20, "row": 25, "margin": 2},
           {"col": 50, "row": 40, "margin": 2},
-          {"col": 15, "row": 60, "margin": 2}
+          {"col": 15, "row": 60, "margin": 2},
+          {"col": 30, "row": 90, "margin": 2}
         ],
         "avoidMarginDefault": 4
       },
@@ -1293,6 +1344,7 @@
     "source": [
       "unreal/GameData/loreCollectibles.ts",
       "unreal/GameData/maps/emerald_plains.ts",
+      "unreal/GameData/maps/twilight_forest.ts",
       "unreal/GameData/miniBosses.ts",
       "unreal/GameData/quests/all_quests.ts",
       "unreal/GameData/subDungeons.ts"
@@ -1300,6 +1352,7 @@
     "modules": {
       "src/data/loreCollectibles.ts": "unreal/GameData/loreCollectibles.ts",
       "src/data/maps/emerald_plains.ts": "unreal/GameData/maps/emerald_plains.ts",
+      "src/data/maps/twilight_forest.ts": "unreal/GameData/maps/twilight_forest.ts",
       "src/data/miniBosses.ts": "unreal/GameData/miniBosses.ts",
       "src/data/quests/all_quests.ts": "unreal/GameData/quests/all_quests.ts",
       "src/data/subDungeons.ts": "unreal/GameData/subDungeons.ts"

@@ -10,12 +10,14 @@ import { CH1_NPC_STRINGS } from './ch1Npcs';
 import { CH1_QUEST_STRINGS } from './ch1Quests';
 import { CH1_STORY_STRINGS } from './ch1Story';
 import { CH1_WORLD_STRINGS, localeColumn } from './ch1World';
+import { CH2_WORLD_STRINGS } from './ch2World';
 
 const zhCN: Readonly<Record<string, string>> = {
   ...localeColumn(CH1_WORLD_STRINGS, 0),
   ...localeColumn(CH1_QUEST_STRINGS, 0),
   ...localeColumn(CH1_NPC_STRINGS, 0),
   ...localeColumn(CH1_STORY_STRINGS, 0),
+  ...localeColumn(CH2_WORLD_STRINGS, 0),
 };
 
 export default zhCN;

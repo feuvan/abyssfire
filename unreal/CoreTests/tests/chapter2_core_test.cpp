@@ -374,9 +374,12 @@ TEST_SUITE("data") {
     // [R4] defaults: 16 tiles, 5 s (monster_ai.json port.dormantRespawn).
     CHECK(ai.dormantRespawnHeroFartherThan == 16);
     CHECK(ai.dormantRespawnRetryMs == 5000);
-    // The gate: closed for good until the content switch gives it an openWhen.
+    // The gate: closed for good until the content switch gives it an openWhen. Row 1, the Hanging Wood's east road to
+    // Chapter 3, came with Chapter 2's map baseline (4A step 1, DECISIONS DR19; content_ch2_test.cpp pins it).
     const WorldConstants& wc = d.World().constants;
-    REQUIRE(wc.sealedGates.size() == 1);
+    REQUIRE(wc.sealedGates.size() == 2);
+    CHECK(wc.sealedGates[1].exitTo == "anvil_mountains");
+    CHECK_FALSE(wc.sealedGates[1].hasOpenWhen);
     CHECK(wc.sealedGates[0].exitTo == kCh2Zone);
     CHECK_FALSE(wc.sealedGates[0].hasOpenWhen);
     CHECK(wc.SealedGateTo(kCh2Zone) == &wc.sealedGates[0]);

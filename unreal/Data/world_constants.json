@@ -61,6 +61,15 @@
       "exitTo": "twilight_forest",
       "messageKey": "zone.exit.sealedChapter2",
       "decision": "W7, DR18 (port string, i18n PORT_STRINGS)"
+    },
+    {
+      "exitTo": "anvil_mountains",
+      "messageKey": "zone.exit.sealedChapter3",
+      "decision": "W7, DR18 (port string, i18n PORT_STRINGS)"
     }
-  ]
+  ],
+  "remake": {
+    "source": ["unreal/GameData/config.ts"],
+    "replaced": ["config.sealedGates"]
+  }
 }

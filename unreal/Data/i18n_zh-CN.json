@@ -134,7 +134,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2820,
+  "keyCount": 2828,
   "strings": {
     "boot.title": "渊  火",
     "boot.subtitle": "A B Y S S F I R E",
@@ -1048,7 +1048,6 @@
     "data.questTarget.zone_forest_north": "森林北部",
     "data.questTarget.zone_forest_graveyard": "废弃墓地",
     "data.questTarget.zone_forest_ruins": "古老遗迹",
-    "data.questTarget.zone_dark_source": "黑暗之源",
     "data.questTarget.zone_scout_camp": "斥候营地",
     "data.questTarget.zone_mine_entrance": "矿洞入口",
     "data.questTarget.zone_forge_hall": "锻造大厅",
@@ -2955,13 +2954,22 @@
     "story.cs_rf_finale.9": "第一盏灯。很好，孩子。一直走下去。",
     "story.cs_rf_finale.10": "东边的林子里，还有活人在等消息。",
     "story.cs_rf_finale.12": "我去那座塔。那里的火，不要人偿。伤员要药圃，药圃得有人守。",
-    "story.cs_rf_finale.13": "愿钟声护你。……我会一直听着它。"
+    "story.cs_rf_finale.13": "愿钟声护你。……我会一直听着它。",
+    "data.lore.lore_hw_echo_01.name": "她指的那棵树",
+    "data.lore.lore_hw_echo_01.text": "一个双手被反绑的影子仰着头：“他们问我拜的是哪棵树。我指给他们看了。”",
+    "data.lore.lore_hw_echo_02.name": "举灯的人",
+    "data.lore.lore_hw_echo_02.text": "一个影子把灯举到一张不在那儿的脸前：“灯照着，就不算黑。灯照着，就不算错。”",
+    "data.lore.lore_hw_echo_03.name": "别吃",
+    "data.lore.lore_hw_echo_03.text": "一个跪着的影子，一只手平伸着，停在狼头的高度：“别吃，沃尔甘。……别吃。”",
+    "zone.exit.sealedChapter3": "第三章即将开放",
+    "data.subDungeonEntrance.entrance_hw_barrow": "根冢",
+    "data.subDungeonSealed.entrance_hw_barrow": "一条车辕粗的树根从地里拱出来，把洞口堵死了。"
   },
   "remake": {
     "source": ["unreal/GameData", "unreal/GameData/i18n/zh-CN.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 241,
+    "stringsAdded": 250,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",
@@ -3016,6 +3024,7 @@
       "data.questTarget.zone_goblin_camp",
       "data.questTarget.zone_east_plains",
       "data.questTarget.zone_south_plains",
+      "data.questTarget.zone_dark_source",
       "data.questTarget.escort_merchant",
       "data.questTarget.clue_pendant_fence",
       "data.questTarget.clue_pendant_cloth",

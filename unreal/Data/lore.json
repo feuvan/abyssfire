@@ -100,8 +100,8 @@
         "zone": "twilight_forest",
         "name": "亡灵手札",
         "text": "一本被黑暗能量侵蚀的手札：\"我是最后一个目睹森林变化的人类。暗影织者并非天生的恶物——她曾是守护森林的精灵，被黑暗力量腐化后变成了如今的模样。也许，净化她才是拯救森林的真正方法。\"",
-        "col": 25,
-        "row": 105,
+        "col": 97,
+        "row": 59,
         "spriteType": "old_scroll",
         "hidden": true
       },
@@ -113,6 +113,36 @@
         "col": 80,
         "row": 89,
         "spriteType": "crystal_shard",
+        "hidden": false
+      },
+      {
+        "id": "lore_hw_echo_01",
+        "zone": "twilight_forest",
+        "name": "她指的那棵树",
+        "text": "一个双手被反绑的影子仰着头：“他们问我拜的是哪棵树。我指给他们看了。”",
+        "col": 27,
+        "row": 9,
+        "spriteType": "carved_stone",
+        "hidden": false
+      },
+      {
+        "id": "lore_hw_echo_02",
+        "zone": "twilight_forest",
+        "name": "举灯的人",
+        "text": "一个影子把灯举到一张不在那儿的脸前：“灯照着，就不算黑。灯照着，就不算错。”",
+        "col": 57,
+        "row": 28,
+        "spriteType": "carved_stone",
+        "hidden": false
+      },
+      {
+        "id": "lore_hw_echo_03",
+        "zone": "twilight_forest",
+        "name": "别吃",
+        "text": "一个跪着的影子，一只手平伸着，停在狼头的高度：“别吃，沃尔甘。……别吃。”",
+        "col": 76,
+        "row": 84,
+        "spriteType": "carved_stone",
         "hidden": false
       }
     ],

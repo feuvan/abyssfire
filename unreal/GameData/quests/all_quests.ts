@@ -268,9 +268,12 @@ export const AllQuests: QuestDefinition[] = [
     type: 'explore',
     category: 'main',
     objectives: [
-      { type: 'explore', targetId: 'zone_forest_north', targetName: '森林北部', required: 1, current: 0, location: { col: 26, row: 10, radius: 10 } },
+      { type: 'explore', targetId: 'zone_forest_north', targetName: '森林北部', required: 1, current: 0, location: { col: 26, row: 10, radius: 4 } },
       { type: 'explore', targetId: 'zone_forest_graveyard', targetName: '废弃墓地', required: 1, current: 0, location: { col: 10, row: 29, radius: 10 } },
-      { type: 'explore', targetId: 'zone_forest_ruins', targetName: '古老遗迹', required: 1, current: 0, location: { col: 58, row: 26, radius: 10 } },
+      // 4A dry run (chapter2.md §14, DECISIONS DR19): the Chantry spot (58,26) r10 stood inside the mini-boss's reach; the
+      // Lantern Row replaces it at (42,27) r5 (the spec's (44,27) r5 ended 6.4 tiles from the Cantor, inside his aggro 8;
+      // this circle ends 8.3 out). The Low Boughs spot above keeps its tile at r4. Both are generator landmarks.
+      { type: 'explore', targetId: 'zone_forest_ruins', targetName: '古老遗迹', required: 1, current: 0, location: { col: 42, row: 27, radius: 5 } },
     ],
     rewards: { exp: 600, gold: 60 },
     level: 10,
@@ -289,7 +292,8 @@ export const AllQuests: QuestDefinition[] = [
     rewards: { exp: 800, gold: 75, items: ['c_hp_potion_m'] },
     prereqQuests: ['q_explore_forest'],
     level: 12,
-    questArea: { col: 30, row: 30, radius: 15 },
+    // 4A dry run (chapter2.md §14): a generator landmark, moved to hold both of M2's packs.
+    questArea: { col: 26, row: 31, radius: 17 },
   },
   {
     id: 'q_talk_hermit',
@@ -330,13 +334,13 @@ export const AllQuests: QuestDefinition[] = [
     type: 'kill',
     category: 'main',
     objectives: [
-      { type: 'explore', targetId: 'zone_dark_source', targetName: '黑暗之源', required: 1, current: 0, location: { col: 19, row: 64, radius: 8 } },
       { type: 'kill', targetId: 'zombie', targetName: '腐尸', required: 15, current: 0 },
     ],
     rewards: { exp: 1800, gold: 150, choices: ['jewelry', 'helmet', 'belt'], embers: 6 },
     prereqQuests: ['q_kill_werewolf_alpha'],
     level: 19,
-    questArea: { col: 19, row: 64, radius: 10 },
+    // 4A dry run (chapter2.md §14): the explore landmark (19,64) is gone and the area stands at the Barrow mouth.
+    questArea: { col: 80, row: 94, radius: 8 },
   },
 
   // --- Side Quests ---
@@ -954,7 +958,8 @@ export const AllQuests: QuestDefinition[] = [
     rewards: { exp: 1900, gold: 150, petReward: 'pet_cat', embers: 4 },
     prereqQuests: ['q_kill_undead'],
     level: 16,
-    questArea: { col: 40, row: 88, radius: 10 },
+    // 4A dry run (chapter2.md §14): the guide points at the Lamp Line.
+    questArea: { col: 70, row: 50, radius: 10 },
     hunts: [
       { huntId: 'hunt_shade_binder', monsterId: 'skeleton', name: '缚影者', col: 42, row: 90, hpMul: 3.5, dmgMul: 1.3, revealAfterPrevious: true, minions: { monsterId: 'zombie', count: 2 } },
     ],
@@ -1094,6 +1099,8 @@ export const AllQuests: QuestDefinition[] = [
       { type: 'investigate_clue', targetId: 'clue_corrupt_1', targetName: '腐化树根', required: 1, current: 0, location: { col: 20, row: 25, radius: 5 } },
       { type: 'investigate_clue', targetId: 'clue_corrupt_2', targetName: '污染水源', required: 1, current: 0, location: { col: 50, row: 40, radius: 5 } },
       { type: 'investigate_clue', targetId: 'clue_corrupt_3', targetName: '暗影祭坛', required: 1, current: 0, location: { col: 15, row: 60, radius: 5 } },
+      // 4A dry run (chapter2.md §14): the fourth clue, the Still Spring by the shroud-yard (a generator landmark).
+      { type: 'investigate_clue', targetId: 'clue_hw_spring', targetName: '静泉', required: 1, current: 0, location: { col: 30, row: 90, radius: 3 } },
       { type: 'kill', targetId: 'hunt_rot_mother', targetName: '腐化之母', required: 1, current: 0 },
     ],
     rewards: { exp: 900, gold: 80 },
@@ -1104,6 +1111,7 @@ export const AllQuests: QuestDefinition[] = [
       { id: 'clue_corrupt_1', name: '腐化树根', col: 20, row: 25 },
       { id: 'clue_corrupt_2', name: '污染水源', col: 50, row: 40 },
       { id: 'clue_corrupt_3', name: '暗影祭坛', col: 15, row: 60 },
+      { id: 'clue_hw_spring', name: '静泉', col: 30, row: 90 },
     ],
     hunts: [
       { huntId: 'hunt_rot_mother', monsterId: 'zombie', name: '腐化之母', col: 18, row: 62, hpMul: 4, dmgMul: 1.4, revealAfterPrevious: true, minions: { monsterId: 'zombie', count: 2 } },

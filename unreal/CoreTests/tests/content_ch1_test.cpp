@@ -4325,7 +4325,7 @@ TEST_SUITE("data") {
     CHECK(brand->steps[0].kind == StoryStepKind::Focus);
     CHECK(brand->steps[0].target.kind == StoryActorKind::Npc);
     CHECK(s.ChapterFor("emerald_plains") != nullptr);
-    CHECK(d.Lore().entries.size() == 24);
+    CHECK(d.Lore().entries.size() == 27);  // 24 + Chapter 2's three echoes (4A step 1, DECISIONS DR19)
     CHECK(d.Lore().ForZone("emerald_plains").size() == 7);  // lore_rf_01..04 + the three echoes (chapter1.md 12)
   }
 }  // TEST_SUITE

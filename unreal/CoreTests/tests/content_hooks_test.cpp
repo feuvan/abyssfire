@@ -464,7 +464,8 @@ TEST_SUITE("data") {
       CHECK_FALSE(q.defendTarget.hasApproach);
     }
     for (const MapDef& m : d.World().maps) {
-      if (m.id == test::ch1::kZone) continue;
+      // Chapter 2's map baseline (4A step 1, DECISIONS DR19) seals the Root Barrow mouth; content_ch2_test.cpp pins it.
+      if (m.id == test::ch1::kZone || m.id == "twilight_forest") continue;
       for (const SubDungeonEntranceDef& e : m.subDungeonEntrances) {
         CHECK_FALSE(e.sealed);
         CHECK(e.sealedTextKey.empty());

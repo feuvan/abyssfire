@@ -477,7 +477,7 @@
           "targetName": "森林北部",
           "required": 1,
           "current": 0,
-          "location": {"col": 26, "row": 10, "radius": 10}
+          "location": {"col": 26, "row": 10, "radius": 4}
         },
         {
           "type": "explore",
@@ -493,7 +493,7 @@
           "targetName": "古老遗迹",
           "required": 1,
           "current": 0,
-          "location": {"col": 58, "row": 26, "radius": 10}
+          "location": {"col": 42, "row": 27, "radius": 5}
         }
       ],
       "rewards": {"exp": 600, "gold": 60},
@@ -528,7 +528,7 @@
       },
       "prereqQuests": ["q_explore_forest"],
       "level": 12,
-      "questArea": {"col": 30, "row": 30, "radius": 15},
+      "questArea": {"col": 26, "row": 31, "radius": 17},
       "derived": {
         "giverNpcId": "quest_scout",
         "objectiveItemKinds": [null, null],
@@ -606,14 +606,6 @@
       "type": "kill",
       "category": "main",
       "objectives": [
-        {
-          "type": "explore",
-          "targetId": "zone_dark_source",
-          "targetName": "黑暗之源",
-          "required": 1,
-          "current": 0,
-          "location": {"col": 19, "row": 64, "radius": 8}
-        },
         {"type": "kill", "targetId": "zombie", "targetName": "腐尸", "required": 15, "current": 0}
       ],
       "rewards": {
@@ -624,10 +616,10 @@
       },
       "prereqQuests": ["q_kill_werewolf_alpha"],
       "level": 19,
-      "questArea": {"col": 19, "row": 64, "radius": 10},
+      "questArea": {"col": 80, "row": 94, "radius": 8},
       "derived": {
         "giverNpcId": "quest_scout",
-        "objectiveItemKinds": [null, null],
+        "objectiveItemKinds": [null],
         "embersOnTurnIn": 6,
         "i18n": {
           "name": "data.quest.q_seal_dark_source.name",
@@ -2247,7 +2239,7 @@
       "rewards": {"exp": 1900, "gold": 150, "petReward": "pet_cat", "embers": 4},
       "prereqQuests": ["q_kill_undead"],
       "level": 16,
-      "questArea": {"col": 40, "row": 88, "radius": 10},
+      "questArea": {"col": 70, "row": 50, "radius": 10},
       "hunts": [
         {
           "huntId": "hunt_shade_binder",
@@ -2586,6 +2578,14 @@
           "current": 0,
           "location": {"col": 15, "row": 60, "radius": 5}
         },
+        {
+          "type": "investigate_clue",
+          "targetId": "clue_hw_spring",
+          "targetName": "静泉",
+          "required": 1,
+          "current": 0,
+          "location": {"col": 30, "row": 90, "radius": 3}
+        },
         {"type": "kill", "targetId": "hunt_rot_mother", "targetName": "腐化之母", "required": 1, "current": 0}
       ],
       "rewards": {"exp": 900, "gold": 80},
@@ -2595,7 +2595,8 @@
       "clues": [
         {"id": "clue_corrupt_1", "name": "腐化树根", "col": 20, "row": 25},
         {"id": "clue_corrupt_2", "name": "污染水源", "col": 50, "row": 40},
-        {"id": "clue_corrupt_3", "name": "暗影祭坛", "col": 15, "row": 60}
+        {"id": "clue_corrupt_3", "name": "暗影祭坛", "col": 15, "row": 60},
+        {"id": "clue_hw_spring", "name": "静泉", "col": 30, "row": 90}
       ],
       "hunts": [
         {
@@ -2612,7 +2613,7 @@
       ],
       "derived": {
         "giverNpcId": "forest_spirit_medium",
-        "objectiveItemKinds": [null, null, null, null],
+        "objectiveItemKinds": [null, null, null, null, null],
         "embersOnTurnIn": 1,
         "i18n": {
           "name": "data.quest.q_investigate_corruption_forest.name",

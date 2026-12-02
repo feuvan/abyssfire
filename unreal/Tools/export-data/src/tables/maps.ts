@@ -38,7 +38,9 @@ const exp = <T>(mod: unknown, name: string): T => {
  */
 const SPEC_GOLDEN: Record<string, { tilesSha: string; decorSha: string; walkable?: number }> = {
   emerald_plains: { tilesSha: '54ce0471e96c5d0e', decorSha: '7a501f14066cbb08', walkable: 13169 },
-  twilight_forest: { tilesSha: '69726f1529497960', decorSha: '2badccd8450f9f42', walkable: 11668 },
+  // Chapter 2's one planned re-baseline (DECISIONS DR19, chapter2.md §14; package 4A step 1): the web map was
+  // 69726f1529497960 / 2badccd8450f9f42 / 11668.
+  twilight_forest: { tilesSha: 'b9e09c362391a2a5', decorSha: '0083fde3063240d1', walkable: 11672 },
   anvil_mountains: { tilesSha: 'd95cade88db96fdd', decorSha: 'af1cfaccfa3243ad', walkable: 12336 },
   scorching_desert: { tilesSha: 'da688f33090a24c0', decorSha: '11c339464ce5b157', walkable: 13225 },
   abyss_rift: { tilesSha: '02ea788855bd5589', decorSha: '1f548ca0721573b8', walkable: 12489 },

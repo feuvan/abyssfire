@@ -132,7 +132,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2821,
+  "keyCount": 2829,
   "strings": {
     "boot.title": "Abyssfire",
     "boot.subtitle": "A B Y S S F I R E",
@@ -933,7 +933,6 @@
     "data.questTarget.zone_forest_north": "Northern Forest",
     "data.questTarget.zone_forest_graveyard": "Abandoned Graveyard",
     "data.questTarget.zone_forest_ruins": "Ancient Ruins",
-    "data.questTarget.zone_dark_source": "Dark Source",
     "data.questTarget.zone_scout_camp": "Scout Camp",
     "data.questTarget.zone_mine_entrance": "Mine Entrance",
     "data.questTarget.zone_forge_hall": "Forge Hall",
@@ -2954,13 +2953,22 @@
     "story.cs_rf_finale.9": "The first lamp. Good, child. Keep walking.",
     "story.cs_rf_finale.10": "There are living people past the eastern wood, waiting for word.",
     "story.cs_rf_finale.12": "I'm going to that tower. Its fire asks no one to pay. The wounded need a herb garden, and a garden needs a keeper.",
-    "story.cs_rf_finale.13": "May the bell keep you. ...I will always be listening to it."
+    "story.cs_rf_finale.13": "May the bell keep you. ...I will always be listening to it.",
+    "data.lore.lore_hw_echo_01.name": "The Tree She Pointed To",
+    "data.lore.lore_hw_echo_01.text": "A shade with bound hands looks up: \"They asked which tree I prayed at. I showed them.\"",
+    "data.lore.lore_hw_echo_02.name": "The One Holding the Lamp",
+    "data.lore.lore_hw_echo_02.text": "A shade holds a lamp up to a face that is not there: \"With the lamp on it, it isn't dark. With the lamp on it, it isn't wrong.\"",
+    "data.lore.lore_hw_echo_03.name": "Don't Eat",
+    "data.lore.lore_hw_echo_03.text": "A kneeling shade holds one hand out flat, at the height of a wolf's head: \"Don't eat, Volgan. ...Don't eat.\"",
+    "zone.exit.sealedChapter3": "Chapter 3 is coming soon",
+    "data.subDungeonEntrance.entrance_hw_barrow": "The Root Barrow",
+    "data.subDungeonSealed.entrance_hw_barrow": "A root as thick as a cart-shaft has broken the ground and stopped the opening."
   },
   "remake": {
     "source": ["unreal/GameData", "unreal/GameData/i18n/en.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 241,
+    "stringsAdded": 250,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",
@@ -3015,6 +3023,7 @@
       "data.questTarget.zone_goblin_camp",
       "data.questTarget.zone_east_plains",
       "data.questTarget.zone_south_plains",
+      "data.questTarget.zone_dark_source",
       "data.questTarget.escort_merchant",
       "data.questTarget.clue_pendant_fence",
       "data.questTarget.clue_pendant_cloth",

@@ -69,7 +69,12 @@ export const CHAPTER_CONFIG: ChapterConfig = {
     },
   ],
   // The Chapter 2 gate stays shut until the content switch (chapter2.md §21 4G) gives it `openWhen {flag: 'rf_chapter_dawn'}`.
-  sealedGates: [{ exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2' }],
+  // The Hanging Wood's east road (chapter2.md §2, 4A dry run, DECISIONS DR19) is sealed for good until Chapter 3 exists;
+  // twilight_forest is behind the first gate, so nothing in Chapter 1 reads this row.
+  sealedGates: [
+    { exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2' },
+    { exitTo: 'anvil_mountains', messageKey: 'zone.exit.sealedChapter3' },
+  ],
   // The remade prologue (six slides) and the Red Field's chapter card keep their web beat ids.
   contentUpgrade: { version: 2, replayBeats: ['prologue', 'chapter_emerald_plains'] },
 };
