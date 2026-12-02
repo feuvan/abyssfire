@@ -2,8 +2,9 @@
 
 > Tagline: 绳不空悬 / No Rope Hangs Empty. Zone id `twilight_forest` (display 绳林; working name 缢林 in the story
 > bible, see §22 O1), 120 × 120, Lv 13-20, the Phase 4 counterpart of [chapter1.md](chapter1.md). Status: **design
-> spec, revision 2, nothing built** (2026-11). Revision 2 applies a three-part review (buildability against the core as
-> it stands, story and zh-CN voice, fight and pacing); what changed and what was not taken is in §24. The spec names
+> spec, revision 2** (2026-11); built so far: the core requests of 4K (DECISIONS DR18) and 4A's map baseline
+> (DR19). Revision 2 applies a three-part review (buildability against the core as it stands, story and zh-CN voice,
+> fight and pacing); what changed and what was not taken is in §24. The spec names
 > **eight core requests** (§20, **[R1]**-**[R8]**), each with a fallback except [R1], [R7] and [R8]; the 4A dry run
 > added a ninth, **[R9]** (a per-camp safe radius). Tiles marked
 > *provisional* were checked for walkability on the web's golden grid; **the 4A dry run (DECISIONS DR19, 2026-12) then
@@ -228,7 +229,8 @@ in the trees. They're counting you.) 「夜里那一声，是沃尔甘。别应�
 
 **Other camps.** Camp 2, 鸦车 / the Crow Carts (105,100): one Gleaner cart, a cookfire, coils of salvaged rope nobody
 will buy. Its `safeZoneRadius` is **4** (a cart and a fire, not a stockade): the circle's edge is 14.0 tiles from
-Volgan's dais, outside his fight reach of 12.6 (§11), so no step inside his arena sends him home. Camp 3, 熄灯庐 / the
+Volgan's dais, outside his fight reach of 12.6 (§11), so no step inside his arena sends him home. That needs **[R9]**
+(the core has one radius per map; until it lands the circle is r9 and begins 9.0 tiles from the dais, §9.1). Camp 3, 熄灯庐 / the
 Dark Lantern (100,62): Bran's hut, a lectern, an unlit lantern on the door.
 
 ### 3.2 NPCs

@@ -132,7 +132,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2829,
+  "keyCount": 2830,
   "strings": {
     "boot.title": "Abyssfire",
     "boot.subtitle": "A B Y S S F I R E",
@@ -2960,6 +2960,7 @@
     "data.lore.lore_hw_echo_02.text": "A shade holds a lamp up to a face that is not there: \"With the lamp on it, it isn't dark. With the lamp on it, it isn't wrong.\"",
     "data.lore.lore_hw_echo_03.name": "Don't Eat",
     "data.lore.lore_hw_echo_03.text": "A kneeling shade holds one hand out flat, at the height of a wolf's head: \"Don't eat, Volgan. ...Don't eat.\"",
+    "data.questTarget.clue_hw_spring": "The Still Spring",
     "zone.exit.sealedChapter3": "Chapter 3 is coming soon",
     "data.subDungeonEntrance.entrance_hw_barrow": "The Root Barrow",
     "data.subDungeonSealed.entrance_hw_barrow": "A root as thick as a cart-shaft has broken the ground and stopped the opening."
@@ -2968,7 +2969,7 @@
     "source": ["unreal/GameData", "unreal/GameData/i18n/en.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 250,
+    "stringsAdded": 251,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",

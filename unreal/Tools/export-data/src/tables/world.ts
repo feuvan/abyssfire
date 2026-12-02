@@ -120,8 +120,11 @@ function sealedGates(): Record<string, unknown>[] {
         else if (!setters.has(l.id)) console.warn(`  warning: ${where}.openWhen: no quest sets flag '${l.id}' (setsFlags)`);
       }
     }
+    // Row 0's toast is the exporter's port string (i18n.ts PORT_STRINGS); later rows' toasts are remake strings in
+    // GameData/i18n (Chapter 2's east road: ch2World.ts, DECISIONS DR19).
+    const portString = g.messageKey === 'zone.exit.sealedChapter2';
     return { exitTo: g.exitTo, messageKey: g.messageKey, ...(g.openWhen !== undefined ? { openWhen: plain(g.openWhen) } : {}),
-      decision: 'W7, DR18 (port string, i18n PORT_STRINGS)' };
+      decision: portString ? 'W7, DR18 (port string, i18n PORT_STRINGS)' : 'W7, DR18, DR19 (remake string, GameData/i18n)' };
   });
 }
 

@@ -134,7 +134,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2828,
+  "keyCount": 2829,
   "strings": {
     "boot.title": "渊  火",
     "boot.subtitle": "A B Y S S F I R E",
@@ -2961,6 +2961,7 @@
     "data.lore.lore_hw_echo_02.text": "一个影子把灯举到一张不在那儿的脸前：“灯照着，就不算黑。灯照着，就不算错。”",
     "data.lore.lore_hw_echo_03.name": "别吃",
     "data.lore.lore_hw_echo_03.text": "一个跪着的影子，一只手平伸着，停在狼头的高度：“别吃，沃尔甘。……别吃。”",
+    "data.questTarget.clue_hw_spring": "静泉",
     "zone.exit.sealedChapter3": "第三章即将开放",
     "data.subDungeonEntrance.entrance_hw_barrow": "根冢",
     "data.subDungeonSealed.entrance_hw_barrow": "一条车辕粗的树根从地里拱出来，把洞口堵死了。"
@@ -2969,7 +2970,7 @@
     "source": ["unreal/GameData", "unreal/GameData/i18n/zh-CN.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 250,
+    "stringsAdded": 251,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",

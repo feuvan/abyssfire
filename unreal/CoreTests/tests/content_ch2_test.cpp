@@ -21,6 +21,7 @@
 #include "TestUtil.h"
 #include "WorldFixtures.h"
 #include "abyss/data/DataStore.h"
+#include "abyss/quests/QuestGuide.h"
 #include "abyss/world/MapGen.h"
 #include "abyss/world/Pathfinding.h"
 #include "doctest/doctest.h"
@@ -167,6 +168,33 @@ TEST_SUITE("world") {
       CHECK(Reached(seen, g, s.pos));
       CHECK(raw.Tile(SpawnGeneratorAnchor(s).col, SpawnGeneratorAnchor(s).row) != TileType::Wall);
     }
+    // Every open tile a pack member can be placed on (the +-3 box, spawnJitter) is reached from the start, and so is every
+    // gather spot of the zone's two gather objectives (q_spider_nest:0, q_pet_owl:0; the area holds two closed pockets).
+    for (const MapSpawnDef& s : map.spawns) {
+      for (int32_t dr = -3; dr <= 3; ++dr) {
+        for (int32_t dc = -3; dc <= 3; ++dc) {
+          const TilePos t{s.pos.col + dc, s.pos.row + dr};
+          if (!g.Walkable(t.col, t.row)) continue;
+          CAPTURE(t.col);
+          CAPTURE(t.row);
+          CHECK(Reached(seen, g, t));
+        }
+      }
+    }
+    for (const char* qid : {"q_spider_nest", "q_pet_owl"}) {
+      const QuestDef* q = data.FindQuest(qid);
+      REQUIRE(q != nullptr);
+      const QuestObjectiveDef& o = q->objectives[0];
+      const std::vector<TilePos> spots = ResolveGatherSpots(
+          o.gatherArea, o.gatherCount, [&g](int32_t c, int32_t r) { return g.Walkable(c, r); }, std::string(qid) + ":0");
+      CHECK(static_cast<int32_t>(spots.size()) == o.gatherCount);
+      for (const TilePos t : spots) {
+        CAPTURE(qid);
+        CAPTURE(t.col);
+        CAPTURE(t.row);
+        CHECK(Reached(seen, g, t));
+      }
+    }
     // The route the bot walks (§2), leg by leg on the built grid: A* finds every leg.
     Pathfinder pf(g);
     const TilePos legs[] = {kStart,   kMill,    {26, 10}, {10, 29},     {42, 27}, kMill,    {22, 37},  {39, 22},
@@ -271,8 +299,9 @@ TEST_SUITE("world") {
     for (const QuestObjectiveDef& o : m1->objectives) {
       CHECK(TileDist(at(o.location), kCantor) - o.location.radius >= kCantorAggro);
     }
-    // The Low Boughs: the explore spot is 5.1 tiles north of the pack's tile and r4 keeps the pack outside it; the first
-    // echo stands outside the dormant wake range of that tile.
+    // The Low Boughs: the explore spot is 5.1 tiles north of the pack's anchor, so with r4 the anchor is outside the circle
+    // (a jittered member can still stand inside it: the beat is the walk from the mill, which meets the pack first); the
+    // first echo stands outside the dormant wake range of that tile.
     CHECK(TileDist({26, 10}, {25, 15}) == doctest::Approx(5.099).epsilon(1e-3));
     CHECK(TileDist({27, 9}, {25, 15}) > kWakeRange);
     // Camp keep-off against Volgan's bound fight (§9.1). The Mill and the Dark Lantern clear it with the zone radius;

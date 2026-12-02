@@ -113,21 +113,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 2829},
-      "bytes": 235923,
-      "sha256": "9e29c680dba2f4b7e353f8e404ef73c712e00d78b6f174e684802eefb8aeb88a"
+      "counts": {"keys": 2830},
+      "bytes": 235982,
+      "sha256": "8df39663fcd1316e94bfe8ebfba40de3a9d3132176e502df869f0663288f9ef4"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 2828},
-      "bytes": 227852,
-      "sha256": "5dae2e51a97f4412f6e469c4e3f8caa819ffc151e1c35176fd754e81c2061989"
+      "counts": {"keys": 2829},
+      "bytes": 227901,
+      "sha256": "5392c38dbf453f203e72ac1c0cd1e245435d765ba498e33738c8a83e1ad316bd"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 2828},
-      "bytes": 228019,
-      "sha256": "8a0b37a462e967def66cd3a9c626cf5c8570cecb56182cdf9f919e491fddf2a3"
+      "counts": {"keys": 2829},
+      "bytes": 228068,
+      "sha256": "5b0733e11c3769c59d19434104795fb74f3259f602298e723284013871908f85"
     },
     {
       "file": "item_bases.json",
@@ -314,8 +314,8 @@
     {
       "file": "world_constants.json",
       "counts": {"constants": 20},
-      "bytes": 2101,
-      "sha256": "fcf5454fd57cdd9a62651f369125b427806f75a41887cc48c325624a0c76caeb"
+      "bytes": 2105,
+      "sha256": "d0801068cc094bab8b1ec78fd2ab82e946e924132a168c3a110501584319a7a9"
     },
     {
       "file": "zone_moods.json",

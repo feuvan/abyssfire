@@ -134,7 +134,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2828,
+  "keyCount": 2829,
   "strings": {
     "boot.title": "淵  火",
     "boot.subtitle": "A B Y S S F I R E",
@@ -2961,6 +2961,7 @@
     "data.lore.lore_hw_echo_02.text": "一個影子把燈舉到一張不在那兒的臉前：“燈照著，就不算黑。燈照著，就不算錯。”",
     "data.lore.lore_hw_echo_03.name": "別吃",
     "data.lore.lore_hw_echo_03.text": "一個跪著的影子，一隻手平伸著，停在狼頭的高度：“別吃，沃爾甘。……別吃。”",
+    "data.questTarget.clue_hw_spring": "靜泉",
     "zone.exit.sealedChapter3": "第三章即將開放",
     "data.subDungeonEntrance.entrance_hw_barrow": "根冢",
     "data.subDungeonSealed.entrance_hw_barrow": "一條車轅粗的樹根從地裡拱出來，把洞口堵死了。"
@@ -2969,7 +2970,7 @@
     "source": ["unreal/GameData", "unreal/GameData/i18n/zh-CN.ts", "unreal/GameData/i18n/zhTWExtra.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 250,
+    "stringsAdded": 251,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",
@@ -3135,6 +3136,6 @@
       "story.cs_boss_goblin_chief.3",
       "story.cs_boss_goblin_chief.5"
     ],
-    "zhTWSupplement": {"keys": 348, "changed": 142, "chars": 259, "phrases": 230}
+    "zhTWSupplement": {"keys": 349, "changed": 143, "chars": 259, "phrases": 230}
   }
 }

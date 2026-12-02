@@ -65,7 +65,7 @@
     {
       "exitTo": "anvil_mountains",
       "messageKey": "zone.exit.sealedChapter3",
-      "decision": "W7, DR18 (port string, i18n PORT_STRINGS)"
+      "decision": "W7, DR18, DR19 (remake string, GameData/i18n)"
     }
   ],
   "remake": {
