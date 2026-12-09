@@ -53,6 +53,7 @@ void SimImpl::Wire() {
     if (m.role != MonsterRole::Raised && !m.spent) groundLoot->OnMonsterKilled(m);
   });
   bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) { labyrinth->OnMonsterKilled(m); });
+  bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) { breach->OnMonsterKilled(m); });
   bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) { audio->OnMonsterKilled(m); });
   bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) {
     ++session.totalKills;

@@ -334,6 +334,40 @@ int32_t Inventory::EquippedSetCount(std::string_view setId) const {
   return n;
 }
 
+int32_t Inventory::ComputeNaturalArmorTier() const {
+  const BreachArmorTierConfigDef& cfg = data_->BreachIncursions().armorTiers;
+  static constexpr std::array<EquipSlot, 5> kArmorSlots = {
+      EquipSlot::Helmet, EquipSlot::Armor, EquipSlot::Gloves, EquipSlot::Boots, EquipSlot::Belt,
+  };
+  int32_t magicPlusCount = 0;
+  int32_t rarePlusLv6Count = 0;
+  int32_t rarePlusLv9Count = 0;
+  bool hasLegOrSetLv9 = false;
+  bool hasSingleHighRare = false;
+  bool hasAnyLegOrSet = false;
+  for (EquipSlot slot : kArmorSlots) {
+    const ItemInstance* it = Equipped(slot);
+    if (it == nullptr) continue;
+    const ItemBaseDef* base = data_->Items().FindBase(it->baseId);
+    const int32_t itemLv = (std::max)(it->level, base != nullptr ? base->levelReq : 1);
+    const ItemQuality q = it->quality;
+    const bool isLegOrSet = (q == ItemQuality::Legendary || q == ItemQuality::Set);
+    if (isLegOrSet) {
+      hasAnyLegOrSet = true;
+      if (itemLv >= cfg.tier3LegendaryMinLevel) hasLegOrSetLv9 = true;
+    }
+    if (QualityMeetsFloor(q, ItemQuality::Magic)) ++magicPlusCount;
+    if (QualityMeetsFloor(q, ItemQuality::Rare)) {
+      if (itemLv >= cfg.tier2RareMinLevel) ++rarePlusLv6Count;
+      if (itemLv >= cfg.tier3HighRareMinLevel) ++rarePlusLv9Count;
+      if (itemLv >= cfg.tier3SingleRareMinLevel) hasSingleHighRare = true;
+    }
+  }
+  if (hasLegOrSetLv9 || rarePlusLv9Count >= cfg.tier3HighRarePieceCount || hasSingleHighRare) return 3;
+  if (rarePlusLv6Count >= 1 || magicPlusCount >= cfg.tier2MagicPieceCount || hasAnyLegOrSet) return 2;
+  return 1;
+}
+
 int32_t Inventory::SocketCapacity(EquipSlot slot) const {
   const ItemInstance* it = Equipped(slot);
   if (it == nullptr || data_->Items().FindBase(it->baseId) == nullptr) return 0;
@@ -473,7 +507,74 @@ void InventorySystem::BagChanged() { ctx_.events.Emit(EvInventoryChanged{}); }
 void InventorySystem::EquipmentChanged(EquipSlot slot) {
   ctx_.events.Emit(EvEquipmentChanged{slot});
   ctx_.events.Emit(EvInventoryChanged{});
+  SyncArmorVisualTier(true);
   ctx_.bus.Publish(EquipStatsDirtyMsg{});
+}
+
+void InventorySystem::SyncArmorVisualTier(bool emitEvent) {
+  if (ctx_.sys.hero == nullptr) return;
+  const int32_t prevUnlocked = ctx_.sys.hero->ArmorUnlockedTier();
+  int32_t oldTier = 1;
+  int32_t newTier = 1;
+  const bool changed = ctx_.sys.hero->UpdateArmorVisualTier(inv_.ComputeNaturalArmorTier(), &oldTier, &newTier);
+  if (!emitEvent) return;
+  if (ctx_.sys.hero->ArmorUnlockedTier() > prevUnlocked) {
+    ctx_.events.Log(MakeLoc("armorTier.log.unlocked", {{"tier", ToStr(ctx_.sys.hero->ArmorUnlockedTier())}}),
+                    LogType::Info);
+  }
+  if (changed) {
+    ctx_.events.Emit(EvArmorTierChanged{kHeroEntityId, oldTier, newTier, ctx_.sys.hero->Class()});
+    ctx_.events.Log(MakeLoc("armorTier.log.changed", {{"tier", ToStr(newTier)}}), LogType::Info);
+  }
+}
+
+bool InventorySystem::UnlockArmorTier(int32_t tier) {
+  if (HeroDying() || ctx_.sys.hero == nullptr) return false;
+  if (tier < 2 || tier > 3) return false;
+  if (tier <= ctx_.sys.hero->ArmorUnlockedTier()) {
+    ctx_.events.Log(MakeLoc("armorTier.log.alreadyUnlocked", {{"tier", ToStr(tier)}}), LogType::System);
+    ctx_.events.Sfx(SfxId::Error);
+    return false;
+  }
+  const BreachArmorTierConfigDef& cfg = ctx_.data.BreachIncursions().armorTiers;
+  const int32_t cost = (tier == 2) ? cfg.tier2ShardCost : cfg.tier3ShardCost;
+  if (ctx_.session.breachShards < cost) {
+    ctx_.events.Log(MakeLoc("armorTier.log.notEnoughShards",
+                            {{"cost", ToStr(cost)}, {"have", ToStr(ctx_.session.breachShards)}}),
+                    LogType::System);
+    ctx_.events.Sfx(SfxId::Error);
+    return false;
+  }
+  ctx_.session.breachShards -= cost;
+  ctx_.sys.hero->UnlockArmorTier(tier);
+  ctx_.events.Log(MakeLoc("armorTier.log.unlockedShards", {{"cost", ToStr(cost)}, {"tier", ToStr(tier)}}),
+                  LogType::Info);
+  ctx_.events.Sfx(SfxId::Equip);
+  return true;
+}
+
+bool InventorySystem::SetArmorCosmeticTier(int32_t tier) {
+  if (HeroDying() || ctx_.sys.hero == nullptr) return false;
+  if (tier < 0 || tier > 3 || tier > ctx_.sys.hero->ArmorUnlockedTier()) {
+    ctx_.events.Log(MakeLoc("armorTier.log.locked", {{"tier", ToStr(tier)}}), LogType::System);
+    ctx_.events.Sfx(SfxId::Error);
+    return false;
+  }
+  if (tier == ctx_.sys.hero->ArmorCosmeticTier()) return true;
+  int32_t oldTier = 1;
+  int32_t newTier = 1;
+  bool visualChanged = false;
+  if (!ctx_.sys.hero->SetArmorCosmeticTier(tier, &oldTier, &newTier, &visualChanged)) return false;
+  if (tier == 0) {
+    ctx_.events.Log(MakeLoc("armorTier.log.cosmeticAuto", {{"tier", ToStr(newTier)}}), LogType::Info);
+  } else {
+    ctx_.events.Log(MakeLoc("armorTier.log.changed", {{"tier", ToStr(newTier)}}), LogType::Info);
+  }
+  if (visualChanged) {
+    ctx_.events.Emit(EvArmorTierChanged{kHeroEntityId, oldTier, newTier, ctx_.sys.hero->Class()});
+    ctx_.events.Sfx(SfxId::Equip);
+  }
+  return true;
 }
 
 InvResult InventorySystem::Equip(std::string_view uid) {

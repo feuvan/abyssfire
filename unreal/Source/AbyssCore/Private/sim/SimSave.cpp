@@ -143,6 +143,11 @@ void SimImpl::BuildSave(SaveData& out, int64_t unixMs) const {
   out.skillMorphs = hero->Skills().MorphsForSave();
   // v6: Wave 2 Abyss Labyrinth 2.0 meta-progression.
   out.labyrinth = session.labyrinth;
+  // v6 (optional): Wave 3 Breach Incursions & Visual Armor Tiers.
+  out.breachShards = session.breachShards;
+  out.totalBreachesSealed = session.totalBreachesSealed;
+  out.armorUnlockedTier = hero->ArmorUnlockedTier();
+  out.armorCosmeticTier = hero->ArmorCosmeticTier();
 }
 
 SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
@@ -206,6 +211,9 @@ SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
   // v6: Wave 2 Abyss Labyrinth 2.0 meta-progression.
   session.labyrinth = s.labyrinth;
   NormalizeWorldFlags(session.labyrinth.bossesFirstKilled);
+  // v6 (optional): Wave 3 Breach Incursions & Visual Armor Tiers.
+  session.breachShards = (std::max)(0, s.breachShards);
+  session.totalBreachesSealed = (std::max)(0, s.totalBreachesSealed);
 
   // 3.5 order: 1 hero (no position) -> 3 items (equipment before deriving maxima, FIX Q8) -> 4 quests / story / echo ->
   // 5 homestead -> 6 pets -> 7 achievements -> 9 settings / difficulty -> 11-12 dialogue + id sets.
@@ -215,6 +223,7 @@ SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
     hero->Skills().LoadMorphs(s.skillMorphs, data.Combat().action3a.morph.unlockRank);
   }
   inventory->ReadSave(s);
+  hero->RestoreArmorTiers(s.armorUnlockedTier, s.armorCosmeticTier, inventory->Items().ComputeNaturalArmorTier());
   for (size_t i = 0; i < s.potionSlots.size(); ++i) {
     inventory->SetPotionSlot(static_cast<PotionSlot>(i), s.potionSlots[i]);
   }

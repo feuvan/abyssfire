@@ -165,7 +165,7 @@ bool MonsterSystem::RoleNeverRespawns(MonsterRole role) const {
   // Raised body never respawns (monsters.md 1.3). K7: nothing respawns inside a sub-dungeon (implementation-plan.md 3
   // K7 "no respawn inside"; the web's regular sub-dungeon monsters did).
   if (role == MonsterRole::ZoneMiniBoss || role == MonsterRole::SubDungeonMiniBoss || role == MonsterRole::SealKeeper ||
-      role == MonsterRole::Raised) {
+      role == MonsterRole::Raised || role == MonsterRole::BreachWave) {
     return true;
   }
   if (ZoneSubDungeon() != nullptr) return true;
@@ -1693,6 +1693,51 @@ void MonsterSystem::SettleCleansed() {
     if (m.IsAlive()) ids.push_back(m.id);
   }
   for (EntityId id : ids) Collapse(id);  // a no-op for one that fell with its raiser meanwhile
+}
+
+bool MonsterSystem::Despawn(EntityId id, DespawnReason reason) {
+  const int32_t found = IndexOf(id);
+  if (found < 0) return false;
+  // First despawn any Raised minions whose raiser is this monster (no corpse/kill credit).
+  std::vector<EntityId> raisedKids;
+  for (const MonsterInstance& r : monsters_) {
+    if (r.id != id && r.role == MonsterRole::Raised && r.raiserId == id) raisedKids.push_back(r.id);
+  }
+  for (EntityId kid : raisedKids) Despawn(kid, reason);
+
+  const int32_t idxNow = IndexOf(id);
+  if (idxNow < 0) return false;
+  const size_t idx = static_cast<size_t>(idxNow);
+  MonsterInstance& m = monsters_[idx];
+  m.hp = 0;
+  m.state = MonsterState::Dead;
+  m.path.clear();
+  corpses_.ReleaseAll(id);
+  ClearArena(m, true);
+  DropPhaseWork(id);
+  DropBuffsOf(id, ctx_.Now());
+  phaseSummons_.erase(std::remove_if(phaseSummons_.begin(), phaseSummons_.end(),
+                                     [id](const PhaseSummonEntry& e) { return e.body == id; }),
+                      phaseSummons_.end());
+  rises_.erase(std::remove_if(rises_.begin(), rises_.end(), [id](const PendingRise& r) { return r.dead == id; }),
+               rises_.end());
+  if (ctx_.sys.combat != nullptr) ctx_.sys.combat->OnMonsterCollapsed(id);
+  ctx_.timers.CancelIf([id](const Timer& t) { return t.owner == TimerOwner::Monsters && t.entity == id; });
+  grid_.Remove(id);
+  active_.erase(std::remove(active_.begin(), active_.end(), id), active_.end());
+
+  // Re-fetch index in case OnMonsterCollapsed mutated anything (it does not, but stay safe).
+  const int32_t eraseIdx = IndexOf(id);
+  if (eraseIdx >= 0) {
+    const uint32_t uIdx = static_cast<uint32_t>(eraseIdx);
+    monsters_.erase(monsters_.begin() + eraseIdx);
+    IndexRemove(id);
+    for (auto& [eid, slot] : index_) {
+      if (slot > uIdx) --slot;
+    }
+  }
+  ctx_.events.Emit(EvEntityDespawned{id, EntityKind::Monster, reason});
+  return true;
 }
 
 int32_t MonsterSystem::RaisedAliveOf(EntityId raiser) const {

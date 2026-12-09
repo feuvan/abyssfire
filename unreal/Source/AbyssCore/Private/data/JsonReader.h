@@ -178,6 +178,7 @@ void LoadUiThemeFile(const JNode& r, UiThemeDef& out);
 void LoadRenderQualityFile(const JNode& r, RenderQualityTables& out);
 void LoadAbyssRunFile(const JNode& r, AbyssRunTables& out);
 void LoadLabyrinth2File(const JNode& r, Labyrinth2Tables& out);
+void LoadBreachIncursionsFile(const JNode& r, BreachIncursionTables& out);
 void LoadAutoPilotRoutesFile(const JNode& r, AutoPilotRouteTables& out);
 void LoadSetPiecesFile(const JNode& r, SetPieceTables& out);
 

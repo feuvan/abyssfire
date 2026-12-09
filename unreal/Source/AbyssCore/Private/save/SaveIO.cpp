@@ -401,6 +401,19 @@ SaveError ParseSave(std::string_view json, SaveData& out, std::string* errorMess
     if (const JsonValue& ul = lab.Get("unlocked"); ul.IsBool()) s.labyrinth.unlocked = ul.AsBool();
     savejson::ReadWorldFlags(lab.Get("bossesFirstKilled"), s.labyrinth.bossesFirstKilled);
   }
+  // ---- Wave 3 Save v6 optional fields: Breach Incursions & Visual Armor Tiers ----
+  if (const double bs = SaveIoNumber(raw, "breachShards", 0); std::isfinite(bs) && bs > 0) {
+    s.breachShards = (std::max)(0, FloorInt(bs));
+  }
+  if (const double tbs = SaveIoNumber(raw, "totalBreachesSealed", 0); std::isfinite(tbs) && tbs > 0) {
+    s.totalBreachesSealed = (std::max)(0, FloorInt(tbs));
+  }
+  if (const double aut = SaveIoNumber(raw, "armorUnlockedTier", 1); std::isfinite(aut)) {
+    s.armorUnlockedTier = std::clamp(FloorInt(aut), 1, 3);
+  }
+  if (const double act = SaveIoNumber(raw, "armorCosmeticTier", 0); std::isfinite(act)) {
+    s.armorCosmeticTier = std::clamp(FloorInt(act), 0, s.armorUnlockedTier);
+  }
 
   out = std::move(s);
   if (errorMessage != nullptr) errorMessage->clear();
@@ -586,6 +599,23 @@ std::string SerializeSave(const SaveData& s, bool pretty) {
       savejson::WriteWorldFlags(w, s.labyrinth.bossesFirstKilled);
     }
     w.EndObject();
+  }
+  // ---- Wave 3 Save v6 optional fields (written only when non-default for v4/v5/v6 compat) ----
+  if (s.breachShards > 0) {
+    w.Key("breachShards");
+    w.Int(s.breachShards);
+  }
+  if (s.totalBreachesSealed > 0) {
+    w.Key("totalBreachesSealed");
+    w.Int(s.totalBreachesSealed);
+  }
+  if (s.armorUnlockedTier > 1) {
+    w.Key("armorUnlockedTier");
+    w.Int(std::clamp(s.armorUnlockedTier, 1, 3));
+  }
+  if (s.armorCosmeticTier > 0) {
+    w.Key("armorCosmeticTier");
+    w.Int(std::clamp(s.armorCosmeticTier, 0, std::clamp(s.armorUnlockedTier, 1, 3)));
   }
   w.EndObject();
   std::string out = w.Take();

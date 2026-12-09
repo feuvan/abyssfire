@@ -147,6 +147,8 @@ class ABYSS_API Inventory {
   void FillEquipmentStatBag(StatBag& out) const;  // same, into `out` (cleared first; its capacity is reused)
   EquipStats GearStats() const;                // getTypedEquipStats: EquipStats keys only (per step: no allocation)
   int32_t EquippedSetCount(std::string_view setId) const;  // by setId (Q14 kept)
+  // Wave 3: Computes natural armor visual tier (1..3) from equipped armor pieces (Helmet, Armor/Chest, Gloves, Boots, Belt).
+  int32_t ComputeNaturalArmorTier() const;
 
   // ---- sockets (9) ----
   int32_t SocketCapacity(EquipSlot slot) const;  // getMaxSockets: 0 for an empty slot / unknown base
@@ -213,6 +215,10 @@ class ABYSS_API InventorySystem {
   bool SwapWeaponSet();
   InvResult EquipSecondary(std::string_view uid, bool offhand);
   InvResult UnequipSecondary(bool offhand);
+  // Wave 3: Visual Armor Tier Progression (Tier 1..3).
+  void SyncArmorVisualTier(bool emitEvent);
+  bool UnlockArmorTier(int32_t tier);
+  bool SetArmorCosmeticTier(int32_t tier);
   // 7.4 + I4: heal / mana potions restore the hero (Hero::Heal / RestoreMana); antidote: StatusEffectSystem::Remove(hero,
   // Poison) (keeps the diminishing-returns records) and, when a poison was removed, EvStatusExpired{hero, Poison}; then
   // the same for Ashnumb (dark remake K6: every stack).

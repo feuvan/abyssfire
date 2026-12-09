@@ -66,6 +66,7 @@ bool SimImpl::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target) {
   monsters->SpawnDueHunts(false);
   soulEcho->OnZoneEnter();
   randomEvents->OnZoneEnter();
+  breach->OnZoneEnter();
   if (id == data.Labyrinth2().zoneId) labyrinth->OnZoneEnter();
   if (id == data.Homestead().towerZoneId) homestead->OnEnterTower();
 
@@ -99,6 +100,7 @@ void SimImpl::ExitZone() {
   questWorld->OnZoneExit();
   lore->OnZoneExit();
   randomEvents->OnZoneExit();
+  breach->OnZoneExit();
   labyrinth->OnZoneExit();
   petCompanion->OnZoneExit();
   groundLoot->OnZoneExit();
