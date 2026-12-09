@@ -822,6 +822,43 @@ struct EvEmberTowerUpdated {
   int32_t embers = 0;
 };
 
+// ---- Wave 3: Dynamic Breach Fissure Incursions & Visual Armor Tiers (appended) ----
+struct EvBreachOpened {
+  int32_t fissureId = 0;
+  Vec2 pos;
+  double radius = 9.0;
+  double totalDurationMs = 60000.0;
+  int32_t maxWaves = 3;
+};
+struct EvBreachWaveStarted {
+  int32_t fissureId = 0;
+  int32_t wave = 1;
+  int32_t maxWaves = 3;
+  int32_t monstersSpawned = 0;
+  bool championWave = false;
+  Vec2 pos;
+};
+struct EvBreachSealed {
+  int32_t fissureId = 0;
+  Vec2 pos;
+  int32_t embers = 0;
+  int32_t breachShards = 0;
+  int32_t wavesCleared = 3;
+};
+struct EvBreachCollapsed {
+  int32_t fissureId = 0;
+  Vec2 pos;
+  int32_t wavesCleared = 0;
+  int32_t partialEmbers = 0;
+  int32_t partialShards = 0;
+};
+struct EvArmorTierChanged {
+  EntityId hero = kHeroEntityId;
+  int32_t oldTier = 1;
+  int32_t newTier = 1;
+  ClassId classId = ClassId::Warrior;
+};
+
 using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleported, EvPlayAnim, EvHit,
                            EvMonsterAttackCancelled, EvProjectileLaunched, EvProjectileEnded, EvGroundEffectStarted,
                            EvGroundEffectTriggered, EvGroundEffectEnded, EvSkillVfx, EvStatusApplied, EvStatusExpired,
@@ -840,7 +877,8 @@ using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleporte
                            EvMonsterBuffCast, EvWorldFlag, EvPermanentReward, EvAreaCleansed, EvParry, EvPerfectDodge,
                            EvPoiseBroken, EvExecution, EvWeaponSetSwapped, EvSpiritUltimate, EvElementalReaction,
                            EvPropDestroyed, EvSkillMorphChanged, EvWallSlam, EvUniqueProc, EvLabyrinthBoonOffered,
-                           EvLabyrinthBoonPicked, EvLabyrinthFloorCleared, EvLabyrinthRunEnded, EvEmberTowerUpdated>;
+                           EvLabyrinthBoonPicked, EvLabyrinthFloorCleared, EvLabyrinthRunEnded, EvEmberTowerUpdated,
+                           EvBreachOpened, EvBreachWaveStarted, EvBreachSealed, EvBreachCollapsed, EvArmorTierChanged>;
 
 // Append-only event list shared by every subsystem of one GameSim.
 class EventSink {

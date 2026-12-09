@@ -320,4 +320,50 @@ void Hero::FromSave(const SaveHero& in) {
   mana_ = std::isfinite(in.mana) ? in.mana : derived_.maxMana;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Wave 3: Visual Armor Tier Progression (Tier 1..3)
+// ---------------------------------------------------------------------------------------------------------------------
+bool Hero::UpdateArmorVisualTier(int32_t naturalTier, int32_t* outOldTier, int32_t* outNewTier) {
+  const int32_t clampedNatural = std::clamp(naturalTier, 1, 3);
+  naturalArmorTier_ = clampedNatural;
+  if (clampedNatural > armorUnlockedTier_) armorUnlockedTier_ = clampedNatural;
+  if (armorCosmeticTier_ > armorUnlockedTier_) armorCosmeticTier_ = armorUnlockedTier_;
+  const int32_t oldTier = armorVisualTier_;
+  const int32_t effective =
+      armorCosmeticTier_ > 0 ? (std::min)(armorCosmeticTier_, armorUnlockedTier_) : naturalArmorTier_;
+  armorVisualTier_ = std::clamp(effective, 1, 3);
+  if (outOldTier != nullptr) *outOldTier = oldTier;
+  if (outNewTier != nullptr) *outNewTier = armorVisualTier_;
+  return armorVisualTier_ != oldTier;
+}
+
+bool Hero::UnlockArmorTier(int32_t tier) {
+  if (tier < 2 || tier > 3 || tier <= armorUnlockedTier_) return false;
+  armorUnlockedTier_ = tier;
+  return true;
+}
+
+bool Hero::SetArmorCosmeticTier(int32_t tier, int32_t* outOldTier, int32_t* outNewTier, bool* outVisualChanged) {
+  if (outVisualChanged != nullptr) *outVisualChanged = false;
+  if (tier < 0 || tier > 3 || tier > armorUnlockedTier_) return false;
+  armorCosmeticTier_ = tier;
+  const int32_t oldTier = armorVisualTier_;
+  const int32_t effective =
+      armorCosmeticTier_ > 0 ? (std::min)(armorCosmeticTier_, armorUnlockedTier_) : naturalArmorTier_;
+  armorVisualTier_ = std::clamp(effective, 1, 3);
+  if (outOldTier != nullptr) *outOldTier = oldTier;
+  if (outNewTier != nullptr) *outNewTier = armorVisualTier_;
+  if (outVisualChanged != nullptr) *outVisualChanged = (armorVisualTier_ != oldTier);
+  return true;
+}
+
+void Hero::RestoreArmorTiers(int32_t unlockedTier, int32_t cosmeticTier, int32_t naturalTier) {
+  naturalArmorTier_ = std::clamp(naturalTier, 1, 3);
+  armorUnlockedTier_ = (std::max)(std::clamp(unlockedTier, 1, 3), naturalArmorTier_);
+  armorCosmeticTier_ = std::clamp(cosmeticTier, 0, armorUnlockedTier_);
+  const int32_t effective =
+      armorCosmeticTier_ > 0 ? (std::min)(armorCosmeticTier_, armorUnlockedTier_) : naturalArmorTier_;
+  armorVisualTier_ = std::clamp(effective, 1, 3);
+}
+
 }  // namespace abyss

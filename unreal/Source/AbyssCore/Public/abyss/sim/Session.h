@@ -111,6 +111,9 @@ struct ABYSS_API SessionState {
   int64_t totalKills = 0;
   AbyssRecord abyss;
   LabyrinthMeta labyrinth;
+  // Wave 3: Breach Fissure meta-currency & lifetime seal count (Save v6 optional).
+  int32_t breachShards = 0;
+  int32_t totalBreachesSealed = 0;
   PanelState panels;
   bool touchMode = false;                 // U7: HUD panels pause on touch
   bool appBackground = false;

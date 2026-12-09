@@ -152,9 +152,19 @@ ABYSS_ENUM_STRINGS(FloatingTextKind, "monsterDamage", "heroDamage", "miss", "hea
                    "custom")
 
 // World objects the interact action / prompt can target (world-map-nav.md 7.4).
-enum class InteractKind : uint8_t { None, Loot, Npc, TowerObject, SubDungeon, LabyrinthPortal, HiddenReward, EventPuzzle };
+enum class InteractKind : uint8_t {
+  None,
+  Loot,
+  Npc,
+  TowerObject,
+  SubDungeon,
+  LabyrinthPortal,
+  HiddenReward,
+  EventPuzzle,
+  BreachFissure,
+};
 ABYSS_ENUM_STRINGS(InteractKind, "none", "loot", "npc", "towerObject", "subDungeon", "labyrinthPortal", "hiddenReward",
-                   "eventPuzzle")
+                   "eventPuzzle", "breachFissure")
 
 // Story beats (quests-story-ch1.md 8.2).
 enum class StoryBeatKind : uint8_t { Sequence, Chapter, Cutscene, BossIntro };

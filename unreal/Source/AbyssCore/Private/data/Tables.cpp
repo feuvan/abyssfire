@@ -172,6 +172,13 @@ const Labyrinth2CurseDef* Labyrinth2Tables::FindCurse(std::string_view id) const
   return nullptr;
 }
 
+const BreachZoneDef* BreachIncursionTables::FindZone(std::string_view zoneId) const {
+  for (const BreachZoneDef& z : zones) {
+    if (z.zoneId == zoneId) return &z;
+  }
+  return nullptr;
+}
+
 const ShopDef* ItemTables::FindShop(std::string_view npcId) const {
   for (const ShopDef& s : shops) {
     if (s.npcId == npcId) return &s;

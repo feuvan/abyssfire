@@ -148,6 +148,24 @@ class ABYSS_API Hero {
   Spirit& GetSpirit() { return spirit_; }
   const Spirit& GetSpirit() const { return spirit_; }
 
+  // ---- Wave 3: Visual Armor Tier Progression (Tier 1..3) ----
+  int32_t ArmorVisualTier() const { return armorVisualTier_; }
+  int32_t ArmorUnlockedTier() const { return armorUnlockedTier_; }
+  int32_t ArmorCosmeticTier() const { return armorCosmeticTier_; }
+  int32_t NaturalArmorTier() const { return naturalArmorTier_; }
+  // Updates natural tier from equipped armor, monotonically upgrades armorUnlockedTier, and recomputes effective
+  // armorVisualTier = armorCosmeticTier > 0 ? min(armorCosmeticTier, armorUnlockedTier) : naturalTier.
+  // Returns true iff effective armorVisualTier changed.
+  bool UpdateArmorVisualTier(int32_t naturalTier, int32_t* outOldTier = nullptr, int32_t* outNewTier = nullptr);
+  // Monotonically unlocks tier (2 or 3). Returns true iff armorUnlockedTier increased.
+  bool UnlockArmorTier(int32_t tier);
+  // Sets cosmetic override (0 = Auto, 1..3 = locked visual tier). Validated <= armorUnlockedTier.
+  // Returns true iff accepted; sets outVisualChanged when effective armorVisualTier changed.
+  bool SetArmorCosmeticTier(int32_t tier, int32_t* outOldTier = nullptr, int32_t* outNewTier = nullptr,
+                            bool* outVisualChanged = nullptr);
+  // Silent restore from Save v6 + equipped gear (no change event emitted).
+  void RestoreArmorTiers(int32_t unlockedTier, int32_t cosmeticTier, int32_t naturalTier);
+
   // ---- regen (4.1-4.2), in the web's per-step order (16; ZoneScene.ts:1372-1392, Player.update) ----
   // Step 6, FIRST (CombatSystem::TickPassives calls it before the Unyielding hp-ratio check): the Life Regen passive
   // (4.2), linear passiveRule.hpPerSecondPerLevel x level HP/s times mods.hpMul, while 0 < hp < maxHp. Skipped while
@@ -205,6 +223,11 @@ class ABYSS_API Hero {
   SkillBook skills_;
   BuffList buffs_;
   Spirit spirit_;
+  // Wave 3: Visual Armor Tier Progression (Tier 1..3).
+  int32_t naturalArmorTier_ = 1;
+  int32_t armorUnlockedTier_ = 1;
+  int32_t armorCosmeticTier_ = 0;
+  int32_t armorVisualTier_ = 1;
 };
 
 }  // namespace abyss

@@ -23,6 +23,7 @@
 #include "abyss/monsters/MonsterSystem.h"
 #include "abyss/monsters/Packs.h"
 #include "abyss/sim/SimContext.h"
+#include "abyss/world/BreachIncursion.h"
 #include "abyss/world/Labyrinth.h"
 #include "abyss/world/Locomotion.h"
 #include "abyss/world/Zone.h"
@@ -1293,6 +1294,7 @@ bool CombatSystem::RequestExecute(EntityId target) {
                                      hero.GetSpirit().IsResonating(), spg.gained, true, SpiritSource::Hit});
   }
   ctx_.events.Emit(EvExecution{target, targetPos, static_cast<double>(o.damage), o.killed, healAmt, spg.gained});
+  if (ctx_.sys.breach != nullptr) ctx_.sys.breach->OnExecution(target, targetPos, o.killed);
   // Wave 2 Boss Uniques on Execution: leg_corpseherd_bell & leg_pitwarden_spade.
   if (HasEquippedLegendary("leg_corpseherd_bell")) FireUniqueBellTollEcho(targetPos);
   if (HasEquippedLegendary("leg_pitwarden_spade")) FireUniqueGraveCleave(targetPos);

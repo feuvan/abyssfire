@@ -12,6 +12,7 @@
 #include "abyss/base/Enums.h"
 #include "abyss/base/Platform.h"
 #include "abyss/base/Stats.h"
+#include "abyss/base/Types.h"
 
 namespace abyss {
 
@@ -163,6 +164,62 @@ struct ABYSS_API Labyrinth2Tables {
 
   const Labyrinth2BoonDef* FindBoon(std::string_view id) const;
   const Labyrinth2CurseDef* FindCurse(std::string_view id) const;
+};
+
+// Wave 3: Dynamic Breach Fissure Incursions & Visual Armor Tiers (breach_incursions.json).
+struct BreachZoneDef {
+  std::string zoneId;
+  std::vector<TilePos> fissures;
+  std::vector<std::string> wave1Pool;
+  std::vector<std::string> wave2Pool;
+  std::vector<std::string> wave3EscortPool;
+  std::string championId;
+  int32_t wave1Count = 4;
+  int32_t wave2Count = 5;
+  int32_t wave3EscortCount = 2;
+  int32_t zoneLevelBonus = 0;
+};
+
+struct BreachArmorTierConfigDef {
+  int32_t tier2ShardCost = 5;
+  int32_t tier3ShardCost = 12;
+  int32_t tier2RareMinLevel = 6;
+  int32_t tier2MagicPieceCount = 2;
+  int32_t tier3LegendaryMinLevel = 9;
+  int32_t tier3HighRareMinLevel = 9;
+  int32_t tier3HighRarePieceCount = 2;
+  int32_t tier3SingleRareMinLevel = 15;
+};
+
+struct ABYSS_API BreachIncursionTables {
+  double durationMs = 60000.0;
+  double radiusTiles = 9.0;
+  double interactRangeTiles = 3.5;
+  int32_t maxWaves = 3;
+  double campExclusionMarginTiles = 4.0;
+  double bossExclusionRadiusTiles = 14.0;
+  double wave2HazardIntervalMs = 4500.0;
+  double wave3HazardIntervalMs = 3600.0;
+  double hazardRadiusTiles = 2.3;
+  double hazardDurationMs = 4200.0;
+  int32_t instabilityTier2Points = 4;
+  int32_t instabilityTier3Points = 8;
+  int32_t sealEmbersMin = 8;
+  int32_t sealEmbersMax = 20;
+  int32_t sealBaseEmbers = 8;
+  int32_t sealEmbersPerInstability = 3;
+  int32_t sealShardsMin = 3;
+  int32_t sealShardsMax = 8;
+  int32_t sealBaseShards = 2;
+  int32_t sealShardsPerInstability = 2;
+  double sealMagicFindBase = 60.0;
+  double sealMagicFindPerInstability = 25.0;
+  int32_t collapseEmbersPerWave = 2;
+  int32_t collapseShardsPerWave = 1;
+  BreachArmorTierConfigDef armorTiers;
+  std::vector<BreachZoneDef> zones;
+
+  const BreachZoneDef* FindZone(std::string_view zoneId) const;
 };
 
 }  // namespace abyss

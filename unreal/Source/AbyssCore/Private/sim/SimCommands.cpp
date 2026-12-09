@@ -70,6 +70,7 @@ bool IsHeroGameplayCommand(const Command& c) {
                         [](const CmdInteract&) { return true; },
                         [](const CmdPickUp&) { return true; },
                         [](const CmdTownPortal&) { return true; },
+                        [](const CmdBreachInteract&) { return true; },
                         // CmdPuzzleAnswer is a modal answer (allowed while its own prompt is open), not hero input.
                         [](const auto&) { return false; },
                     },
@@ -234,6 +235,10 @@ void SimImpl::ApplyCommand(const Command& cmd) {
               homestead->DebugUnlockTower();
             } else if (c.op == "addEmbers") {
               homestead->MutableTower().AddEmbers(static_cast<int32_t>(c.value));
+            } else if (c.op == "addBreachShards") {
+              session.breachShards = (std::max)(0, session.breachShards + static_cast<int32_t>(c.value));
+            } else if (c.op == "spawnBreach") {
+              breach->SpawnDebugFissure(c.pos.x != 0.0 || c.pos.y != 0.0, c.pos);
             } else if (c.op == "grantBoon") {
               labyrinth->DebugGrantBoon(c.arg, c.value > 0 ? static_cast<int32_t>(c.value) : 1);
             } else if (c.op == "giveUnique") {
@@ -270,6 +275,11 @@ void SimImpl::ApplyCommand(const Command& cmd) {
           [this](const CmdLabyrinthPickBoon& c) { labyrinth->PickBoon(c.choiceIndex); },
           [this](const CmdLabyrinthDescend& c) { DescendLabyrinth(c.cursed); },
           [this](const CmdLabyrinthExtract&) { ExtractLabyrinth(); },
+          // ---- Wave 3: Dynamic Breach Fissure Incursions & Visual Armor Tiers ----
+          [this](const CmdBreachInteract& c) { breach->InteractFissure(c.fissureId); },
+          [this](const CmdBreachSpawnDebug& c) { breach->SpawnDebugFissure(c.hasPos, c.pos); },
+          [this](const CmdUnlockArmorTier& c) { inventory->UnlockArmorTier(c.tier); },
+          [this](const CmdSetArmorCosmeticTier& c) { inventory->SetArmorCosmeticTier(c.tier); },
       },
       cmd);
 }

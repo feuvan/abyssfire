@@ -48,6 +48,7 @@
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
 #include "abyss/story/StoryDirector.h"
+#include "abyss/world/BreachIncursion.h"
 #include "abyss/world/Exploration.h"
 #include "abyss/world/Labyrinth.h"
 #include "abyss/world/Locomotion.h"
@@ -98,6 +99,7 @@ struct SimImpl {
   std::unique_ptr<RandomEventSystem> randomEvents;
   std::unique_ptr<AudioDirector> audio;
   std::unique_ptr<LabyrinthSystem> labyrinth;
+  std::unique_ptr<BreachIncursionSystem> breach;
 
   // ---- loop state ----
   std::vector<Command> pending;

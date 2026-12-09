@@ -265,6 +265,10 @@ class ABYSS_API MonsterSystem {
   // waiting to rise again stay down (their timers go, queued phase summons with them) and every monster still alive
   // falls like a collapsed body, in list order: no kill, no reward, no on-death effect, no rise.
   void SettleCleansed();
+  // Wave 3: cleanly removes a monster from the zone (e.g. Breach Fissure collapse): cancels pending strikes, statuses,
+  // target locks, arenas, buffs, and Raised minions, removes from spatial grid and population, and emits
+  // EvEntityDespawned without kill credit or corpse drops.
+  bool Despawn(EntityId id, DespawnReason reason = DespawnReason::Expired);
   // ---- dark remake K4: boss phases and arenas (implementation-plan.md 3 K4; rules in monsters/Phases.h) ----
   // Per step (GameSim, right after TickCorpses), no RNG:
   //  1. every living monster with a phase table enters the rows its life crossed (NextPhaseToEnter, one at a time, in

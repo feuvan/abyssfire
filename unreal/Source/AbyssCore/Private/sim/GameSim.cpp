@@ -55,6 +55,7 @@ void SimImpl::BuildSystems(ClassId cls) {
   randomEvents = std::make_unique<RandomEventSystem>(ctx);
   audio = std::make_unique<AudioDirector>(ctx);
   labyrinth = std::make_unique<LabyrinthSystem>(ctx);
+  breach = std::make_unique<BreachIncursionSystem>(ctx);
 
   SimSystems& s = ctx.sys;
   s.hero = hero.get();
@@ -82,6 +83,7 @@ void SimImpl::BuildSystems(ClassId cls) {
   s.randomEvents = randomEvents.get();
   s.audio = audio.get();
   s.labyrinth = labyrinth.get();
+  s.breach = breach.get();
 
   pets->SetBuildingLevelSource([this](std::string_view id) { return homestead->BuildingLevel(id); });
   pets->SetAwaySource([this](std::string_view id) { return homestead->IsPetAway(id); });
@@ -327,6 +329,7 @@ void SimImpl::Update(double dtMs) {
   story->Tick(dtMs);
   homestead->Tick(dtMs);
   labyrinth->Tick(dtMs);
+  breach->Tick(dtMs);
   // session
   session.playTimeMs += dtMs;
   if (config.autosaveIntervalMs > 0 && clock.NowMs() >= session.nextAutosaveAtMs) {

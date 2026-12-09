@@ -24,7 +24,7 @@ namespace {
 
 constexpr std::string_view kRequired[] = {
     "abyss_run.json",      "achievements.json",   "affixes.json",         "anim_timing.json",
-    "audio_cues.json",     "buff_caps.json",      "classes.json",         "combat_3a.json",
+    "audio_cues.json",     "breach_incursions.json", "buff_caps.json", "classes.json", "combat_3a.json",
     "combat_input.json",
     "crafting.json",       "dialogue_trees.json", "difficulty.json",      "economy.json",
     "elite_affixes.json",  "hero_formulas.json",  "hit_feedback.json",    "homestead.json",
@@ -176,6 +176,7 @@ bool DataStore::LoadFile(std::string_view fileName, std::string_view bytes, Data
     else if (fileName == "render_quality.json") LoadRenderQualityFile(r, renderQuality_);
     else if (fileName == "abyss_run.json") LoadAbyssRunFile(r, abyssRun_);
     else if (fileName == "labyrinth_2.json") LoadLabyrinth2File(r, labyrinth2_);
+    else if (fileName == "breach_incursions.json") LoadBreachIncursionsFile(r, breachIncursions_);
     else if (fileName == "autopilot_routes.json") LoadAutoPilotRoutesFile(r, autopilot_);
     else if (fileName == "set_pieces.json") LoadSetPiecesFile(r, setPieces_);
     else if (fileName == "terrain_styles.json" || fileName == "index.json") { /* raw only */ }
@@ -1557,6 +1558,56 @@ bool DataStore::Finalize(DataLoadReport& report) {
         for (const std::string& id : p.partners) {
           if (assets_.FindByGameId(id) == nullptr) ck.Warn(kFile, pp + ".partners", "no asset for '" + id + "' (assets.json)");
         }
+      }
+    }
+  }
+
+  // ---- Wave 3: breach_incursions.json ----
+  {
+    constexpr std::string_view kFile = "breach_incursions.json";
+    if (!(breachIncursions_.durationMs > 0.0)) ck.Error(kFile, "durationMs", "expected > 0");
+    if (!(breachIncursions_.radiusTiles > 0.0)) ck.Error(kFile, "radiusTiles", "expected > 0");
+    if (!(breachIncursions_.interactRangeTiles > 0.0)) ck.Error(kFile, "interactRangeTiles", "expected > 0");
+    if (breachIncursions_.maxWaves < 1) ck.Error(kFile, "maxWaves", "expected >= 1");
+    if (breachIncursions_.armorTiers.tier2ShardCost <= 0 || breachIncursions_.armorTiers.tier3ShardCost <= 0) {
+      ck.Error(kFile, "armorTiers", "tier shard costs must be > 0");
+    }
+    for (size_t zi = 0; zi < breachIncursions_.zones.size(); ++zi) {
+      const BreachZoneDef& bz = breachIncursions_.zones[zi];
+      const std::string zp = StrCat("zones[", zi, "]");
+      const MapDef* zm = world_.FindMapProper(bz.zoneId);
+      if (zm == nullptr) {
+        ck.Error(kFile, zp + ".zoneId", "unknown overworld zone '" + bz.zoneId + "'");
+      } else {
+        for (size_t fi = 0; fi < bz.fissures.size(); ++fi) {
+          const TilePos& fp = bz.fissures[fi];
+          const std::string fpath = StrCat(zp, ".fissures[", fi, "]");
+          if (!inGrid(*zm, fp)) {
+            ck.Error(kFile, fpath, StrCat("tile (", fp.col, ",", fp.row, ") outside ", zm->id));
+          }
+          for (const MapCampDef& c : zm->camps) {
+            const double dc = static_cast<double>(fp.col - c.pos.col);
+            const double dr = static_cast<double>(fp.row - c.pos.row);
+            const double minR = zm->safeZoneRadiusEffective;
+            if (dc * dc + dr * dr < minR * minR) {
+              ck.Error(kFile, fpath, "breach fissure inside camp safe zone");
+            }
+          }
+        }
+      }
+      if (bz.wave1Pool.empty()) ck.Error(kFile, zp + ".wave1Pool", "must not be empty");
+      if (bz.wave2Pool.empty()) ck.Error(kFile, zp + ".wave2Pool", "must not be empty");
+      for (const std::string& mid : bz.wave1Pool) {
+        if (!monsters_.Find(mid)) ck.Error(kFile, zp + ".wave1Pool", "unknown monster '" + mid + "'");
+      }
+      for (const std::string& mid : bz.wave2Pool) {
+        if (!monsters_.Find(mid)) ck.Error(kFile, zp + ".wave2Pool", "unknown monster '" + mid + "'");
+      }
+      for (const std::string& mid : bz.wave3EscortPool) {
+        if (!monsters_.Find(mid)) ck.Error(kFile, zp + ".wave3EscortPool", "unknown monster '" + mid + "'");
+      }
+      if (!monsters_.Find(bz.championId)) {
+        ck.Error(kFile, zp + ".championId", "unknown monster '" + bz.championId + "'");
       }
     }
   }

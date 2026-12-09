@@ -296,6 +296,21 @@ struct CmdLabyrinthDescend {
 };
 struct CmdLabyrinthExtract {};
 
+// ---- Wave 3: Dynamic Breach Fissure Incursions & Visual Armor Tiers (appended) ----
+struct CmdBreachInteract {
+  int32_t fissureId = 0;  // 0 = nearest dormant fissure within interact range
+};
+struct CmdBreachSpawnDebug {
+  bool hasPos = false;
+  Vec2 pos;
+};
+struct CmdUnlockArmorTier {
+  int32_t tier = 2;  // 2 = T2 (5 Breach Shards), 3 = T3 (12 Breach Shards)
+};
+struct CmdSetArmorCosmeticTier {
+  int32_t tier = 0;  // 0 = Auto, 1..3 = locked visual tier (must be <= armorUnlockedTier)
+};
+
 using Command =
     std::variant<CmdMoveTo, CmdSetMoveInput, CmdStop, CmdPointerPress, CmdPointerHold, CmdAttackTarget, CmdClearTarget,
                  CmdCycleTarget, CmdCastSkill, CmdDodge, CmdToggleAutoCombat, CmdCycleAutoLoot, CmdUsePotion,
@@ -310,7 +325,8 @@ using Command =
                  CmdUnequipSecondary, CmdActivateSpirit, CmdSetSkillMorph, CmdRespec, CmdEnterEmberTower,
                  CmdLeaveEmberTower, CmdHomesteadUpgrade, CmdHomesteadHarvest, CmdHomesteadCombineGem,
                  CmdHomesteadSendExpedition, CmdHomesteadClaimExpedition, CmdHomesteadBuyBlessing, CmdLabyrinthEnter,
-                 CmdLabyrinthPickBoon, CmdLabyrinthDescend, CmdLabyrinthExtract>;
+                 CmdLabyrinthPickBoon, CmdLabyrinthDescend, CmdLabyrinthExtract, CmdBreachInteract,
+                 CmdBreachSpawnDebug, CmdUnlockArmorTier, CmdSetArmorCosmeticTier>;
 
 // True for commands that drive the hero in the world (rejected while frozen, D13, or under a modal, U7).
 ABYSS_API bool IsHeroGameplayCommand(const Command& c);

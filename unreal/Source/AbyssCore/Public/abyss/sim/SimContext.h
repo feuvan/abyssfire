@@ -78,6 +78,7 @@ class ExplorationSystem;
 class RandomEventSystem;
 class AudioDirector;
 class LabyrinthSystem;
+class BreachIncursionSystem;
 
 struct SimConfig {
   uint64_t defaultSeed = 0x0AB5F17E5EEDull;  // NewGame(seed == 0) uses this
@@ -118,6 +119,7 @@ struct SimSystems {
   RandomEventSystem* randomEvents = nullptr;
   AudioDirector* audio = nullptr;
   LabyrinthSystem* labyrinth = nullptr;
+  BreachIncursionSystem* breach = nullptr;
 };
 
 struct SimContext {
