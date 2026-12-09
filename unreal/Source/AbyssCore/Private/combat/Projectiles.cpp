@@ -7,6 +7,7 @@
 
 #include "abyss/base/Math.h"
 #include "abyss/base/Units.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/combat/Combat.h"
 #include "abyss/monsters/MonsterSystem.h"
 #include "abyss/pets/PetCompanion.h"
@@ -62,6 +63,7 @@ EntityId ProjectileSystem::Launch(const ProjectileSpec& spec) {
   p.spec = spec;
   p.spec.travelMs = (std::max)(0.0, spec.travelMs);
   p.launchMs = ctx_.Now();
+  p.lastPos = spec.from;
   p.timer = ctx_.timers.Schedule(p.launchMs + p.spec.travelMs, TimerOwner::Projectiles,
                                  static_cast<uint16_t>(ProjectileTimerKind::Arrive), p.id);
   ctx_.events.Emit(EvProjectileLaunched{p.id, spec.kind, spec.source, spec.target, spec.from, spec.to, p.launchMs,
@@ -87,13 +89,14 @@ bool ProjectileSystem::ReflectMonsterBoltsNear(Vec2 heroPos, double radius, doub
   std::vector<Projectile> toReflect;
   for (size_t i = 0; i < projectiles_.size();) {
     const Projectile& p = projectiles_[i];
-    if (p.spec.kind != ProjectileKind::MonsterBolt) {
+    if (p.spec.kind != ProjectileKind::MonsterBolt || p.spec.target != kHeroEntityId) {
       ++i;
       continue;
     }
     const double t = p.Progress(now);
     const Vec2 pos(Lerp(p.spec.from.x, p.spec.to.x, t), Lerp(p.spec.from.y, p.spec.to.y, t));
-    if (DistSq(pos, heroPos) > rSq && t < 0.72) {
+    // Require the bolt aimed at the hero to actually be within the parry deflection radius!
+    if (DistSq(pos, heroPos) > rSq) {
       ++i;
       continue;
     }
@@ -137,24 +140,39 @@ void ProjectileSystem::TickSpatialProjectiles() {
   const MonsterSystem* ms = ctx_.sys.monsters;
   const ZoneRuntime* zone = ctx_.sys.zone;
   std::vector<EntityId> nearby;
+  std::vector<SpatialTarget> candidates;
+  auto alreadyHit = [](const std::vector<EntityId>& list, EntityId id) {
+    return std::find(list.begin(), list.end(), id) != list.end();
+  };
   for (size_t i = 0; i < projectiles_.size();) {
-    const Projectile& p = projectiles_[i];
-    if (p.spec.kind != ProjectileKind::HeroBasic && p.spec.kind != ProjectileKind::ReflectedBolt) {
+    const ProjectileKind kind = projectiles_[i].spec.kind;
+    if (kind != ProjectileKind::HeroBasic && kind != ProjectileKind::ReflectedBolt) {
       ++i;
       continue;
     }
-    const double t = p.Progress(now);
-    const Vec2 pos(Lerp(p.spec.from.x, p.spec.to.x, t), Lerp(p.spec.from.y, p.spec.to.y, t));
-    const double hitR = (std::max)(0.3, p.spec.radius);
+    const double t = projectiles_[i].Progress(now);
+    const Vec2 prevPos = projectiles_[i].lastPos;
+    const Vec2 pos(Lerp(projectiles_[i].spec.from.x, projectiles_[i].spec.to.x, t),
+                   Lerp(projectiles_[i].spec.from.y, projectiles_[i].spec.to.y, t));
+    projectiles_[i].lastPos = pos;
+    const double hitR = (std::max)(0.3, projectiles_[i].spec.radius);
+    const Vec2 segMid = (prevPos + pos) * 0.5;
+    const double segHalf = Dist(prevPos, pos) * 0.5;
     bool consumed = false;
     if (ms != nullptr) {
       nearby.clear();
-      ms->QueryAlive(pos, hitR + 0.5, nearby);
+      candidates.clear();
+      ms->QueryAlive(segMid, segHalf + hitR + 0.6, nearby);
       for (EntityId mid : nearby) {
+        if (alreadyHit(projectiles_[i].hitIds, mid)) continue;
         const MonsterInstance* m = ms->Find(mid);
         if (m == nullptr || !m->IsAlive()) continue;
-        if (DistSq(pos, m->pos) > (hitR + 0.35) * (hitR + 0.35)) continue;
-        const Projectile copy = p;
+        candidates.push_back(SpatialTarget{mid, m->pos, 0.35});
+      }
+      const std::vector<EntityId> hits = SweepCapsule(prevPos, pos, hitR, candidates);
+      for (EntityId mid : hits) {
+        projectiles_[i].hitIds.push_back(mid);
+        const Projectile copy = projectiles_[i];
         if (!copy.spec.piercing) {
           ctx_.timers.Cancel(projectiles_[i].timer);
           projectiles_.erase(projectiles_.begin() + static_cast<std::ptrdiff_t>(i));
@@ -172,18 +190,23 @@ void ProjectileSystem::TickSpatialProjectiles() {
       }
     }
     if (consumed) continue;
-    if (zone != nullptr && p.spec.kind == ProjectileKind::HeroBasic) {
+    if (zone != nullptr && kind == ProjectileKind::HeroBasic) {
+      candidates.clear();
       for (const DestructibleProp& prop : zone->Props()) {
-        if (prop.destroyed) continue;
-        if (DistSq(pos, prop.pos) > (hitR + prop.radius) * (hitR + prop.radius)) continue;
-        const Projectile copy = p;
+        if (prop.destroyed || alreadyHit(projectiles_[i].hitIds, prop.id)) continue;
+        candidates.push_back(SpatialTarget{prop.id, prop.pos, prop.radius});
+      }
+      const std::vector<EntityId> propHits = SweepCapsule(prevPos, pos, hitR, candidates);
+      for (EntityId pid : propHits) {
+        projectiles_[i].hitIds.push_back(pid);
+        const Projectile copy = projectiles_[i];
         if (!copy.spec.piercing) {
           ctx_.timers.Cancel(projectiles_[i].timer);
           projectiles_.erase(projectiles_.begin() + static_cast<std::ptrdiff_t>(i));
           ctx_.events.Emit(EvProjectileEnded{copy.id, true});
           consumed = true;
         }
-        if (ctx_.sys.combat != nullptr) ctx_.sys.combat->OnHeroBasicProjectileHit(copy, prop.id, true);
+        if (ctx_.sys.combat != nullptr) ctx_.sys.combat->OnHeroBasicProjectileHit(copy, pid, true);
         if (consumed) break;
       }
     }
@@ -299,12 +322,16 @@ void ProjectileSystem::OnTimer(const Timer& t) {
             if (ctx_.sys.petCompanion != nullptr) ctx_.sys.petCompanion->OnBoltArrived(p);
             break;
           case ProjectileKind::HeroBasic:
-            if (p.spec.target != kNoEntity && ctx_.sys.combat != nullptr) {
+            if (p.spec.target != kNoEntity &&
+                std::find(p.hitIds.begin(), p.hitIds.end(), p.spec.target) == p.hitIds.end() &&
+                ctx_.sys.combat != nullptr) {
               ctx_.sys.combat->OnHeroBasicProjectileHit(p, p.spec.target, false);
             }
             break;
           case ProjectileKind::ReflectedBolt:
-            if (p.spec.target != kNoEntity && ctx_.sys.combat != nullptr) {
+            if (p.spec.target != kNoEntity &&
+                std::find(p.hitIds.begin(), p.hitIds.end(), p.spec.target) == p.hitIds.end() &&
+                ctx_.sys.combat != nullptr) {
               ctx_.sys.combat->OnReflectedBoltHit(p, p.spec.target);
             }
             break;

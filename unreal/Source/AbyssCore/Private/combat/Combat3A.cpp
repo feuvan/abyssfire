@@ -75,6 +75,14 @@ void CombatSystem::CancelPendingHeroAttack() {
   action_.pendingLockedTarget = kNoEntity;
 }
 
+void CombatSystem::OnWeaponSetSwapped() {
+  CancelPendingHeroAttack();
+  action_.heavyCharging = false;
+  action_.shieldGuarding = false;
+  action_.ClearPrimaryBuffer();
+  if (ctx_.sys.hero != nullptr) ctx_.sys.hero->Buffs().RemoveTag(BuffTag::ShieldGuard);
+}
+
 EntityId CombatSystem::FindExecutableTarget() const {
   if (!HeroAlive() || ctx_.sys.monsters == nullptr) return kNoEntity;
   const double range = ctx_.data.Combat().action3a.poise.executionRangeTiles;
@@ -98,23 +106,27 @@ EntityId CombatSystem::FindExecutableTarget() const {
 bool CombatSystem::RequestPrimaryAttack(Vec2 aimDir, bool hasPoint, Vec2 point, EntityId hoverTarget) {
   if (!HeroAlive() || ctx_.session.transitioning || HeroImmobilized()) return false;
   HeroLocomotion* loco = ctx_.sys.locomotion;
-  if (loco != nullptr && (loco->IsDashing() || loco->IsRolling())) return false;
+  if (loco != nullptr && loco->IsDashing()) return false;
 
   Hero& hero = *ctx_.sys.hero;
   const double now = ctx_.Now();
   const Combat3ADef& c3a = ctx_.data.Combat().action3a;
 
   // Smart visceral execution: if a staggered monster is hovered or within execution range, execute it immediately!
-  if (hoverTarget != kNoEntity && ctx_.sys.monsters != nullptr) {
-    const MonsterInstance* hm = ctx_.sys.monsters->Find(hoverTarget);
-    if (hm != nullptr && hm->IsAlive() && hm->state == MonsterState::Staggered &&
-        Dist(hero.Position(), hm->pos) <= c3a.poise.executionRangeTiles + 1e-6) {
-      return RequestExecute(hoverTarget);
+  if (!(loco != nullptr && loco->IsRolling())) {
+    if (hoverTarget != kNoEntity && ctx_.sys.monsters != nullptr) {
+      const MonsterInstance* hm = ctx_.sys.monsters->Find(hoverTarget);
+      if (hm != nullptr && hm->IsAlive() && hm->state == MonsterState::Staggered &&
+          Dist(hero.Position(), hm->pos) <= c3a.poise.executionRangeTiles + 1e-6) {
+        action_.ClearPrimaryBuffer();
+        return RequestExecute(hoverTarget);
+      }
     }
-  }
-  const EntityId execTarget = FindExecutableTarget();
-  if (execTarget != kNoEntity) {
-    return RequestExecute(execTarget);
+    const EntityId execTarget = FindExecutableTarget();
+    if (execTarget != kNoEntity) {
+      action_.ClearPrimaryBuffer();
+      return RequestExecute(execTarget);
+    }
   }
 
   // Drop guard / heavy charge when starting a primary combo swing.
@@ -123,7 +135,19 @@ bool CombatSystem::RequestPrimaryAttack(Vec2 aimDir, bool hasPoint, Vec2 point, 
   hero.Buffs().RemoveTag(BuffTag::ShieldGuard);
 
   const HeroDerived& d = hero.Derived();
-  if (hero.lastAttackMs != 0 && now - hero.lastAttackMs + 1e-6 < d.attackSpeedMs) return false;
+  const bool rolling = loco != nullptr && loco->IsRolling();
+  const bool onCooldown = hero.lastAttackMs != 0 && now - hero.lastAttackMs + 1e-6 < d.attackSpeedMs;
+  if (rolling || onCooldown) {
+    // 200 ms primary combo input buffer so early LMB clicks during swing recovery or roll chain smoothly!
+    action_.bufferedPrimary = true;
+    action_.bufferedPrimaryUntilMs = now + 200.0;
+    action_.bufferedPrimaryAimDir = aimDir;
+    action_.bufferedPrimaryHasPoint = hasPoint;
+    action_.bufferedPrimaryPoint = point;
+    action_.bufferedPrimaryHover = hoverTarget;
+    return false;
+  }
+  action_.ClearPrimaryBuffer();
 
   // Resolve free-aim direction: aimDir > (point - hero) > (hoverTarget - hero) > facing.
   Vec2 dir = aimDir;
@@ -218,7 +242,7 @@ bool CombatSystem::RequestParry(Vec2 aimDir) {
       const SpiritGainResult g = hero.GetSpirit().Gain(spGain, false);
       if (g.gained > 0.0) {
         ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
-                                         hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Dodge});
+                                         hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Parry});
       }
       ActiveBuff rip;
       rip.stat = BuffStat::Riposte;
@@ -292,11 +316,13 @@ bool CombatSystem::RequestHeavyAttack(bool release, double chargeMs, Vec2 aimDir
     return true;
   }
 
-  // Release Charged Heavy Attack!
-  const double elapsed =
-      chargeMs > 0.0 ? chargeMs : (action_.heavyCharging ? (std::max)(0.0, now - action_.heavyChargeStartMs) : 0.0);
+  // Release Charged Heavy Attack! Require active server-side charge (sim clock authoritative; client chargeMs is an upper clamp).
+  if (!action_.heavyCharging) return false;
+  const double simElapsed = (std::max)(0.0, now - action_.heavyChargeStartMs);
+  const double elapsed = chargeMs > 0.0 ? (std::min)(simElapsed, chargeMs) : simElapsed;
   const double clampedCharge = Clamp(elapsed, 0.0, c3a.heavy.maxChargeMs);
   action_.heavyCharging = false;
+  action_.ClearPrimaryBuffer();
 
   const HeroDerived& d = hero.Derived();
   hero.lastAttackMs = now;
@@ -837,42 +863,104 @@ void CombatSystem::ApplyHeroKnockback(EntityId monsterId, Vec2 fromPos, double d
   }
   MonsterInstance* m = ctx_.sys.monsters->Find(monsterId);
   if (m == nullptr || !m->IsAlive()) return;
+  // Boss & elite knockback resistance so heavy strikes never shove tethered bosses across their dais.
+  double resistMul = 1.0;
+  if (m->role == MonsterRole::StoryBoss) {
+    resistMul = 0.15;
+  } else if (m->role == MonsterRole::ZoneMiniBoss || m->role == MonsterRole::SubDungeonMiniBoss || m->def.isMiniBoss ||
+             m->def.isSubDungeonMiniBoss) {
+    resistMul = 0.25;
+  } else if (m->def.elite) {
+    resistMul = 0.60;
+  }
+  const double scaledDist = distanceTiles * resistMul;
+  if (!(scaledDist > 0.02)) return;
+
   const Vec2 dir = SafeNormDir(m->pos - fromPos, ctx_.sys.hero->Facing());
-  const ZoneRuntime* zone = ctx_.sys.zone;
-  const auto walkable = [zone](int32_t c, int32_t r) { return zone->Walkable(c, r); };
   const Vec2 leashCentre = m->hasTether ? m->tetherCentre : MonsterLeashCentre(*m);
   const double leashRange = m->hasTether ? m->tetherRadius : MonsterLeashRange(*m, ctx_.data.Monsters().ai);
-  const KnockbackResult kb =
-      ComputeKnockbackDestination(m->pos, dir, distanceTiles, walkable, leashRange > 0.0, leashCentre, leashRange);
-  if (kb.moved) {
-    ctx_.sys.monsters->Teleport(monsterId, kb.destination, TeleportReason::Skill);
+
+  // Start a continuous 150 ms eased knockback slide (AI suspended; wall-slam & M1 leash checked each step).
+  m->kbActive = true;
+  m->kbOrigin = m->pos;
+  m->kbDir = dir;
+  m->kbTotalDist = scaledDist;
+  m->kbElapsedMs = 0.0;
+  m->kbDurationMs = 150.0;
+  m->kbBaseDamage = baseDamage;
+  m->kbBasePoise = basePoise;
+  m->kbHasLeash = leashRange > 0.0;
+  m->kbLeashCentre = leashCentre;
+  m->kbLeashRange = leashRange;
+  m->path.clear();
+}
+
+void CombatSystem::TickKnockbacks(double dtMs) {
+  if (ctx_.sys.monsters == nullptr || ctx_.sys.zone == nullptr || !ctx_.sys.zone->HasZone()) return;
+  std::vector<EntityId> sliding;
+  for (const MonsterInstance& mc : ctx_.sys.monsters->All()) {
+    if (mc.IsAlive() && mc.kbActive) sliding.push_back(mc.id);
   }
-  if (kb.wallSlam) {
-    const Combat3ADef& c3a = ctx_.data.Combat().action3a;
-    const double bonusDmg = (std::max)(1.0, std::floor(baseDamage * c3a.physics.wallSlamDamageBonus));
-    const double bonusPoise = (std::max)(5.0, basePoise * c3a.physics.wallSlamPoiseBonus);
-    const MonsterInstance* still = ctx_.sys.monsters->Find(monsterId);
-    const Vec2 slamPos = still != nullptr ? still->pos : kb.destination;
-    ctx_.events.Emit(EvWallSlam{monsterId, slamPos, bonusDmg, bonusPoise});
-    EvFloatingText ft;
-    ft.kind = FloatingTextKind::Custom;
-    ft.anchor = monsterId;
-    ft.pos = slamPos;
-    ft.text = MakeLoc("ui.combat3a.wallSlam");
-    ctx_.events.Emit(ft);
-    if (still != nullptr && still->IsAlive()) {
+  const ZoneRuntime* zone = ctx_.sys.zone;
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  for (EntityId id : sliding) {
+    MonsterInstance* m = ctx_.sys.monsters->Find(id);
+    if (m == nullptr || !m->IsAlive() || !m->kbActive) continue;
+    m->kbElapsedMs += dtMs;
+    const double u = m->kbDurationMs > 0.0 ? Clamp(m->kbElapsedMs / m->kbDurationMs, 0.0, 1.0) : 1.0;
+    const double eased = 1.0 - (1.0 - u) * (1.0 - u);  // ease-out quadratic slide
+    const Vec2 desired = m->kbOrigin + m->kbDir * (m->kbTotalDist * eased);
+    const double stepLen = Dist(m->pos, desired);
+    Vec2 lastValid = m->pos;
+    bool hitWall = false;
+    bool hitLeash = false;
+    if (stepLen > 1e-6) {
+      const int subSteps = (std::max)(1, static_cast<int>(std::ceil(stepLen / 0.1)));
+      for (int s = 1; s <= subSteps; ++s) {
+        const double frac = static_cast<double>(s) / static_cast<double>(subSteps);
+        const Vec2 cand = m->pos + (desired - m->pos) * frac;
+        if (m->kbHasLeash && Dist(cand, m->kbLeashCentre) > m->kbLeashRange) {
+          hitLeash = true;
+          break;
+        }
+        const TilePos t = RoundToTile(cand);
+        if (!zone->Walkable(t.col, t.row)) {
+          hitWall = true;
+          break;
+        }
+        lastValid = cand;
+      }
+      ctx_.sys.monsters->SlideMove(id, lastValid);
+    }
+    if (hitWall) {
+      const double baseDmg = m->kbBaseDamage;
+      const double basePoise = m->kbBasePoise;
+      const Vec2 origin = m->kbOrigin;
+      const Vec2 slamPos = lastValid;
+      m->kbActive = false;
+      const double bonusDmg = (std::max)(1.0, std::floor(baseDmg * c3a.physics.wallSlamDamageBonus));
+      const double bonusPoise = (std::max)(5.0, basePoise * c3a.physics.wallSlamPoiseBonus);
+      ctx_.events.Emit(EvWallSlam{id, slamPos, bonusDmg, bonusPoise});
+      EvFloatingText ft;
+      ft.kind = FloatingTextKind::Custom;
+      ft.anchor = id;
+      ft.pos = slamPos;
+      ft.text = MakeLoc("ui.combat3a.wallSlam");
+      ctx_.events.Emit(ft);
       MonsterHitRequest req;
-      req.monster = monsterId;
+      req.monster = id;
       req.amount = bonusDmg;
       req.isCrit = false;
       req.hasFrom = true;
-      req.from = fromPos;
+      req.from = origin;
       req.attacker = kHeroEntityId;
       req.source = KillSource::Environment;
       req.element = DamageType::Physical;
       req.impactBurst = true;
       DamageMonster(req);
-      ApplyPoiseDamage(monsterId, bonusPoise);
+      ApplyPoiseDamage(id, bonusPoise);
+    } else if (hitLeash || u >= 1.0) {
+      m->kbActive = false;
     }
   }
 }
@@ -921,9 +1009,10 @@ void CombatSystem::PlaceElementalSurface(SurfaceKind surface, Vec2 origin, doubl
                  : surface == SurfaceKind::Electrified ? DamageType::Lightning
                                                        : DamageType::Physical;
   h.surface = surface;
+  h.sourceFaction = source == kHeroEntityId ? Faction::Hero : Faction::Monster;
   const uint32_t id = hazards_.Add(h, durationMs);
   ctx_.events.Emit(EvHazard{id, h.source, h.abilityId, h.shape, h.origin, h.dir, h.damageType, now, now + durationMs,
-                            h.tickMs});
+                            h.tickMs, h.surface, h.sourceFaction});
 }
 
 bool CombatSystem::TriggerSurfaceChemistry(Vec2 center, double radius, DamageType hitType, double baseDamage,
@@ -1027,10 +1116,10 @@ void CombatSystem::DetonateTarBarrel(Vec2 pos, EntityId source) {
   const double dmg = c3a.chemistry.barrelDamageBase + static_cast<double>(level) * c3a.chemistry.barrelDamagePerLevel;
   const double radius = c3a.chemistry.barrelExplosionRadius;
 
-  // Leave an Oil/Fire surface and blast all nearby monsters and chain-detonate adjacent tar barrels.
-  PlaceElementalSurface(SurfaceKind::Oil, pos, radius * 0.85, 6000.0, 0.0, source, "tar_barrel_oil");
+  // 1. React with any pre-existing overlapping surface FIRST (never self-detonating our own fresh patch).
   TriggerSurfaceChemistry(pos, radius, DamageType::Fire, dmg, source);
 
+  // 2. Chain-detonate adjacent tar barrels within blast radius.
   if (ctx_.sys.zone != nullptr) {
     std::vector<EntityId> adjacentBarrels;
     for (const DestructibleProp& p : ctx_.sys.zone->Props()) {
@@ -1046,6 +1135,7 @@ void CombatSystem::DetonateTarBarrel(Vec2 pos, EntityId source) {
     }
   }
 
+  // 3. Blast nearby monsters with the barrel's fire explosion.
   if (ctx_.sys.monsters != nullptr) {
     std::vector<EntityId> nearby;
     ctx_.sys.monsters->QueryAlive(pos, radius, nearby);
@@ -1064,6 +1154,8 @@ void CombatSystem::DetonateTarBarrel(Vec2 pos, EntityId source) {
       ApplyPoiseDamage(mid, 35.0);
     }
   }
+  // 4. Leave a persistent burning Fire surface patch for follow-up Ice/Lightning chemistry!
+  PlaceElementalSurface(SurfaceKind::Fire, pos, radius * 0.85, 6000.0, 0.0, source, "tar_barrel_fire");
   EvFloatingText ft;
   ft.kind = FloatingTextKind::Custom;
   ft.anchor = kNoEntity;

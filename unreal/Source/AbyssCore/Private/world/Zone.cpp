@@ -906,8 +906,20 @@ void ZoneRuntime::FillSnapshot(Snapshot& out) const {
     v.maxHp = p.maxHp;
     v.radius = p.radius;
     v.destroyed = p.destroyed;
+    v.blocksWalk = p.blocksWalk;
     out.props.push_back(v);
   }
+}
+
+bool ZoneRuntime::Walkable(int32_t col, int32_t row) const {
+  if (!grid_.Walkable(col, row)) return false;
+  for (const DestructibleProp& p : props_) {
+    if (!p.destroyed && p.blocksWalk) {
+      const TilePos pt = RoundToTile(p.pos);
+      if (pt.col == col && pt.row == row) return false;
+    }
+  }
+  return true;
 }
 
 const DestructibleProp* ZoneRuntime::FindProp(EntityId id) const {
@@ -917,7 +929,7 @@ const DestructibleProp* ZoneRuntime::FindProp(EntityId id) const {
   return nullptr;
 }
 
-EntityId ZoneRuntime::SpawnDestructibleProp(DestructiblePropKind kind, Vec2 pos, double maxHp) {
+EntityId ZoneRuntime::SpawnDestructibleProp(DestructiblePropKind kind, Vec2 pos, double maxHp, bool blocksWalk) {
   DestructibleProp p;
   p.id = nextPropId_++;
   p.kind = kind;
@@ -937,6 +949,7 @@ EntityId ZoneRuntime::SpawnDestructibleProp(DestructiblePropKind kind, Vec2 pos,
   p.hp = p.maxHp;
   p.radius = kind == DestructiblePropKind::Barricade ? 0.65 : 0.5;
   p.destroyed = false;
+  p.blocksWalk = blocksWalk;
   props_.push_back(p);
   return p.id;
 }

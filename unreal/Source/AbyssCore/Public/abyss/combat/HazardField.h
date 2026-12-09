@@ -53,6 +53,7 @@ struct HazardEntry {
   double extraCapPct = 0;        // K3: an on-death puddle's own cap (capHeroMaxHpPct); the smaller cap binds
   // 3A Action-RPG elemental surface chemistry (Wave 1, appended).
   SurfaceKind surface = SurfaceKind::None;
+  Faction sourceFaction = Faction::Monster;
 
   double TickAtMs(int32_t k) const { return startMs + (pulseAtStart ? k : k + 1) * tickMs; }
 };

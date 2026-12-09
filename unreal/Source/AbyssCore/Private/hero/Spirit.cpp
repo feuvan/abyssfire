@@ -26,7 +26,7 @@ SpiritGainResult Spirit::GainFromCombat(SpiritSource source, double rawSpi, bool
   double base = profile_->hitGain;
   if (source == SpiritSource::Kill) {
     base = profile_->killGain;
-  } else if (source == SpiritSource::Dodge) {
+  } else if (source == SpiritSource::Dodge || source == SpiritSource::Parry) {
     base = profile_->dodgeGain;
   }
   const double critGain = isCrit ? profile_->critBonusGain : 0.0;

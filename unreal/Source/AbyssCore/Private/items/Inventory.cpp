@@ -10,6 +10,7 @@
 #include "abyss/base/Math.h"
 #include "abyss/base/StrUtil.h"
 #include "abyss/combat/ActionCombat.h"
+#include "abyss/combat/Combat.h"
 #include "abyss/combat/StatusEffects.h"
 #include "abyss/data/DataStore.h"
 #include "abyss/hero/Hero.h"
@@ -505,6 +506,7 @@ InvResult InventorySystem::Unequip(EquipSlot slot) {
 bool InventorySystem::SwapWeaponSet() {
   if (HeroDying()) return false;
   inv_.SwapWeaponSet();
+  if (ctx_.sys.combat != nullptr) ctx_.sys.combat->OnWeaponSetSwapped();
   const ItemInstance* w = inv_.Equipped(EquipSlot::Weapon);
   const ItemBaseDef* wb = w != nullptr ? ctx_.data.Items().FindBase(w->baseId) : nullptr;
   const WeaponArchetypeId arch = ResolveWeaponArchetype(ctx_.data.Combat().action3a, wb).id;

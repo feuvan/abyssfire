@@ -218,6 +218,8 @@ class ABYSS_API MonsterSystem {
   // heal(): ignored if dead, amount <= 0 or full (FIX: also used by vampiric).
   void Heal(EntityId id, double amount);
   void Teleport(EntityId id, Vec2 to, TeleportReason reason);
+  // Smooth per-step displacement (3A eased knockback slide): preserves prevPos for render interpolation and updates grid.
+  void SlideMove(EntityId id, Vec2 to);
   // Forced state changes from other areas (3.10): taunt (idle/patrol -> chase), ambush spawns, mini-boss dialogue.
   void ForceChase(EntityId id);
   // Boss intro rename (monsters 10 / story 8.3): the StoryDirector's 250 ms scan marks the nearest live instance of a

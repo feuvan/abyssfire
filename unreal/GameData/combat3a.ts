@@ -308,7 +308,7 @@ export const SHIELD_BASE_DEFENSE: Record<string, number> = {
 export const EPIC_RENDER_QUALITY = {
   profile: {
     quality: 'epic',
-    maxDynamicLights: 32,
+    maxDynamicLights: 64,
     lightingUpdateIntervalMs: 16,
     particleFrequencyMultiplier: 1.5,
     bloom: true,

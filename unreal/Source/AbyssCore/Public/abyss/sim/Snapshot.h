@@ -285,9 +285,14 @@ struct HazardView {
   double startMs = 0, untilMs = 0;  // absolute sim ms
   // 3A Action-RPG elemental surface chemistry (Wave 1, appended).
   SurfaceKind surface = SurfaceKind::None;
+  Faction sourceFaction = Faction::Monster;
 };
 
 // 3A Action-RPG destructible battlefield prop (barrels, tar barrels, crates, urns, bone cairns, barricades).
+// Lifecycle contract: zone-placed props are non-blocking dynamic combat props rendered directly from Snapshot::props
+// (dedicated EntityId range 0x40000000u+ so monster/NPC entity IDs and existing map pathing stay deterministic);
+// spatial sweeps and projectiles collide with `radius`, and destruction emits EvPropDestroyed for UE debris spawning.
+// Explicitly created barricades with `blocksWalk == true` block ZoneRuntime::Walkable until destroyed.
 struct DestructiblePropView {
   EntityId id = kNoEntity;
   DestructiblePropKind kind = DestructiblePropKind::Crate;
@@ -295,6 +300,7 @@ struct DestructiblePropView {
   double hp = 0, maxHp = 0;
   double radius = 0.5;
   bool destroyed = false;
+  bool blocksWalk = false;
 };
 
 // A soft-enrage arena a monster's phase lit (dark remake K4; EvArena is its start): `radius` now (Phases.h ArenaRadiusAt),

@@ -144,6 +144,9 @@ struct EvHazard {
   double startMs = 0;
   double untilMs = 0;
   double tickMs = 0;
+  // 3A Action-RPG elemental surface chemistry (Wave 1, appended so UE distinguishes hero surfaces from monster hazards).
+  SurfaceKind surface = SurfaceKind::None;
+  Faction sourceFaction = Faction::Monster;
 };
 // Dark remake K3 (implementation-plan.md 3 K3, 4 U3; monsters/Corpses.h): a body joined the zone's corpse registry: a
 // kill (its Death pose holds, then it crumbles to the ash husk / the carcass, DR6), or a map seed at zone entry (already
