@@ -226,15 +226,21 @@ def _world_bbox(objs: list[bpy.types.Object]) -> tuple[Vector, Vector]:
     return lo, hi
 
 
-def render_flagship_previews(manifest: dict[str, Any]) -> None:
-    """Renders 3-view turnaround studio previews (960x480) for the 3 flagship 2K PBR meshes."""
+def render_flagship_previews(manifest: dict[str, Any], only_assets: set[str] | None = None) -> None:
+    """Renders 3-view turnaround studio previews (960x480) for the flagship 2K PBR meshes."""
     # (asset_id, base_rot_euler_deg) matching FBX Y-up -> Z-up orientation
     flagships = [
         ("SM_Weapon_EmberbrandGreatsword", (0.0, 0.0, 0.0)),
         ("SM_Prop_AbyssalBrazier", (-90.0, 0.0, 0.0)),
         ("SM_Boss_ValdrasRelicShield", (-90.0, 0.0, 180.0)),
+        ("SM_Prop_LabyrinthRiftGate", (-90.0, 0.0, 0.0)),
+        ("SM_Prop_BoonPedestal", (-90.0, 0.0, 0.0)),
+        ("SM_Weapon_CorpseherdBellStaff", (0.0, 0.0, 0.0)),
+        ("SM_Weapon_PitwardenSpadeAxe", (0.0, 0.0, 0.0)),
     ]
     for asset_id, base_rot in flagships:
+        if only_assets and asset_id not in only_assets:
+            continue
         entry = manifest["assets"].get(asset_id)
         if not entry:
             continue
@@ -498,6 +504,10 @@ def main() -> int:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     if "--clips-only" in argv:
         render_combat_clip_sheets(manifest)
+        return 0
+    if "--flagships-only" in argv:
+        only = {a.split("=", 1)[1] for a in argv if a.startswith("--asset=")}
+        render_flagship_previews(manifest, only or None)
         return 0
     render_flagship_previews(manifest)
     render_combat_clip_sheets(manifest)

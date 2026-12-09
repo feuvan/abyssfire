@@ -39,7 +39,10 @@ class TerrainAndPalettePbrTests(unittest.TestCase):
             self.skipTest("numpy/PIL not installed in this Python")
 
         tdir = paths.EXPORT_DIR / "Textures" / "TerrainPBR"
-        surfaces = ("ScorchedAshEarth", "RuttedMudTrench", "CathedralFlagstone", "BloodTarSeep", "CharredCampCobble")
+        surfaces = (
+            "ScorchedAshEarth", "RuttedMudTrench", "CathedralFlagstone",
+            "BloodTarSeep", "CharredCampCobble", "LabyrinthObsidian",
+        )
         for surf in surfaces:
             bc = np.array(Image.open(tdir / f"T_AF_TerrainPBR_{surf}_BC.png"), dtype=np.float32)
             n = np.array(Image.open(tdir / f"T_AF_TerrainPBR_{surf}_N.png"), dtype=np.float32)
@@ -118,17 +121,35 @@ class TextureRoutingAndManifestTests(unittest.TestCase):
             ("T_AF_PBR_SM_Weapon_EmberbrandGreatsword_E", "world"),
             ("T_AF_TerrainPBR_CathedralFlagstone_N", "normal"),
             ("T_AF_TerrainPBR_CathedralFlagstone_ORM", "mask"),
+            ("T_AF_TerrainPBR_LabyrinthObsidian_BC", "world"),
+            ("T_AF_TerrainPBR_LabyrinthObsidian_N", "normal"),
+            ("T_AF_TerrainPBR_LabyrinthObsidian_ORM", "mask"),
+            ("T_AF_PBR_SM_Prop_LabyrinthRiftGate_BC", "world"),
+            ("T_AF_PBR_SM_Prop_LabyrinthRiftGate_N", "normal"),
+            ("T_AF_PBR_SM_Prop_LabyrinthRiftGate_ORM", "mask"),
+            ("T_AF_PBR_SM_Prop_LabyrinthRiftGate_E", "world"),
         ):
             kind, _folder, _srgb = manifest.classify_texture(name)
             self.assertEqual(kind, want_kind, name)
             cfg = ue_textures.settings_for(kind, 2048, 2048)
             self.assertEqual(cfg["filter"], "TextureFilter.TF_TRILINEAR", name)
             self.assertEqual(cfg["mip_gen_settings"], "TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP", name)
+            if want_kind == "mask":
+                self.assertEqual(cfg["compression_settings"], "TextureCompressionSettings.TC_DEFAULT", name)
+                self.assertFalse(cfg["srgb"], name)
 
     def test_flagship_pbr_assets_wired_and_outlined(self) -> None:
         plan = manifest.build_plan(paths.MANIFEST_PATH)
         self.assertEqual(plan.errors, [], "\n".join(str(p) for p in plan.errors))
-        for aid in ("SM_Weapon_EmberbrandGreatsword", "SM_Prop_AbyssalBrazier", "SM_Boss_ValdrasRelicShield"):
+        for aid in (
+            "SM_Weapon_EmberbrandGreatsword",
+            "SM_Prop_AbyssalBrazier",
+            "SM_Boss_ValdrasRelicShield",
+            "SM_Prop_LabyrinthRiftGate",
+            "SM_Prop_BoonPedestal",
+            "SM_Weapon_CorpseherdBellStaff",
+            "SM_Weapon_PitwardenSpadeAxe",
+        ):
             asset = plan.asset(aid)
             self.assertIsNotNone(asset, aid)
             assert asset is not None
@@ -192,6 +213,10 @@ class PreviewArtefactsTests(unittest.TestCase):
             "SM_Weapon_EmberbrandGreatsword/preview.png",
             "SM_Prop_AbyssalBrazier/preview.png",
             "SM_Boss_ValdrasRelicShield/preview.png",
+            "SM_Prop_LabyrinthRiftGate/preview.png",
+            "SM_Prop_BoonPedestal/preview.png",
+            "SM_Weapon_CorpseherdBellStaff/preview.png",
+            "SM_Weapon_PitwardenSpadeAxe/preview.png",
             "Combat3A/anims_warrior_3a.png",
             "Combat3A/anims_mage_3a.png",
             "Combat3A/anims_rogue_3a.png",
@@ -202,6 +227,255 @@ class PreviewArtefactsTests(unittest.TestCase):
             p = previews / rel
             self.assertTrue(p.is_file(), f"Missing preview: {p}")
             self.assertGreater(p.stat().st_size, 4096, f"Preview too small: {p}")
+
+
+class Wave2AssetForgeTests(unittest.TestCase):
+    W2_ICONS = (
+        "icon_boon_ember_parry_nova", "icon_boon_ember_heavy_quake", "icon_boon_ember_exec_frenzy",
+        "icon_boon_ember_awaken_surge", "icon_boon_ember_tar_alchemist",
+        "icon_boon_frost_dodge_shatter", "icon_boon_frost_combo_chill", "icon_boon_frost_parry_lance",
+        "icon_boon_frost_shatter_echo", "icon_boon_frost_ranged_barrage",
+        "icon_boon_breach_swap_strike", "icon_boon_breach_poison_roll", "icon_boon_breach_wallslam_reaper",
+        "icon_boon_breach_chain_lightning", "icon_boon_breach_cursed_greed",
+        "icon_unique_valdras_emberbrand", "icon_unique_valdras_oathshield", "icon_unique_corpseherd_bell",
+        "icon_unique_pitwarden_spade", "icon_unique_warden_abyssbow", "icon_unique_warden_ashring",
+    )
+
+    W2_NIAGARA = (
+        "NS_AF_LabyrinthRiftPortal", "NS_AF_BoonAcquire",
+        "NS_AF_Unique_EmberbrandWave", "NS_AF_Unique_OathNova",
+        "NS_AF_Unique_BellToll", "NS_AF_Unique_GraveEruption",
+        "NS_AF_Unique_AbyssVolley", "NS_AF_Unique_AshPhoenix",
+    )
+
+    def test_wave2_21_icons_registered_and_routed_to_ui_icons(self) -> None:
+        sys.modules["unreal"] = fake_unreal.MOD
+        from abyss_content.ue import textures as ue_textures
+
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        ui_map = raw.get("ui") or {}
+        plan = manifest.build_plan(paths.MANIFEST_PATH)
+        planned_by_name = {t.name: t for t in plan.textures}
+
+        try:
+            import numpy as np
+            from PIL import Image
+            have_pil = True
+        except ImportError:
+            have_pil = False
+
+        for name in self.W2_ICONS:
+            self.assertIn(name, ui_map, f"Missing UI manifest entry: {name}")
+            self.assertEqual(ui_map[name]["file"], f"UI/Icons/{name}.png")
+            self.assertEqual(ui_map[name]["px"], 256)
+            fpath = paths.EXPORT_DIR / "UI" / "Icons" / f"{name}.png"
+            self.assertTrue(fpath.is_file(), f"Missing icon PNG: {fpath}")
+            kind, folder, srgb = manifest.classify_texture(name)
+            self.assertEqual((kind, folder, srgb), ("ui_icon", paths.UI_ICONS_DIR, True), name)
+            self.assertIn(name, planned_by_name, f"Icon not picked up by plan_textures: {name}")
+            self.assertEqual(planned_by_name[name].folder, paths.UI_ICONS_DIR)
+            cfg = ue_textures.settings_for(kind, 256, 256)
+            self.assertEqual(cfg["compression_settings"], "TextureCompressionSettings.TC_EDITOR_ICON")
+            self.assertEqual(cfg["mip_gen_settings"], "TextureMipGenSettings.TMGS_SIMPLE_AVERAGE")
+            self.assertEqual(cfg["lod_group"], "TextureGroup.TEXTUREGROUP_UI")
+            self.assertTrue(cfg["never_stream"])
+            if have_pil:
+                arr = np.array(Image.open(fpath), dtype=np.float32)
+                self.assertEqual(arr.shape[:2], (256, 256), name)
+                self.assertGreater(float(arr[..., :3].std()), 18.0, f"{name}: icon looks blank/flat")
+
+    def test_wave2_niagara_specs_and_template_duplication(self) -> None:
+        sys.modules["unreal"] = fake_unreal.MOD
+        from abyss_content.ue import niagara_fx
+
+        specs_by_name = {s.name: s for s in niagara_fx.NIAGARA_SYSTEMS}
+        mi_names: set[str] = set()
+        for name in self.W2_NIAGARA:
+            self.assertIn(name, specs_by_name, f"Missing Niagara spec: {name}")
+            spec = specs_by_name[name]
+            self.assertIn(spec.emitter_kind, niagara_fx.TEMPLATE_CANDIDATES)
+            self.assertGreaterEqual(len(niagara_fx.TEMPLATE_CANDIDATES[spec.emitter_kind]), 1)
+            self.assertTrue(spec.color_hex.startswith("#") and len(spec.color_hex) == 7)
+            self.assertTrue(spec.secondary_hex.startswith("#") and len(spec.secondary_hex) == 7)
+            self.assertGreater(spec.spawn_count, 0)
+            self.assertGreater(spec.lifetime_sec, 0.0)
+            mi = niagara_fx._fx_material_name(spec)
+            self.assertTrue(mi.startswith("MI_AF_FX_") and not mi.startswith("MI_AF_FX_AF_"), mi)
+            self.assertNotIn(mi, mi_names, f"Duplicate FX material instance: {mi}")
+            mi_names.add(mi)
+            if spec.flipbook_texture.startswith("T_FX_Flipbook_"):
+                self.assertTrue((paths.EXPORT_DIR / "VFX" / f"{spec.flipbook_texture}.png").is_file())
+
+        # Verify ensure_system duplicates real templates (never empty shells) and binds MI_AF_FX_* + User.Color
+        from abyss_content.report import BuildReport
+
+        class _FakeRenderer:
+            def __init__(self) -> None:
+                self.props: dict[str, object] = {}
+
+            def set_editor_property(self, k: str, v: object) -> None:
+                self.props[k] = v
+
+        class _FakeEmitter:
+            def __init__(self) -> None:
+                self.renderers = [_FakeRenderer()]
+
+            def get_renderers(self) -> list[_FakeRenderer]:
+                return self.renderers
+
+        class _FakeHandle:
+            def __init__(self) -> None:
+                self.em = _FakeEmitter()
+
+            def get_emitter_data(self) -> _FakeEmitter:
+                return self.em
+
+        class _FakeNiagaraSystem:
+            def __init__(self, path: str, emitters: int = 1) -> None:
+                self._path = path
+                self._handles = [_FakeHandle() for _ in range(emitters)]
+                self.user_colors: dict[str, object] = {}
+                self.props: dict[str, object] = {}
+
+            def get_path_name(self) -> str:
+                return self._path
+
+            def get_emitter_handles(self) -> list[_FakeHandle]:
+                return self._handles
+
+            def set_editor_property(self, k: str, v: object) -> None:
+                self.props[k] = v
+
+            def set_user_parameter_color(self, name: str, col: object) -> None:
+                self.user_colors[name] = col
+
+        class _FakeMI:
+            def __init__(self, path: str) -> None:
+                self._path = path
+                self.parent = None
+                self.textures: dict[str, object] = {}
+                self.scalars: dict[str, float] = {}
+
+            def get_path_name(self) -> str:
+                return self._path
+
+            def get_editor_property(self, k: str) -> object:
+                return self.parent if k == "parent" else None
+
+        class _FakeMel:
+            def set_material_instance_parent(self, mi: _FakeMI, parent: object) -> None:
+                mi.parent = parent
+
+            def set_material_instance_texture_parameter_value(self, mi: _FakeMI, k: str, v: object) -> None:
+                mi.textures[k] = v
+
+            def set_material_instance_scalar_parameter_value(self, mi: _FakeMI, k: str, v: float) -> None:
+                mi.scalars[k] = v
+
+            def update_material_instance(self, mi: _FakeMI) -> None:
+                pass
+
+        class _FakeAssets:
+            def __init__(self, emitters: int = 1) -> None:
+                self.emitters = emitters
+                self.duplicated: list[tuple[str, str]] = []
+
+            def duplicate_asset(self, src: str, dst: str) -> _FakeNiagaraSystem:
+                self.duplicated.append((src, dst))
+                return _FakeNiagaraSystem(dst, emitters=self.emitters)
+
+            def delete_asset(self, path: str) -> None:
+                pass
+
+        class _FakeEditor:
+            def __init__(self, emitters: int = 1) -> None:
+                self.assets = _FakeAssets(emitters=emitters)
+                self.mel = _FakeMel()
+                self.tags: dict[tuple[int, str], str] = {}
+                self.created_mis: dict[str, _FakeMI] = {}
+
+            def load(self, path: str) -> object | None:
+                if path == f"{paths.FX_MATERIALS_DIR}/{paths.M_FX_ADDITIVE}":
+                    return object()
+                if path.startswith(paths.FX_TEXTURES_DIR):
+                    return path
+                return None
+
+            def create(self, name: str, folder: str, _cls: object, _fac: object) -> tuple[_FakeMI, bool]:
+                mi = _FakeMI(f"{folder}/{name}")
+                self.created_mis[name] = mi
+                return mi, True
+
+            def get_tag(self, obj: object, tag: str) -> str:
+                return self.tags.get((id(obj), tag), "")
+
+            def set_tag(self, obj: object, tag: str, val: str) -> None:
+                self.tags[(id(obj), tag)] = val
+
+            def save(self, _obj: object, force: bool = True) -> None:
+                pass
+
+        old_ns = getattr(fake_unreal.MOD, "NiagaraSystem", None)
+        fake_unreal.MOD.NiagaraSystem = _FakeNiagaraSystem
+        try:
+            ed = _FakeEditor(emitters=1)
+            rep = BuildReport()
+            for name in self.W2_NIAGARA:
+                spec = specs_by_name[name]
+                sys_obj = niagara_fx.ensure_system(ed, spec, rep, force=True)
+                self.assertIsNotNone(sys_obj, name)
+                assert sys_obj is not None
+                self.assertIn("User.Color", sys_obj.user_colors, name)
+                mi_name = niagara_fx._fx_material_name(spec)
+                self.assertIn(mi_name, ed.created_mis, name)
+                rend_props = sys_obj.get_emitter_handles()[0].get_emitter_data().get_renderers()[0].props
+                self.assertIs(rend_props.get("material"), ed.created_mis[mi_name], name)
+            self.assertEqual(rep.errors, [])
+
+            # Empty 0-emitter template MUST be rejected
+            ed_empty = _FakeEditor(emitters=0)
+            rep_empty = BuildReport()
+            bad = niagara_fx.ensure_system(ed_empty, specs_by_name["NS_AF_LabyrinthRiftPortal"], rep_empty, force=True)
+            self.assertIsNone(bad)
+            self.assertTrue(rep_empty.errors, "0-emitter Niagara shell must fail build")
+        finally:
+            if old_ns is None:
+                delattr(fake_unreal.MOD, "NiagaraSystem")
+            else:
+                fake_unreal.MOD.NiagaraSystem = old_ns
+
+    def test_wave2_labyrinth_terrain_pbr_manifest_and_audio_contract(self) -> None:
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        surf = ((raw.get("terrainPBR") or {}).get("surfaces") or {}).get("LabyrinthObsidian")
+        self.assertIsNotNone(surf, "LabyrinthObsidian missing from manifest terrainPBR.surfaces")
+        assert surf is not None
+        self.assertEqual(surf["size"], 2048)
+        for ch, srgb in (("bc", True), ("n", False), ("orm", False), ("h", False)):
+            self.assertEqual(surf[ch]["srgb"], srgb)
+            self.assertTrue((paths.EXPORT_DIR / surf[ch]["file"]).is_file(), surf[ch]["file"])
+
+        # Cross-check Wave 2 audio manifest contract from Scripts/tests
+        audio_manifest = json.loads((UNREAL_DIR / "Audio" / "Export" / "audio_manifest.json").read_text(encoding="utf-8"))
+        lab_stems = (audio_manifest.get("musicStems") or {}).get("labyrinth_combat")
+        self.assertIsNotNone(lab_stems, "labyrinth_combat missing from audio_manifest.json musicStems")
+        assert lab_stems is not None
+        self.assertEqual(lab_stems["frames"], 1536000)
+        self.assertEqual(set(lab_stems["stems"].keys()), {"Ambient", "Tension", "Percussion", "Choir"})
+        self.assertEqual(
+            audio_manifest["music"]["labyrinth_combat"]["stems"],
+            {k.lower(): v for k, v in lab_stems["stems"].items()},
+        )
+        for cid in (
+            "sfx_labyrinth_rift_enter", "sfx_boon_pick", "sfx_cursed_floor_gong",
+            "sfx_tower_upgrade", "sfx_tower_blessing", "sfx_unique_emberbrand",
+            "sfx_unique_bell_toll", "sfx_unique_grave_cleave",
+        ):
+            self.assertIn(cid, audio_manifest["cues"], cid)
+            asset_name = audio_manifest["cues"][cid]["assets"][0]
+            a = audio_manifest["assets"][asset_name]
+            self.assertGreaterEqual(a["peakDbfs"], -3.5, cid)
+            self.assertLessEqual(a["peakDbfs"], -2.5, cid)
+            self.assertEqual(a["sampleRate"], 48000, cid)
 
 
 if __name__ == "__main__":
