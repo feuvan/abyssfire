@@ -482,6 +482,8 @@ void AAbyssZoneActor::ClearZone()
 	BaseAtmosphereAmbientFill = FLinearColor(0.55f, 0.55f, 0.6f);
 	BaseAtmosphereSunIntensityScale = 1.f;
 	BaseAtmosphereVignetteAlpha = 0.f;
+	ActiveMoodDominant = abyss::MapTheme::Plains;
+	bHasActiveMoodDominant = false;
 	bEclipseArenaActive = false;
 	EclipseArenaCenter = FVector::ZeroVector;
 	EclipseArenaRadiusCm = 1000.f;
@@ -1631,6 +1633,11 @@ void AAbyssZoneActor::UpdateMood(const abyss::Snapshot& Snap, const abyss::DataS
 				!AbyssThemeRules::ThemeOf(In.Map).empty());
 		}
 	}
+
+	// Wave 4: record State.Dominant before ApplyMoodDef so ResolveActiveChapter2MoodProfile() always sees the
+	// current mood on frame 1 and on instant dawn/cleanse transitions (hangwood -> hangwood_dawn, barrow -> barrow_cleansed).
+	ActiveMoodDominant = State.Dominant;
+	bHasActiveMoodDominant = true;
 
 	AbyssThemeRules::FMoodState Applied;
 	Applied.Base = AppliedMoodBase;
@@ -3347,10 +3354,9 @@ uint8 AAbyssZoneActor::ResolveActiveChapter2MoodProfile() const
 		return static_cast<uint8>(EChapter2MoodProfile::Default);
 	}
 
-	// Prefer the active resolved mood theme (supports gallows_oak region, hangwood_dawn, barrow_cleansed live).
-	const abyss::MapTheme ActiveTheme = bMoodLookCached
-		? CachedLookDominant
-		: (bMoodApplied ? (bMoodRegionDominant ? AppliedMoodRegion : AppliedMoodBase) : Theme);
+	// Prefer the active resolved mood theme recorded before ApplyMoodDef (supports frame 1 dawn/cleanse loads,
+	// gallows_oak region, hangwood_dawn, and barrow_cleansed transitions without one-frame lag).
+	const abyss::MapTheme ActiveTheme = bHasActiveMoodDominant ? ActiveMoodDominant : Theme;
 	switch (ActiveTheme)
 	{
 	case abyss::MapTheme::Hangwood:       return static_cast<uint8>(EChapter2MoodProfile::Hangwood);
