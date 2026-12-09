@@ -491,6 +491,15 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> FallbackDebrisCube;
 
+	/** Wood/stone material for procedural fallback debris shards so they never show gray BasicShapeMaterial. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> FallbackDebrisMaterial;
+
+	/** Attached weapon-swing Niagara ribbon (NS_WeaponTrail_{Ember,Frost,Shadow}) on hero weapon_r. */
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> HeroWeaponTrailComp;
+	FName ActiveHeroWeaponTrailName;
+
 	struct FDebrisChunk
 	{
 		int32 ComponentSlot = INDEX_NONE;

@@ -1,5 +1,5 @@
-// FAbyssDynamicLightPool: pooled movable shadow-casting UPointLightComponents for projectiles, skill blasts, parry
-// clashes, hero awakenings, camp hearths, Pit lamps, and Legendary/Set loot pillars.
+// FAbyssDynamicLightPool: pooled movable shadow-casting UPointLightComponents with stable source->slot affinity and
+// shadow hysteresis (keeps shadows until rank > 8 and hold >= 250 ms so VSM / render state never flickers).
 // GC safety: the UPointLightComponent pointers live in a UPROPERTY(Transient) TArray owned by UAbyssVfxSystem; this
 // helper operates on that array and attaches components to UAbyssVfxSystem's RenderActor.
 #pragma once
@@ -13,6 +13,8 @@ class UPointLightComponent;
 
 struct FAbyssDynamicLightRequest
 {
+	/** Stable identifier for source->slot affinity across frames (0 = unkeyed fallback). */
+	uint64 SourceKey = 0;
 	FVector Location = FVector::ZeroVector;
 	FLinearColor Color = FLinearColor::White;
 	float Intensity = 35.f;
@@ -31,16 +33,17 @@ public:
 	void SpawnBurstLight(const FVector& WorldPos, const FLinearColor& Color, float Intensity, float RadiusCm,
 		float AttackSec, float HoldSec, float DecaySec, bool bPreferShadows);
 
-	/** Updates transient envelopes, ranks all candidates around CameraFocus, and writes the pooled components. */
+	/** Updates transient envelopes, ranks candidates stably with slot affinity & shadow hysteresis, writes components. */
 	void Update(float DeltaSec, const FVector& CameraFocus, TConstArrayView<FAbyssDynamicLightRequest> FrameLights,
 		TArray<TObjectPtr<UPointLightComponent>>& Pool, int32 QualityTier, bool bMobile);
 
-	/** Clears transient bursts and hides every pooled point light immediately (zone teardown / session end). */
+	/** Clears transient bursts, resets slot affinity, and hides every pooled point light immediately. */
 	void Clear(TArray<TObjectPtr<UPointLightComponent>>& Pool);
 
 private:
 	struct FBurstLight
 	{
+		uint64 BurstId = 0;
 		FVector Location = FVector::ZeroVector;
 		FLinearColor Color = FLinearColor::White;
 		float PeakIntensity = 40.f;
@@ -56,6 +59,15 @@ private:
 		float Score = 0.f;
 	};
 
+	struct FSlotState
+	{
+		uint64 SourceKey = 0;
+		bool bCastShadow = false;
+		float ShadowHoldSec = 0.f;
+	};
+
+	uint64 NextBurstId = 1;
 	TArray<FBurstLight> BurstLights;
 	TArray<FRankedCandidate> RankedScratch;
+	TArray<FSlotState> SlotStates;
 };

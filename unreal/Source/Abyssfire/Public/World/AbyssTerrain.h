@@ -1,9 +1,11 @@
 // FAbyssTerrainField: the render-only height field of a zone and its generated ground / water meshes
 // (world-map-nav.md 1.3, 15.1; art-inventory-ch1.md 6.1, 6.10).
 //
-// * Walkable ground is flat at Z = 0 (no gameplay depends on height). Water tiles are basins: the bank slopes from the
-//   tile edge down to the bed (-60 cm) over the outer 0.3 tile; the translucent surface sits at -12 cm. Outside the map a
-//   skirt of rolling hills (SkirtTiles wide) keeps the fixed camera from ever seeing the void.
+// * Amplified 3D verticality (render-only; gameplay stays 2D tile-space): when bEnableRelief is true (outdoor zones),
+//   walkable ground carries smooth multi-octave rolling relief, sunken dirt trenches, raised stone roadways, wall berms,
+//   elevated camp/boss daises, and carved river/seep banks clamped safely above WaterSurfaceCm (-12 cm) so water basins
+//   (bed -60 cm) never float as shelves. Hand-authored sub-dungeons (bVoidRock) stay flat at Z = 0. Outside the map a
+//   skirt of rolling hills (SkirtTiles wide) keeps the orbiting camera from ever seeing the void.
 // * Vertex grid: Subdivisions vertices per tile, covering [-0.5 - Skirt, Cols - 0.5 + Skirt] in tile space.
 // * Vertex colours (M_AF_Terrain contract, WorldContract.md): R = water depth 0..1, G = wall-tile coverage 0..1,
 //   B = skirt factor 0 (map) .. 1 (4+ tiles outside), A = 1. UV0 = tile-space position (col, row); UV1 = UV0 / 3 (the

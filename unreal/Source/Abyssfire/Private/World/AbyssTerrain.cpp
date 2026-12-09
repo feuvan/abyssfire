@@ -168,8 +168,40 @@ void FAbyssTerrainField::Build(const abyss::ZoneGrid& Grid, const FAbyssTerrainS
 			}
 		}
 		AbyssTerrainPrivate::BlurGridSeparable(SmoothedTileRelief, Cols, Rows, 2);
-		AbyssTerrainPrivate::BlurGridSeparable(WaterBankFactor, Cols, Rows, 3);
-		// Ensure water tiles and their immediate shoreline neighbours strongly suppress conflicting macro hills.
+		// Build exact shoreline bank proximity mask so even 1-tile seeps saturate at the shore edge (no floating water shelf).
+		for (int32 Row = 0; Row < Rows; ++Row)
+		{
+			for (int32 Col = 0; Col < Cols; ++Col)
+			{
+				const int32 Idx = Row * Cols + Col;
+				if (Tiles[Idx] == AbyssTerrainPrivate::TileWater)
+				{
+					WaterBankFactor[Idx] = 1.f;
+					continue;
+				}
+				float Best = 0.f;
+				for (int32 Dr = -2; Dr <= 2; ++Dr)
+				{
+					const int32 Nr = Row + Dr;
+					if (Nr < 0 || Nr >= Rows) continue;
+					for (int32 Dc = -2; Dc <= 2; ++Dc)
+					{
+						const int32 Nc = Col + Dc;
+						if (Nc < 0 || Nc >= Cols) continue;
+						if (Tiles[Nr * Cols + Nc] == AbyssTerrainPrivate::TileWater)
+						{
+							const float Dist = FMath::Sqrt(static_cast<float>(Dc * Dc + Dr * Dr));
+							// Distance 1.0..1.42 (immediate shoreline) saturates at 1.0; distance 2.0 tapers smoothly.
+							const float Prox = Dist <= 1.45f ? 1.f : FMath::Clamp(1.f - (Dist - 1.45f) / 1.4f, 0.f, 1.f);
+							Best = FMath::Max(Best, Prox);
+						}
+					}
+				}
+				WaterBankFactor[Idx] = Best;
+			}
+		}
+		AbyssTerrainPrivate::BlurGridSeparable(WaterBankFactor, Cols, Rows, 1);
+		// Re-saturate water tiles and immediate orthogonal/diagonal neighbours after the smoothing pass.
 		for (int32 Row = 0; Row < Rows; ++Row)
 		{
 			for (int32 Col = 0; Col < Cols; ++Col)
@@ -181,7 +213,7 @@ void FAbyssTerrainField::Build(const abyss::ZoneGrid& Grid, const FAbyssTerrainS
 				}
 				else
 				{
-					WaterBankFactor[Idx] = FMath::Clamp(WaterBankFactor[Idx] * 2.2f, 0.f, 1.f);
+					WaterBankFactor[Idx] = FMath::Clamp(WaterBankFactor[Idx] * 1.35f, 0.f, 1.f);
 				}
 			}
 		}
@@ -391,6 +423,13 @@ float FAbyssTerrainField::ComputeHeight(double X, double Y, float& OutWaterDepth
 		// Slight carved bank lip right outside water edges (BankMask in 0.2..0.7) for crisp riverbanks.
 		const float BankRim = FMath::Sin(FMath::Clamp(BankMask, 0.f, 1.f) * PI) * 8.f * ReliefScale * (1.f - OutSkirt01);
 		Height += LandRelief * DryWeight + BankRim;
+		// Guarantee land within ~1.5 tiles of any water tile (including 1-tile seeps) stays safely above the water
+		// surface so water quads never float as a visible shelf over sunken dirt/trench relief.
+		if (BankMask > 0.20f)
+		{
+			const float MinShoreCm = Settings.WaterSurfaceCm + 8.f;
+			Height = FMath::Max(Height, MinShoreCm);
+		}
 	}
 
 	// Skirt hills outside the map rectangle.

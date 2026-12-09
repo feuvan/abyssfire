@@ -2003,6 +2003,7 @@ void UAbyssWorldBuilder::PresentCharacters(const abyss::Snapshot& Snap, const FA
 		}
 		const abyss::EntityId Id = Pair.Key;
 		FAbyssCharacterFrame CharacterFrame;
+		CharacterFrame.CameraYawDeg = CameraRig != nullptr ? CameraRig->GetYawDegrees() : 45.f;
 		abyss::Vec2 Tile;
 		switch (Actor->GetEntityKind())
 		{
@@ -2010,6 +2011,10 @@ void UAbyssWorldBuilder::PresentCharacters(const abyss::Snapshot& Snap, const FA
 		{
 			Tile = HeroTile;
 			CharacterFrame.Facing = ToFlat(Snap.hero.facing).GetSafeNormal();
+			const FVector2D StepDelta(
+				(Snap.hero.pos.x - Snap.hero.prevPos.x) * AbyssUnits::TileUU,
+				(Snap.hero.pos.y - Snap.hero.prevPos.y) * AbyssUnits::TileUU);
+			CharacterFrame.MoveDir = StepDelta.SizeSquared() > 1e-4 ? StepDelta.GetSafeNormal() : CharacterFrame.Facing;
 			CharacterFrame.SpeedCmS = static_cast<float>(Snap.hero.speedTilesPerSec * AbyssUnits::TileUU);
 			CharacterFrame.bMoving = Snap.hero.moving;
 			CharacterFrame.bAlive = Snap.hero.life == abyss::HeroLife::Alive;
@@ -2205,6 +2210,7 @@ void UAbyssWorldBuilder::UpdateLeaving(float VisualDelta)
 		{
 			FAbyssCharacterFrame Frame;
 			Frame.Location = Character->GetActorLocation();
+			Frame.CameraYawDeg = CameraRig != nullptr ? CameraRig->GetYawDegrees() : 45.f;
 			Frame.bAlive = false;
 			Character->PresentFrame(Frame, LastFrame, VisualDelta, VisualDelta);
 			Entry.ElapsedSec += VisualDelta;

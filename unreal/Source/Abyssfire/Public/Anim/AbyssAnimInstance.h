@@ -107,6 +107,7 @@ public:
 	/** Smoothly blends out any active upper-body action layer. */
 	void ClearUpperBodyAction(float BlendOutSec = 0.1f);
 	bool IsUpperBodyActionActive() const { return UpperSeq != nullptr && UpperWeightCurrent > UE_KINDA_SMALL_NUMBER; }
+	float GetUpperBodyTime() const { return UpperTime; }
 	/** Smooth procedural spine yaw twist toward the aim direction (degrees, clamped to +-60). */
 	void SetTorsoAimYawOffset(float YawDeg);
 	/** Game-thread ground-height offsets for two-bone leg IK and pelvis drop on 3D terrain slopes. */

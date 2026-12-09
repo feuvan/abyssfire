@@ -35,6 +35,7 @@ public class Abyssfire : ModuleRules
 			                               // Abyssfire.uproject)
 			"Niagara",                     // GPU ribbons, embers, loot beams & combat VFX systems (plugin enabled in
 			                               // Abyssfire.uproject)
+			"AnimationCore",               // AnimationCore::SolveTwoBoneIK for worker-thread foot terrain IK
 		});
 		// "UMG" only if UMG widgets are used (9.1).
 

@@ -1050,7 +1050,11 @@ void UAbyssAudioSystem::PlayMusic(FName TrackKey, float FadeOutSec, float FadeIn
 					{
 						continue;
 					}
-					const float StemVol = FMath::Max(0.0001f, Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus);
+					// Keep stems above the -60 dB virtualization floor (independent of Bus) while music is unmuted so
+					// UE's audio thread never stops/restarts and desynchronizes quiet layers.
+					constexpr float StemSyncFloor = 0.002f;
+					const float RawStemVol = Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus;
+					const float StemVol = Bus > UE_KINDA_SMALL_NUMBER ? FMath::Max(StemSyncFloor, RawStemVol) : 0.f;
 					StemComp->SetVolumeMultiplier(StemVol);
 					if (FadeInSec > 0.f)
 					{
@@ -1264,8 +1268,11 @@ void UAbyssAudioSystem::TickMusic(float RealDeltaSec)
 				UAudioComponent* StemComp = MusicStemComponents.IsValidIndex(FlatIdx) ? MusicStemComponents[FlatIdx].Get() : nullptr;
 				if (IsValid(StemComp) && StemComp->IsPlaying())
 				{
-					// Keep silent stems at a tiny non-zero floor so all 4 layers stay sample-synchronized.
-					const float StemVol = FMath::Max(0.0001f, Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus);
+					// Independent of Bus: keep active stems >= 0.002 (-54 dB) whenever music is unmuted so UE never
+					// virtualizes (Restart mode) and desyncs a silent stem.
+					constexpr float StemSyncFloor = 0.002f;
+					const float RawStemVol = Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus;
+					const float StemVol = Bus > UE_KINDA_SMALL_NUMBER ? FMath::Max(StemSyncFloor, RawStemVol) : 0.f;
 					AbyssAudioSystemPrivate::SetVolumeIfChanged(StemComp, StemVol);
 				}
 			}
@@ -2152,9 +2159,9 @@ void UAbyssAudioSystem::UpdateCombatThreat(const abyss::Snapshot& Snap)
 	Inputs.bHeroAwakening = Snap.hero.resonating;
 	[&](const auto& HeroViewRef)
 	{
-		if constexpr (requires { HeroViewRef.awakened; })
+		if constexpr (requires { HeroViewRef.awakeningActive; })
 		{
-			Inputs.bHeroAwakening = Inputs.bHeroAwakening || HeroViewRef.awakened;
+			Inputs.bHeroAwakening = Inputs.bHeroAwakening || HeroViewRef.awakeningActive;
 		}
 	}(Snap.hero);
 	if (Snap.hero.maxHp > 0.0)
@@ -2169,7 +2176,19 @@ void UAbyssAudioSystem::UpdateCombatThreat(const abyss::Snapshot& Snap)
 		{
 			continue;
 		}
-		const bool bEngaged = Monster.state == abyss::MonsterState::Chase || Monster.state == abyss::MonsterState::Attack;
+		bool bStateStaggered = false;
+		[&](const auto& StateVal)
+		{
+			using StateT = std::decay_t<decltype(StateVal)>;
+			if constexpr (requires { StateT::Staggered; })
+			{
+				bStateStaggered = (StateVal == StateT::Staggered);
+			}
+		}(Monster.state);
+
+		const bool bEngaged = Monster.state == abyss::MonsterState::Chase
+			|| Monster.state == abyss::MonsterState::Attack
+			|| bStateStaggered;
 		const double DistSq = FMath::Square(Monster.pos.x - Snap.hero.pos.x) + FMath::Square(Monster.pos.y - Snap.hero.pos.y);
 		if (!bEngaged && DistSq > CombatRangeSq)
 		{
@@ -2182,20 +2201,10 @@ void UAbyssAudioSystem::UpdateCombatThreat(const abyss::Snapshot& Snap)
 			{
 				Inputs.bHasElite = true;
 			}
-			if ((Monster.statusMask & StunBit) != 0u)
+			if (bStateStaggered || (Monster.statusMask & StunBit) != 0u)
 			{
 				Inputs.bHasStaggered = true;
 			}
-			[&](const auto& MonsterViewRef)
-			{
-				if constexpr (requires { MonsterViewRef.staggered; })
-				{
-					if (MonsterViewRef.staggered)
-					{
-						Inputs.bHasStaggered = true;
-					}
-				}
-			}(Monster);
 		}
 	}
 	const AbyssMusicRules::ECombatThreat Threat = AbyssMusicRules::ClassifyCombatThreat(Inputs);
@@ -3116,7 +3125,9 @@ void UAbyssAudioSystem::JukeboxSeek(float Seconds)
 			UAudioComponent* StemComp = MusicStemComponents.IsValidIndex(FlatIdx) ? MusicStemComponents[FlatIdx].Get() : nullptr;
 			if (IsValid(StemComp) && StemComp->Sound != nullptr)
 			{
-				const float StemVol = FMath::Max(0.0001f, Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus);
+				constexpr float StemSyncFloor = 0.002f;
+				const float RawStemVol = Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus;
+				const float StemVol = Bus > UE_KINDA_SMALL_NUMBER ? FMath::Max(StemSyncFloor, RawStemVol) : 0.f;
 				StemComp->SetVolumeMultiplier(StemVol);
 				StemComp->Play(static_cast<float>(Target));
 				StemComp->SetPaused(Voice.bPaused || bSuspended);

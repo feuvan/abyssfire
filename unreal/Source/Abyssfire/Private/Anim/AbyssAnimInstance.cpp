@@ -4,7 +4,9 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
 #include "AnimationRuntime.h"
+#include "Anim/AbyssFootIkRules.h"
 #include "BonePose.h"
+#include "TwoBoneIK.h"
 
 namespace AbyssAnimPrivate
 {
@@ -60,9 +62,9 @@ namespace AbyssAnimPrivate
 	}
 
 	/**
-	 * Analytic two-bone IK in component space (worker-thread safe, NaN-proof).
-	 * Adjusts Thigh and Calf orientations so Foot reaches TargetFootPos while preserving the existing knee bend plane,
-	 * then applies a gentle terrain-slope pitch to the foot bone.
+	 * Exact two-bone leg IK in component space using AnimationCore::SolveTwoBoneIK + FCSPose::LocalBlendCSBoneTransforms.
+	 * Preserves upper/lower bone lengths with zero stretching, places FootCS on its exact terrain target Z, applies
+	 * terrain slope pitch, and writes all three bones sorted by bone index so child transforms stay consistent.
 	 */
 	void SolveTwoBoneLegIk(FCSPose<FCompactPose>& CSPose, FCompactPoseBoneIndex ThighBone,
 		FCompactPoseBoneIndex CalfBone, FCompactPoseBoneIndex FootBone, float FootLiftZCm, float SlopePitchDeg, float Alpha)
@@ -71,83 +73,47 @@ namespace AbyssAnimPrivate
 		{
 			return;
 		}
-		const FTransform ThighCS = CSPose.GetComponentSpaceTransform(ThighBone);
-		const FTransform CalfCS = CSPose.GetComponentSpaceTransform(CalfBone);
-		const FTransform FootCS = CSPose.GetComponentSpaceTransform(FootBone);
+		FTransform ThighCS = CSPose.GetComponentSpaceTransform(ThighBone);
+		FTransform CalfCS = CSPose.GetComponentSpaceTransform(CalfBone);
+		FTransform FootCS = CSPose.GetComponentSpaceTransform(FootBone);
 
 		const FVector PThigh = ThighCS.GetLocation();
 		const FVector PCalf = CalfCS.GetLocation();
 		const FVector PFoot = FootCS.GetLocation();
 
-		const FVector UpperVec = PCalf - PThigh;
-		const FVector LowerVec = PFoot - PCalf;
-		const double L1 = UpperVec.Size();
-		const double L2 = LowerVec.Size();
+		const double L1 = (PCalf - PThigh).Size();
+		const double L2 = (PFoot - PCalf).Size();
 		if (L1 < 1.0 || L2 < 1.0)
 		{
 			return;
 		}
 
-		const FVector TargetFootPos = PFoot + FVector(0.0, 0.0, static_cast<double>(FootLiftZCm * Alpha));
-		const FVector CurrentToFoot = PFoot - PThigh;
-		const FVector DesiredToFoot = TargetFootPos - PThigh;
-		const double CurrentDist = CurrentToFoot.Size();
-		const double RawDesiredDist = DesiredToFoot.Size();
-		if (CurrentDist < 1.0 || RawDesiredDist < 1.0)
-		{
-			return;
-		}
+		// Compute anatomical knee pole target via pure rules (component-space +Y forward fallback).
+		const AbyssFootIkRules::FVec3 PoleV = AbyssFootIkRules::ComputeKneeJointTarget(
+			{ PThigh.X, PThigh.Y, PThigh.Z },
+			{ PCalf.X, PCalf.Y, PCalf.Z },
+			{ PFoot.X, PFoot.Y, PFoot.Z });
+		const FVector JointTarget(PoleV.X, PoleV.Y, PoleV.Z);
+		const FVector Effector = PFoot + FVector(0.0, 0.0, static_cast<double>(FootLiftZCm));
 
-		const double MinReach = FMath::Abs(L1 - L2) + 1.0;
-		const double MaxReach = (L1 + L2) * 0.995;
-		const double DesiredDist = FMath::Clamp(RawDesiredDist, MinReach, MaxReach);
+		AnimationCore::SolveTwoBoneIK(ThighCS, CalfCS, FootCS, JointTarget, Effector,
+			/*bAllowStretching*/ false, /*StartStretchRatio*/ 1.0, /*MaxStretchScale*/ 1.0);
 
-		// Compute knee bend plane normal from the current limb triangle (fallback to character right axis +X).
-		FVector BendNormal = FVector::CrossProduct(UpperVec, LowerVec);
-		if (!BendNormal.Normalize() || BendNormal.ContainsNaN())
-		{
-			BendNormal = FVector(1.0, 0.0, 0.0);
-		}
-
-		// Desired interior hip angle (between Thigh->Target and Thigh->Calf) and knee angle (between -Upper and Lower).
-		const double CosHipCurrent = FMath::Clamp((L1 * L1 + CurrentDist * CurrentDist - L2 * L2) / (2.0 * L1 * CurrentDist), -1.0, 1.0);
-		const double CosHipDesired = FMath::Clamp((L1 * L1 + DesiredDist * DesiredDist - L2 * L2) / (2.0 * L1 * DesiredDist), -1.0, 1.0);
-		const double HipAngleDelta = FMath::Acos(CosHipDesired) - FMath::Acos(CosHipCurrent);
-
-		// First align the overall hip->foot direction, then open/close the hip angle around the knee bend axis.
-		const FVector CurDir = CurrentToFoot / CurrentDist;
-		const FVector DesDir = DesiredToFoot / RawDesiredDist;
-		const FQuat SwingToTarget = FQuat::FindBetweenNormals(CurDir, DesDir);
-		const FVector RotatedBendAxis = SwingToTarget.RotateVector(BendNormal).GetSafeNormal();
-		const FQuat HipDelta = FQuat(RotatedBendAxis, -HipAngleDelta) * SwingToTarget;
-
-		FTransform NewThighCS = ThighCS;
-		NewThighCS.SetRotation((HipDelta * ThighCS.GetRotation()).GetNormalized());
-		CSPose.SetComponentSpaceTransform(ThighBone, NewThighCS);
-
-		// Re-query calf and foot after updating thigh, then bend calf so foot meets TargetFootPos.
-		const FTransform UpdatedCalfCS = CSPose.GetComponentSpaceTransform(CalfBone);
-		const FTransform UpdatedFootCS = CSPose.GetComponentSpaceTransform(FootBone);
-		const FVector CurLowerDir = (UpdatedFootCS.GetLocation() - UpdatedCalfCS.GetLocation()).GetSafeNormal();
-		const FVector DesLowerDir = (TargetFootPos - UpdatedCalfCS.GetLocation()).GetSafeNormal();
-		if (!CurLowerDir.IsNearlyZero() && !DesLowerDir.IsNearlyZero())
-		{
-			const FQuat CalfDelta = FQuat::FindBetweenNormals(CurLowerDir, DesLowerDir);
-			FTransform NewCalfCS = UpdatedCalfCS;
-			NewCalfCS.SetRotation((CalfDelta * UpdatedCalfCS.GetRotation()).GetNormalized());
-			CSPose.SetComponentSpaceTransform(CalfBone, NewCalfCS);
-		}
-
-		// Conform foot pitch smoothly to the ground slope.
+		// Conform foot pitch smoothly to the ground slope (meshes face +Y, lateral pitch axis is +X).
 		if (FMath::Abs(SlopePitchDeg) > 0.25f)
 		{
-			FTransform NewFootCS = CSPose.GetComponentSpaceTransform(FootBone);
-			const double PitchRad = FMath::DegreesToRadians(static_cast<double>(FMath::Clamp(SlopePitchDeg, -MaxSlopePitchDeg, MaxSlopePitchDeg) * Alpha));
-			// Character meshes face +Y in component space, so lateral pitch axis is +X.
+			const double PitchRad = FMath::DegreesToRadians(
+				static_cast<double>(FMath::Clamp(SlopePitchDeg, -MaxSlopePitchDeg, MaxSlopePitchDeg)));
 			const FQuat SlopeRot(FVector(1.0, 0.0, 0.0), PitchRad);
-			NewFootCS.SetRotation((SlopeRot * NewFootCS.GetRotation()).GetNormalized());
-			CSPose.SetComponentSpaceTransform(FootBone, NewFootCS);
+			FootCS.SetRotation((SlopeRot * FootCS.GetRotation()).GetNormalized());
 		}
+
+		TArray<FBoneTransform, TInlineAllocator<3>> LegTransforms;
+		LegTransforms.Emplace(ThighBone, ThighCS);
+		LegTransforms.Emplace(CalfBone, CalfCS);
+		LegTransforms.Emplace(FootBone, FootCS);
+		LegTransforms.Sort(FCompareBoneTransformIndex());
+		CSPose.LocalBlendCSBoneTransforms(LegTransforms, FMath::Clamp(Alpha, 0.f, 1.f));
 	}
 }
 
@@ -293,13 +259,15 @@ bool FAbyssAnimProxy::Evaluate(FPoseContext& Output)
 
 			if (bRunIk)
 			{
-				// Drop pelvis so the downhill foot can reach the ground without hyper-extending the leg.
+				// Drop pelvis first via SafeSetCSBoneTransforms so children (thigh/calf/foot) automatically re-evaluate
+				// at the lowered pelvis position when queried below.
 				const float PelvisDropCm = FMath::Clamp(FootIk.PelvisOffsetCm, -MaxFootOffsetCm, 0.f) * FootIk.Alpha;
 				if (FMath::Abs(PelvisDropCm) > 0.1f)
 				{
 					FTransform PelvisCS = CSPose.GetComponentSpaceTransform(PelvisBone);
 					PelvisCS.AddToTranslation(FVector(0.0, 0.0, static_cast<double>(PelvisDropCm)));
-					CSPose.SetComponentSpaceTransform(PelvisBone, PelvisCS);
+					const FBoneTransform PelvisUpdate(PelvisBone, PelvisCS);
+					CSPose.SafeSetCSBoneTransforms(MakeArrayView(&PelvisUpdate, 1));
 				}
 
 				const float LeftLiftCm = FMath::Clamp(FootIk.LeftFootOffsetCm - FootIk.PelvisOffsetCm, -MaxFootOffsetCm, MaxFootOffsetCm);
@@ -322,7 +290,8 @@ bool FAbyssAnimProxy::Evaluate(FPoseContext& Output)
 					FTransform SpineCS = CSPose.GetComponentSpaceTransform(SpineChain[S]);
 					const FQuat YawRot(FVector::UpVector, FMath::DegreesToRadians(static_cast<double>(ClampedYaw * SpineShare[S])));
 					SpineCS.SetRotation((YawRot * SpineCS.GetRotation()).GetNormalized());
-					CSPose.SetComponentSpaceTransform(SpineChain[S], SpineCS);
+					const FBoneTransform SpineUpdate(SpineChain[S], SpineCS);
+					CSPose.SafeSetCSBoneTransforms(MakeArrayView(&SpineUpdate, 1));
 				}
 			}
 
@@ -381,7 +350,7 @@ void UAbyssAnimInstance::Play(UAnimSequence* Seq, bool bLoop, float PlayRate, fl
 	}
 	ToSeq = Seq;
 	bToLoop = bLoop;
-	Rate = FMath::Max(0.f, PlayRate);
+	Rate = bLoop ? PlayRate : FMath::Max(0.f, PlayRate);
 	const float Length = SequenceLength(Seq);
 	ToTime = 0.f;
 	AdvanceTime(ToTime, FMath::Max(0.f, StartTimeSec), Length, bLoop);
@@ -394,7 +363,7 @@ void UAbyssAnimInstance::Play(UAnimSequence* Seq, bool bLoop, float PlayRate, fl
 
 void UAbyssAnimInstance::SetPlayRate(float PlayRate)
 {
-	Rate = FMath::Max(0.f, PlayRate);
+	Rate = bToLoop ? PlayRate : FMath::Max(0.f, PlayRate);
 }
 
 void UAbyssAnimInstance::SetUpperBodyAction(UAnimSequence* Seq, bool bLoop, float PlayRate, float InBlendInSec,
