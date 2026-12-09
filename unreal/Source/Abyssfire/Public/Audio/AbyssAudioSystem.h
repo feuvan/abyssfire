@@ -153,6 +153,20 @@ public:
 	/** The track key now playing (None = silence). */
 	FName GetCurrentTrack() const { return CurrentTrack; }
 
+	// ---- Wave 2: Adaptive Labyrinth 4-stem music & Wave 2 SFX cues ----
+	/**
+	 * Escalates 4-stem adaptive music (`labyrinth_combat`) weights (`tension`/`percussion`/`choir`) on Cursed and
+	 * Warden Boss floors, and triggers the cursed floor gong on transition into a Cursed floor.
+	 */
+	void SetLabyrinthMusicContext(bool bInLabyrinth, bool bCursed, bool bWardenFloor);
+	/** Plays one of the 8 Wave 2 SFX cues (3D or 2D per manifest cue definition) at Tile. */
+	void PlayWave2Cue(FName CueId, const FVector2D& Tile);
+	/** Plays a 2D Wave 2 UI/sanctuary SFX cue (boon pick, tower upgrade, blessing, rift enter, cursed gong). */
+	void PlayWave2UiCue(FName CueId);
+	bool IsLabyrinthMusicActive() const { return bLabyrinthMusicActive; }
+	bool IsLabyrinthMusicCursed() const { return bLabyrinthMusicCursed; }
+	bool IsLabyrinthWardenFloor() const { return bLabyrinthMusicWarden; }
+
 	// ---- diagnostics (console abyss.Audio.*) ----
 	FString DescribeState() const;
 	/** Forces a music request as the core would (debug). */
@@ -348,6 +362,9 @@ private:
 	TArray<FMusicVoice> MusicVoices;
 	float StemMixCurrent[4] = { 1.f, 0.f, 0.f, 0.f };
 	float StemMixTarget[4] = { 1.f, 0.f, 0.f, 0.f };
+	bool bLabyrinthMusicActive = false;
+	bool bLabyrinthMusicCursed = false;
+	bool bLabyrinthMusicWarden = false;
 	TMap<FName, double> ResumePositions;
 	FName CurrentTrack;
 	/**

@@ -97,6 +97,7 @@ struct FAbyssVfxContext
 };
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAbyssVfxShake, float /*DurationMs*/, float /*Intensity*/);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnAbyssVfxDirectionalKick, FVector2D /*GroundDir*/, float /*AmplitudeCm*/, float /*DurationSec*/);
 
 /** The particle budget's state and counters since the last zone build (`abyss.Vfx.Status`, the in-game autotest). */
 struct FAbyssVfxBudgetStats
@@ -187,6 +188,14 @@ public:
 	/** Spawns pooled fractured debris chunks (SM_Frac_<PropId>_* or procedural wood/stone shards) with bounce & 2.5 s fade. */
 	void SpawnFracturedDebris(FName PropId, const FVector& WorldPos, const FVector& HitDir, int32 ChunkCount = 7);
 
+	// ---- Wave 2: Bespoke Boss Unique active procs, Patron Boons & Labyrinth Rift VFX ----
+	/** Spawns Niagara + Candela dynamic light + camera kick/shake + ISM fallback for a Boss Unique active proc. */
+	void SpawnUniqueProcFx(FName ProcId, const FVector& WorldOrigin, const FVector& Dir, float RadiusCm);
+	/** Spawns Patron-tinted (ember / frost / breach) Boon Acquire Niagara pillar + Candela light + ISM fallback. */
+	void SpawnBoonAcquireFx(FName PatronId, const FVector& WorldPos);
+	/** Spawns Abyss Labyrinth Rift Portal vortex Niagara + Candela light + ISM fallback. */
+	void SpawnLabyrinthRiftFx(const FVector& WorldPos);
+
 	const FAbyssVfxLibrary& GetLibrary() const { return Library; }
 	int32 GetLiveParticleCount() const { return Particles.Num(); }
 	FAbyssVfxBudgetStats GetBudgetStats() const;
@@ -206,6 +215,8 @@ public:
 
 	/** Recipe-authored camera shakes (the web FxEngine.shake, own 120 ms throttle). Bound by the world builder. */
 	FOnAbyssVfxShake OnShake;
+	/** Directional camera impulse kicks from Boss Unique procs & Labyrinth bursts. Bound by the world builder. */
+	FOnAbyssVfxDirectionalKick OnDirectionalKick;
 
 	/** World-space anchor of an actor at a height class (character sockets, prop anchors, else actor + defaults). */
 	static FVector ResolveActorAnchor(const AActor* Actor, EAbyssVfxHeight Height, float CustomCm);

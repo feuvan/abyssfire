@@ -595,6 +595,9 @@ void UAbyssAudioSystem::HandleSessionStarted()
 	EntityDefs.Reset();
 	CueStates.Reset();
 	ResetRemakeSession();
+	bLabyrinthMusicActive = false;
+	bLabyrinthMusicCursed = false;
+	bLabyrinthMusicWarden = false;
 	LastFootNotifySec = -1000.0;
 	FallbackDistanceCm = 0.0;
 }
@@ -602,6 +605,9 @@ void UAbyssAudioSystem::HandleSessionStarted()
 void UAbyssAudioSystem::HandleSessionEnded()
 {
 	bInSession = false;
+	bLabyrinthMusicActive = false;
+	bLabyrinthMusicCursed = false;
+	bLabyrinthMusicWarden = false;
 	StopAllSfx();
 	EndStoryAudio();
 	StopAmbience(Manifest.Ambience.FadeOutSec);
@@ -2217,11 +2223,83 @@ void UAbyssAudioSystem::UpdateCombatThreat(const abyss::Snapshot& Snap)
 		}
 	}
 	const AbyssMusicRules::ECombatThreat Threat = AbyssMusicRules::ClassifyCombatThreat(Inputs);
-	const AbyssMusicRules::FStemMix Mix = AbyssMusicRules::TargetStemMix(Threat);
+	const AbyssMusicRules::FStemMix BaseMix = AbyssMusicRules::TargetStemMix(Threat);
+	AbyssMusicRules::FLabyrinthMusicContext LabCtx;
+	LabCtx.bInLabyrinth = bLabyrinthMusicActive;
+	LabCtx.bCursed = bLabyrinthMusicCursed;
+	LabCtx.bWardenFloor = bLabyrinthMusicWarden;
+	const AbyssMusicRules::FStemMix Mix = AbyssMusicRules::ApplyLabyrinthStemEscalation(BaseMix, LabCtx);
 	for (int32 S = 0; S < 4; ++S)
 	{
 		StemMixTarget[S] = Mix.Gain[S];
 	}
+}
+
+void UAbyssAudioSystem::SetLabyrinthMusicContext(bool bInLabyrinth, bool bCursed, bool bWardenFloor)
+{
+	EnsureReady();
+	const bool bEnteringCursed = bInLabyrinth && bCursed && (!bLabyrinthMusicActive || !bLabyrinthMusicCursed);
+	bLabyrinthMusicActive = bInLabyrinth;
+	bLabyrinthMusicCursed = bInLabyrinth && bCursed;
+	bLabyrinthMusicWarden = bInLabyrinth && bWardenFloor;
+
+	AbyssMusicRules::FStemMix CurrentTarget;
+	for (int32 S = 0; S < 4; ++S)
+	{
+		CurrentTarget.Gain[S] = StemMixTarget[S];
+	}
+	AbyssMusicRules::FLabyrinthMusicContext LabCtx;
+	LabCtx.bInLabyrinth = bLabyrinthMusicActive;
+	LabCtx.bCursed = bLabyrinthMusicCursed;
+	LabCtx.bWardenFloor = bLabyrinthMusicWarden;
+	const AbyssMusicRules::FStemMix Escalated = AbyssMusicRules::ApplyLabyrinthStemEscalation(CurrentTarget, LabCtx);
+	for (int32 S = 0; S < 4; ++S)
+	{
+		StemMixTarget[S] = Escalated.Gain[S];
+	}
+
+	if (bLabyrinthMusicActive && bReady && bInSession && !IsJukeboxActive())
+	{
+		const FName LabyrinthTrack(*AbyssText::ToFString(AbyssMusicRules::LabyrinthCombatTrackKey));
+		if (CurrentTrack != LabyrinthTrack)
+		{
+			if (Remake.IsValid())
+			{
+				AbyssMusicRules::CoreRequest Request;
+				Request.track = std::string(AbyssMusicRules::LabyrinthCombatTrackKey);
+				Request.kind = bLabyrinthMusicWarden ? AbyssMusicRules::RequestKind::Boss : AbyssMusicRules::RequestKind::Zone;
+				Request.fadeOutSec = 1.2;
+				Request.fadeInSec = 0.8;
+				Request.loop = true;
+				Request.restart = false;
+				Request.overridden = true;
+				Remake->Arbiter.SetCore(Request);
+			}
+			else
+			{
+				PlayMusic(LabyrinthTrack, 1.2f, 0.8f, /*bRestart*/ false, /*bLoopRequested*/ true);
+			}
+		}
+		if (bEnteringCursed && !bSuspended)
+		{
+			PlayWave2UiCue(FName(TEXT("sfx_cursed_floor_gong")));
+		}
+	}
+}
+
+void UAbyssAudioSystem::PlayWave2Cue(FName CueId, const FVector2D& Tile)
+{
+	EnsureReady();
+	if (!bReady || bSuspended || CueId.IsNone())
+	{
+		return;
+	}
+	PlayNamedCue(CueId, Tile);
+}
+
+void UAbyssAudioSystem::PlayWave2UiCue(FName CueId)
+{
+	PlayWave2Cue(CueId, HeroTile);
 }
 
 void UAbyssAudioSystem::BindHero(const abyss::Snapshot& Snap)
@@ -3403,8 +3481,9 @@ FString UAbyssAudioSystem::DescribeState() const
 		"sfx %.2f duck %.1f dB (target %.1f)\n"), bReady ? 1 : 0, bSuspended ? 1 : 0, bInSession ? 1 : 0,
 		Manifest.IsFromFile() ? TEXT("file") : TEXT("defaults"), MasterVolume, MusicVolume, SfxVolume, DuckCurrentDb,
 		DuckTargetDb);
-	Out += FString::Printf(TEXT("  current track: %s, jukebox row %d%s\n"), *CurrentTrack.ToString(), JukeboxIndex,
-		IsJukeboxPaused() ? TEXT(" (paused)") : TEXT(""));
+	Out += FString::Printf(TEXT("  current track: %s, jukebox row %d%s, labyrinth=%d (cursed=%d warden=%d)\n"),
+		*CurrentTrack.ToString(), JukeboxIndex, IsJukeboxPaused() ? TEXT(" (paused)") : TEXT(""),
+		bLabyrinthMusicActive ? 1 : 0, bLabyrinthMusicCursed ? 1 : 0, bLabyrinthMusicWarden ? 1 : 0);
 	for (int32 I = 0; I < MusicVoices.Num(); ++I)
 	{
 		const FMusicVoice& Voice = MusicVoices[I];

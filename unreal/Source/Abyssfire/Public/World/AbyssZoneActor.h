@@ -78,12 +78,14 @@ class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UPointLightComponent;
 class UPostProcessComponent;
 class UProceduralMeshComponent;
 class USceneComponent;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 class UTexture2D;
 struct FAbyssArtAsset;
 struct FAbyssSetPieceState;
@@ -264,6 +266,20 @@ public:
 	/** The facing (FAbyssPropSetup::YawDeg convention) a defend target at Tile takes from the piece it stands on. */
 	bool GetSetPieceYieldFacing(const abyss::Vec2& Tile, float& OutFacingYawDeg) const;
 
+	// ---- Wave 2: Ember Tower Sanctuary & Abyss Labyrinth 2.0 presentation ----
+	/** Configures Labyrinth mood / crimson Cursed Blood-Moon volumetric fog, modifier tint, and floor depth scaling. */
+	void SetLabyrinthVisualState(bool bInLabyrinth, bool bCursed, FName CursedModifierId, int32 FloorNumber);
+	/** Updates Ember Tower 6-wing pedestals, Candela-calibrated lights (30..120 cd), and stage prop accents (0..2). */
+	void SyncEmberTowerWingVisuals(const TArray<TPair<FName, int32>>& WingStages);
+	/** Places or updates a Labyrinth Rift Gate or Boon Pedestal prop with safe fallback meshes & Candela accent light. */
+	void SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& WorldPos, float YawDeg = 0.f);
+	/** Per frame (world builder): animates pulsing Blood-Moon directional & rim accents on Cursed Labyrinth floors. */
+	void TickAtmosphere(float DeltaSec);
+	bool IsLabyrinthActive() const { return bLabyrinthActive; }
+	bool IsLabyrinthCursed() const { return bLabyrinthCursed; }
+	FName GetLabyrinthCursedModifier() const { return LabyrinthCursedModifier; }
+	int32 GetLabyrinthFloorNumber() const { return LabyrinthFloorNumber; }
+
 private:
 	struct FOccluder
 	{
@@ -368,6 +384,13 @@ private:
 	void ApplyFog();
 	/** Mood-tinted movable SkyLight (+ SkyAtmosphere on desktop Epic) for StylizedPBR metals & Lumen sky GI. */
 	void ApplySkyLight();
+	/** Wave 2: applies Ember Tower / Labyrinth / Cursed atmosphere overrides (sun, rim, fog, sky, post-process). */
+	void ApplyWave2Atmosphere(bool bLive);
+	/** Wave 2: resolves an optional prop mesh (cooked /Game/Abyssfire/Meshes/Props -> manifest fallbacks -> engine mesh). */
+	UStaticMesh* ResolveSpecialPropMesh(FName PrimaryAssetName, TConstArrayView<FName> FallbackGameIds,
+		const TCHAR* EngineFallbackPath) const;
+	/** Wave 2: places Ember Tower's central Labyrinth Rift Gate & baseline wing pedestals on zone build. */
+	void EnsureEmberTowerDefaultProps();
 	FVector GroundPoint(double TileX, double TileY) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
@@ -399,6 +422,13 @@ private:
 	/** Fade ghost ISMs, parallel to DecorInstanceComponents (nullptr until a ghost is needed, or when it is impossible). */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> FadeGhostComponents;
+
+	/** Wave 2: Ember Tower wing pedestals and Labyrinth Rift Gate / Boon Pedestal meshes & Candela lights. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> SpecialPropMeshes;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UPointLightComponent>> SpecialPropLights;
 
 	/** Translucent twins of M_AF_Toon / M_AF_Toon_Foliage for the fade ghosts (content build; nullptr when missing). */
 	UPROPERTY(Transient)
@@ -509,4 +539,16 @@ private:
 	FLinearColor RimColor = FLinearColor(1.f, 0.925f, 0.784f);
 	float MeshYawOffsetDeg = -90.f;
 	float CameraYawDeg = 45.f;
+
+	// Wave 2: Ember Tower Sanctuary & Abyss Labyrinth 2.0 state
+	std::string ZoneMapId;
+	bool bLabyrinthActive = false;
+	bool bLabyrinthCursed = false;
+	FName LabyrinthCursedModifier;
+	int32 LabyrinthFloorNumber = 1;
+	double AtmospherePulseClockSec = 0.0;
+	float AppliedPulseScale = 1.f;
+	FLinearColor BaseWave2RimColor = FLinearColor(1.f, 0.925f, 0.784f);
+	TMap<FName, int32> WingVisualSlots;
+	TMap<FName, int32> LabyrinthPropSlots;
 };

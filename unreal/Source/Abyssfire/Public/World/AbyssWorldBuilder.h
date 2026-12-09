@@ -144,6 +144,14 @@ public:
 	 */
 	AAbyssCharacterActor* SpawnHuskActor(const std::string& DefId, const std::string& ArtId, const abyss::Vec2& Pos, float YawDeg);
 
+	// ---- Wave 2: Ember Tower Sanctuary & Abyss Labyrinth 2.0 presentation hooks ----
+	/** Updates Labyrinth mood, Cursed Blood-Moon fog/rim pulse, and adaptive 4-stem Labyrinth music context. */
+	void SetLabyrinthVisualState(bool bInLabyrinth, bool bCursed, FName CursedModifierId, int32 FloorNumber);
+	/** Updates Ember Tower 6-wing pedestals, Candela-calibrated lights (30..120 cd), and stage prop accents. */
+	void SyncEmberTowerWingVisuals(const TArray<TPair<FName, int32>>& WingStages);
+	/** Places or updates a Labyrinth Rift Gate or Boon Pedestal prop with safe fallback meshes. */
+	void SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& WorldPos, float YawDeg = 0.f);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -296,6 +304,7 @@ private:
 	/** The held actor of an NPC id, else nullptr. */
 	AAbyssCharacterActor* FindHeldNpc(std::string_view NpcId) const;
 	void HandleVfxShake(float DurationMs, float Intensity);
+	void HandleVfxDirectionalKick(FVector2D GroundDir, float AmplitudeCm, float DurationSec);
 	/** U4: a played audio cue ripples the set-piece sockets that listen for it (the bells). */
 	void HandleCuePlayed(FName CueId);
 
@@ -355,6 +364,7 @@ private:
 	FName FocusedStoryDecor;
 	FDelegateHandle SettingsHandle;
 	FDelegateHandle VfxShakeHandle;
+	FDelegateHandle VfxKickHandle;
 	FDelegateHandle CueHandle;
 	TWeakObjectPtr<UAbyssAudioSystem> CueAudio;
 	FAbyssFrameInfo LastFrame;
@@ -407,4 +417,11 @@ private:
 	/** U6: a zone build or the session's end - a sequence still playing is counted as cut; the visit's tallies restart. */
 	void EndSubDungeonVisit();
 	abyss::EntityId StoryFocusEntity = abyss::kNoEntity;
+
+	// ---- Wave 2: cached Ember Tower / Labyrinth presentation state ----
+	bool bLabyrinthVisualActive = false;
+	bool bLabyrinthVisualCursed = false;
+	FName LabyrinthVisualModifier;
+	int32 LabyrinthVisualFloor = 1;
+	TArray<TPair<FName, int32>> CachedEmberTowerWingStages;
 };
