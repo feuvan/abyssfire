@@ -70,6 +70,8 @@ struct FAbyssMinimapMarkers
 	TArray<abyss::Vec2> EscortNpcs;
 	TArray<abyss::Vec2> DefendTargets;
 	TArray<abyss::Vec2> GatherNodes;
+	/** Wave 3: Breach Fissure markers (Kind 0 = dormant, Kind 1 = active incursion). */
+	TArray<FDot> BreachFissures;
 	bool bGuide = false;
 	abyss::Vec2 Guide;
 	bool bGuideTurnIn = false;

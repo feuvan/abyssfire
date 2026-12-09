@@ -26,6 +26,7 @@
 #include "UI/Hud/AbyssMinimapTexture.h"
 #include "UI/Hud/SAbyssHudBottom.h"
 #include "UI/Hud/SAbyssHudWidgets.h"
+#include "UI/Hud/SAbyssBreachHudOverlay.h"
 #include "UI/Hud/SAbyssLabyrinthHudOverlay.h"
 #include "UI/Hud/SAbyssMinimap.h"
 #include "UI/Hud/SAbyssNotices.h"
@@ -51,6 +52,7 @@ void SAbyssHud::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiCon
 	SAssignNew(Buffs, SAbyssBuffRow, InContext, StateRef);
 	SAssignNew(PetMedallion, SAbyssPetMedallion, InContext, StateRef);
 	SAssignNew(LabyrinthOverlay, SAbyssLabyrinthHudOverlay, InContext);
+	SAssignNew(BreachOverlay, SAbyssBreachHudOverlay, InContext);
 	SAssignNew(Notices, SAbyssNotices, InContext);
 
 	SAssignNew(EmberTowerButtonBox, SBox)
@@ -87,6 +89,10 @@ void SAbyssHud::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiCon
 		]
 		+ SOverlay::Slot()
 		[
+			BreachOverlay.ToSharedRef()
+		]
+		+ SOverlay::Slot()
+		[
 			Notices.ToSharedRef()
 		]
 	];
@@ -110,6 +116,10 @@ void SAbyssHud::RebuildLayout()
 	if (LabyrinthOverlay.IsValid())
 	{
 		LabyrinthOverlay->MarkDirty();
+	}
+	if (BreachOverlay.IsValid())
+	{
+		BreachOverlay->MarkDirty();
 	}
 	bTrackerDirty = true;
 
@@ -211,6 +221,10 @@ void SAbyssHud::Sync(const abyss::Snapshot& Snap, const FAbyssFrameInfo& Frame)
 	if (LabyrinthOverlay.IsValid())
 	{
 		LabyrinthOverlay->Sync(Snap);
+	}
+	if (BreachOverlay.IsValid())
+	{
+		BreachOverlay->Sync(Snap);
 	}
 	if (EmberTowerButtonBox.IsValid())
 	{
@@ -501,6 +515,7 @@ void SAbyssHud::SyncMinimapMarkers(const abyss::Snapshot& Snap, double Now)
 	M.EscortNpcs.Reset();
 	M.DefendTargets.Reset();
 	M.GatherNodes.Reset();
+	M.BreachFissures.Reset();
 
 	for (const abyss::MonsterView& Monster : Snap.monsters)
 	{
@@ -535,6 +550,20 @@ void SAbyssHud::SyncMinimapMarkers(const abyss::Snapshot& Snap, double Now)
 		case abyss::MarkerKind::GatherNode: M.GatherNodes.Add(Marker.pos); break;
 		case abyss::MarkerKind::EscortNpc: M.EscortNpcs.Add(Marker.pos); break;
 		case abyss::MarkerKind::DefendTarget: M.DefendTargets.Add(Marker.pos); break;
+		case abyss::MarkerKind::BreachFissure:
+			if (!Marker.sealed)
+			{
+				int32 FissureId = FCString::Atoi(*AbyssText::ToFString(Marker.key));
+				if (FissureId <= 0)
+				{
+					FissureId = static_cast<int32>(Marker.id & 0xFFFFu);
+				}
+				FAbyssMinimapMarkers::FDot Dot;
+				Dot.Pos = Marker.pos;
+				Dot.Kind = (Snap.breach.active && Snap.breach.fissureId == FissureId) ? 1 : 0;
+				M.BreachFissures.Add(Dot);
+			}
+			break;
 		default: break;
 		}
 	}

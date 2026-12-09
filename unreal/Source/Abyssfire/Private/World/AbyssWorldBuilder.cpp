@@ -406,6 +406,12 @@ void UAbyssWorldBuilder::BindEvents()
 	Router.On<abyss::EvLabyrinthFloorCleared>().AddUObject(this, &UAbyssWorldBuilder::HandleLabyrinthFloorCleared);
 	Router.On<abyss::EvLabyrinthRunEnded>().AddUObject(this, &UAbyssWorldBuilder::HandleLabyrinthRunEnded);
 	Router.On<abyss::EvEmberTowerUpdated>().AddUObject(this, &UAbyssWorldBuilder::HandleEmberTowerUpdated);
+	// Wave 3: Dynamic Breach Fissure Incursions & Visual Armor Tiers.
+	Router.On<abyss::EvBreachOpened>().AddUObject(this, &UAbyssWorldBuilder::HandleBreachOpened);
+	Router.On<abyss::EvBreachWaveStarted>().AddUObject(this, &UAbyssWorldBuilder::HandleBreachWaveStarted);
+	Router.On<abyss::EvBreachSealed>().AddUObject(this, &UAbyssWorldBuilder::HandleBreachSealed);
+	Router.On<abyss::EvBreachCollapsed>().AddUObject(this, &UAbyssWorldBuilder::HandleBreachCollapsed);
+	Router.On<abyss::EvArmorTierChanged>().AddUObject(this, &UAbyssWorldBuilder::HandleArmorTierChanged);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssWorldBuilder::HandleSessionEnded);
 	SettingsHandle = GameInstance->OnSettingsChanged.AddUObject(this, &UAbyssWorldBuilder::ApplySettings);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
@@ -749,8 +755,11 @@ void UAbyssWorldBuilder::BuildZone(const abyss::Snapshot& Snap)
 	ZoneActor->SetUserExposureEv(BrightnessEv);
 	ZoneActor->BuildZone(Snap, *Data, *Assets, Quality);
 	bLabyrinthBoonPedestalPlaced = false;
+	SyncedBreachFissures.Reset();
 	// Wave 2: synchronize Ember Tower wings or Labyrinth visual + adaptive music context on zone build.
 	SyncWave2Presentation(Snap, /*bForce*/ true);
+	// Wave 3: synchronize Breach Fissure props, storm haze, Breach music overlay & Hero Visual Armor Tier on zone build.
+	SyncWave3Presentation(Snap, /*bForce*/ true);
 	// U4: the set pieces' audio emitter spots (Ashwheat's barred doors knock from their knock sockets). The audio system
 	// cleared the last zone's on EvZone{Exited}; its EvZone{Entered} handler runs after this build.
 	BindAudioCues();
@@ -926,6 +935,15 @@ void UAbyssWorldBuilder::ClearZone()
 	}
 	bZoneBuilt = false;
 	CompileWaitFrames = 0;
+	bBreachVisualActive = false;
+	BreachVisualFissureId = 0;
+	BreachVisualInstability = 0;
+	BreachVisualWave = 0;
+	SyncedBreachFissures.Reset();
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetBreachMusicOverlay(false, 0);
+	}
 }
 
 double UAbyssWorldBuilder::GetGroundHeight(double WorldX, double WorldY) const
@@ -1199,6 +1217,8 @@ AAbyssCharacterActor* UAbyssWorldBuilder::SpawnCharacter(const abyss::EvEntitySp
 	{
 	case abyss::EntityKind::Hero:
 		ApplyHeroEquipment(Snap);
+		Actor->SetArmorVisualTier(Snap.hero.armorVisualTier);
+		AppliedHeroArmorTier = Snap.hero.armorVisualTier;
 		break;
 	case abyss::EntityKind::Monster:
 		for (const abyss::MonsterView& Monster : Snap.monsters)
@@ -1815,7 +1835,7 @@ void UAbyssWorldBuilder::ReconcileMarkers(const abyss::Snapshot& Snap)
 	for (const abyss::WorldMarkerView& Marker : Snap.markers)
 	{
 		if (Marker.id == abyss::kNoEntity || Marker.kind == abyss::MarkerKind::Exit || Marker.kind == abyss::MarkerKind::Camp
-			|| Marker.kind == abyss::MarkerKind::StoryDecoration)
+			|| Marker.kind == abyss::MarkerKind::StoryDecoration || Marker.kind == abyss::MarkerKind::BreachFissure)
 		{
 			continue;
 		}
@@ -2551,6 +2571,7 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 	UpdateSubDungeon(Snap);   // U6: the cleanse sequence's swaps and recipes, before the mood reads its progress
 	UpdateZoneMood(Snap);
 	SyncWave2Presentation(Snap, /*bForce*/ false);
+	SyncWave3Presentation(Snap, /*bForce*/ false);
 	if (ZoneActor != nullptr)
 	{
 		if (ZoneActor->IsBreachStormActive())
@@ -3508,6 +3529,235 @@ void UAbyssWorldBuilder::SyncWave2Presentation(const abyss::Snapshot& Snap, bool
 	}
 }
 
+void UAbyssWorldBuilder::HandleBreachOpened(const abyss::EvBreachOpened& Event)
+{
+	const FVector WorldPos = GroundAt(Event.pos);
+	const float RadiusCm = static_cast<float>(FMath::Max(1.0, Event.radius) * AbyssUnits::TileUU);
+	SetBreachStormState(true, WorldPos, RadiusCm, 1);
+	SpawnOrUpdateBreachFissureProp(Event.fissureId, WorldPos, true);
+	SyncedBreachFissures.Add(Event.fissureId, true);
+	bBreachVisualActive = true;
+	BreachVisualFissureId = Event.fissureId;
+	BreachVisualInstability = 1;
+	BreachVisualWave = 1;
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetBreachMusicOverlay(true, 1);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->Flash(FLinearColor(0.76f, 0.16f, 0.52f), 320.f, 0.24f);
+	}
+	if (IAbyssWorldUi* Ui = GetWorldUi())
+	{
+		FAbyssFloatingTextRequest Request;
+		Request.Kind = abyss::FloatingTextKind::Custom;
+		Request.WorldLocation = WorldPos;
+		Request.OverheadLocation = WorldPos + FVector(0.0, 0.0, 235.0);
+		Request.bCrit = true;
+		Request.Element = abyss::DamageType::Poison;
+		Request.Text = abyss::LocText{ "breach.banner.opened" };
+		Ui->ShowFloatingText(Request);
+	}
+}
+
+void UAbyssWorldBuilder::HandleBreachWaveStarted(const abyss::EvBreachWaveStarted& Event)
+{
+	const FVector WorldPos = GroundAt(Event.pos);
+	BreachVisualWave = Event.wave;
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetBreachMusicOverlay(true, Event.wave);
+	}
+	if (CameraRig != nullptr && Event.championWave)
+	{
+		CameraRig->Flash(FLinearColor(0.95f, 0.22f, 0.42f), 340.f, 0.24f);
+	}
+	if (IAbyssWorldUi* Ui = GetWorldUi())
+	{
+		FAbyssFloatingTextRequest Request;
+		Request.Kind = abyss::FloatingTextKind::Custom;
+		Request.WorldLocation = WorldPos;
+		Request.OverheadLocation = WorldPos + FVector(0.0, 0.0, 240.0);
+		Request.bCrit = Event.championWave;
+		Request.Element = Event.championWave ? abyss::DamageType::Fire : abyss::DamageType::Lightning;
+		if (Event.championWave)
+		{
+			Request.Text = abyss::LocText{ "breach.banner.champion" };
+		}
+		else
+		{
+			Request.Text = abyss::LocText{
+				"breach.hud.wave",
+				{
+					abyss::I18nArg{ "wave", std::to_string(Event.wave), false },
+					abyss::I18nArg{ "max", std::to_string(Event.maxWaves), false },
+				}
+			};
+		}
+		Ui->ShowFloatingText(Request);
+	}
+}
+
+void UAbyssWorldBuilder::HandleBreachSealed(const abyss::EvBreachSealed& Event)
+{
+	const FVector WorldPos = GroundAt(Event.pos);
+	SetBreachStormState(false, WorldPos, 0.f, 1);
+	SpawnOrUpdateBreachFissureProp(Event.fissureId, WorldPos, false);
+	SyncedBreachFissures.Add(Event.fissureId, false);
+	bBreachVisualActive = false;
+	BreachVisualFissureId = 0;
+	BreachVisualInstability = 0;
+	BreachVisualWave = 0;
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetBreachMusicOverlay(false, 0);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->Flash(FLinearColor(1.0f, 0.78f, 0.28f), 380.f, 0.26f);
+	}
+	if (IAbyssWorldUi* Ui = GetWorldUi())
+	{
+		FAbyssFloatingTextRequest Request;
+		Request.Kind = abyss::FloatingTextKind::Custom;
+		Request.WorldLocation = WorldPos;
+		Request.OverheadLocation = WorldPos + FVector(0.0, 0.0, 245.0);
+		Request.bCrit = true;
+		Request.Element = abyss::DamageType::Fire;
+		Request.Text = abyss::LocText{ "breach.banner.sealed" };
+		Ui->ShowFloatingText(Request);
+	}
+}
+
+void UAbyssWorldBuilder::HandleBreachCollapsed(const abyss::EvBreachCollapsed& Event)
+{
+	const FVector WorldPos = GroundAt(Event.pos);
+	SetBreachStormState(false, WorldPos, 0.f, 1);
+	SpawnOrUpdateBreachFissureProp(Event.fissureId, WorldPos, false);
+	SyncedBreachFissures.Add(Event.fissureId, false);
+	bBreachVisualActive = false;
+	BreachVisualFissureId = 0;
+	BreachVisualInstability = 0;
+	BreachVisualWave = 0;
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetBreachMusicOverlay(false, 0);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->Flash(FLinearColor(0.55f, 0.10f, 0.20f), 280.f, 0.18f);
+	}
+	if (IAbyssWorldUi* Ui = GetWorldUi())
+	{
+		FAbyssFloatingTextRequest Request;
+		Request.Kind = abyss::FloatingTextKind::Custom;
+		Request.WorldLocation = WorldPos;
+		Request.OverheadLocation = WorldPos + FVector(0.0, 0.0, 230.0);
+		Request.bCrit = false;
+		Request.Element = abyss::DamageType::Physical;
+		Request.Text = abyss::LocText{ "breach.banner.collapsed" };
+		Ui->ShowFloatingText(Request);
+	}
+}
+
+void UAbyssWorldBuilder::HandleArmorTierChanged(const abyss::EvArmorTierChanged& Event)
+{
+	SetHeroArmorVisualTier(Event.newTier);
+	AppliedHeroArmorTier = Event.newTier;
+	if (CameraRig != nullptr && Event.newTier >= 2)
+	{
+		const FLinearColor FlashCol = Event.newTier >= 3
+			? FLinearColor(1.0f, 0.80f, 0.28f)
+			: FLinearColor(1.0f, 0.56f, 0.16f);
+		CameraRig->Flash(FlashCol, 280.f, 0.20f);
+	}
+	if (IAbyssWorldUi* Ui = GetWorldUi())
+	{
+		const AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId);
+		const FVector HeroPos = Hero != nullptr ? Hero->GetActorLocation() : FVector::ZeroVector;
+		FAbyssFloatingTextRequest Request;
+		Request.Kind = abyss::FloatingTextKind::Custom;
+		Request.Anchor = Event.hero;
+		Request.WorldLocation = HeroPos;
+		Request.OverheadLocation = HeroPos + FVector(0.0, 0.0, 220.0);
+		Request.bCrit = Event.newTier >= 2;
+		Request.Element = abyss::DamageType::Fire;
+		const char* TierKey = Event.newTier >= 3
+			? "armorTier.tier3.name"
+			: (Event.newTier == 2 ? "armorTier.tier2.name" : "armorTier.tier1.name");
+		Request.Text = abyss::LocText{ TierKey };
+		Ui->ShowFloatingText(Request);
+	}
+}
+
+void UAbyssWorldBuilder::SyncWave3Presentation(const abyss::Snapshot& Snap, bool bForce)
+{
+	// 1. Sync Hero Visual Armor Tier (handles zone entry, save load, equip changes & cosmetic overrides).
+	const int32 DesiredTier = FMath::Clamp(Snap.hero.armorVisualTier, 1, 3);
+	if (AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId))
+	{
+		if (bForce || DesiredTier != AppliedHeroArmorTier || Hero->GetArmorVisualTier() != DesiredTier)
+		{
+			Hero->SetArmorVisualTier(DesiredTier);
+			AppliedHeroArmorTier = DesiredTier;
+		}
+	}
+
+	// 2. Sync Breach Fissure world props (`SM_Prop_BreachFissureRift`) for every fissure marker in the zone.
+	if (ZoneActor != nullptr)
+	{
+		for (const abyss::WorldMarkerView& Marker : Snap.markers)
+		{
+			if (Marker.kind != abyss::MarkerKind::BreachFissure)
+			{
+				continue;
+			}
+			int32 FissureId = FCString::Atoi(*AbyssText::ToFString(Marker.key));
+			if (FissureId <= 0)
+			{
+				FissureId = static_cast<int32>(Marker.id & 0xFFFFu);
+			}
+			const bool bFissureActive = Snap.breach.active && Snap.breach.fissureId == FissureId;
+			const bool* CachedActive = SyncedBreachFissures.Find(FissureId);
+			if (bForce || CachedActive == nullptr || *CachedActive != bFissureActive)
+			{
+				ZoneActor->SpawnOrUpdateBreachFissureProp(FissureId, GroundAt(Marker.pos), bFissureActive);
+				SyncedBreachFissures.Add(FissureId, bFissureActive);
+			}
+		}
+	}
+
+	// 3. Sync Breach storm volumetric haze + idempotent 4-stem Breach music overlay.
+	const bool bBreachActive = Snap.breach.active;
+	const int32 Instability = bBreachActive ? FMath::Clamp(Snap.breach.instabilityTier, 1, 3) : 0;
+	const int32 Wave = bBreachActive ? FMath::Max(1, Snap.breach.wave) : 0;
+	const int32 FissureId = bBreachActive ? Snap.breach.fissureId : 0;
+
+	if (bForce
+		|| bBreachActive != bBreachVisualActive
+		|| Instability != BreachVisualInstability
+		|| Wave != BreachVisualWave
+		|| FissureId != BreachVisualFissureId)
+	{
+		bBreachVisualActive = bBreachActive;
+		BreachVisualFissureId = FissureId;
+		BreachVisualInstability = Instability;
+		BreachVisualWave = Wave;
+		if (ZoneActor != nullptr)
+		{
+			const float RadiusCm = bBreachActive
+				? static_cast<float>(FMath::Max(1.0, Snap.breach.radius) * AbyssUnits::TileUU)
+				: 0.f;
+			ZoneActor->SetBreachStormState(bBreachActive, GroundAt(Snap.breach.pos), RadiusCm, FMath::Max(1, Instability));
+		}
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			Audio->SetBreachMusicOverlay(bBreachActive, Wave);
+		}
+	}
+}
+
 void UAbyssWorldBuilder::HandlePet(const abyss::EvPet& Event)
 {
 	// Evolution changes the beast's look (beast_<id>_e<stage>): rebuild its actor in place.
@@ -3612,6 +3862,16 @@ void UAbyssWorldBuilder::HandleSessionEnded()
 	LabyrinthVisualModifier = NAME_None;
 	LabyrinthVisualFloor = 1;
 	CachedEmberTowerWingStages.Reset();
+	bBreachVisualActive = false;
+	BreachVisualFissureId = 0;
+	BreachVisualInstability = 0;
+	BreachVisualWave = 0;
+	AppliedHeroArmorTier = 0;
+	SyncedBreachFissures.Reset();
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetBreachMusicOverlay(false, 0);
+	}
 }
 
 void UAbyssWorldBuilder::SetLabyrinthVisualState(bool bInLabyrinth, bool bCursed, FName CursedModifierId, int32 FloorNumber)

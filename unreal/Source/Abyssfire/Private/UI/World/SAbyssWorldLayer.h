@@ -107,8 +107,17 @@ private:
 		int32 Stack = 0;
 	};
 
+	struct FBreachMarker
+	{
+		int32 FissureId = 0;
+		FVector Overhead = FVector::ZeroVector;
+		bool bActive = false;
+		bool bArmed = false;
+	};
+
 	bool Project(const FVector& World, FVector2D& OutLocal, const FVector2D& LocalSize) const;
 	void PaintLabel(FAbyssPainter& P, const FLabel& Label, const FVector2D& LocalSize, double Now) const;
+	void PaintBreachMarkers(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const;
 	/** Ground-item labels on demand (DECISIONS R17): visibility, stacking, plates, dimming under live floats. */
 	void PaintGroundLabels(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const;
 	void PaintFloat(FAbyssPainter& P, const FFloat& Float, const FVector2D& LocalSize, double Now) const;
@@ -128,6 +137,7 @@ private:
 
 	TSharedPtr<FAbyssUiContext> Ctx;
 	TMap<uint32, FLabel> Labels;
+	TArray<FBreachMarker> BreachMarkers;
 	mutable TArray<FFloat> Floats;
 	mutable TArray<FPopup> Popups;
 	/** Locale the cached label names were built in (-1 = none). */

@@ -239,6 +239,7 @@ void SAbyssWorldLayer::RemoveWidget(abyss::EntityId Id)
 void SAbyssWorldLayer::ClearWidgets()
 {
 	Labels.Reset();
+	BreachMarkers.Reset();
 	Floats.Reset();
 	Popups.Reset();
 	StackKeys.Reset();
@@ -873,6 +874,32 @@ void SAbyssWorldLayer::Sync(const abyss::Snapshot& Snap)
 		HeroGround = FVector(Ground.X, Ground.Y, Z);
 		bHeroKnown = true;
 	}
+	// Wave 3: sync unsealed Breach Fissure world markers for pulsing crimson-violet world badges.
+	BreachMarkers.Reset();
+	if (GameInstance != nullptr)
+	{
+		const IAbyssWorldView* View = Driver ? Driver->GetWorldView() : nullptr;
+		for (const abyss::WorldMarkerView& Marker : Snap.markers)
+		{
+			if (Marker.kind != abyss::MarkerKind::BreachFissure || Marker.sealed)
+			{
+				continue;
+			}
+			int32 FissureId = FCString::Atoi(*AbyssText::ToFString(Marker.key));
+			if (FissureId <= 0)
+			{
+				FissureId = static_cast<int32>(Marker.id & 0xFFFFu);
+			}
+			const FVector Ground = AbyssUnits::TileToWorld(Marker.pos);
+			const double Z = View ? View->GetGroundHeight(Ground.X, Ground.Y) : 0.0;
+			FBreachMarker Entry;
+			Entry.FissureId = FissureId;
+			Entry.Overhead = FVector(Ground.X, Ground.Y, Z + 230.0);
+			Entry.bActive = Snap.breach.active && Snap.breach.fissureId == FissureId;
+			Entry.bArmed = Marker.armed;
+			BreachMarkers.Add(Entry);
+		}
+	}
 }
 
 void SAbyssWorldLayer::HandleQuestUpdate(const abyss::EvQuestUpdate& Update, const abyss::Snapshot& Snap)
@@ -997,6 +1024,7 @@ int32 SAbyssWorldLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 			PaintLabel(P, Pair.Value, LocalSize, Now);
 		}
 	}
+	PaintBreachMarkers(P, LocalSize, Now);
 	PaintGroundLabels(P, LocalSize, Now);
 	// Floats always paint above the labels.
 	P.NextLayer();
@@ -1034,6 +1062,51 @@ int32 SAbyssWorldLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		}
 	}
 	return P.Layer;
+}
+
+void SAbyssWorldLayer::PaintBreachMarkers(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const
+{
+	if (BreachMarkers.Num() == 0)
+	{
+		return;
+	}
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(Now) * 4.0f);
+	const FSlateBrush* BreachIcon = Ctx->TextureBrush(FName(TEXT("icon_breach_fissure")), false);
+	const FSlateFontInfo Font = Ctx->Style().Body(12.f, true, 2);
+
+	for (const FBreachMarker& Marker : BreachMarkers)
+	{
+		FVector2D Anchor;
+		if (!Project(Marker.Overhead, Anchor, LocalSize))
+		{
+			continue;
+		}
+		if (Anchor.X < -140.0 || Anchor.Y < -140.0 || Anchor.X > LocalSize.X + 140.0 || Anchor.Y > LocalSize.Y + 140.0)
+		{
+			continue;
+		}
+		const FLinearColor Accent = Marker.bActive ? FAbyssUiStyle::Rgb(0xff387c) : FAbyssUiStyle::Rgb(0xc04aff);
+		const FVector2D IconCenter = Anchor - FVector2D(0.0, 22.0 + Pulse * 3.0);
+		P.Ring(IconCenter, 14.f + Pulse * 4.f, FAbyssUiStyle::WithAlpha(Accent, 0.45f + 0.35f * Pulse), 1.8f);
+		P.Circle(IconCenter, 12.f, FLinearColor(0.06f, 0.02f, 0.09f, 0.86f), FAbyssUiStyle::WithAlpha(Accent, 0.9f), 1.4f);
+		if (BreachIcon != nullptr)
+		{
+			P.Brush(IconCenter - FVector2D(9.5, 9.5), FVector2D(19.0, 19.0), BreachIcon, FLinearColor::White);
+		}
+		else
+		{
+			P.Diamond(IconCenter, 7.f, Accent);
+		}
+		const FString Label = Marker.bActive
+			? Ctx->LocOrStr("breach.fissure.active", TEXT("Breach Storm Active"))
+			: Ctx->LocOrStr("breach.fissure.dormant", TEXT("Dormant Breach Fissure (Press E to Open)"));
+		const FVector2D TextSize = FAbyssPainter::Measure(Label, Font);
+		const FVector2D PlateSize(TextSize.X + 14.0, TextSize.Y + 6.0);
+		const FVector2D PlatePos(Anchor.X - PlateSize.X * 0.5, Anchor.Y - 4.0);
+		P.RoundBox(PlatePos, PlateSize, FLinearColor(0.07f, 0.025f, 0.10f, 0.82f), 4.f, FAbyssUiStyle::WithAlpha(Accent, 0.72f), 1.f);
+		P.TextCentered(PlatePos + PlateSize * 0.5, Label, Font,
+			Marker.bActive ? FAbyssUiStyle::Rgb(0xffb6d8) : FAbyssUiStyle::Rgb(0xe8c4ff));
+	}
 }
 
 void SAbyssWorldLayer::PaintLabel(FAbyssPainter& P, const FLabel& Label, const FVector2D& LocalSize, double Now) const
