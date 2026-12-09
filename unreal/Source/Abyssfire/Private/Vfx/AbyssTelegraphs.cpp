@@ -588,7 +588,7 @@ void UAbyssTelegraphSystem::HandleHazard(const abyss::EvHazard& Event)
 			if (Event.surface != abyss::SurfaceKind::Oil)
 			{
 				const float DurationSec = FMath::Clamp(static_cast<float>((Event.untilMs - Event.startMs) / 1000.0), 0.5f, 8.0f);
-				Vfx->SpawnDynamicSpellLight(OriginWorld + FVector(0.0, 0.0, 45.0), Context.Color, 5500.f,
+				Vfx->SpawnDynamicSpellLight(OriginWorld + FVector(0.0, 0.0, 45.0), Context.Color, 45.f,
 					FMath::Max(260.f, Context.RadiusCm * 1.4f), 0.08f, FMath::Max(0.2f, DurationSec - 0.5f), 0.42f, false);
 			}
 		}

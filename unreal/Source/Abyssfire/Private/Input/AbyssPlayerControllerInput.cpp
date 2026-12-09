@@ -5,17 +5,21 @@
 //
 //   source                                   handling                                      command / request
 //   WASD, arrows, left stick, touch joystick IA_Move (polled after input, camera yaw)      CmdSetMoveInput (tile space)
-//   LMB / finger on the world                AbyssPicking -> entity, else ground tile      CmdAttackTarget / CmdInteract /
-//                                                                                          CmdPickUp / CmdPointerPress
-//   LMB / finger held after a ground press   re-pick under the pointer every frame         CmdPointerHold (tile changed)
-//   RMB, R, D-pad down, touch portal         IA_AltClick / IA_TownPortal                   CmdTownPortal
+//   LMB / finger on the world                AbyssPicking -> interactable / exit, else     CmdInteract / CmdPickUp /
+//                                            free-aim 3A combo (or Classic Click-to-Move)  CmdPrimaryAttack / CmdPointerPress
+//   LMB / finger held after a ground press   3A combo cadence or Classic hold re-pick      CmdPrimaryAttack / CmdPointerHold
+//   RMB, touch parry/heavy button            tap (<220 ms) parry; hold (>=220 ms) heavy    CmdParry / CmdHeavyAttack
+//   R, touch awaken button                   IA_ActivateSpirit                             CmdActivateSpirit
+//   X, touch swap button                     IA_SwapWeaponSet                              CmdSwapWeaponSet
+//   B, D-pad down, touch portal              IA_TownPortal                                 CmdTownPortal
 //   1-6, A X Y RB L3 R3, skill buttons       IA_Skill1..6 (KBM key: monster + tile under   CmdCastSkill
 //                                            the cursor; pad / touch: stick; C14)
 //   Space, B, dodge button                   IA_Dodge (move direction, else facing C8)     CmdDodge
 //   T, LB, LOCK                              IA_TargetCycle                                CmdCycleTarget
 //   Tab, D-pad up / right, toggles           IA_ToggleAuto / IA_AutoLootCycle              CmdToggleAutoCombat / Cycle...
-//   F, RT, Talk / Use button                 IA_Interact                                   CmdInteract{none}
-//   Q / E, LT / D-pad left, potion buttons   IA_PotionHp / IA_PotionMp                     CmdUsePotion
+//   F, RT, Talk / Use button                 IA_Interact (Execute when executableTarget)   CmdExecute / CmdInteract
+//   Q / E, LT / D-pad left, potion buttons   IA_PotionHp / IA_PotionMp (suppressed w/ Alt) CmdUsePotion
+//   MMB drag, Alt+Q/E, right stick X, Home   camera rig orbit & cursor aim lead            AddOrbitInput / ResetOrbitToHome / SetAimLeadOffset
 //   I C K J M V O P, View, panel squares     IA_Panel_* (U6: P only with a beast)          UI request TogglePanel
 //   Space / Enter / LMB / A / tap in a beat  IA_StoryAdvance (IMC_Story)                   UI request StoryAdvance
 //   Esc / Start / Android back in a beat     IA_StorySkip (IMC_Story)                      UI request StorySkip

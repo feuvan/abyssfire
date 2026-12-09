@@ -3106,7 +3106,7 @@ void UAbyssWorldBuilder::HandleParry(const abyss::EvParry& Event)
 	{
 		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
 			FLinearColor(1.0f, 0.85f, 0.35f, 1.f), Event.reflected ? 1.25f : 1.0f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.84f, 0.35f, 1.f), 11000.f, 480.f, 0.02f, 0.06f, 0.28f, true);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.84f, 0.35f, 1.f), 85.f, 480.f, 0.02f, 0.06f, 0.28f, true);
 	}
 	if (CameraRig != nullptr)
 	{
@@ -3131,7 +3131,7 @@ void UAbyssWorldBuilder::HandlePerfectDodge(const abyss::EvPerfectDodge& Event)
 	{
 		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_Awakening_Burst")), Pos, FRotator::ZeroRotator,
 			FLinearColor(0.95f, 0.82f, 0.45f, 1.f), 0.55f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(0.95f, 0.84f, 0.45f, 1.f), 7500.f, 420.f, 0.02f, 0.08f, 0.24f, false);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(0.95f, 0.84f, 0.45f, 1.f), 60.f, 420.f, 0.02f, 0.08f, 0.24f, false);
 	}
 	if (CameraRig != nullptr)
 	{
@@ -3146,7 +3146,7 @@ void UAbyssWorldBuilder::HandlePoiseBroken(const abyss::EvPoiseBroken& Event)
 	{
 		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
 			FLinearColor(1.0f, 0.72f, 0.18f, 1.f), 1.35f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.72f, 0.18f, 1.f), 12500.f, 520.f, 0.02f, 0.10f, 0.34f, true);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.72f, 0.18f, 1.f), 95.f, 520.f, 0.02f, 0.10f, 0.34f, true);
 	}
 	if (CameraRig != nullptr)
 	{
@@ -3161,7 +3161,7 @@ void UAbyssWorldBuilder::HandleExecution(const abyss::EvExecution& Event)
 	{
 		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_DetonateFire")), Pos, FRotator::ZeroRotator,
 			FLinearColor(1.0f, 0.35f, 0.15f, 1.f), 1.2f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.42f, 0.18f, 1.f), 16000.f, 600.f, 0.02f, 0.12f, 0.40f, true);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.42f, 0.18f, 1.f), 120.f, 600.f, 0.02f, 0.12f, 0.40f, true);
 	}
 	if (CameraRig != nullptr)
 	{
@@ -3188,7 +3188,7 @@ void UAbyssWorldBuilder::HandleWeaponSetSwapped(const abyss::EvWeaponSetSwapped&
 			if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 			{
 				const FVector Pos = GroundAt(Snap->hero.pos) + FVector(0.0, 0.0, 95.0);
-				Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(0.95f, 0.85f, 0.55f, 1.f), 4500.f, 280.f, 0.01f, 0.04f, 0.18f, false);
+				Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(0.95f, 0.85f, 0.55f, 1.f), 35.f, 280.f, 0.01f, 0.04f, 0.18f, false);
 			}
 		}
 	}
@@ -3209,7 +3209,7 @@ void UAbyssWorldBuilder::HandleSpiritUltimate(const abyss::EvSpiritUltimate& Eve
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 	{
 		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_Awakening_Burst")), Pos, FRotator::ZeroRotator, Color, 1.45f);
-		Vfx->SpawnDynamicSpellLight(Pos, Color, 20000.f, 750.f, 0.03f, 0.18f, 0.55f, true);
+		Vfx->SpawnDynamicSpellLight(Pos, Color, 140.f, 750.f, 0.03f, 0.18f, 0.55f, true);
 	}
 	if (CameraRig != nullptr)
 	{
@@ -3243,7 +3243,7 @@ void UAbyssWorldBuilder::HandleElementalReaction(const abyss::EvElementalReactio
 	{
 		const float Scale = FMath::Clamp(static_cast<float>(Event.radius / 2.2), 0.8f, 1.8f);
 		Vfx->SpawnNiagaraBurst(SystemName, Pos, FRotator::ZeroRotator, Color, Scale);
-		Vfx->SpawnDynamicSpellLight(Pos, Color, 15000.f, FMath::Max(450.f, static_cast<float>(Event.radius * AbyssUnits::TileUU * 1.4)),
+		Vfx->SpawnDynamicSpellLight(Pos, Color, 110.f, FMath::Max(450.f, static_cast<float>(Event.radius * AbyssUnits::TileUU * 1.4)),
 			0.02f, 0.10f, 0.42f, true);
 	}
 	if (CameraRig != nullptr)
@@ -3275,7 +3275,7 @@ void UAbyssWorldBuilder::HandlePropDestroyed(const abyss::EvPropDestroyed& Event
 		{
 			Vfx->SpawnNiagaraBurst(FName(TEXT("NS_DetonateFire")), Pos, FRotator::ZeroRotator,
 				FLinearColor(1.0f, 0.38f, 0.10f, 1.f), 1.35f);
-			Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.42f, 0.12f, 1.f), 18000.f, 650.f, 0.02f, 0.12f, 0.45f, true);
+			Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.42f, 0.12f, 1.f), 125.f, 650.f, 0.02f, 0.12f, 0.45f, true);
 		}
 	}
 	if (Event.exploded && CameraRig != nullptr)
@@ -3291,7 +3291,7 @@ void UAbyssWorldBuilder::HandleWallSlam(const abyss::EvWallSlam& Event)
 	{
 		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
 			FLinearColor(1.0f, 0.65f, 0.30f, 1.f), 0.9f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.65f, 0.30f, 1.f), 8500.f, 380.f, 0.02f, 0.05f, 0.22f, false);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.65f, 0.30f, 1.f), 65.f, 380.f, 0.02f, 0.05f, 0.22f, false);
 	}
 	if (CameraRig != nullptr)
 	{
