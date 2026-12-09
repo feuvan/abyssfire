@@ -161,6 +161,10 @@
     "relativeToHitLu": 12.9,
     "gainDb": -0.04
    },
+   "foley3a:sfx_hanged_drop": {
+    "relativeToHitLu": 14.6,
+    "gainDb": -0.01
+   },
    "foley3a:sfx_labyrinth_rift_enter": {
     "relativeToHitLu": 14.4,
     "gainDb": -0.29
@@ -177,6 +181,14 @@
     "relativeToHitLu": 16.2,
     "gainDb": -0.21
    },
+   "foley3a:sfx_unique_cantor_choir": {
+    "relativeToHitLu": 16.12,
+    "gainDb": -0.41
+   },
+   "foley3a:sfx_unique_eclipse_howl": {
+    "relativeToHitLu": 14.4,
+    "gainDb": -0.09
+   },
    "foley3a:sfx_unique_emberbrand": {
     "relativeToHitLu": 14.8,
     "gainDb": -0.09
@@ -184,6 +196,18 @@
    "foley3a:sfx_unique_grave_cleave": {
     "relativeToHitLu": 13.0,
     "gainDb": -0.01
+   },
+   "foley3a:sfx_volgan_chain_snap": {
+    "relativeToHitLu": 17.55,
+    "gainDb": -0.37
+   },
+   "foley3a:sfx_volgan_eclipse": {
+    "relativeToHitLu": 12.55,
+    "gainDb": -0.23
+   },
+   "foley3a:sfx_volgan_howl": {
+    "relativeToHitLu": 17.95,
+    "gainDb": -0.27
    },
    "foley3a:weapon_swap": {
     "relativeToHitLu": 8.5,
@@ -286,6 +310,10 @@
    "emerald_plains_explore": -16.0,
    "emerald_plains_explore_score": -16.0,
    "emerald_plains_victory": -16.0,
+   "hangwood_stem_ambient": -19.0,
+   "hangwood_stem_choir": -17.5,
+   "hangwood_stem_percussion": -17.0,
+   "hangwood_stem_tension": -18.0,
    "knellwatch_lute": -19.5,
    "labyrinth_stem_ambient": -19.0,
    "labyrinth_stem_choir": -17.5,
@@ -1728,6 +1756,114 @@
    "loop": false,
    "use": "Forged Hero Armor Tier 2-3 progression clasp and ember chime",
    "decision": "3A"
+  },
+  "sfx_volgan_chain_snap": {
+   "assets": [
+    "SW_SFX_VolganChainSnap"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "3d",
+   "concurrency": {
+    "max": 2,
+    "rule": "oldest",
+    "minRetriggerMs": 150
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Volgan Act-2 iron tether chain shattering free",
+   "decision": "3A"
+  },
+  "sfx_volgan_howl": {
+   "assets": [
+    "SW_SFX_VolganHowl"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "3d",
+   "concurrency": {
+    "max": 2,
+    "rule": "oldest",
+    "minRetriggerMs": 200
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Volgan feral spectral eclipse howl summoning pack",
+   "decision": "3A"
+  },
+  "sfx_volgan_eclipse": {
+   "assets": [
+    "SW_SFX_VolganEclipse"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "2d",
+   "concurrency": {
+    "max": 1,
+    "rule": "oldest",
+    "minRetriggerMs": 300
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Volgan Act-3 Eclipse Arena darkening implosion",
+   "decision": "3A"
+  },
+  "sfx_hanged_drop": {
+   "assets": [
+    "SW_SFX_HangedDrop"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "3d",
+   "concurrency": {
+    "max": 4,
+    "rule": "oldest",
+    "minRetriggerMs": 60
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "The Hanged snapping from canopy rope into ground ambush",
+   "decision": "3A"
+  },
+  "sfx_unique_eclipse_howl": {
+   "assets": [
+    "SW_SFX_UniqueEclipseHowl"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "3d",
+   "concurrency": {
+    "max": 3,
+    "rule": "oldest",
+    "minRetriggerMs": 80
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Volgan's Moonfang unique arcane eclipse shockwave burst",
+   "decision": "3A"
+  },
+  "sfx_unique_cantor_choir": {
+   "assets": [
+    "SW_SFX_UniqueCantorChoir"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "3d",
+   "concurrency": {
+    "max": 3,
+    "rule": "oldest",
+    "minRetriggerMs": 80
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Cantor's Lantern unique luminous moonlight-violet choir ring",
+   "decision": "3A"
   }
  },
  "music": {
@@ -2021,6 +2157,58 @@
    "stem": "Choir",
    "decision": "3A"
   },
+  "hangwood_stem_ambient": {
+   "asset": "SW_MUS_HangwoodStem_Ambient",
+   "loop": true,
+   "lengthSec": 32.0,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "source": "hybridStem",
+   "credit": null,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: nocturnal canopy & moon-chime ambient bed",
+   "stem": "Ambient",
+   "decision": "3A"
+  },
+  "hangwood_stem_tension": {
+   "asset": "SW_MUS_HangwoodStem_Tension",
+   "loop": true,
+   "lengthSec": 32.0,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "source": "hybridStem",
+   "credit": null,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Phase-1 tethered prowling ostinato",
+   "stem": "Tension",
+   "decision": "3A"
+  },
+  "hangwood_stem_percussion": {
+   "asset": "SW_MUS_HangwoodStem_Percussion",
+   "loop": true,
+   "lengthSec": 32.0,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "source": "hybridStem",
+   "credit": null,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Phase-2 chain-break hunting drums",
+   "stem": "Percussion",
+   "decision": "3A"
+  },
+  "hangwood_stem_choir": {
+   "asset": "SW_MUS_HangwoodStem_Choir",
+   "loop": true,
+   "lengthSec": 32.0,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "source": "hybridStem",
+   "credit": null,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Act-3/4 Eclipse dark cathedral choir",
+   "stem": "Choir",
+   "decision": "3A"
+  },
   "labyrinth_combat": {
    "asset": "SW_MUS_LabyrinthStem_Ambient",
    "loop": true,
@@ -2038,6 +2226,24 @@
     "percussion": "SW_MUS_LabyrinthStem_Percussion",
     "choir": "SW_MUS_LabyrinthStem_Choir"
    }
+  },
+  "hangwood_eclipse": {
+   "asset": "SW_MUS_HangwoodStem_Ambient",
+   "loop": true,
+   "lengthSec": 32.0,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "source": "hybridStem",
+   "credit": null,
+   "use": "Chapter 2 Hanging Wood & Volgan Eclipse 4-stem adaptive boss track (escalates Chain -> Break -> Eclipse)",
+   "decision": "3A",
+   "stems": {
+    "ambient": "SW_MUS_HangwoodStem_Ambient",
+    "tension": "SW_MUS_HangwoodStem_Tension",
+    "percussion": "SW_MUS_HangwoodStem_Percussion",
+    "choir": "SW_MUS_HangwoodStem_Choir"
+   }
   }
  },
  "menuTrack": "menu_explore",
@@ -2045,6 +2251,14 @@
   "ember_tower": {
    "emerald_plains_explore": "emerald_plains_explore_score",
    "emerald_plains_combat": "emerald_plains_combat_score"
+  },
+  "twilight_forest": {
+   "twilight_forest_explore": "hangwood_eclipse",
+   "twilight_forest_combat": "hangwood_eclipse"
+  },
+  "sub_hw_barrow": {
+   "sub_hw_barrow_explore": "hangwood_eclipse",
+   "sub_hw_barrow_combat": "hangwood_eclipse"
   },
   "emerald_plains": {
    "emerald_plains_explore": "march_drones",
@@ -2849,6 +3063,21 @@
     "Percussion": "SW_MUS_LabyrinthStem_Percussion",
     "Choir": "SW_MUS_LabyrinthStem_Choir"
    }
+  },
+  "hangwood_eclipse": {
+   "bpm": 120.0,
+   "bars": 16,
+   "lengthSec": 32.0,
+   "frames": 1536000,
+   "tracks": [
+    "hangwood_eclipse"
+   ],
+   "stems": {
+    "Ambient": "SW_MUS_HangwoodStem_Ambient",
+    "Tension": "SW_MUS_HangwoodStem_Tension",
+    "Percussion": "SW_MUS_HangwoodStem_Percussion",
+    "Choir": "SW_MUS_HangwoodStem_Choir"
+   }
   }
  },
  "jukebox": {
@@ -3527,6 +3756,147 @@
      0.1
     ]
    }
+  },
+  "SW_MUS_HangwoodStem_Ambient": {
+   "file": "Music/SW_MUS_HangwoodStem_Ambient.ogg",
+   "ue": "/Game/Abyssfire/Audio/Music/SW_MUS_HangwoodStem_Ambient.SW_MUS_HangwoodStem_Ambient",
+   "kind": "music",
+   "channels": 2,
+   "sampleRate": 48000,
+   "loop": true,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "masterGainDb": -7.06,
+   "limiterGainReductionDb": 0.0,
+   "frames": 1536000,
+   "lengthSec": 32.0,
+   "peakDbfs": -5.49,
+   "truePeakDbtp": -5.48,
+   "rmsDbfs": -20.38,
+   "lufs": -19.0,
+   "shortTermMaxLufs": -14.79,
+   "momentaryMaxLufs": -14.45,
+   "bytes": 168345,
+   "sha256": "cdc215ecfe044948619a4dd9a5ca849d8e130c1a95840ccda8ada041ef0ba885",
+   "seamRatio": 0.762,
+   "key": "hangwood_stem_ambient",
+   "source": "hybridStem",
+   "stem": "Ambient",
+   "tempo": 120.0,
+   "bars": 16,
+   "targetLufs": -19.0,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: nocturnal canopy & moon-chime ambient bed",
+   "decision": "3A",
+   "seamRatioRendered": 0.0,
+   "renderedLufs": -11.94,
+   "momentaryCeilingLufs": -13.5
+  },
+  "SW_MUS_HangwoodStem_Choir": {
+   "file": "Music/SW_MUS_HangwoodStem_Choir.ogg",
+   "ue": "/Game/Abyssfire/Audio/Music/SW_MUS_HangwoodStem_Choir.SW_MUS_HangwoodStem_Choir",
+   "kind": "music",
+   "channels": 2,
+   "sampleRate": 48000,
+   "loop": true,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "masterGainDb": -5.689,
+   "limiterGainReductionDb": 0.0,
+   "frames": 1536000,
+   "lengthSec": 32.0,
+   "peakDbfs": -5.02,
+   "truePeakDbtp": -5.01,
+   "rmsDbfs": -22.39,
+   "lufs": -19.85,
+   "shortTermMaxLufs": -14.55,
+   "momentaryMaxLufs": -11.94,
+   "bytes": 178587,
+   "sha256": "c1353dd79b4f20c64d6fdb0f11f454fab958be626df2419de66d31fcc0c89f8b",
+   "seamRatio": 0.019,
+   "key": "hangwood_stem_choir",
+   "source": "hybridStem",
+   "stem": "Choir",
+   "tempo": 120.0,
+   "bars": 16,
+   "targetLufs": -17.5,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Act-3/4 Eclipse dark cathedral choir",
+   "decision": "3A",
+   "seamRatioRendered": 0.021,
+   "renderedLufs": -14.21,
+   "momentaryCeilingLufs": -12.0,
+   "levelledBy": "momentaryCeiling"
+  },
+  "SW_MUS_HangwoodStem_Percussion": {
+   "file": "Music/SW_MUS_HangwoodStem_Percussion.ogg",
+   "ue": "/Game/Abyssfire/Audio/Music/SW_MUS_HangwoodStem_Percussion.SW_MUS_HangwoodStem_Percussion",
+   "kind": "music",
+   "channels": 2,
+   "sampleRate": 48000,
+   "loop": true,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "masterGainDb": -3.24,
+   "limiterGainReductionDb": 0.0,
+   "frames": 1536000,
+   "lengthSec": 32.0,
+   "peakDbfs": -3.98,
+   "truePeakDbtp": -3.98,
+   "rmsDbfs": -15.24,
+   "lufs": -16.98,
+   "shortTermMaxLufs": -16.76,
+   "momentaryMaxLufs": -15.55,
+   "bytes": 605780,
+   "sha256": "b9717148a65d53724e7ee923a0b9112675c1c7f741a9f66f91b2933386f5c1ac",
+   "seamRatio": 0.105,
+   "key": "hangwood_stem_percussion",
+   "source": "hybridStem",
+   "stem": "Percussion",
+   "tempo": 120.0,
+   "bars": 16,
+   "targetLufs": -17.0,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Phase-2 chain-break hunting drums",
+   "decision": "3A",
+   "seamRatioRendered": 0.067,
+   "renderedLufs": -13.76,
+   "momentaryCeilingLufs": -11.5
+  },
+  "SW_MUS_HangwoodStem_Tension": {
+   "file": "Music/SW_MUS_HangwoodStem_Tension.ogg",
+   "ue": "/Game/Abyssfire/Audio/Music/SW_MUS_HangwoodStem_Tension.SW_MUS_HangwoodStem_Tension",
+   "kind": "music",
+   "channels": 2,
+   "sampleRate": 48000,
+   "loop": true,
+   "loopStartSample": 0,
+   "loopEndSample": 1536000,
+   "gain": 1.0,
+   "masterGainDb": 4.82,
+   "limiterGainReductionDb": 0.0,
+   "frames": 1536000,
+   "lengthSec": 32.0,
+   "peakDbfs": -4.38,
+   "truePeakDbtp": -4.37,
+   "rmsDbfs": -18.66,
+   "lufs": -17.97,
+   "shortTermMaxLufs": -16.7,
+   "momentaryMaxLufs": -14.08,
+   "bytes": 579734,
+   "sha256": "0c62843a288fe1148ecd222bb7a52ee64fb379ed43c6af439b6d4cfdc5f864c8",
+   "seamRatio": 0.131,
+   "key": "hangwood_stem_tension",
+   "source": "hybridStem",
+   "stem": "Tension",
+   "tempo": 120.0,
+   "bars": 16,
+   "targetLufs": -18.0,
+   "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Phase-1 tethered prowling ostinato",
+   "decision": "3A",
+   "seamRatioRendered": 0.076,
+   "renderedLufs": -22.82,
+   "momentaryCeilingLufs": -12.5
   },
   "SW_MUS_KnellwatchLute": {
    "file": "Music/SW_MUS_KnellwatchLute.ogg",
@@ -5734,6 +6104,37 @@
    "seed": 1410069435,
    "recipe": "fs_stone_04",
    "a7": "footstep"
+  },
+  "SW_SFX_HangedDrop": {
+   "file": "SFX/SW_SFX_HangedDrop.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_HangedDrop.SW_SFX_HangedDrop",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.01,
+   "limiterGainReductionDb": 0.0,
+   "frames": 50400,
+   "lengthSec": 1.05,
+   "peakDbfs": -2.92,
+   "truePeakDbtp": -2.92,
+   "rmsDbfs": -17.04,
+   "lufs": -16.61,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -14.76,
+   "bytes": 14932,
+   "sha256": "5fb6cbc7d2912b3d39a784270a6b6e1e24482a145d5a9a8fca6b8445295a5427",
+   "cue": "sfx_hanged_drop",
+   "variant": 1,
+   "seed": 537775130,
+   "recipe": "foley3a:sfx_hanged_drop",
+   "a7": "foley3a",
+   "relativeToHitLu": 14.6,
+   "use": "The Hanged snapping from canopy rope into ground ambush",
+   "decision": "3A"
   },
   "SW_SFX_HitHeavy_01": {
    "file": "SFX/SW_SFX_HitHeavy_01.ogg",
@@ -8880,6 +9281,68 @@
    "use": "Corpseherd Bell Staff breach-violet harmonic shockwave toll",
    "decision": "3A"
   },
+  "SW_SFX_UniqueCantorChoir": {
+   "file": "SFX/SW_SFX_UniqueCantorChoir.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_UniqueCantorChoir.SW_SFX_UniqueCantorChoir",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.409,
+   "limiterGainReductionDb": 0.0,
+   "frames": 84000,
+   "lengthSec": 1.75,
+   "peakDbfs": -3.03,
+   "truePeakDbtp": -3.02,
+   "rmsDbfs": -16.85,
+   "lufs": -17.85,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -13.11,
+   "bytes": 17755,
+   "sha256": "cd7029c56067af583da33d2d9fa682889f9b2bb084e2e2fc91a5f5635483e763",
+   "cue": "sfx_unique_cantor_choir",
+   "variant": 1,
+   "seed": 2182248874,
+   "recipe": "foley3a:sfx_unique_cantor_choir",
+   "a7": "foley3a",
+   "relativeToHitLu": 16.12,
+   "use": "Cantor's Lantern unique luminous moonlight-violet choir ring",
+   "decision": "3A"
+  },
+  "SW_SFX_UniqueEclipseHowl": {
+   "file": "SFX/SW_SFX_UniqueEclipseHowl.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_UniqueEclipseHowl.SW_SFX_UniqueEclipseHowl",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.095,
+   "limiterGainReductionDb": 0.0,
+   "frames": 72000,
+   "lengthSec": 1.5,
+   "peakDbfs": -2.95,
+   "truePeakDbtp": -2.94,
+   "rmsDbfs": -17.21,
+   "lufs": -19.76,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -14.84,
+   "bytes": 19002,
+   "sha256": "80acd7253b77e9c54204854e61bd1f808904e3eb38c10bf18429bd0feb01bbe9",
+   "cue": "sfx_unique_eclipse_howl",
+   "variant": 1,
+   "seed": 1026369292,
+   "recipe": "foley3a:sfx_unique_eclipse_howl",
+   "a7": "foley3a",
+   "relativeToHitLu": 14.4,
+   "use": "Volgan's Moonfang unique arcane eclipse shockwave burst",
+   "decision": "3A"
+  },
   "SW_SFX_UniqueEmberbrand": {
    "file": "SFX/SW_SFX_UniqueEmberbrand.ogg",
    "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_UniqueEmberbrand.SW_SFX_UniqueEmberbrand",
@@ -8940,6 +9403,99 @@
    "a7": "foley3a",
    "relativeToHitLu": 13.0,
    "use": "Pitwarden Spade Axe fractured earth/bone eruption cleave",
+   "decision": "3A"
+  },
+  "SW_SFX_VolganChainSnap": {
+   "file": "SFX/SW_SFX_VolganChainSnap.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_VolganChainSnap.SW_SFX_VolganChainSnap",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.37,
+   "limiterGainReductionDb": 0.0,
+   "frames": 69600,
+   "lengthSec": 1.45,
+   "peakDbfs": -2.93,
+   "truePeakDbtp": -2.92,
+   "rmsDbfs": -17.25,
+   "lufs": -15.83,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -11.7,
+   "bytes": 18534,
+   "sha256": "2caa9c44446d7fc91d6553856ee73f948ff734a9216dd68166d59e9613858432",
+   "cue": "sfx_volgan_chain_snap",
+   "variant": 1,
+   "seed": 3105161166,
+   "recipe": "foley3a:sfx_volgan_chain_snap",
+   "a7": "foley3a",
+   "relativeToHitLu": 17.55,
+   "use": "Volgan Act-2 iron tether chain shattering free",
+   "decision": "3A"
+  },
+  "SW_SFX_VolganEclipse": {
+   "file": "SFX/SW_SFX_VolganEclipse.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_VolganEclipse.SW_SFX_VolganEclipse",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.233,
+   "limiterGainReductionDb": 0.0,
+   "frames": 105600,
+   "lengthSec": 2.2,
+   "peakDbfs": -2.99,
+   "truePeakDbtp": -2.98,
+   "rmsDbfs": -17.78,
+   "lufs": -21.63,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -16.7,
+   "bytes": 29247,
+   "sha256": "bb74ea7c1890f936c8fb7d656a6ee50f1e86fbfe56dc0b693d56ef02c54e9b4b",
+   "cue": "sfx_volgan_eclipse",
+   "variant": 1,
+   "seed": 2888537041,
+   "recipe": "foley3a:sfx_volgan_eclipse",
+   "a7": "foley3a",
+   "relativeToHitLu": 12.55,
+   "use": "Volgan Act-3 Eclipse Arena darkening implosion",
+   "decision": "3A"
+  },
+  "SW_SFX_VolganHowl": {
+   "file": "SFX/SW_SFX_VolganHowl.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_VolganHowl.SW_SFX_VolganHowl",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.266,
+   "limiterGainReductionDb": 0.0,
+   "frames": 98399,
+   "lengthSec": 2.05,
+   "peakDbfs": -3.02,
+   "truePeakDbtp": -3.01,
+   "rmsDbfs": -13.91,
+   "lufs": -14.3,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -11.26,
+   "bytes": 26218,
+   "sha256": "40b27013ffd02b6fe807f9d234dbb1fe932b4f9d6257ff0aad7f53f0aabd9804",
+   "cue": "sfx_volgan_howl",
+   "variant": 1,
+   "seed": 2325655700,
+   "recipe": "foley3a:sfx_volgan_howl",
+   "a7": "foley3a",
+   "relativeToHitLu": 17.95,
+   "use": "Volgan feral spectral eclipse howl summoning pack",
    "decision": "3A"
   },
   "SW_SFX_VoxCorpseherdBell_01": {

@@ -129,6 +129,10 @@ LATER_RECORDINGS = [
 ZONE_OVERRIDES = {
     "ember_tower": {"emerald_plains_explore": "emerald_plains_explore_score",
                     "emerald_plains_combat": "emerald_plains_combat_score"},
+    "twilight_forest": {"twilight_forest_explore": "hangwood_eclipse",
+                        "twilight_forest_combat": "hangwood_eclipse"},
+    "sub_hw_barrow": {"sub_hw_barrow_explore": "hangwood_eclipse",
+                      "sub_hw_barrow_combat": "hangwood_eclipse"},
 }
 
 
@@ -280,9 +284,10 @@ def render_foley3a() -> list[Asset]:
 
 
 def render_stems() -> list[Asset]:
-    """Wave 1 + Wave 2 3A 4-stem sample-synchronized seamless looping combat music stems."""
+    """Wave 1 + Wave 2 + Wave 4 3A 4-stem sample-synchronized seamless looping combat music stems."""
     stems_audio = foley_3a.render_march_stems()
     stems_audio.update(foley_3a.render_labyrinth_stems())
+    stems_audio.update(foley_3a.render_hangwood_stems())
     out: list[Asset] = []
     for st in foley_3a.ALL_STEM_ENTRIES:
         y = stems_audio[st["key"]]
@@ -924,6 +929,31 @@ def build_manifest(assets: dict, levels: dict, cue_table: dict, music_entries: l
             "frames": foley_3a.STEM_FRAMES,
             "tracks": ["labyrinth_combat"],
             "stems": lab_stem_assets,
+        }
+    hw_stem_assets = {st["stem"]: st["asset"] for st in foley_3a.HANGWOOD_STEM_ENTRIES if st["asset"] in assets}
+    if len(hw_stem_assets) == len(foley_3a.HANGWOOD_STEM_ENTRIES):
+        hw_lower = {k.lower(): v for k, v in hw_stem_assets.items()}
+        hw_amb = assets[hw_stem_assets["Ambient"]]
+        music["hangwood_eclipse"] = {
+            "asset": hw_stem_assets["Ambient"],
+            "loop": True,
+            "lengthSec": hw_amb["lengthSec"],
+            "loopStartSample": 0,
+            "loopEndSample": hw_amb["loopEndSample"],
+            "gain": 1.0,
+            "source": "hybridStem",
+            "credit": None,
+            "use": "Chapter 2 Hanging Wood & Volgan Eclipse 4-stem adaptive boss track (escalates Chain -> Break -> Eclipse)",
+            "decision": "3A",
+            "stems": dict(hw_lower),
+        }
+        music_stems["hangwood_eclipse"] = {
+            "bpm": foley_3a.STEM_BPM,
+            "bars": foley_3a.STEM_BARS,
+            "lengthSec": foley_3a.STEM_SECONDS,
+            "frames": foley_3a.STEM_FRAMES,
+            "tracks": ["hangwood_eclipse"],
+            "stems": hw_stem_assets,
         }
     footsteps = {s: [f"SW_SFX_Footstep_{pascal(s)}_{v:02d}" for v in range(1, 5)] for s in port_sfx.FOOTSTEPS}
     return {

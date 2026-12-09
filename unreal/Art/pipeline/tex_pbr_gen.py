@@ -42,6 +42,7 @@ TERRAIN_PBR_DIR = EXPORT_DIR / "Textures" / "TerrainPBR"
 PORTRAITS_DIR = EXPORT_DIR / "Portraits"
 ICONS_DIR = EXPORT_DIR / "Icons" / "Skills"
 W2_UI_ICONS_DIR = EXPORT_DIR / "UI" / "Icons"
+W4_UI_PORTRAITS_DIR = EXPORT_DIR / "UI" / "Portraits"
 VFX_DIR = EXPORT_DIR / "VFX"
 
 
@@ -231,6 +232,12 @@ TERRAIN_SPECS: list[dict[str, Any]] = [
         "surface": "obsidian",
         "desc": "Cracked dark Labyrinth obsidian basalt slabs with glassy volcanic facets and glowing ember-ash fissure seams",
     },
+    {
+        "id": "HangingWoodMoss",
+        "tileIndex": 7,
+        "surface": "moss",
+        "desc": "Damp Hanging Wood mossy roots, dark hemlock needles, peat hollows, and moonlit wet slate stones",
+    },
 ]
 
 
@@ -370,6 +377,50 @@ def synthesize_terrain_surface(spec_id: str, size: int) -> tuple[np.ndarray, np.
         rough = np.clip(0.22 + 0.14 * (1.0 - conch) + 0.62 * seam_mask + 0.08 * n_micro, 0.18, 0.95)
         metal = np.clip(0.10 * crack_main * (0.6 + 0.4 * conch) + 0.02 * seam_mask, 0.02, 0.16)
         strength = 6.6
+
+    elif spec_id == "HangingWoodMoss":
+        # Toroidal-FFT seamless Hanging Wood ground: damp mossy roots, dark hemlock needles & moonlit wet slate stones.
+        y = np.linspace(0.0, 2.0 * math.pi, size, endpoint=False, dtype=np.float32)[:, None]
+        x = np.linspace(0.0, 2.0 * math.pi, size, endpoint=False, dtype=np.float32)[None, :]
+        # Gnarled periodic root ridges warped by toroidal fBM
+        warp_a = (n_macro - 0.5) * 2.4 + (n_meso - 0.5) * 0.85
+        warp_b = (n_meso - 0.5) * 2.0 + (n_macro - 0.5) * 1.15
+        root_r1 = 1.0 - np.abs(np.sin(2.0 * x + y + warp_a))
+        root_r2 = 1.0 - np.abs(np.cos(x - 2.0 * y + warp_b))
+        roots = np.clip((np.maximum(root_r1, root_r2 * 0.92) - 0.72) / 0.28, 0.0, 1.0) ** 1.35
+        # Shifted toroidal Voronoi moss-ringed moonlit slate flagstone patches
+        f1, v_edge, cid = periodic_voronoi(size, 9, 0.42, s + 71)
+        sh = size // 18
+        f1 = np.roll(f1, (sh, sh), axis=(0, 1))
+        v_edge = np.roll(v_edge, (sh, sh), axis=(0, 1))
+        cid = np.roll(cid, (sh, sh), axis=(0, 1))
+        stone_island = np.clip((v_edge - 0.05) / 0.14, 0.0, 1.0) * np.clip((cid - 0.58) / 0.18, 0.0, 1.0) * (1.0 - roots * 0.85)
+        # Cushion hemlock moss tufts + fine conifer needle litter
+        moss = np.clip((n_macro * 0.62 + n_meso * 0.38 - 0.34) * 2.2, 0.0, 1.0) * (1.0 - stone_island * 0.75)
+        needles = np.clip((n_micro - 0.42) * 1.9, 0.0, 1.0) * (1.0 - stone_island * 0.8)
+        height = np.clip(
+            0.26 * n_macro + 0.16 * n_meso + 0.12 * n_micro
+            + 0.38 * roots + 0.22 * stone_island + 0.10 * moss - 0.08 * (1.0 - n_macro),
+            0.0, 1.0,
+        )
+        # Damp dark forest peat + hemlock needle floor
+        peat_col = _mix_rgb((28, 25, 22), (56, 46, 35), needles * 0.65 + n_meso * 0.35)
+        # Rich deep damp woodland moss (cold silver-teal moonlit moss tones)
+        moss_col = _mix_rgb((30, 54, 38), (68, 96, 66), n_meso * 0.6 + n_micro * 0.4)
+        bc = peat_col * (1.0 - moss[..., None] * 0.82) + moss_col * (moss[..., None] * 0.82)
+        # Gnarled weathered hemlock roots (bark ridges + damp silver-brown crest highlights)
+        root_col = _mix_rgb((46, 36, 28), (94, 82, 68), np.clip(roots * 0.7 + n_micro * 0.3, 0.0, 1.0))
+        bc = bc * (1.0 - roots[..., None] * 0.88) + root_col * (roots[..., None] * 0.88)
+        # Wet moonlit slate stones peeking through moss
+        stone_col = _mix_rgb((56, 66, 74), (108, 122, 134), np.clip(0.5 * cid + 0.3 * n_micro + 0.2 * (1.0 - f1), 0.0, 1.0))
+        bc = bc * (1.0 - stone_island[..., None] * 0.90) + stone_col * (stone_island[..., None] * 0.90)
+        # Subtle pale forest fungus / moonlit lichen flecks
+        lichen = np.clip((n_micro - 0.86) * 7.0, 0.0, 1.0) * moss
+        bc = bc * (1.0 - lichen[..., None] * 0.45) + np.array([154, 166, 152], dtype=np.float32) * (lichen[..., None] * 0.45)
+        # Wet slate slicks have lower roughness (0.34..0.52); moss/needles/roots stay rich damp organic (0.72..0.94)
+        rough = np.clip(0.84 - 0.42 * stone_island - 0.08 * roots + 0.08 * n_micro, 0.34, 0.95)
+        metal = np.clip(0.02 + 0.05 * stone_island, 0.02, 0.09)
+        strength = 6.4
     else:
         raise ValueError(f"Unknown terrain PBR spec: {spec_id}")
 
@@ -1006,7 +1057,7 @@ def _draw_w2_icon(name: str, patron: str, out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, optimize=True)
     if MAGICK_BIN.exists():
-        run_magick([str(out_path), "-sigmoidal-contrast", "3x50%", "-modulate", "102,108,100", str(out_path)])
+        run_magick([str(out_path), "-sigmoidal-contrast", "3x50%", "-modulate", "102,108,100", f"PNG32:{out_path}"])
 
 
 def generate_w2_icons() -> dict[str, Any]:
@@ -1246,7 +1297,7 @@ def _draw_w3_icon(name: str, theme: str, out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, optimize=True)
     if MAGICK_BIN.exists():
-        run_magick([str(out_path), "-sigmoidal-contrast", "3x50%", "-modulate", "102,108,100", str(out_path)])
+        run_magick([str(out_path), "-sigmoidal-contrast", "3x50%", "-modulate", "102,108,100", f"PNG32:{out_path}"])
 
 
 def generate_w3_icons() -> dict[str, Any]:
@@ -1266,6 +1317,236 @@ def generate_w3_icons() -> dict[str, Any]:
             "px": 256,
             "srgb": True,
         }
+    return ui_entries
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 2D. Wave 4 — Chapter 2 Boss Unique Icons (256x256) & Volgan Eclipse Wolf Boss Portrait (512x512)
+# ---------------------------------------------------------------------------------------------------------------------
+W4_UNIQUE_ICONS: tuple[tuple[str, str], ...] = (
+    ("icon_unique_volgan_moonfang", "volgan_moonfang"),
+    ("icon_unique_cantor_lantern", "cantor_lantern"),
+)
+
+
+def _draw_w4_unique_icon(name: str, theme: str, out_path: Path) -> None:
+    """Renders a 256x256 painterly dark-fantasy Wave 4 Chapter 2 Boss Unique icon."""
+    size = 256
+    s = seed_int("w4_icon", name)
+    palettes = {
+        "volgan_moonfang": ((30, 18, 52), (10, 8, 20), (156, 84, 255), (226, 236, 255)),
+        "cantor_lantern": ((24, 34, 48), (10, 10, 20), (178, 128, 255), (242, 238, 255)),
+    }
+    bg_t, bg_b, glow, hi = palettes[theme]
+    img = _painterly_backdrop(size, bg_t, bg_b, glow, s)
+    draw = ImageDraw.Draw(img, "RGBA")
+    ink = (16, 11, 24, 255)
+    silver = (204, 218, 238, 255)
+    silver_dark = (88, 98, 118, 255)
+    iron = (56, 62, 78, 255)
+    brass = (208, 162, 72, 255)
+    brass_dark = (128, 92, 36, 255)
+    hemp = (164, 132, 82, 255)
+    accent = (*glow, 248)
+    hot = (*hi, 255)
+
+    rng = np.random.default_rng(s + 173)
+    for _ in range(22):
+        px = int(rng.uniform(24, size - 24))
+        py = int(rng.uniform(24, size - 24))
+        r = int(rng.uniform(2, 5))
+        draw.ellipse([px - r, py - r, px + r, py + r], fill=(*hi, int(rng.uniform(80, 205))))
+
+    if name == "icon_unique_volgan_moonfang":
+        # Total Eclipse ring backdrop
+        draw.ellipse([36, 36, 220, 220], outline=(*glow, 175), width=8)
+        draw.ellipse([48, 48, 208, 208], fill=(14, 10, 26, 170), outline=(*hi, 210), width=4)
+        # Broken iron chain links arcing from bottom-left grip
+        for lx, ly, lw, lh in ((46, 186, 28, 18), (68, 168, 26, 18), (176, 186, 28, 18)):
+            draw.ellipse([lx, ly, lx + lw, ly + lh], outline=iron, width=6)
+            draw.ellipse([lx + 2, ly + 2, lx + lw - 2, ly + lh - 2], outline=silver_dark, width=2)
+        # Curved jagged lunar-silver Moonfang greatsword/fang blade slicing diagonally
+        fang_outer = [(54, 202), (96, 164), (112, 178), (70, 216)]
+        draw.polygon(fang_outer, fill=iron, outline=ink)
+        # Crossguard forged like wolf jaws
+        draw.polygon([(70, 136), (126, 192), (140, 178), (84, 122)], fill=silver_dark, outline=ink)
+        draw.polygon([(94, 124), (110, 106), (118, 134)], fill=silver, outline=ink)
+        draw.polygon([(130, 162), (150, 148), (124, 142)], fill=silver, outline=ink)
+        # Curved crescent Moonfang blade
+        blade = [(98, 132), (144, 72), (218, 36), (186, 110), (132, 164)]
+        draw.polygon(blade, fill=silver, outline=ink)
+        # Glowing eclipse-violet fuller vein & lunar rune etchings
+        draw.line([112, 144, 204, 48], fill=accent, width=10)
+        draw.line([116, 140, 200, 52], fill=hot, width=4)
+        _draw_starburst(draw, 162, 92, 6, 28, 10, hot, accent)
+
+    elif name == "icon_unique_cantor_lantern":
+        # Luminous moonlight-violet choir halo rings
+        draw.ellipse([30, 30, 226, 226], outline=(*glow, 140), width=6)
+        draw.ellipse([50, 50, 206, 206], outline=(*hi, 170), width=4)
+        # Coiled hangman's hemp rope suspension at top
+        draw.line([128, 22, 128, 74], fill=hemp, width=10)
+        for ry in (36, 48, 60):
+            draw.line([118, ry, 138, ry + 5], fill=(92, 68, 36, 255), width=3)
+        draw.ellipse([114, 62, 142, 86], outline=brass, width=6)
+        # Pierced gothic brass censer-lantern roof & finial
+        draw.polygon([(128, 68), (180, 104), (76, 104)], fill=brass, outline=ink)
+        draw.rectangle([74, 100, 182, 114], fill=brass_dark, outline=ink, width=2)
+        # Luminous moonlight-violet choir flame core inside lantern cage
+        draw.polygon([(86, 114), (170, 114), (160, 186), (96, 186)], fill=(66, 36, 118, 240), outline=brass)
+        draw.ellipse([96, 120, 160, 182], fill=accent)
+        draw.ellipse([108, 130, 148, 174], fill=hot)
+        # Vertical brass lantern ribs
+        for rx in (86, 108, 128, 148, 170):
+            draw.line([rx, 112, rx + (128 - rx) // 10, 188], fill=brass, width=6)
+        # Lantern base & dangling finial spike
+        draw.rectangle([82, 184, 174, 196], fill=brass, outline=ink, width=2)
+        draw.polygon([(92, 196), (164, 196), (128, 232)], fill=brass_dark, outline=ink)
+
+    img = _draw_ornate_frame(img, glow, border=12)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, optimize=True)
+    if MAGICK_BIN.exists():
+        run_magick([str(out_path), "-sigmoidal-contrast", "3x50%", "-modulate", "102,108,100", f"PNG32:{out_path}"])
+
+
+def _draw_portrait_volgan(out_path: Path) -> None:
+    """Renders a dramatic 512x512 dark-fantasy painterly boss portrait of Volgan, the Eclipse Dire-Wolf."""
+    size = 512
+    s = seed_int("w4_portrait", "portrait_volgan")
+    img = _painterly_backdrop(size, (22, 16, 40), (8, 8, 16), (138, 72, 236), s)
+    draw = ImageDraw.Draw(img, "RGBA")
+    cx, cy = 256, 214
+
+    ink = (14, 10, 22, 255)
+    fur_dark = (34, 36, 48, 255)
+    fur_mid = (64, 68, 86, 255)
+    fur_silver = (144, 156, 182, 255)
+    iron = (62, 68, 84, 255)
+    iron_hi = (128, 138, 162, 255)
+    ivory = (224, 216, 196, 255)
+    violet = (176, 74, 255, 255)
+    violet_hot = (234, 196, 255, 255)
+    moon_silver = (212, 228, 252, 255)
+
+    # 1. Blazing Total Lunar Eclipse Corona behind Volgan's silhouette
+    for rad, col in ((198, (124, 54, 218, 48)), (178, (168, 92, 255, 88)), (160, (216, 228, 255, 190))):
+        draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=col)
+    draw.ellipse([cx - 146, cy - 146, cx + 146, cy + 146], fill=(12, 9, 24, 255), outline=moon_silver, width=4)
+
+    # 2. Massive Jagged Dire-Wolf Shoulder Ruff & Mane Spikes
+    mane_poly = [
+        (36, 496), (52, 344), (24, 286), (76, 260), (48, 196), (112, 186),
+        (96, 114), (156, 146), (184, 72), (222, 128), (256, 78), (290, 128),
+        (328, 72), (356, 146), (416, 114), (400, 186), (464, 196), (436, 260),
+        (488, 286), (460, 344), (476, 496),
+    ]
+    draw.polygon(mane_poly, fill=fur_dark, outline=ink)
+    for pts in (
+        [(76, 260), (112, 186), (146, 226)],
+        [(436, 260), (400, 186), (366, 226)],
+        [(156, 146), (184, 72), (206, 148)],
+        [(356, 146), (328, 72), (306, 148)],
+        [(92, 336), (154, 294), (132, 396)],
+        [(420, 336), (358, 294), (380, 396)],
+    ):
+        draw.polygon(pts, fill=fur_mid, outline=ink)
+    for x0, y0, x1, y1 in ((60, 296, 134, 246), (452, 296, 378, 246), (176, 98, 204, 152), (336, 98, 308, 152)):
+        draw.line([x0, y0, x1, y1], fill=fur_silver, width=4)
+
+    # 3. Broken Iron Collar & Hanging Chain Links across Chest
+    draw.arc([88, 338, 424, 492], start=12, end=168, fill=iron, width=28)
+    draw.arc([94, 344, 418, 486], start=16, end=164, fill=iron_hi, width=6)
+    for sx, sy in ((138, 434), (196, 456), (256, 464), (316, 456), (374, 434)):
+        draw.polygon([(sx - 10, sy - 6), (sx + 10, sy - 6), (sx, sy + 24)], fill=iron_hi, outline=ink)
+    for lx, ly in ((108, 422), (84, 452), (404, 422), (428, 452)):
+        draw.ellipse([lx - 18, ly - 12, lx + 18, ly + 12], outline=iron_hi, width=7)
+
+    # 4. Dire-Wolf Head, Pointed Scarred Ears & Snarling Muzzle
+    draw.polygon([(126, 206), (104, 72), (196, 156)], fill=fur_dark, outline=ink)
+    draw.polygon([(136, 184), (124, 102), (178, 156)], fill=(58, 44, 72, 255))
+    draw.polygon([(386, 206), (408, 72), (316, 156)], fill=fur_dark, outline=ink)
+    draw.polygon([(376, 184), (388, 102), (334, 156)], fill=(58, 44, 72, 255))
+
+    head_poly = [(146, 168), (256, 134), (366, 168), (392, 266), (344, 340), (256, 396), (168, 340), (120, 266)]
+    draw.polygon(head_poly, fill=fur_mid, outline=ink)
+    draw.polygon([(174, 188), (256, 158), (338, 188), (304, 242), (256, 232), (208, 242)], fill=fur_dark, outline=ink)
+    draw.polygon([(224, 224), (288, 224), (304, 316), (256, 336), (208, 316)], fill=fur_silver, outline=ink)
+
+    # Glowing Eclipse-Violet forehead crescent sigil
+    draw.arc([226, 162, 286, 214], start=20, end=200, fill=violet, width=8)
+    draw.arc([230, 166, 282, 210], start=28, end=192, fill=violet_hot, width=3)
+
+    # Blazing fierce Eclipse-Violet eyes
+    for pts_outer, pts_core in (
+        ([(168, 238), (222, 252), (198, 270), (162, 256)], [(182, 246), (212, 254), (196, 264)]),
+        ([(344, 238), (290, 252), (314, 270), (350, 256)], [(330, 246), (300, 254), (316, 264)]),
+    ):
+        draw.polygon(pts_outer, fill=violet, outline=ink)
+        draw.polygon(pts_core, fill=violet_hot)
+
+    # Snarling glowing Eclipse-Violet maw & wicked curved ivory fangs
+    draw.polygon([(188, 326), (256, 310), (324, 326), (308, 392), (256, 412), (204, 392)], fill=(28, 12, 44, 255), outline=ink)
+    draw.ellipse([212, 334, 300, 394], fill=(138, 42, 228, 195))
+    draw.ellipse([232, 348, 280, 382], fill=violet_hot)
+    for fx, fy, tip_y in ((204, 326, 372), (224, 322, 354), (288, 322, 354), (308, 326, 372)):
+        draw.polygon([(fx - 9, fy), (fx + 9, fy), (fx, tip_y)], fill=ivory, outline=ink)
+    for fx, fy, tip_y in ((216, 392, 356), (296, 392, 356)):
+        draw.polygon([(fx - 8, fy), (fx + 8, fy), (fx, tip_y)], fill=ivory, outline=ink)
+    draw.polygon([(232, 302), (280, 302), (268, 324), (244, 324)], fill=ink)
+
+    rng = np.random.default_rng(s + 99)
+    for _ in range(44):
+        px = int(rng.uniform(28, size - 28))
+        py = int(rng.uniform(28, size - 28))
+        r = int(rng.uniform(2, 6))
+        col = violet_hot if rng.random() > 0.45 else moon_silver
+        draw.ellipse([px - r, py - r, px + r, py + r], fill=(*col[:3], int(rng.uniform(100, 235))))
+
+    img = _draw_ornate_frame(img, (156, 84, 255), border=14)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, optimize=True)
+    if MAGICK_BIN.exists():
+        run_magick([
+            str(out_path),
+            "-paint", "1",
+            "-sigmoidal-contrast", "3x50%",
+            "-modulate", "102,108,100",
+            f"PNG32:{out_path}",
+        ])
+
+
+def generate_w4_ui() -> dict[str, Any]:
+    """Generates Wave 4's 2 Boss Unique 256x256 icons and 512x512 Volgan boss portrait."""
+    W2_UI_ICONS_DIR.mkdir(parents=True, exist_ok=True)
+    W4_UI_PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
+    ui_entries: dict[str, Any] = {}
+    for iname, theme in W4_UNIQUE_ICONS:
+        out = W2_UI_ICONS_DIR / f"{iname}.png"
+        print(f"[tex_pbr_gen] Generating 256x256 Wave 4 Boss Unique icon: {iname}")
+        _draw_w4_unique_icon(iname, theme, out)
+        ui_entries[iname] = {
+            "alpha": "straight",
+            "artId": iname,
+            "file": f"UI/Icons/{iname}.png",
+            "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": True},
+            "kind": "unique",
+            "px": 256,
+            "srgb": True,
+        }
+    p_name = "portrait_volgan"
+    p_out = W4_UI_PORTRAITS_DIR / f"{p_name}.png"
+    print(f"[tex_pbr_gen] Generating 512x512 Wave 4 Boss Portrait: {p_name}")
+    _draw_portrait_volgan(p_out)
+    ui_entries[p_name] = {
+        "alpha": "straight",
+        "artId": p_name,
+        "file": f"UI/Portraits/{p_name}.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": True},
+        "kind": "portrait",
+        "px": 512,
+        "srgb": True,
+    }
     return ui_entries
 
 
@@ -1378,7 +1659,7 @@ def generate_vfx_flipbooks() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--size", type=int, default=2048, help="Terrain PBR map resolution (default 2048)")
-    ap.add_argument("--only", choices=("all", "terrain", "ui", "vfx", "w2", "w3"), default="all")
+    ap.add_argument("--only", choices=("all", "terrain", "ui", "vfx", "w2", "w3", "w4"), default="all")
     ap.add_argument("--no-manifest", action="store_true")
     args = ap.parse_args(argv)
 
@@ -1390,6 +1671,11 @@ def main(argv: list[str] | None = None) -> int:
         manifest.setdefault("ui", {}).update(generate_w2_icons())
     elif args.only == "w3":
         manifest.setdefault("ui", {}).update(generate_w3_icons())
+    elif args.only == "w4":
+        manifest["terrainPBR"] = generate_terrain_pbr(
+            args.size, only_ids={"HangingWoodMoss"}, existing=manifest.get("terrainPBR"),
+        )
+        manifest.setdefault("ui", {}).update(generate_w4_ui())
     else:
         if args.only in ("all", "terrain"):
             manifest["terrainPBR"] = generate_terrain_pbr(args.size)
@@ -1397,6 +1683,7 @@ def main(argv: list[str] | None = None) -> int:
             ui_new = generate_portraits_and_icons()
             ui_new.update(generate_w2_icons())
             ui_new.update(generate_w3_icons())
+            ui_new.update(generate_w4_ui())
             manifest.setdefault("ui", {}).update(ui_new)
         if args.only in ("all", "vfx"):
             manifest["vfxFlipbooks"] = generate_vfx_flipbooks()
