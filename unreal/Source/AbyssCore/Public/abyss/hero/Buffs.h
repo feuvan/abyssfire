@@ -30,6 +30,8 @@ enum class BuffTag : uint8_t {
   ExecFrenzy,        // Wave 2 ember_exec_frenzy attack-speed frenzy
   SwapStrike,        // Wave 2 breach_swap_strike guaranteed crit + bonus dmg
   FrostChillVuln,    // Wave 2 frost_combo_chill vulnerable debuff on monster
+  EclipseHowlAspd,   // Wave 4 leg_volgan_moonfang +25% ASPD for 5s
+  EclipseHowlMove,   // Wave 4 leg_volgan_moonfang +25% MoveSpeed for 5s
 };
 
 struct ActiveBuff {

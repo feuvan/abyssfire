@@ -619,20 +619,23 @@ void PtSaveLoadAndGate(PtPlayer& p, ClassId cls) {
   cont.pilot.AddGoTo(Vec2(118, 60), 0.4, 600);  // the exit's inner tile (the exit itself sits on the border wall)
   REQUIRE(cont.To("loaded"));
   CHECK(cont.V().quests->IsTurnedIn(test::ch1::kQuestM5));
-  // the sealed gate to chapter 2 (W7): a coming-soon banner, no transition
-  bool sealedMarker = false;
+  // Chapter 2 gate opens once M5 sets rf_chapter_dawn: walking to the east exit transitions cleanly into twilight_forest.
+  bool foundExit = false;
+  bool sealedMarker = true;
   for (const WorldMarkerView& m : cont.V().markers) {
-    if (m.kind == MarkerKind::Exit && m.key == "twilight_forest") sealedMarker = m.sealed;
+    if (m.kind == MarkerKind::Exit && m.key == "twilight_forest") {
+      foundExit = true;
+      sealedMarker = m.sealed;
+    }
   }
-  CHECK(sealedMarker);
+  CHECK(foundExit);
+  CHECK_FALSE(sealedMarker);
   cont.ToEnd();
-  for (int i = 0; i < 3 * kPtFps && cont.Stats().sealedBanners == 0; ++i) cont.Frame();
+  for (int i = 0; i < 3 * kPtFps && cont.V().zone.mapId != "twilight_forest"; ++i) cont.Frame();
   CHECK(cont.pilot.Ok());
   if (!cont.pilot.Ok()) MESSAGE(cont.pilot.Failure() << "\n" << cont.pilot.RecentNotes());
-  CHECK(cont.Stats().sealedBanners >= 1);
-  cont.pilot.AddWait(2);
-  cont.ToEnd();
-  CHECK(cont.V().zone.mapId == test::ch1::kZone);
+  CHECK(cont.Stats().sealedBanners == 0);
+  CHECK(cont.V().zone.mapId == "twilight_forest");
 }
 
 PtResult PtRun(ClassId cls, uint64_t seed, bool saveLoad, bool withPit = true) {

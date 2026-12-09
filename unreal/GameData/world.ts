@@ -180,6 +180,10 @@ export interface RemakeOverrides {
    * knows (`ashnumb`). Feature `status.ashnumb` (checked by the exporter's combat.ts).
    */
   readonly statusEffects?: EntryOverride<RemakeStatusEffectRow>;
+  /** abyss_run.json `floorThemes` overrides (by floor theme id, e.g. `crypt`). */
+  readonly abyssRun?: {
+    readonly floorThemes?: EntryOverride<{ id: string; mapTheme: string; monsters: string[]; gatekeeper: string }>;
+  };
 }
 
 // ── Elite affixes (monsters.md §3): same mechanics and stats, re-voiced, recoloured off the ember hue (DR5) ──
@@ -428,14 +432,38 @@ export const REMAKE_OVERRIDES: RemakeOverrides = {
         // 2F review: after dawn the hands from the mud are the scavengers' (the footmen lie down).
         ambushVariants: [{ whenFlag: 'rf_chapter_dawn', monsters: ['gravegnawer'] }],
       },
+      // Chapter 2: The Hanging Wood (chapter2.md §13)
+      twilight_forest: {
+        ...ZONE_EVENT_DATA.twilight_forest,
+        ambushMonsters: ['moon_hound'],
+        puzzleDescriptions: [
+          {
+            prompt: '五块石头刻着月相，从朔到望。',
+            solution: '按月相盈亏排好五块石头',
+            reward: '月相石依次落定，石缝里滚出一个布包。',
+            rewardGold: 80,
+            rewardExp: 60,
+          },
+        ],
+        rescueNpcName: '网里的人',
+        rescueMonsters: ['lamp_netter'],
+        ambushChampion: {
+          chance: 0.1,
+          mix: [{ monsterId: 'lamp_warden', count: 1 }, { monsterId: 'lamp_netter', count: 3 }],
+          leader: 'lamp_warden', sharedAffix: true, leaderLoot: 'magic',
+        },
+      },
     },
   },
   zoneMoods: {
     // emerald_plains (赤幡原) takes the march mood; ember_tower keeps plains.
-    // Wave 3: the Pit of the Faithful takes the `pit` mood (a sub-dungeon without a row would fall back to its
-    // generator theme's mood, plains).
-    themeByZone: { replace: { emerald_plains: 'march' }, add: { sub_rf_pit: 'pit' } },
-    // chapter1.md §15 (P14 applies 55 % of a mood).
+    // Wave 3: the Pit of the Faithful takes the `pit` mood.
+    // Wave 4: twilight_forest (绳林) takes `hangwood`; sub_hw_barrow (根冢) takes `barrow`.
+    themeByZone: {
+      replace: { emerald_plains: 'march', twilight_forest: 'hangwood' },
+      add: { sub_rf_pit: 'pit', sub_hw_barrow: 'barrow' },
+    },
+    // chapter1.md §15 & chapter2.md §15 (P14 applies 55 % of a mood).
     moods: {
       add: {
         march: {
@@ -455,41 +483,68 @@ export const REMAKE_OVERRIDES: RemakeOverrides = {
           haze: 0x2a1a36, hazeAlpha: 0.14,
           saturation: 0.60, contrast: 1.15, lift: [-0.012, -0.014, 0.010], gain: [0.010, 0.0, 0.030],
         },
-        // Wave 3 (chapter1.md §9.2; DR17): the Pit of the Faithful. No sky: a cold, near-black grade in which the hero's
-        // light radius is the main light. The numbers of that radius and of the lamps' pools are the art contract's
-        // (Art/Export/VFX/vfx_recipes.json `dark.pit.lightRadius`: ambient .21 / .23 / .30 of the kit's values, a pool
-        // of r 5.6 tiles round the hero), which U6 implements in the materials; this row is the mood beside it (fog,
-        // vignette, the grade's cast) and the fallback's darkness.
         pit: {
           ambient: 0x5a6078, ambientAlpha: 0.40, vignette: 0x040305, vignetteAlpha: 0.72,
           haze: 0x24262e, hazeAlpha: 0.10,
           saturation: 0.58, contrast: 1.16, lift: [-0.014, -0.012, -0.004], gain: [-0.010, -0.004, 0.018],
         },
-        // After `rf_pit_cleansed` (S7's clear_area; chapter1.md §8 *Saved world state*): the embers rise, the lamps
-        // light and the grade warms (`dark.pit.cleanse`: ambient .52 / .44 / .36, a pool per lit lamp, over 6 s).
         pit_cleansed: {
           ambient: 0xc8a078, ambientAlpha: 0.28, vignette: 0x100a06, vignetteAlpha: 0.50,
           haze: 0x5a4634, hazeAlpha: 0.08,
           saturation: 0.78, contrast: 1.08, lift: [0.006, 0.002, -0.006], gain: [0.024, 0.010, -0.004],
         },
+        // Wave 4 (chapter2.md §15): The Hanging Wood, Moonrise, Gallows-Oak, Root Barrow & Cleansed Barrow.
+        hangwood: {
+          ambient: 0x8fa3a8, ambientAlpha: 0.34, vignette: 0x05080a, vignetteAlpha: 0.62,
+          haze: 0x3e4a4a, hazeAlpha: 0.16,
+          saturation: 0.62, contrast: 1.14, lift: [-0.012, -0.004, 0.002], gain: [-0.004, 0.006, 0.012],
+        },
+        hangwood_dawn: {
+          ambient: 0xb8c8e0, ambientAlpha: 0.28, vignette: 0x080a10, vignetteAlpha: 0.48,
+          haze: 0x5a6678, hazeAlpha: 0.10,
+          saturation: 0.74, contrast: 1.08, lift: [0.002, 0.004, 0.010], gain: [0.006, 0.012, 0.024],
+        },
+        gallows_oak: {
+          ambient: 0x5e7a70, ambientAlpha: 0.38, vignette: 0x040807, vignetteAlpha: 0.66,
+          haze: 0x1e2e2a, hazeAlpha: 0.16,
+          saturation: 0.56, contrast: 1.16, lift: [-0.014, -0.008, -0.004], gain: [0.0, 0.010, 0.004],
+        },
+        barrow: {
+          ambient: 0x4e6660, ambientAlpha: 0.42, vignette: 0x030505, vignetteAlpha: 0.74,
+          haze: 0x182220, hazeAlpha: 0.10,
+          saturation: 0.56, contrast: 1.16, lift: [-0.014, -0.010, -0.006], gain: [-0.008, 0.004, 0.008],
+        },
+        barrow_cleansed: {
+          ambient: 0xc0cce0, ambientAlpha: 0.30, vignette: 0x080a10, vignetteAlpha: 0.48,
+          haze: 0x46506a, hazeAlpha: 0.08,
+          saturation: 0.76, contrast: 1.08, lift: [0.004, 0.006, 0.012], gain: [0.010, 0.014, 0.026],
+        },
       },
     },
     weather: {
-      // Falling ash over the march (ember motes near the breach are the region's).
-      replace: { emerald_plains: { type: 'none', ambience: 'ashfall', tint: 0xcfcac0 } },
-      // The homestead keeps the plains pollen it borrowed from emerald_plains through its theme. The Pit has no weather
-      // and no ambience of its own (its generator theme is plains: without a row it would borrow the pollen); its embers
-      // come with the cleansed mood (moodWeather below).
-      add: { ember_tower: { type: 'none', ambience: 'pollen', tint: 0xffe8a0 }, sub_rf_pit: { type: 'none' } },
+      replace: {
+        emerald_plains: { type: 'none', ambience: 'ashfall', tint: 0xcfcac0 },
+        twilight_forest: { type: 'none', ambience: 'wood_mist', tint: 0xafc4c0 },
+      },
+      add: {
+        ember_tower: { type: 'none', ambience: 'pollen', tint: 0xffe8a0 },
+        sub_rf_pit: { type: 'none' },
+        sub_hw_barrow: { type: 'none' },
+      },
     },
-    // Plains-themed places that have no weather of their own (sub-dungeons, floors) keep the plains pollen.
-    weatherByTheme: { replace: { plains: 'ember_tower' }, add: { march: 'emerald_plains' } },
-    // Charred timber, the pew palisade, Knellwatch's banner (a black field with a bell); the hearth is the only warm light.
+    weatherByTheme: {
+      replace: { plains: 'ember_tower' },
+      add: { march: 'emerald_plains', hangwood: 'twilight_forest' },
+    },
     campThemes: {
       add: {
         march: {
           wallColor: '#2e2620', wallDark: '#1a1512', wallLight: '#463a30', wallTop: '#5a4c40', groundColor: '#24201c',
           bannerColor: '#141214', bannerDark: '#0a090a', torchFlame: 0xffb060, tentColor: '#3a3028',
+        },
+        hangwood: {
+          wallColor: '#2a2824', wallDark: '#161614', wallLight: '#403e38', wallTop: '#525048', groundColor: '#202220',
+          bannerColor: '#101414', bannerDark: '#080a0a', torchFlame: 0xffb060, tentColor: '#32302a',
         },
       },
     },
@@ -500,22 +555,29 @@ export const REMAKE_OVERRIDES: RemakeOverrides = {
         breach_rim: { color: 0x3a2a48, maxOpacity: 0.45, density: 1.25 },
         pit: { color: 0x1a1c24, maxOpacity: 0.50, density: 1.30 },
         pit_cleansed: { color: 0x3a2e24, maxOpacity: 0.32, density: 1.00 },
+        hangwood: { color: 0x2e3a3c, maxOpacity: 0.48, density: 1.30 },
+        hangwood_dawn: { color: 0x46526a, maxOpacity: 0.32, density: 1.00 },
+        gallows_oak: { color: 0x22302c, maxOpacity: 0.52, density: 1.35 },
+        barrow: { color: 0x141c1a, maxOpacity: 0.52, density: 1.30 },
+        barrow_cleansed: { color: 0x2e3644, maxOpacity: 0.30, density: 1.00 },
       },
     },
-    // R18 override: the dark grade would leave the fake lights at the 0.12 floor (march's formula value is 0.134).
-    // The Pit: the hero's halo and the lit lamps are the light (0.50); cleansed, the warm ambient carries more (0.30).
-    lightScale: { add: { march: 0.32, march_dawn: 0.22, breach_rim: 0.40, pit: 0.50, pit_cleansed: 0.30 } },
+    lightScale: {
+      add: {
+        march: 0.32, march_dawn: 0.22, breach_rim: 0.40, pit: 0.50, pit_cleansed: 0.30,
+        hangwood: 0.36, hangwood_dawn: 0.26, gallows_oak: 0.42, barrow: 0.50, barrow_cleansed: 0.30,
+      },
+    },
     moodWeather: {
       add: {
         march_dawn: { type: 'none', ambience: 'dust_motes' },
         breach_rim: { type: 'none', ambience: 'sparks', tint: 0xb02fd0 },
-        // The cleansed Pit: embers rising from the floor for good (Art recipe `ambient.pit_embers`; the cleanse's own
-        // burst is `prop.pit_cleanse.embers`, UE's sequence on EvAreaCleansed).
         pit_cleansed: { type: 'none', ambience: 'pit_embers' },
+        hangwood_dawn: { type: 'none', ambience: 'moon_motes' },
+        gallows_oak: { type: 'none', ambience: 'sparks', tint: 0x9fe0c8 },
+        barrow_cleansed: { type: 'none', ambience: 'moon_motes' },
       },
     },
-    // DR5 hazard language on the body: the wind-up ramps to warning-crimson (the telegraph rim #D11F2E), elites to the
-    // contact flash #FF3A48 (M_AF_Telegraph contact); nothing in the hero's ember family.
     windupTint: {
       add: {
         march: { normal: 0xd11f2e, elite: 0xff3a48 },
@@ -523,6 +585,11 @@ export const REMAKE_OVERRIDES: RemakeOverrides = {
         breach_rim: { normal: 0xd11f2e, elite: 0xff3a48 },
         pit: { normal: 0xd11f2e, elite: 0xff3a48 },
         pit_cleansed: { normal: 0xd11f2e, elite: 0xff3a48 },
+        hangwood: { normal: 0xd11f2e, elite: 0xff3a48 },
+        hangwood_dawn: { normal: 0xd11f2e, elite: 0xff3a48 },
+        gallows_oak: { normal: 0xd11f2e, elite: 0xff3a48 },
+        barrow: { normal: 0xd11f2e, elite: 0xff3a48 },
+        barrow_cleansed: { normal: 0xd11f2e, elite: 0xff3a48 },
       },
     },
   },
@@ -530,15 +597,15 @@ export const REMAKE_OVERRIDES: RemakeOverrides = {
     definitions: { replace: affixDefinitions, add: { unburied: UNBURIED_AFFIX } },
   },
   terrainStyles: { add: { march: MARCH_TERRAIN, pit: PIT_TERRAIN } },
-  // The Pit is the march underground (implementation-plan 3C / 3D): what it does not have of its own it takes from `march`.
-  // Phase 4 [R7] (chapter2.md §15; DECISIONS DR18): the Hanging Wood's presentation theme under the march, its Barrow
-  // under the wood (kit/theme.py PARENTS_PENDING_DATA agrees). Neither has a terrain style yet: the art lane's
-  // terrain.hangwood / terrain.barrow (and their terrainStyles rows) are an asset handoff; until then both fall back
-  // along the chain to the march's style.
   themeParents: { add: { pit: 'march', hangwood: 'march', barrow: 'hangwood' } },
-  // monsters.md §4 (Wave 2, K6): 麻灰 Ashnumb, from breach-blood contact: each stack -10 % healing received, at most 5,
-  // slowed 20 % at 5; one shared 6 s timer refreshed by every landed hit; the antidote cleanses it.
   statusEffects: {
     add: { ashnumb: { tickIntervalMs: 0, stacking: 'stackCount', stacks: { maxStacks: 5, healingReceivedPerStack: 0.1, slowAtMaxStacksPct: 20 } } },
+  },
+  abyssRun: {
+    floorThemes: {
+      replace: {
+        crypt: { id: 'crypt', mapTheme: 'forest', monsters: ['hanged_one', 'fenbound', 'moonsick'], gatekeeper: 'hound_packleader' },
+      },
+    },
   },
 };

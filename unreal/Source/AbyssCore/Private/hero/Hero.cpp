@@ -160,6 +160,10 @@ void Hero::RecalcDerived(const EquipStats& eq, const ItemBaseDef* weaponBase, co
   }
 
   double moveMul = spirit_.MoveSpeedMultiplier();
+  const double buffMove = (std::min)(0.75, (std::max)(0.0, buffs_.RawSum(BuffStat::MoveSpeed)));
+  if (buffMove > 0.0) {
+    moveMul *= (1.0 + buffMove);
+  }
   if (spirit_.IsAwakened() && cls_ == ClassId::Rogue) {
     const double rogueBoost = c3a.awakening.rogueSpeedBonus;
     moveMul = (std::max)(moveMul, 1.0 + rogueBoost);

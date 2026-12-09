@@ -456,7 +456,7 @@ TEST_SUITE("data") {
     // Chapter 1 (TestContent.h ch1::kZone) uses them; content_ch1_test.cpp pins its values.
     const DataStore& d = test::RealData();
     for (const QuestDef& q : d.Quests().quests) {
-      if (q.zone == test::ch1::kZone) continue;
+      if (q.zone == test::ch1::kZone || q.zone == "twilight_forest") continue;
       CAPTURE(q.id);
       CHECK(q.progressKey.empty());
       CHECK(q.rewards.choiceLabels.empty());
@@ -477,7 +477,8 @@ TEST_SUITE("data") {
         if (!s.hasAnim) continue;
         CAPTURE(c.id);
         CHECK(s.target.kind == StoryActorKind::Monster);
-        CHECK(d.Monsters().FindForZone(test::ch1::kZone, s.target.id) != nullptr);
+        CHECK((d.Monsters().FindForZone(test::ch1::kZone, s.target.id) != nullptr ||
+               d.Monsters().FindForZone("twilight_forest", s.target.id) != nullptr));
       }
     }
   }

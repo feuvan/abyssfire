@@ -57,6 +57,42 @@
       "g_sapphire_1",
       "g_emerald_1",
       "g_topaz_1"
+    ],
+    "mill_smith": [
+      "w_short_sword",
+      "w_broad_sword",
+      "w_dagger",
+      "w_stiletto",
+      "w_short_bow",
+      "w_oak_staff",
+      "w_wooden_shield",
+      "a_leather_helm",
+      "a_leather_armor",
+      "a_leather_gloves",
+      "a_leather_boots",
+      "a_leather_belt"
+    ],
+    "mill_trader": [
+      "c_hp_potion_s",
+      "c_hp_potion_m",
+      "c_mp_potion_s",
+      "c_mp_potion_m",
+      "c_antidote",
+      "g_ruby_1",
+      "g_sapphire_1",
+      "g_emerald_1",
+      "g_topaz_1"
+    ],
+    "crow_carter": [
+      "c_hp_potion_s",
+      "c_hp_potion_m",
+      "c_mp_potion_s",
+      "c_mp_potion_m",
+      "c_antidote",
+      "g_ruby_1",
+      "g_sapphire_1",
+      "g_emerald_1",
+      "g_topaz_1"
     ]
   },
   "wanderingMerchant": {
@@ -125,6 +161,6 @@
   "remake": {
     "source": ["unreal/GameData/npcs.ts", "unreal/GameData/world.ts"],
     "modules": {"src/data/npcs.ts": "unreal/GameData/npcs.ts"},
-    "replaced": ["randomEvents.emerald_plains"]
+    "replaced": ["randomEvents.emerald_plains", "randomEvents.twilight_forest"]
   }
 }

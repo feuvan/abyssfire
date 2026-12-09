@@ -118,8 +118,8 @@
     {
       "id": "crypt",
       "mapTheme": "forest",
-      "monsters": ["skeleton", "zombie", "werewolf"],
-      "gatekeeper": "werewolf_alpha"
+      "monsters": ["hanged_one", "fenbound", "moonsick"],
+      "gatekeeper": "hound_packleader"
     },
     {
       "id": "forge",
@@ -141,5 +141,9 @@
     }
   ],
   "tierBaseLevel": 42,
-  "tierLevelStep": 2
+  "tierLevelStep": 2,
+  "remake": {
+    "source": ["unreal/GameData/world.ts"],
+    "replaced": ["abyssRun.floorThemes.crypt"]
+  }
 }

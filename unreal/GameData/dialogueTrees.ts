@@ -111,100 +111,140 @@ export const elderDialogueTree: DialogueTree = {
   },
 };
 
-/** Zone 2: 暮色森林 — 侦察兵 (quest_scout) */
+/** Zone 2: 绳林 — 割绳人葛蕾 (quest_scout, chapter2.md §3.3, 15 nodes) */
 export const scoutDialogueTree: DialogueTree = {
   startNodeId: 'root',
   nodes: {
     root: {
       id: 'root',
-      text: '嘘...你来了正好。暮色森林里发生了怪事。亡灵开始在夜晚游荡，连老猎人都不敢深入了。',
+      text: '新来的？手给我看看。……烫过的。行，不是执灯的手。',
       choices: [
-        { text: '亡灵？发生了什么？', nextNodeId: 'undead_explain' },
-        { text: '我需要先探索森林', nextNodeId: 'explore_first' },
-        { text: '有什么线索吗？', nextNodeId: 'clues' },
+        { text: '你是谁？', nextNodeId: 'who' },
+        { text: '树上那些……', nextNodeId: 'ropes' },
+        { text: '要我做什么？', nextNodeId: 'work' },
+        { text: '有吃的吗？', nextNodeId: 'ration', reward: { gold: 50, exp: 80 } },
+        { text: '告辞。', nextNodeId: 'farewell' },
       ],
     },
-    undead_explain: {
-      id: 'undead_explain',
-      text: '大约一周前，废弃墓地附近开始出现骷髅和腐尸。一开始只有几只，现在整个北部都沦陷了。有人说是黑暗魔法的作用。',
+    who: {
+      id: 'who',
+      text: '葛蕾。白天磨面，夜里割绳子。别人叫我割绳人，随他们叫。',
       choices: [
-        { text: '我去调查墓地', nextNodeId: 'investigate_graveyard' },
-        { text: '先清理附近的亡灵', nextNodeId: 'clear_undead', questTrigger: 'q_kill_undead', prereqQuests: ['q_explore_forest'] },
-        { text: '告诉我更多关于黑暗魔法的事', nextNodeId: 'dark_magic' },
+        { text: '割绳子？', nextNodeId: 'cutting' },
+        { text: '回去', nextNodeId: 'root' },
       ],
     },
-    explore_first: {
-      id: 'explore_first',
-      text: '谨慎是好事。森林分为几个区域——北部密林、废弃墓地和古老遗迹。每个地方都可能有线索。拿着这个，在森林里也许用得上。',
+    ropes: {
+      id: 'ropes',
+      text: '执灯人挂的。几百年了，林子一个都没放走。',
+      choices: [{ text: '回去', nextNodeId: 'root' }],
+    },
+    cutting: {
+      id: 'cutting',
+      text: '割下来，裹好，埋了。天亮，他们又在树上。可我弟弟说过：割一个，算一个。',
       choices: [
-        { text: '谢谢补给，我去侦察各个区域', nextNodeId: 'accept_explore', questTrigger: 'q_explore_forest', reward: { gold: 50, exp: 80 } },
-        { text: '哪个区域最危险？', nextNodeId: 'dangerous_area' },
+        { text: '你弟弟？', nextNodeId: 'tam', prereqQuests: ['q_kill_undead'] },
+        { text: '回去', nextNodeId: 'root' },
       ],
     },
-    clues: {
-      id: 'clues',
-      text: '我派出去的一个斥候三天没回来了，猎人在营地东南找到了他的足迹。另外，森林深处有位隐士，据说他对这片森林了如指掌。',
+    tam: {
+      id: 'tam',
+      text: '塔姆。割到第四十个，执灯人把他也吊上去了。……别问我是哪棵树。',
       choices: [
-        { text: '我顺着足迹去找他', nextNodeId: 'accept_scout', questTrigger: 'q_lost_scout', prereqQuests: ['q_explore_forest'] },
-        { text: '隐士在哪里？', nextNodeId: 'hermit_location', prereqQuests: ['q_kill_undead'] },
-        { text: '我先去探索森林再说', nextNodeId: 'accept_explore', questTrigger: 'q_explore_forest' },
+        { text: '我替你去问。', nextNodeId: 'accept_tam', questTrigger: 'q_ancient_relic' },
+        { text: '回去', nextNodeId: 'root' },
       ],
     },
-    investigate_graveyard: {
-      id: 'investigate_graveyard',
-      text: '墓地在森林西部。但我建议你先熟悉整个森林的地形，免得迷路。这里的浓雾可不是闹着玩的。',
-      choices: [
-        { text: '好，我先全面侦察', nextNodeId: 'accept_explore', questTrigger: 'q_explore_forest' },
-        { text: '我有经验，直接去墓地', nextNodeId: 'accept_explore', questTrigger: 'q_explore_forest' },
-      ],
-    },
-    clear_undead: {
-      id: 'clear_undead',
-      text: '好主意！先清除森林中游荡的亡灵。骷髅战士和腐尸是最常见的，消灭它们可以暂时遏制蔓延。',
+    accept_tam: {
+      id: 'accept_tam',
+      text: '诺拉听得见绳子说话。布兰知道规矩。问完了，回来告诉我。',
       isEnd: true,
     },
-    dark_magic: {
-      id: 'dark_magic',
-      text: '村里的老人说，这片森林地下封印着一股古老的黑暗力量。如果封印被破坏了...后果不堪设想。森林深处的隐士也许知道更多。',
+    work: {
+      id: 'work',
+      text: '先认路。低枝林、空坟场、灯道。活着回来，再说别的。',
       choices: [
-        { text: '我要去找隐士', nextNodeId: 'hermit_location', prereqQuests: ['q_kill_undead'] },
-        { text: '先清理附近的威胁再说', nextNodeId: 'accept_explore', questTrigger: 'q_explore_forest' },
+        { text: '我去。', nextNodeId: 'accept_road', questTrigger: 'q_explore_forest' },
+        { text: '树上的呢？', nextNodeId: 'accept_empty', questTrigger: 'q_kill_undead', prereqQuests: ['q_explore_forest'] },
+        { text: '灯祠里唱歌的是谁？', nextNodeId: 'accept_name', questTrigger: 'q_talk_hermit', prereqQuests: ['q_defend_camp_forest'] },
+        { text: '还有别的吗？', nextNodeId: 'other' },
       ],
     },
-    accept_explore: {
-      id: 'accept_explore',
-      text: '小心行事。森林里的狼人在夜晚特别活跃，还有成群的骷髅巡逻。记得标记你发现的异常区域。',
+    accept_road: {
+      id: 'accept_road',
+      text: '走路中间。听见绳子响，就别站着。',
       isEnd: true,
     },
-    dangerous_area: {
-      id: 'dangerous_area',
-      text: '废弃墓地最危险，亡灵密度最高。古老遗迹也很危险，那里有更强的怪物守卫。北部密林相对安全，但有狼群出没。',
-      choices: [
-        { text: '我从安全的地方开始', nextNodeId: 'accept_explore', questTrigger: 'q_explore_forest' },
-        { text: '我直接去最危险的地方', nextNodeId: 'accept_explore', questTrigger: 'q_explore_forest' },
-      ],
-    },
-    accept_scout: {
-      id: 'accept_scout',
-      text: '足迹一路往坡下去。找到他……不管找到的是什么，把他的徽章带回来给我。',
+    accept_empty: {
+      id: 'accept_empty',
+      text: '六个吊着的，六个泡着的。放倒了，我好去埋。',
       isEnd: true,
     },
-    hermit_location: {
-      id: 'hermit_location',
-      text: '隐士住在森林东南角的一个小木屋里。他脾气古怪，但学识渊博。他应该知道亡灵复苏的真正原因。',
+    accept_name: {
+      id: 'accept_name',
+      text: '就是你认识的那个修士。让他停下。然后往东，去找熄了灯的老头。',
+      isEnd: true,
+    },
+    ration: {
+      id: 'ration',
+      text: '逃难的每人一份。你是从坑里出来的？……拿两份。',
+      choices: [{ text: '回去', nextNodeId: 'root' }],
+    },
+    other: {
+      id: 'other',
+      text: '赫达在浅滩那边追狗。诺拉在南边缝殓布。东边还有个熄了灯的老头。',
       choices: [
-        { text: '我这就去找他', nextNodeId: 'accept_hermit', questTrigger: 'q_talk_hermit' },
-        { text: '我先处理手头的任务', nextNodeId: 'farewell' },
+        { text: '有人走丢了？', nextNodeId: 'accept_lost', questTrigger: 'q_lost_scout', prereqQuests: ['q_explore_forest'] },
+        { text: '赫达在悬赏什么？', nextNodeId: 'accept_bounty', questTrigger: 'q_collect_wolf_pelts', prereqQuests: ['q_kill_undead'] },
+        { text: '回去', nextNodeId: 'root' },
       ],
     },
-    accept_hermit: {
-      id: 'accept_hermit',
-      text: '好运，勇士。隐士的小屋不好找，注意看东南方向的古老石柱标记。',
+    accept_lost: {
+      id: 'accept_lost',
+      text: '磨坊主的儿子，七夜前拔了门闩往溪边去了。赫达在追脚印。',
+      isEnd: true,
+    },
+    accept_bounty: {
+      id: 'accept_bounty',
+      text: '灰鬃，她家犬舍的头犬，如今领着西南那一窝。她自己下不了手。',
       isEnd: true,
     },
     farewell: {
       id: 'farewell',
-      text: '随时回来找我，我会在这里等你的消息。',
+      text: '天黑别出门。……算了，这里一直是黑的。',
+      isEnd: true,
+    },
+  },
+};
+
+/** Zone 2: 绳林 — 熄灯人布兰 (forest_hermit, chapter2.md §3.3, 4 nodes) */
+export const hermitDialogueTree: DialogueTree = {
+  startNodeId: 'root',
+  nodes: {
+    root: {
+      id: 'root',
+      text: '灯我不点了。点着的时候，我看见的都是该吊的人。',
+      choices: [
+        { text: '树底下还有谁？', nextNodeId: 'keeper', prereqQuests: ['q_kill_werewolf_alpha'] },
+        { text: '告辞。', nextNodeId: 'farewell' },
+      ],
+    },
+    keeper: {
+      id: 'keeper',
+      text: '首灯威斯坦。我们入会那天，都要下去见他一面。他念你的名字，再记进灯册。',
+      choices: [
+        { text: '我下去。', nextNodeId: 'accept_seal', questTrigger: 'q_seal_dark_source' },
+        { text: '回去', nextNodeId: 'root' },
+      ],
+    },
+    accept_seal: {
+      id: 'accept_seal',
+      text: '根口在橡树西南。下去以后，他念谁的名字，你都别应。办完了，去告诉葛蕾。',
+      isEnd: true,
+    },
+    farewell: {
+      id: 'farewell',
+      text: '路上别提灯。……我是说，别像我那样提。',
       isEnd: true,
     },
   },
@@ -553,6 +593,7 @@ export const wardenDialogueTree: DialogueTree = {
 export const DialogueTrees: Record<string, DialogueTree> = {
   quest_elder: elderDialogueTree,
   quest_scout: scoutDialogueTree,
+  forest_hermit: hermitDialogueTree,
   quest_dwarf: dwarfDialogueTree,
   quest_nomad: nomadDialogueTree,
   quest_warden: wardenDialogueTree,

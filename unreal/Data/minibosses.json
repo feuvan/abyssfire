@@ -3,7 +3,7 @@
   "source": ["src/data/miniBosses.ts", "src/data/subDungeons.ts"],
   "byZone": {
     "emerald_plains": "miniboss_corpseherd",
-    "twilight_forest": "miniboss_shadow_weaver",
+    "twilight_forest": "miniboss_cantor",
     "anvil_mountains": "miniboss_iron_guardian",
     "scorching_desert": "miniboss_sand_wraith",
     "abyss_rift": "miniboss_void_herald"
@@ -15,7 +15,7 @@
     "scorching_desert": {"col": 70, "row": 50},
     "abyss_rift": {"col": 45, "row": 55}
   },
-  "subDungeon": ["sub_mine_guardian", "sub_altar_keeper", "sub_pitwarden"],
+  "subDungeon": ["sub_mine_guardian", "sub_altar_keeper", "sub_pitwarden", "sub_rootbound"],
   "dialogues": {
     "miniboss_corpseherd": {
       "startNodeId": "line1",
@@ -25,12 +25,12 @@
         "line3": {"id": "line3", "text": "天快黑了，他们得回家。你挡着路了。", "isEnd": true}
       }
     },
-    "miniboss_shadow_weaver": {
+    "miniboss_cantor": {
       "startNodeId": "line1",
       "nodes": {
-        "line1": {"id": "line1", "text": "森林在低语……你感受到了吗？暮色森林的每一棵树，每一片叶子，都在为我传递信息。", "nextNodeId": "line2"},
-        "line2": {"id": "line2", "text": "我是暗影织者，操纵黑暗的蛛丝。是我召唤了亡灵大军，让这片森林永远笼罩在暮色之中。", "nextNodeId": "line3"},
-        "line3": {"id": "line3", "text": "森林深处隐藏着远古的封印，而你……不配知晓它的秘密。准备迎接永恒的黑暗吧！", "isEnd": true}
+        "line1": {"id": "line1", "text": "是你啊，孩子。来，站近些，一起唱。", "nextNodeId": "line2"},
+        "line2": {"id": "line2", "text": "我替每个名字念经，念到忘了念给谁。那声音说：那就别让他们走。", "nextNodeId": "line3"},
+        "line3": {"id": "line3", "text": "你听。钟垒的，绳林的，都在。一个也没有被忘记。", "isEnd": true}
       }
     },
     "miniboss_iron_guardian": {

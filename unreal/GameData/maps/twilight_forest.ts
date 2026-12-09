@@ -27,12 +27,13 @@ import type { MapData } from '../types';
  */
 export const TwilightForestMap: MapData = {
   id: 'twilight_forest',
-  name: '暮色森林',
+  name: '绳林',
   cols: 120,
   rows: 120,
   tiles: [],
   collisions: [],
   theme: 'forest',
+  presentationTheme: 'hangwood',
   seed: 24690,
   bgColor: '#141a22',
   // The 4A dry run (DECISIONS DR19) moved three `at` tiles of chapter2.md §14 (old -> new): entry 3 (14,40) -> (22,37) and
@@ -41,37 +42,87 @@ export const TwilightForestMap: MapData = {
   // (38,22) -> (39,22), whose dormant line north crossed the wall (38,20).
   spawns: [
     // Q1 — top-left quadrant
-    { col: 25, row: 15, monsterId: 'skeleton', count: 8 },                             // 1 the Low Boughs (M1)
-    { col: 40, row: 40, at: { col: 46, row: 48 }, monsterId: 'zombie', count: 6 },     // 2 Mosswick (M3's road east)
-    { col: 15, row: 45, at: { col: 22, row: 37 }, monsterId: 'zombie', count: 8 },     // 3 the Sunk Wheel (M2)
+    {
+      col: 25, row: 15, monsterId: 'hanged_one', count: 8,
+      dormant: { wakeRange: 2.5, rise: true },
+      variants: [{ whenFlag: 'hw_barrow_cleansed', monsterId: 'moon_hound', count: 3 }],
+    }, // 1 the Low Boughs (M1)
+    {
+      col: 40, row: 40, at: { col: 46, row: 48 }, monsterId: 'moonsick', count: 6,
+      variants: [{ whenFlag: 'hw_barrow_cleansed', monsterId: 'moonsick', count: 3 }],
+    }, // 2 Mosswick (M3's road east)
+    {
+      col: 15, row: 45, at: { col: 22, row: 37 }, monsterId: 'fenbound', count: 8,
+      variants: [{ whenFlag: 'hw_barrow_cleansed', monsterId: 'fenbound', count: 0 }],
+    }, // 3 the Sunk Wheel (M2)
     // Q2 — top-right quadrant
-    { col: 80, row: 18, at: { col: 39, row: 22 }, monsterId: 'skeleton', count: 6 },   // 4 the Middle Boughs (M2)
-    { col: 95, row: 40, at: { col: 70, row: 50 }, monsterId: 'skeleton', count: 5 },   // 5 the Lamp Line (M3, S6)
+    {
+      col: 80, row: 18, at: { col: 39, row: 22 }, monsterId: 'hanged_one', count: 6,
+      dormant: { wakeRange: 2.5, rise: true, line: { dCol: 0, dRow: -1 } },
+      variants: [{ whenFlag: 'hw_barrow_cleansed', monsterId: 'hanged_one', count: 0 }],
+    }, // 4 the Middle Boughs (M2)
+    {
+      col: 95, row: 40, at: { col: 70, row: 50 }, monsterId: 'lamp_netter', count: 5,
+      mix: [{ monsterId: 'lamp_netter', count: 3 }, { monsterId: 'lamp_warden', count: 2 }],
+      leader: { monsterId: 'lamp_warden' },
+    }, // 5 the Lamp Line (M3, S6)
     // Q3 — bottom-left quadrant
-    { col: 30, row: 70, monsterId: 'werewolf', count: 6 },                             // 6 the Wolf Run (S2)
-    { col: 20, row: 95, monsterId: 'werewolf', count: 6 },                             // 7 Ashcoat's Den (S1)
+    {
+      col: 30, row: 70, monsterId: 'moon_hound', count: 6,
+      mix: [{ monsterId: 'moon_hound', count: 5 }, { monsterId: 'hound_packleader', count: 1 }],
+      leader: { monsterId: 'hound_packleader' },
+      variants: [{ whenFlag: 'hw_volgan_down', monsterId: 'moon_hound', count: 3 }],
+    }, // 6 the Wolf Run (S2)
+    {
+      col: 20, row: 95, monsterId: 'moon_hound', count: 6,
+      mix: [{ monsterId: 'moon_hound', count: 4 }, { monsterId: 'hound_packleader', count: 2 }],
+      leader: { monsterId: 'hound_packleader' },
+      variants: [{ whenFlag: 'hw_volgan_down', monsterId: 'moon_hound', count: 3 }],
+    }, // 7 Ashcoat's Den (S1)
     // Q4 — bottom-right quadrant
-    { col: 85, row: 80, at: { col: 78, row: 74 }, monsterId: 'werewolf', count: 6 },   // 8 the Kennel Ruins
-    { col: 90, row: 90, monsterId: 'werewolf_alpha', count: 1 },                       // 9 the Gallows-Oak (M4)
-    { col: 100, row: 65, at: { col: 101, row: 77 }, monsterId: 'zombie', count: 4 },   // 10 the Chain Watch (M4)
+    {
+      col: 85, row: 80, at: { col: 78, row: 74 }, monsterId: 'moonsick', count: 6,
+      mix: [{ monsterId: 'moonsick', count: 4 }, { monsterId: 'moon_hound', count: 2 }],
+    }, // 8 the Kennel Ruins
+    { col: 90, row: 90, monsterId: 'volgan', count: 1 }, // 9 the Gallows-Oak (M4 storyBoss)
+    {
+      col: 100, row: 65, at: { col: 101, row: 77 }, monsterId: 'lamp_netter', count: 4,
+      mix: [{ monsterId: 'lamp_netter', count: 3 }, { monsterId: 'lamp_warden', count: 1 }],
+      leader: { monsterId: 'lamp_warden' },
+    }, // 10 the Chain Watch (M4)
   ],
   camps: [
     // 空磨坊 / the Hollow Mill, 鸦车 / the Crow Carts, 熄灯庐 / the Dark Lantern (§3.1).
-    { col: 18, row: 52, npcs: ['blacksmith', 'merchant', 'quest_scout'] },
-    { col: 105, row: 100, npcs: ['merchant'] },
+    { col: 18, row: 52, npcs: ['mill_smith', 'mill_trader', 'quest_scout', 'mill_stash', 'mill_wick'] },
+    { col: 105, row: 100, npcs: ['crow_carter'] },
     { col: 100, row: 62, npcs: ['forest_hermit'] },
   ],
   playerStart: { col: 3, row: 58 },
   exits: [
     { col: 0, row: 58, targetMap: 'emerald_plains', targetCol: 118, targetRow: 60 },
-    // The east road to Chapter 3; sealed while ../config.ts `sealedGates` holds its row.
+    // The east road to Chapter 3; opens once hw_chapter_dawn is set (../config.ts `sealedGates`).
     { col: 119, row: 119, targetMap: 'anvil_mountains', targetCol: 2, targetRow: 58 },
   ],
   petSpawns: [
     { col: 70, row: 35, petId: 'pet_void_butterfly', chance: 0.08 },
     { col: 45, row: 100, petId: 'pet_void_butterfly', chance: 0.08 },
   ],
-  levelRange: [8, 17] as [number, number],
+  levelRange: [13, 20] as [number, number],
+
+  // ─── Mood region: The Gallows-Oak (chapter2.md §9.1, §15) ──────────────
+  regions: [
+    { id: 'gallows_oak', col: 90, row: 90, radius: 14, mood: 'gallows_oak' },
+  ],
+
+  // ─── Corpse seeds: The Chantry of Lamps (chapter2.md §10) ──────────────
+  corpseSeeds: [
+    { col: 52, row: 32, monsterId: 'hanged_one' },
+    { col: 53, row: 33, monsterId: 'hanged_one' },
+    { col: 54, row: 34, monsterId: 'hanged_one' },
+    { col: 55, row: 34, monsterId: 'hanged_one' },
+    { col: 57, row: 33, monsterId: 'hanged_one' },
+    { col: 58, row: 32, monsterId: 'hanged_one' },
+  ],
 
   // ─── Field NPCs: Hedda's blind, Nora's shroud-yard ─────────────────────
   fieldNpcs: [
@@ -82,12 +133,12 @@ export const TwilightForestMap: MapData = {
   // ─── Hidden area: the Moon Shrine (tile, radius and rewards kept) ──────
   hiddenAreas: [
     {
-      id: 'hidden_tf_moonlight_shrine',
-      name: '月光祭坛',
+      id: 'hidden_hw_moon_shrine',
+      name: '月祠',
       col: 110,
       row: 15,
       radius: 5,
-      discoveryText: '在茂密的树冠缝隙中，一道银白色的月光照射在一座古老的祭坛上。这就是传说中能净化亡灵的月光祭坛！',
+      discoveryText: '林子最密的地方，藏着一口干了的井和一圈石凳。石凳上还摆着九只碗。',
       rewards: [
         { type: 'chest', value: 'rare', col: 110, row: 15 },
         { type: 'lore', col: 112, row: 14 },
@@ -95,9 +146,7 @@ export const TwilightForestMap: MapData = {
     },
   ],
 
-  // ─── 根冢 / the Root Barrow mouth (chapter2.md §9.2): a generator input of the one re-baseline ───
-  // 12.1 tiles from the Gallows-Oak's dais, outside the story boss's aggro. Sealed until the Barrow exists
-  // (`sub_hw_barrow`, a later 4A step; the seal and its toast are not generator inputs, so unsealing moves no golden).
+  // ─── 根冢 / the Root Barrow mouth (chapter2.md §9.2): unsealed cleanly! ─
   subDungeonEntrances: [
     {
       id: 'entrance_hw_barrow',
@@ -105,31 +154,29 @@ export const TwilightForestMap: MapData = {
       col: 79,
       row: 95,
       targetSubDungeon: 'sub_hw_barrow',
-      sealed: true,
-      sealedTextKey: 'data.subDungeonSealed.entrance_hw_barrow',
     },
   ],
 
-  // ─── Story decorations (positions and spriteType kept; text is the story package's) ───
+  // ─── Story decorations (positions and spriteType kept; chapter2.md §12) ─
   storyDecorations: [
     {
-      id: 'story_tf_skeletal_patrol',
-      name: '巡逻亡灵遗骸',
-      description: '数具身着铠甲的骷髅散落在林间小道旁。从他们的阵型来看，这曾是一支巡逻队。铠甲上的徽章表明他们是森林守卫骑士团的成员——在暮色降临时，他们是第一批牺牲的人。',
+      id: 'story_hw_lantern_row',
+      name: '七盏灯',
+      description: '七根灯杆插在路边，灯还亮着。提灯的人不在了。',
       col: 48, row: 28,
       spriteType: 'skeletal_remains',
     },
     {
-      id: 'story_tf_corrupted_shrine',
-      name: '被腐蚀的神龛',
-      description: '一座本应供奉森林之神的小型神龛，如今被黑暗能量彻底腐蚀。神像面目模糊，周围的石板上渗出淡淡的紫色雾气。有人在神龛前留下了枯萎的花束。',
+      id: 'story_hw_dry_font',
+      name: '枯月盆',
+      description: '石盆是干的，盆沿上的银环被刮掉了。有人在盆里放了一束干花。',
       col: 72, row: 60,
       spriteType: 'broken_altar',
     },
     {
-      id: 'story_tf_ancient_tree_stump',
-      name: '千年古树残桩',
-      description: '一棵巨大的古树被拦腰折断，树桩的直径超过十人合抱。年轮中心处散发着微弱的绿光——这是森林生命之树的一部分。即使被摧毁，它仍在顽强地释放着生命能量。',
+      id: 'story_hw_first_stump',
+      name: '头桩',
+      description: '磨坊主的祖父砍倒了这棵橡树，免得有人被吊上去。树皮上的绳痕还在。',
       col: 15, row: 75,
       spriteType: 'charred_tree',
     },
