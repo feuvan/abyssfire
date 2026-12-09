@@ -859,6 +859,13 @@ struct EvArmorTierChanged {
   ClassId classId = ClassId::Warrior;
 };
 
+// ---- Wave 4: Chapter 2 Hanging Wood (appended) ----
+// Overhead ambush drop-in (e.g. hanged_one dropping from the canopy when woken).
+struct EvMonsterAmbushDrop {
+  EntityId entity = kNoEntity;
+  Vec2 pos;
+};
+
 using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleported, EvPlayAnim, EvHit,
                            EvMonsterAttackCancelled, EvProjectileLaunched, EvProjectileEnded, EvGroundEffectStarted,
                            EvGroundEffectTriggered, EvGroundEffectEnded, EvSkillVfx, EvStatusApplied, EvStatusExpired,
@@ -878,7 +885,8 @@ using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleporte
                            EvPoiseBroken, EvExecution, EvWeaponSetSwapped, EvSpiritUltimate, EvElementalReaction,
                            EvPropDestroyed, EvSkillMorphChanged, EvWallSlam, EvUniqueProc, EvLabyrinthBoonOffered,
                            EvLabyrinthBoonPicked, EvLabyrinthFloorCleared, EvLabyrinthRunEnded, EvEmberTowerUpdated,
-                           EvBreachOpened, EvBreachWaveStarted, EvBreachSealed, EvBreachCollapsed, EvArmorTierChanged>;
+                           EvBreachOpened, EvBreachWaveStarted, EvBreachSealed, EvBreachCollapsed, EvArmorTierChanged,
+                           EvMonsterAmbushDrop>;
 
 // Append-only event list shared by every subsystem of one GameSim.
 class EventSink {

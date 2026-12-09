@@ -1088,7 +1088,10 @@ void MonsterSystem::WakeDormant(MonsterInstance& m) {
   if (!m.dormantRise || !m.IsAlive()) return;
   const double now = ctx_.Now();
   const double riseMs = RiseMsFor(m.def);
-  m.abilityRootedUntilMs = (std::max)(m.abilityRootedUntilMs, now + riseMs);  // rooted while its Rise clip plays
+  m.abilityRootedUntilMs = (std::max)(m.abilityRootedUntilMs, now + riseMs);  // rooted while its Rise/Drop clip plays
+  if (m.def.id == "hanged_one") {
+    ctx_.events.Emit(EvMonsterAmbushDrop{m.id, m.pos});
+  }
   EvPlayAnim anim;
   anim.entity = m.id;
   anim.action = AnimAction::Rise;
@@ -2122,8 +2125,13 @@ void MonsterSystem::FillSnapshot(Snapshot& out) const {
     v.staggered = m.state == MonsterState::Staggered;
     v.staggerRemainingMs = v.staggered && m.staggerUntilMs > ctx_.Now() ? (m.staggerUntilMs - ctx_.Now()) : 0.0;
   }
-  // K4: the arenas the monsters' phases lit (list order).
+  // K4: the arenas the monsters' phases lit (list order), and Wave 4 Volgan Eclipse snapshot.
+  out.eclipse = EclipseSnapshot{};
   for (const MonsterInstance& m : monsters_) {
+    if (m.IsAlive() && m.def.id == "volgan") {
+      out.eclipse.volganEntity = m.id;
+      out.eclipse.volganPhase = m.phase;
+    }
     if (!m.arena.active) continue;
     ArenaView a;
     a.entity = m.id;
@@ -2136,6 +2144,15 @@ void MonsterSystem::FillSnapshot(Snapshot& out) const {
     a.endMs = m.arena.startMs + m.arena.overMs;
     a.dpsPctMaxHp = m.arena.dpsPctMaxHp;
     a.damageType = m.arena.damageType;
+    if (m.def.id == "volgan") {
+      out.eclipse.active = true;
+      out.eclipse.volganEntity = m.id;
+      out.eclipse.volganPhase = m.phase;
+      out.eclipse.center = a.centre;
+      out.eclipse.radius = a.radius;
+      out.eclipse.fromRadius = a.fromRadius;
+      out.eclipse.targetRadius = a.targetRadius;
+    }
     out.arenas.push_back(a);
   }
   // K3: the zone's bodies (registry order).

@@ -652,8 +652,14 @@ export function exportWorld(): TableResult[] {
     {
       file: 'abyss_run.json',
       source: ['src/data/abyssRun.ts'],
-      data: { boons: plain(BOONS), boonRarityWeight: plain(BOON_RARITY_WEIGHT), curses: plain(CURSES), floorThemes: plain(FLOOR_THEMES),
-        tierBaseLevel: TIER_BASE_LEVEL, tierLevelStep: TIER_LEVEL_STEP },
+      data: {
+        boons: plain(BOONS),
+        boonRarityWeight: plain(BOON_RARITY_WEIGHT),
+        curses: plain(CURSES),
+        floorThemes: plain(overrideById('abyssRun.floorThemes', ['abyss_run.json'], FLOOR_THEMES as unknown as { id: string }[])),
+        tierBaseLevel: TIER_BASE_LEVEL,
+        tierLevelStep: TIER_LEVEL_STEP,
+      },
       counts: { boons: BOONS.length, curses: CURSES.length, floorThemes: FLOOR_THEMES.length },
     },
     {

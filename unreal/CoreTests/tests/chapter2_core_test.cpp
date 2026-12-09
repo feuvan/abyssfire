@@ -62,12 +62,12 @@ namespace {
 // ---- ids --------------------------------------------------------------------------------------------------------------
 
 constexpr char kCh1Zone[] = "emerald_plains";
-constexpr char kCh2Zone[] = "twilight_forest";        // the web's Chapter 2 zone, standing in for a second chapter
-constexpr char kCh2Boss[] = "werewolf_alpha";         // its web story boss (a single spawn entry)
+constexpr char kCh2Zone[] = "twilight_forest";        // Chapter 2 zone (shipped row 1)
+constexpr char kCh2Boss[] = "volgan";                 // Chapter 2 story boss (single spawn entry)
 constexpr char kCh2BossQuest[] = "q_kill_werewolf_alpha";
 constexpr char kCh2Closing[] = "q_seal_dark_source";
 constexpr char kCh2Finale[] = "cs_tf_finale";
-constexpr char kFxDawn[] = "fx_c2_dawn";              // set by the fixture's closing quest
+constexpr char kCh2Dawn[] = "hw_chapter_dawn";
 constexpr char kFxGate[] = "fx_c2_gate_open";         // set by a Chapter 1 quest in the gate fixture
 constexpr int32_t kDormantEntry = 4;                  // the Chapter 1 entry the dormant fixtures hang (oath_zealot x 5)
 
@@ -137,27 +137,27 @@ bool C2Has(const std::vector<DataIssue>& issues, std::string_view file, std::str
   return false;
 }
 
-// Appends a second chapter row (the web's Chapter 2 zone and ids) to monster_ai.json; its closing quest sets kFxDawn.
-void AddSecondChapter(C2Edits& e, std::string_view dawnFlag = kFxDawn) {
-  const std::string flag(dawnFlag);
-  e.emplace_back("monster_ai.json", [flag](JsonValue& d) {
-    JsonValue row = C2Parse(StrCat(R"({"zone": ")", kCh2Zone, R"(", "storyBoss": {"monsterId": ")", kCh2Boss,
-                                   R"(", "oncePerVisit": true, "notAfterQuestTurnIn": ")", kCh2BossQuest,
-                                   R"(", "farmableAfterChapter": true}, "chapterCompleteQuest": ")", kCh2Closing,
-                                   R"(", "chapterFinaleCutscene": ")", kCh2Finale, R"(", "dawnFlag": ")", flag, R"("})"));
-    C2At(d, {"port", "chapters"})->Append(std::move(row));
-  });
-  e.emplace_back("quests.json", [](JsonValue& d) {
-    JsonValue flags = JsonValue::Array();
-    flags.Append(C2Str(kFxDawn));
-    C2ById(*C2At(d, {"quests"}), kCh2Closing)->Set("setsFlags", std::move(flags));
+// Replaces Chapter 2's dawnFlag (or removes Chapter 2's row) in monster_ai.json for single-vs-two-chapter fixtures.
+void RemoveSecondChapter(C2Edits& e) {
+  e.emplace_back("monster_ai.json", [](JsonValue& d) {
+    JsonValue& arr = *C2At(d, {"port", "chapters"});
+    JsonValue only = JsonValue::Array();
+    only.Append(arr.MutableItems()[0]);
+    C2At(d, {"port"})->Set("chapters", std::move(only));
   });
 }
 
-const DataStore& TwoChapters() {
+void SetSecondChapterDawn(C2Edits& e, std::string_view dawnFlag) {
+  const std::string flag(dawnFlag);
+  e.emplace_back("monster_ai.json", [flag](JsonValue& d) {
+    C2At(d, {"port", "chapters"})->MutableItems()[1].Set("dawnFlag", C2Str(flag));
+  });
+}
+
+const DataStore& OneChapterOnly() {
   static const std::unique_ptr<DataStore> store = [] {
     C2Edits e;
-    AddSecondChapter(e);
+    RemoveSecondChapter(e);
     return C2Load(e);
   }();
   return *store;
@@ -342,10 +342,10 @@ const DataStore& DormantData() {
 // =======================================================================================================================
 
 TEST_SUITE("data") {
-  TEST_CASE("C2 R1: the shipped table is Chapter 1's row 0 and one closed gate; FindChapter reads a sub-dungeon's parent") {
+  TEST_CASE("C2 R1: the shipped table holds Chapters 1 and 2 and their conditional gates; FindChapter reads sub-dungeons") {
     const DataStore& d = test::RealData();
     const MonsterAiDef& ai = d.Monsters().ai;
-    REQUIRE(ai.chapters.size() == 1);
+    REQUIRE(ai.chapters.size() == 2);
     const ChapterDef& row = ai.chapters[0];
     // The values M7, the finale and the dawn read before the table existed (Chapter 1's pins do not move).
     CHECK(row.zone == test::ch1::kZone);
@@ -362,62 +362,72 @@ TEST_SUITE("data") {
     }
     CHECK(finale);
     CHECK(row.dawnFlag == "rf_chapter_dawn");
+    const ChapterDef& row2 = ai.chapters[1];
+    CHECK(row2.zone == kCh2Zone);
+    CHECK(row2.storyBossId == kCh2Boss);
+    CHECK(row2.storyBossNotAfterQuestTurnIn == kCh2BossQuest);
+    CHECK(row2.chapterCompleteQuest == kCh2Closing);
+    CHECK(row2.chapterFinaleCutscene == kCh2Finale);
+    CHECK(row2.dawnFlag == kCh2Dawn);
     CHECK(d.FindChapter(test::ch1::kZone) == &row);
+    CHECK(d.FindChapter(kCh2Zone) == &row2);
     REQUIRE_FALSE(d.World().subDungeons.empty());
     for (const SubDungeonDef& sd : d.World().subDungeons) {
       CHECK(d.FindChapter(sd.id) == d.FindChapter(sd.parentZone));
     }
-    CHECK(d.FindChapter(kCh2Zone) == nullptr);
+    CHECK(d.FindChapter("anvil_mountains") == nullptr);
     CHECK(d.FindChapter("no_such_zone") == nullptr);
     CHECK(ai.IsAnyStoryBoss(test::ch1::kStoryBoss));
-    CHECK_FALSE(ai.IsAnyStoryBoss(kCh2Boss));
+    CHECK(ai.IsAnyStoryBoss(kCh2Boss));
+    CHECK_FALSE(ai.IsAnyStoryBoss("mountain_troll"));
     // [R4] defaults: 16 tiles, 5 s (monster_ai.json port.dormantRespawn).
     CHECK(ai.dormantRespawnHeroFartherThan == 16);
     CHECK(ai.dormantRespawnRetryMs == 5000);
-    // The gate: closed for good until the content switch gives it an openWhen. Row 1, the Hanging Wood's east road to
-    // Chapter 3, came with Chapter 2's map baseline (4A step 1, DECISIONS DR19; content_ch2_test.cpp pins it).
+    // Both sealed gates carry conditional openWhen flags (Ch1 dawn -> Ch2, Ch2 dawn -> Ch3-5).
     const WorldConstants& wc = d.World().constants;
     REQUIRE(wc.sealedGates.size() == 2);
-    CHECK(wc.sealedGates[1].exitTo == "anvil_mountains");
-    CHECK_FALSE(wc.sealedGates[1].hasOpenWhen);
     CHECK(wc.sealedGates[0].exitTo == kCh2Zone);
-    CHECK_FALSE(wc.sealedGates[0].hasOpenWhen);
+    CHECK(wc.sealedGates[0].hasOpenWhen);
+    CHECK(wc.sealedGates[1].exitTo == "anvil_mountains");
+    CHECK(wc.sealedGates[1].hasOpenWhen);
     CHECK(wc.SealedGateTo(kCh2Zone) == &wc.sealedGates[0]);
     CHECK(wc.SealedGateTo(kCh1Zone) == nullptr);
   }
 
   TEST_CASE("C2 R1: a second chapter loads; the questArea fix and the boss wind-up floor read its row") {
-    const DataStore& d = TwoChapters();
+    const DataStore& d = test::RealData();
     REQUIRE(d.Monsters().ai.chapters.size() == 2);
     const ChapterDef* ch2 = d.FindChapter(kCh2Zone);
     REQUIRE(ch2 != nullptr);
     CHECK(ch2->storyBossId == kCh2Boss);
-    CHECK(ch2->dawnFlag == kFxDawn);
+    CHECK(ch2->dawnFlag == kCh2Dawn);
     CHECK(d.FindChapter(kCh1Zone)->storyBossId == test::ch1::kStoryBoss);
     CHECK(d.Monsters().ai.IsAnyStoryBoss(kCh2Boss));
-    // Q4 per row: the second boss's quest area is centred on its spawn entry (the web authored (58,58)).
-    const QuestDef* q = d.FindQuest(kCh2BossQuest);
-    REQUIRE(q != nullptr);
-    REQUIRE(q->hasQuestArea);
+    // Q4 per row: an off-centre boss questArea is re-centred on its boss spawn when the row exists, untouched when removed.
     TilePos bossTile{};
     for (const MapSpawnDef& sp : d.FindMap(kCh2Zone)->spawns) {
       if (sp.monsterId == kCh2Boss) bossTile = sp.pos;
     }
-    CHECK(q->questArea.col == bossTile.col);
-    CHECK(q->questArea.row == bossTile.row);
-    const QuestDef* real = test::RealData().FindQuest(kCh2BossQuest);
-    REQUIRE(real != nullptr);
-    CHECK_FALSE((real->questArea.col == bossTile.col && real->questArea.row == bossTile.row));  // no row: no fix
-    // The wind-up floor: a special of the second chapter's boss winding up < 700 ms is refused (a boss of any row).
+    REQUIRE(bossTile.col > 0);
+    for (const bool withRow : {false, true}) {
+      C2Edits e;
+      if (!withRow) RemoveSecondChapter(e);
+      e.emplace_back("quests.json", [](JsonValue& qd) {
+        JsonValue* q = C2ById(*C2At(qd, {"quests"}), kCh2BossQuest);
+        q->Set("questArea", C2Parse(R"({"col": 58, "row": 58, "radius": 10})"));
+      });
+      const std::unique_ptr<DataStore> loaded = C2Load(e);
+      const QuestDef* q = loaded->FindQuest(kCh2BossQuest);
+      REQUIRE(q != nullptr);
+      REQUIRE(q->hasQuestArea);
+      CHECK((q->questArea.col == bossTile.col && q->questArea.row == bossTile.row) == withRow);
+    }
+    // The wind-up floor: a special of the second chapter's boss winding up < 700 ms is refused iff its row exists.
     for (const bool second : {false, true}) {
       C2Edits e;
-      if (second) AddSecondChapter(e);
+      if (!second) RemoveSecondChapter(e);
       e.emplace_back("monsters.json", [](JsonValue& md) {
-        JsonValue ability = C2At(md, {"defs", test::ch1::kStoryBoss, "abilities"})->MutableItems()[0];
-        ability.Set("windupMs", JsonValue::Number(600));
-        JsonValue list = JsonValue::Array();
-        list.Append(std::move(ability));
-        C2At(md, {"defs", kCh2Boss})->Set("abilities", std::move(list));
+        C2At(md, {"defs", kCh2Boss, "abilities"})->MutableItems()[0].Set("windupMs", JsonValue::Number(600));
       });
       DataLoadReport report;
       C2LoadEdited(e, report);
@@ -433,7 +443,6 @@ TEST_SUITE("data") {
     };
     const auto rowEdit = [](std::function<void(JsonValue&)> f) {
       C2Edits e;
-      AddSecondChapter(e);
       e.emplace_back("monster_ai.json", [f](JsonValue& d) { f(C2At(d, {"port", "chapters"})->MutableItems()[1]); });
       return e;
     };
@@ -512,7 +521,7 @@ TEST_SUITE("data") {
 
 TEST_SUITE("monsters") {
   TEST_CASE("C2 R1: M7 runs per chapter row - each zone's own story boss, quests and chapter completion") {
-    const DataStore& d = TwoChapters();
+    const DataStore& d = test::RealData();
     // Chapter 2's zone: its boss is the StoryBoss there (no respawn), Chapter 1's quests do not touch it.
     {
       C2MonsterRig rig(d, kCh2Zone, 7, Vec2(5, 58));
@@ -554,9 +563,9 @@ TEST_SUITE("monsters") {
       blocked.monsters.SpawnZonePopulation();
       CHECK(blocked.AliveOf(test::ch1::kStoryBoss).empty());
     }
-    // Without the row (the shipped data) the web's alpha is a regular of its zone.
+    // Without the Chapter 2 row, Volgan falls back to a regular spawn of its zone.
     {
-      C2MonsterRig rig(test::RealData(), kCh2Zone, 7, Vec2(5, 58));
+      C2MonsterRig rig(OneChapterOnly(), kCh2Zone, 7, Vec2(5, 58));
       rig.monsters.SpawnZonePopulation();
       std::vector<const MonsterInstance*> a = rig.AliveOf(kCh2Boss);
       REQUIRE(a.size() == 1);
@@ -601,7 +610,7 @@ TEST_SUITE("world") {
       zone.Tick();  // the tick re-reads the gate (a flag can only be set in play; a test may clear it)
       CHECK(zone.Exits()[0].sealed);
     }
-    // The shipped gate (no openWhen) stays closed with milestone1 off; the data without gates leaves the exit open.
+    // The shipped gate opens on rf_chapter_dawn regardless of milestone1; without it, it stays closed; no gates -> open.
     for (const bool milestone1 : {true, false}) {
       test::SimHarness h(5, test::RealData());
       h.config.milestone1 = milestone1;
@@ -609,9 +618,11 @@ TEST_SUITE("world") {
       ZoneRuntime zone(h.ctx);
       h.ctx.sys.hero = &hero;
       h.ctx.sys.zone = &zone;
-      h.session.worldFlags = {"rf_chapter_dawn", kFxGate};
       REQUIRE(zone.EnterZone(kCh1Zone, false, {}));
       CHECK(zone.Exits()[0].sealed);
+      h.session.worldFlags = {kFxGate, "rf_chapter_dawn"};  // sorted!
+      CHECK(zone.RefreshExitSeals() == 1);
+      CHECK_FALSE(zone.Exits()[0].sealed);
       test::SimHarness h2(5, test::GatesOpenData());
       h2.config.milestone1 = milestone1;
       Hero hero2(test::GatesOpenData(), ClassId::Warrior);
@@ -810,7 +821,11 @@ TEST_SUITE("monsters") {
   TEST_CASE("C2 R6: a monster without a tether is untouched (Chapter 1: no definition carries one)") {
     for (const MonsterDef& def : test::RealData().Monsters().defs) {
       INFO(def.id);
-      CHECK_FALSE(def.tether.present);
+      if (def.id == "volgan" || def.id == "sub_rootbound") {
+        CHECK(def.tether.present);
+      } else {
+        CHECK_FALSE(def.tether.present);
+      }
     }
   }
 }
@@ -1268,7 +1283,7 @@ TEST_SUITE("world") {
     REQUIRE_FALSE(QuestsSettingFlag(real.Quests(), flag).empty());  // set by a cleanse, not by setsFlags
     const std::string other = real.FindMap(kCh1Zone)->spawns[2].monsterId;  // a regular of another entry
     C2Edits e;
-    AddSecondChapter(e, flag);  // a dawn read from a cleanse (Chapter 2: hw_barrow_cleansed)
+    SetSecondChapterDawn(e, flag);  // a dawn read from a cleanse (Chapter 2: hw_barrow_cleansed)
     e.emplace_back("maps.json", [flag, other](JsonValue& d) {
       JsonValue& sp = C2At(d, {"maps", kCh1Zone, "spawns"})->MutableItems()[1];
       JsonValue list = JsonValue::Array();

@@ -6,8 +6,8 @@
     {
       "file": "abyss_run.json",
       "counts": {"boons": 16, "curses": 8, "floorThemes": 4},
-      "bytes": 3619,
-      "sha256": "8aad8681f05578f6938ecf1a7a45c359c9a12dcda626672998d2f868367f450a"
+      "bytes": 3735,
+      "sha256": "e30c451ce2e1dde47fe3d0f6f20fedfe6bee422095d55fd8a686bb429ad7e310"
     },
     {
       "file": "achievements.json",
@@ -48,8 +48,8 @@
     {
       "file": "breach_incursions.json",
       "counts": {"zones": 5, "fissures": 15},
-      "bytes": 3328,
-      "sha256": "5b50e15e3c0b433f8e39dfdc9bf26ee12b1c3c1dc667462c8c2a1acb12f6d472"
+      "bytes": 3365,
+      "sha256": "ae288ccedafdea667ea6ae9cf3346f546a33be4f03459f70a66e24f11fbf424f"
     },
     {
       "file": "buff_caps.json",
@@ -83,9 +83,9 @@
     },
     {
       "file": "dialogue_trees.json",
-      "counts": {"trees": 10, "nodes": 88},
-      "bytes": 31706,
-      "sha256": "416732afdf867b083fd852538d5918d4909db4a3d1bf47b220798455c5c622ae"
+      "counts": {"trees": 11, "nodes": 94},
+      "bytes": 31904,
+      "sha256": "068ff608f0026513a7f5ce0a1a7a1fc91478303059154ad45d4abe7d782c634e"
     },
     {
       "file": "difficulty.json",
@@ -125,21 +125,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 3054},
-      "bytes": 252023,
-      "sha256": "ffe4db8d7cae18b7c50e7d13dfd135f6dc74c3332e3d975f5951deeb8024eb91"
+      "counts": {"keys": 3155},
+      "bytes": 263425,
+      "sha256": "a521775c5e36a19b933d8e658571d42a877397d503b31baf21ab94a2c9b0280c"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 3053},
-      "bytes": 243797,
-      "sha256": "81291730608b24fe5006973dc5e32ddf07f8030ef176806dbc00a8a1812a20f7"
+      "counts": {"keys": 3154},
+      "bytes": 253756,
+      "sha256": "033112db46aeec52700b9562853ac067c0172bd42684ce1cd2001d00bb090823"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 3053},
-      "bytes": 243964,
-      "sha256": "a517ac89ba15bee19416a616d3defe8dfe3a7e3088ca7c8ab0cbbec289ab969e"
+      "counts": {"keys": 3154},
+      "bytes": 253923,
+      "sha256": "6aa856b1dcdf3c5c85b59b1c91f4458c9cb42b53f26417afbdaaa4cacd913de5"
     },
     {
       "file": "item_bases.json",
@@ -163,9 +163,9 @@
     },
     {
       "file": "legendaries.json",
-      "counts": {"legendaries": 17, "overworld": 13, "dungeon": 4, "bossUniques": 6},
-      "bytes": 14698,
-      "sha256": "000d26a9308f751e88bce7175a557534d9df22a1c118bb3066a5c800bd53171e"
+      "counts": {"legendaries": 19, "overworld": 15, "dungeon": 4, "bossUniques": 8},
+      "bytes": 16943,
+      "sha256": "af6de7cdec95d4d52756ae1799376cf98edbc0c849bb121d8ad6544d7ca7b4ae"
     },
     {
       "file": "loot_rules.json",
@@ -176,8 +176,8 @@
     {
       "file": "lore.json",
       "counts": {"entries": 27},
-      "bytes": 12332,
-      "sha256": "38dc022ee0e31938032e334a55c454721ec0f8bf575a4c8dc984b381ac271599"
+      "bytes": 11648,
+      "sha256": "8b565d96029ef5771b0bf2de5647de8b4acc5293a999350a76f9f0c4a16df1c4"
     },
     {
       "file": "map_gen.json",
@@ -187,27 +187,27 @@
     },
     {
       "file": "maps.json",
-      "counts": {"maps": 6, "subDungeons": 3},
-      "bytes": 55485,
-      "sha256": "5d51e502b1d24dec36cec7807de55312683de6b0bd65a83e61cc3fd59cbf60e3"
+      "counts": {"maps": 6, "subDungeons": 4},
+      "bytes": 61453,
+      "sha256": "7e60943978a94fcbbf84589f55fdeb5c4147531cb083804c221364c3ba3a3426"
     },
     {
       "file": "minibosses.json",
       "counts": {"zones": 5, "dialogues": 5},
-      "bytes": 4282,
-      "sha256": "ff2a09840a9a004f8791ba309765c100296f873c466128ae98a7e41e02561dca"
+      "bytes": 4147,
+      "sha256": "514ff936fb89c944883e8431db91b75f24f39a68477d12eb010e3f78324ffb01"
     },
     {
       "file": "monster_ai.json",
       "counts": {"constants": 25},
-      "bytes": 2602,
-      "sha256": "6d72ef362fa9226bf5a1902a26a3697acb4332627e80c5e7e4ecc93beb9f269f"
+      "bytes": 3023,
+      "sha256": "420e4dc43a2946dce470c09fea57ddaf4e65b012983b418fa6280de4287a9897"
     },
     {
       "file": "monsters.json",
-      "counts": {"defs": 40, "zoneMonsters": 28, "emeraldPlains": 13, "miniBosses": 5},
-      "bytes": 42969,
-      "sha256": "0ef69a89b21a9755f1f2de4824831836fe2f5e07c1040e8029fb0bfd49ae369a"
+      "counts": {"defs": 45, "zoneMonsters": 32, "emeraldPlains": 13, "miniBosses": 5},
+      "bytes": 59845,
+      "sha256": "1d3adbea986a00d831543fbe33b8c6f423fed95916f2fdc751195fff361ce3c7"
     },
     {
       "file": "music.json",
@@ -217,9 +217,9 @@
     },
     {
       "file": "npcs.json",
-      "counts": {"npcs": 29},
-      "bytes": 15447,
-      "sha256": "2ff40709fcdd8338e358b872e92c5e41bcb537a7d183f8b9c06952bf7f93cd43"
+      "counts": {"npcs": 34},
+      "bytes": 18844,
+      "sha256": "1da5dd1547c8851b97165d73abde0cc99deadfc7e6b3ed9b4955d0df9a73b53e"
     },
     {
       "file": "pets.json",
@@ -235,9 +235,9 @@
     },
     {
       "file": "quest_hunts.json",
-      "counts": {"hunts": 18},
-      "bytes": 18344,
-      "sha256": "f19ed0b8478f96b0e19bc6accaa0b055025499ba7fadd984c89e81dddbc26e31"
+      "counts": {"hunts": 16},
+      "bytes": 19447,
+      "sha256": "8acbfc541ddf5a538ecad344b16722b800928d9a6a156a03d909ce2d12cae686"
     },
     {
       "file": "quest_tuning.json",
@@ -247,15 +247,15 @@
     },
     {
       "file": "quests.json",
-      "counts": {"quests": 59, "emeraldPlains": 12, "hunts": 18},
-      "bytes": 92665,
-      "sha256": "62db8f675bc4af18fc60265d8fc9fe030db7d4a770ac15ff4662d5a1aa7de900"
+      "counts": {"quests": 59, "emeraldPlains": 12, "hunts": 16},
+      "bytes": 94096,
+      "sha256": "8951a7cffa256d34be11d9b17bf053f25b11f51d00f954397dd8ad683bd96686"
     },
     {
       "file": "random_events.json",
       "counts": {"types": 5, "zones": 5},
-      "bytes": 5230,
-      "sha256": "a72e5b0428d3292572f12386657e61613ce89ea66f9a83738a4b0799bc147d8a"
+      "bytes": 5585,
+      "sha256": "e9779b8d3edcb4eba99c7651b71596c73570644f3c26822b3033c2fe6bfdd8ed"
     },
     {
       "file": "render_quality.json",
@@ -277,9 +277,9 @@
     },
     {
       "file": "shops.json",
-      "counts": {"shops": 6},
-      "bytes": 3957,
-      "sha256": "a43cbc6e23de1e7e549c914a17b61f54a7ee6a6931a382e9f4a728d9fb4ebdaf"
+      "counts": {"shops": 9},
+      "bytes": 4728,
+      "sha256": "52661e530bd1df8ba2cbeb6eda5c23682890a2a456a1b76c7d3c981e3ad3d9be"
     },
     {
       "file": "skill_rules.json",
@@ -313,9 +313,9 @@
     },
     {
       "file": "story.json",
-      "counts": {"chapters": 5, "cutscenes": 26, "bossIntros": 6, "triggers": 20},
-      "bytes": 32655,
-      "sha256": "66d02bcc01a50794a647c5876e1773774cd37b51627b51649198c46d8c33cc86"
+      "counts": {"chapters": 5, "cutscenes": 31, "bossIntros": 6, "triggers": 25},
+      "bytes": 36799,
+      "sha256": "2e78e805a6be6e007dd804704390db4a96610a0e60e18f1d6e1a24b31763ae32"
     },
     {
       "file": "terrain_styles.json",
@@ -332,14 +332,14 @@
     {
       "file": "world_constants.json",
       "counts": {"constants": 20},
-      "bytes": 2105,
-      "sha256": "d0801068cc094bab8b1ec78fd2ab82e946e924132a168c3a110501584319a7a9"
+      "bytes": 2199,
+      "sha256": "cdcacda17e0d23133b41bfe4611bfa1f32d545965894e492621f12ccacf77595"
     },
     {
       "file": "zone_moods.json",
-      "counts": {"themes": 10},
-      "bytes": 11525,
-      "sha256": "0e3c83a0d613a4cd1b443ae21dbdc2f3e58fc047bfe0a1b0aaa3868d8dbf5121"
+      "counts": {"themes": 15},
+      "bytes": 15723,
+      "sha256": "1fbd68fb22de331b40d0492476fdd87af5c89f57748d9f6cac089bdd43f7f234"
     }
   ],
   "golden": [

@@ -135,7 +135,11 @@ inline std::set<std::string> MonstersIn(const DataStore& data, std::string_view 
   std::set<std::string> out;
   const MapDef* m = data.FindMap(zone);
   if (m == nullptr) return out;
-  for (const MapSpawnDef& s : m->spawns) out.insert(s.monsterId);
+  for (const MapSpawnDef& s : m->spawns) {
+    out.insert(s.monsterId);
+    for (const MapSpawnMixDef& mx : s.mix) out.insert(mx.monsterId);
+    if (s.leader.present) out.insert(s.leader.monsterId);
+  }
   if (const MiniBossEntry* b = data.Monsters().MiniBossFor(zone)) out.insert(b->monsterId);
   // K7: a hand-authored sub-dungeon is a zone of its own (FindMap finds its map); its guardian stands on its boss tile.
   if (const SubDungeonDef* sd = data.World().FindEnterableSubDungeon(zone)) out.insert(sd->miniBossId);

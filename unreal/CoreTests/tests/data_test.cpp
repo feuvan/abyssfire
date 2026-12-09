@@ -176,8 +176,8 @@ TEST_CASE("item tables") {
   CHECK(it.suffixes.size() == 39);
   CHECK(it.FindAffix("pre_sharp")->kind == AffixKind::Prefix);
   CHECK(it.sets.size() == 6);
-  CHECK(it.legendaries.size() == 17);
-  CHECK(it.uniqueDrops.size() == 6);
+  CHECK(it.legendaries.size() == 19);
+  CHECK(it.uniqueDrops.size() == 8);
   CHECK(it.FindLegendaryForBase("w_demon_blade")->id == "leg_soulreaver");
   CHECK(it.FindLegendaryForBase("w_broad_sword")->id == "leg_grief");  // boss-exclusive uniques excluded from generic base lookup
   CHECK(test::RealData().Labyrinth2().boons.size() == 15);
@@ -238,7 +238,7 @@ TEST_CASE("world tables") {
   CHECK_FALSE(tower->generated);
   CHECK(tower->tiles.size() == 48);
   CHECK(tower->orderIndex == -1);
-  CHECK(w.subDungeons.size() == 3);  // the web's two generated ones and (Wave 3) the hand-authored Pit: content_ch1_test.cpp
+  CHECK(w.subDungeons.size() == 4);  // the web's two generated ones, the Pit (Wave 3), and the Root Barrow (Wave 4)
   CHECK(w.mapGen.Theme(MapTheme::Plains).wallDensity == 0.03);
   CHECK(w.mapGen.Theme(MapTheme::Forest).grove.size() == 4);
   CHECK(w.mapGen.rngMultiplier == 16807);

@@ -314,7 +314,7 @@ TEST_SUITE("world") {
     CHECK(TileDist(kCrowCarts, kDais) - map.safeZoneRadiusEffective < kVolganReach);
   }
 
-  TEST_CASE("Chapter 2 dry run: the Barrow mouth is sealed, both of the Wood's exits are gated") {
+  TEST_CASE("Chapter 2 live: the Barrow mouth is unsealed, both of the Wood's exits are conditionally gated") {
     const DataStore& data = test::RealData();
     const MapDef& map = *data.FindMap(kZone);
     REQUIRE(map.subDungeonEntrances.size() == 1);
@@ -322,16 +322,17 @@ TEST_SUITE("world") {
     CHECK(e.id == "entrance_hw_barrow");
     CHECK(e.pos == kBarrow);
     CHECK(e.targetSubDungeon == "sub_hw_barrow");
-    CHECK(e.sealed);
-    CHECK(e.sealedTextKey == "data.subDungeonSealed.entrance_hw_barrow");
+    CHECK_FALSE(e.sealed);
+    CHECK(data.World().FindEnterableSubDungeon("sub_hw_barrow") != nullptr);
     const WorldConstants& wc = data.World().constants;
     REQUIRE(wc.sealedGates.size() == 2);
-    REQUIRE(wc.SealedGateTo("twilight_forest") != nullptr);
-    CHECK_FALSE(wc.SealedGateTo("twilight_forest")->hasOpenWhen);  // 4G opens it on the Red Field's dawn
+    const SealedGateDef* ch2Gate = wc.SealedGateTo("twilight_forest");
+    REQUIRE(ch2Gate != nullptr);
+    CHECK(ch2Gate->hasOpenWhen);  // opens on rf_chapter_dawn
     const SealedGateDef* east = wc.SealedGateTo("anvil_mountains");
     REQUIRE(east != nullptr);
     CHECK(east->messageKey == "zone.exit.sealedChapter3");
-    CHECK_FALSE(east->hasOpenWhen);  // sealed for good until Chapter 3 exists
+    CHECK(east->hasOpenWhen);  // opens on hw_chapter_dawn (unlocks Chapters 3-5)
     REQUIRE(map.exits.size() == 2);
     CHECK(map.exits[1].targetMap == "anvil_mountains");
     CHECK(map.exits[1].pos == TilePos{119, 119});

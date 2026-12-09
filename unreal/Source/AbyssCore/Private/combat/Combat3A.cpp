@@ -360,6 +360,96 @@ bool CombatSystem::FireUniqueAshPhoenixPulse(bool fatalDefiance) {
   return true;
 }
 
+void CombatSystem::FireUniqueEclipseHowl(Vec2 center) {
+  if (action_.procGuard || !HeroAlive()) return;
+  action_.procGuard = true;
+  Hero& hero = *ctx_.sys.hero;
+  const double now = ctx_.Now();
+  const double radius = 4.0;
+  const double dmg = (std::max)(20.0, std::floor(hero.Derived().baseDamage * 1.45));
+  int32_t hitCount = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(center, radius, nearby);
+    for (EntityId mid : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = center;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Arcane;
+      req.skillId = "eclipse_howl";
+      req.impactColor = 0x9fe0c8;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(mid, 24.0);
+      ++hitCount;
+    }
+  }
+  ActiveBuff aspdBuff;
+  aspdBuff.stat = BuffStat::AttackSpeed;
+  aspdBuff.value = 0.25;
+  aspdBuff.durationMs = 5000.0;
+  aspdBuff.startMs = now;
+  aspdBuff.tag = BuffTag::EclipseHowlAspd;
+  aspdBuff.source = kHeroEntityId;
+  hero.Buffs().RefreshTagged(aspdBuff);
+
+  ActiveBuff moveBuff;
+  moveBuff.stat = BuffStat::MoveSpeed;
+  moveBuff.value = 0.25;
+  moveBuff.durationMs = 5000.0;
+  moveBuff.startMs = now;
+  moveBuff.tag = BuffTag::EclipseHowlMove;
+  moveBuff.source = kHeroEntityId;
+  hero.Buffs().RefreshTagged(moveBuff);
+
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_volgan_moonfang", "eclipse_howl", center, hero.Facing(), radius,
+                                0x9fe0c8, dmg, hitCount});
+  action_.procGuard = false;
+}
+
+void CombatSystem::FireUniqueCantorChoirRing(Vec2 origin) {
+  if (action_.procGuard || !HeroAlive()) return;
+  action_.procGuard = true;
+  const Hero& hero = *ctx_.sys.hero;
+  const double radius = 4.0;
+  const double dmg = (std::max)(16.0, std::floor(hero.Derived().baseDamage * 1.30));
+  int32_t hitCount = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, radius, nearby);
+    for (EntityId mid : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = origin;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Arcane;
+      req.skillId = "cantor_choir_ring";
+      req.impactColor = 0x7fdcc0;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyStatus(mid, StatusType::Slow, 35.0, 3500.0, kHeroEntityId);
+      ApplyPoiseDamage(mid, 16.0);
+      ++hitCount;
+    }
+  }
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_cantor_lantern", "cantor_choir_ring", origin, hero.Facing(), radius,
+                                0x7fdcc0, dmg, hitCount});
+  action_.procGuard = false;
+}
+
 void CombatSystem::OnParryTriggered(EntityId /*attacker*/, Vec2 dir) {
   if (!HeroAlive()) return;
   const Hero& hero = *ctx_.sys.hero;
@@ -427,6 +517,10 @@ void CombatSystem::OnParryTriggered(EntityId /*attacker*/, Vec2 dir) {
   // Wave 2 Boss Unique: leg_valdras_oathshield (oath_counter) on Timed Parry.
   if (HasEquippedLegendary("leg_valdras_oathshield")) {
     FireUniqueOathCounter(origin);
+  }
+  // Wave 4 Boss Unique: leg_cantor_lantern (cantor_choir_ring) on Timed Parry.
+  if (HasEquippedLegendary("leg_cantor_lantern")) {
+    FireUniqueCantorChoirRing(origin);
   }
 }
 
@@ -911,6 +1005,10 @@ void CombatSystem::ResolveSpatialAttack() {
     if ((step == 2 || heavy) && HasEquippedLegendary("leg_valdras_emberbrand")) {
       FireUniqueEmberbrandWave(origin, aimDir);
     }
+    // Wave 4 Boss Unique: leg_cantor_lantern (cantor_choir_ring) on Combo Hit 3 (ranged staff).
+    if (step == 2 && !heavy && HasEquippedLegendary("leg_cantor_lantern")) {
+      FireUniqueCantorChoirRing(origin);
+    }
     return;
   }
 
@@ -1058,6 +1156,14 @@ void CombatSystem::ResolveSpatialAttack() {
   if (step == 2 && !heavy && HasEquippedLegendary("leg_warden_abyssbow")) {
     FireUniqueAbyssVolley(origin, aimDir);
   }
+  // Wave 4 Boss Unique: leg_volgan_moonfang (eclipse_howl) on landing Charged Heavy.
+  if (heavy && anyLanded && HasEquippedLegendary("leg_volgan_moonfang")) {
+    FireUniqueEclipseHowl(origin);
+  }
+  // Wave 4 Boss Unique: leg_cantor_lantern (cantor_choir_ring) on Combo Hit 3.
+  if (step == 2 && !heavy && HasEquippedLegendary("leg_cantor_lantern")) {
+    FireUniqueCantorChoirRing(origin);
+  }
 
   // Sweep destructible battlefield props in the exact same spatial arc!
   if (ctx_.sys.zone != nullptr) {
@@ -1112,6 +1218,13 @@ void CombatSystem::OnHeroBasicProjectileHit(const Projectile& p, EntityId target
   const HeroHitOutcome o = HeroHitMonster(spec);
   if (o.landed) {
     hero.Buffs().RemoveStat(BuffStat::StealthDamage);
+    if (p.spec.heavy && HasEquippedLegendary("leg_volgan_moonfang")) {
+      Vec2 novaPos = p.spec.to;
+      if (ctx_.sys.monsters != nullptr) {
+        if (const MonsterInstance* tm = ctx_.sys.monsters->Find(target)) novaPos = tm->pos;
+      }
+      FireUniqueEclipseHowl(novaPos);
+    }
     if (p.spec.vfxId == "frost_parry_lance") {
       ApplyStatus(target, StatusType::Slow, 30.0, 3000.0, kHeroEntityId);
     }
@@ -1298,6 +1411,8 @@ bool CombatSystem::RequestExecute(EntityId target) {
   // Wave 2 Boss Uniques on Execution: leg_corpseherd_bell & leg_pitwarden_spade.
   if (HasEquippedLegendary("leg_corpseherd_bell")) FireUniqueBellTollEcho(targetPos);
   if (HasEquippedLegendary("leg_pitwarden_spade")) FireUniqueGraveCleave(targetPos);
+  // Wave 4 Boss Unique on Execution: leg_volgan_moonfang (eclipse_howl).
+  if (HasEquippedLegendary("leg_volgan_moonfang")) FireUniqueEclipseHowl(targetPos);
   EvFloatingText ft;
   ft.kind = FloatingTextKind::Custom;
   ft.anchor = target;

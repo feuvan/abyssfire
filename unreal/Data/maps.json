@@ -217,70 +217,134 @@
     },
     "twilight_forest": {
       "id": "twilight_forest",
-      "name": "暮色森林",
+      "name": "绳林",
       "cols": 120,
       "rows": 120,
       "theme": "forest",
+      "presentationTheme": "hangwood",
       "seed": 24690,
       "bgColor": "#141a22",
       "spawns": [
-        {"col": 25, "row": 15, "monsterId": "skeleton", "count": 8},
+        {
+          "col": 25,
+          "row": 15,
+          "monsterId": "hanged_one",
+          "count": 8,
+          "dormant": {"wakeRange": 2.5, "rise": true},
+          "variants": [
+            {"whenFlag": "hw_barrow_cleansed", "monsterId": "moon_hound", "count": 3}
+          ]
+        },
         {
           "col": 40,
           "row": 40,
           "at": {"col": 46, "row": 48},
-          "monsterId": "zombie",
-          "count": 6
+          "monsterId": "moonsick",
+          "count": 6,
+          "variants": [
+            {"whenFlag": "hw_barrow_cleansed", "monsterId": "moonsick", "count": 3}
+          ]
         },
         {
           "col": 15,
           "row": 45,
           "at": {"col": 22, "row": 37},
-          "monsterId": "zombie",
-          "count": 8
+          "monsterId": "fenbound",
+          "count": 8,
+          "variants": [
+            {"whenFlag": "hw_barrow_cleansed", "monsterId": "fenbound", "count": 0}
+          ]
         },
         {
           "col": 80,
           "row": 18,
           "at": {"col": 39, "row": 22},
-          "monsterId": "skeleton",
-          "count": 6
+          "monsterId": "hanged_one",
+          "count": 6,
+          "dormant": {
+            "wakeRange": 2.5,
+            "rise": true,
+            "line": {"dCol": 0, "dRow": -1}
+          },
+          "variants": [
+            {"whenFlag": "hw_barrow_cleansed", "monsterId": "hanged_one", "count": 0}
+          ]
         },
         {
           "col": 95,
           "row": 40,
           "at": {"col": 70, "row": 50},
-          "monsterId": "skeleton",
-          "count": 5
+          "monsterId": "lamp_netter",
+          "count": 5,
+          "mix": [
+            {"monsterId": "lamp_netter", "count": 3},
+            {"monsterId": "lamp_warden", "count": 2}
+          ],
+          "leader": {"monsterId": "lamp_warden"}
         },
-        {"col": 30, "row": 70, "monsterId": "werewolf", "count": 6},
-        {"col": 20, "row": 95, "monsterId": "werewolf", "count": 6},
+        {
+          "col": 30,
+          "row": 70,
+          "monsterId": "moon_hound",
+          "count": 6,
+          "mix": [
+            {"monsterId": "moon_hound", "count": 5},
+            {"monsterId": "hound_packleader", "count": 1}
+          ],
+          "leader": {"monsterId": "hound_packleader"},
+          "variants": [
+            {"whenFlag": "hw_volgan_down", "monsterId": "moon_hound", "count": 3}
+          ]
+        },
+        {
+          "col": 20,
+          "row": 95,
+          "monsterId": "moon_hound",
+          "count": 6,
+          "mix": [
+            {"monsterId": "moon_hound", "count": 4},
+            {"monsterId": "hound_packleader", "count": 2}
+          ],
+          "leader": {"monsterId": "hound_packleader"},
+          "variants": [
+            {"whenFlag": "hw_volgan_down", "monsterId": "moon_hound", "count": 3}
+          ]
+        },
         {
           "col": 85,
           "row": 80,
           "at": {"col": 78, "row": 74},
-          "monsterId": "werewolf",
-          "count": 6
+          "monsterId": "moonsick",
+          "count": 6,
+          "mix": [
+            {"monsterId": "moonsick", "count": 4},
+            {"monsterId": "moon_hound", "count": 2}
+          ]
         },
-        {"col": 90, "row": 90, "monsterId": "werewolf_alpha", "count": 1},
+        {"col": 90, "row": 90, "monsterId": "volgan", "count": 1},
         {
           "col": 100,
           "row": 65,
           "at": {"col": 101, "row": 77},
-          "monsterId": "zombie",
-          "count": 4
+          "monsterId": "lamp_netter",
+          "count": 4,
+          "mix": [
+            {"monsterId": "lamp_netter", "count": 3},
+            {"monsterId": "lamp_warden", "count": 1}
+          ],
+          "leader": {"monsterId": "lamp_warden"}
         }
       ],
       "camps": [
         {
           "col": 18,
           "row": 52,
-          "npcs": ["blacksmith", "merchant", "quest_scout"]
+          "npcs": ["mill_smith", "mill_trader", "quest_scout", "mill_stash", "mill_wick"]
         },
         {
           "col": 105,
           "row": 100,
-          "npcs": ["merchant"]
+          "npcs": ["crow_carter"]
         },
         {
           "col": 100,
@@ -297,19 +361,30 @@
         {"col": 70, "row": 35, "petId": "pet_void_butterfly", "chance": 0.08},
         {"col": 45, "row": 100, "petId": "pet_void_butterfly", "chance": 0.08}
       ],
-      "levelRange": [8, 17],
+      "levelRange": [13, 20],
+      "regions": [
+        {"id": "gallows_oak", "col": 90, "row": 90, "radius": 14, "mood": "gallows_oak"}
+      ],
+      "corpseSeeds": [
+        {"col": 52, "row": 32, "monsterId": "hanged_one"},
+        {"col": 53, "row": 33, "monsterId": "hanged_one"},
+        {"col": 54, "row": 34, "monsterId": "hanged_one"},
+        {"col": 55, "row": 34, "monsterId": "hanged_one"},
+        {"col": 57, "row": 33, "monsterId": "hanged_one"},
+        {"col": 58, "row": 32, "monsterId": "hanged_one"}
+      ],
       "fieldNpcs": [
         {"col": 60, "row": 50, "npcId": "forest_tracker"},
         {"col": 35, "row": 85, "npcId": "forest_spirit_medium"}
       ],
       "hiddenAreas": [
         {
-          "id": "hidden_tf_moonlight_shrine",
-          "name": "月光祭坛",
+          "id": "hidden_hw_moon_shrine",
+          "name": "月祠",
           "col": 110,
           "row": 15,
           "radius": 5,
-          "discoveryText": "在茂密的树冠缝隙中，一道银白色的月光照射在一座古老的祭坛上。这就是传说中能净化亡灵的月光祭坛！",
+          "discoveryText": "林子最密的地方，藏着一口干了的井和一圈石凳。石凳上还摆着九只碗。",
           "rewards": [
             {"type": "chest", "value": "rare", "col": 110, "row": 15},
             {"type": "lore", "col": 112, "row": 14}
@@ -317,37 +392,29 @@
         }
       ],
       "subDungeonEntrances": [
-        {
-          "id": "entrance_hw_barrow",
-          "name": "根冢",
-          "col": 79,
-          "row": 95,
-          "targetSubDungeon": "sub_hw_barrow",
-          "sealed": true,
-          "sealedTextKey": "data.subDungeonSealed.entrance_hw_barrow"
-        }
+        {"id": "entrance_hw_barrow", "name": "根冢", "col": 79, "row": 95, "targetSubDungeon": "sub_hw_barrow"}
       ],
       "storyDecorations": [
         {
-          "id": "story_tf_skeletal_patrol",
-          "name": "巡逻亡灵遗骸",
-          "description": "数具身着铠甲的骷髅散落在林间小道旁。从他们的阵型来看，这曾是一支巡逻队。铠甲上的徽章表明他们是森林守卫骑士团的成员——在暮色降临时，他们是第一批牺牲的人。",
+          "id": "story_hw_lantern_row",
+          "name": "七盏灯",
+          "description": "七根灯杆插在路边，灯还亮着。提灯的人不在了。",
           "col": 48,
           "row": 28,
           "spriteType": "skeletal_remains"
         },
         {
-          "id": "story_tf_corrupted_shrine",
-          "name": "被腐蚀的神龛",
-          "description": "一座本应供奉森林之神的小型神龛，如今被黑暗能量彻底腐蚀。神像面目模糊，周围的石板上渗出淡淡的紫色雾气。有人在神龛前留下了枯萎的花束。",
+          "id": "story_hw_dry_font",
+          "name": "枯月盆",
+          "description": "石盆是干的，盆沿上的银环被刮掉了。有人在盆里放了一束干花。",
           "col": 72,
           "row": 60,
           "spriteType": "broken_altar"
         },
         {
-          "id": "story_tf_ancient_tree_stump",
-          "name": "千年古树残桩",
-          "description": "一棵巨大的古树被拦腰折断，树桩的直径超过十人合抱。年轮中心处散发着微弱的绿光——这是森林生命之树的一部分。即使被摧毁，它仍在顽强地释放着生命能量。",
+          "id": "story_hw_first_stump",
+          "name": "头桩",
+          "description": "磨坊主的祖父砍倒了这棵橡树，免得有人被吊上去。树皮上的绳痕还在。",
           "col": 15,
           "row": 75,
           "spriteType": "charred_tree"
@@ -1333,12 +1400,122 @@
         {"col": 32, "row": 28, "monsterId": "risen_footman"},
         {"col": 29, "row": 30, "monsterId": "risen_footman"}
       ]
+    },
+    "sub_hw_barrow": {
+      "id": "sub_hw_barrow",
+      "name": "根冢",
+      "parentZone": "twilight_forest",
+      "cols": 36,
+      "rows": 26,
+      "theme": "forest",
+      "seed": 99904,
+      "presentationTheme": "barrow",
+      "tiles": [
+        "444444444444444444444444444444444444",
+        "444444444444444444444444444444444444",
+        "440022222004444444444444444444444444",
+        "440022222004444444444444444444444444",
+        "442222222224444442222222222222224444",
+        "442222222222222222222222222222224444",
+        "442222222222222222222222222222224444",
+        "440022222004444442222222222222224444",
+        "440022222004444442222222222222224444",
+        "444400044444444444444444444444224444",
+        "444400044444444444444444444444224444",
+        "444444444444444444444444444444224444",
+        "444444444444444444444444444444224444",
+        "444444444444444444444444444444224444",
+        "444444444444444422222222222222222444",
+        "444444444444444422111111111111122444",
+        "444444444444444422111111111111122444",
+        "444444444444444422111111111111122444",
+        "444444444444444422111111111111122444",
+        "444444444444444422111111111111122444",
+        "444444444444444422222255555222222444",
+        "444444444444444422222255555222222444",
+        "444444444444444422222255555222222444",
+        "444444444444444422222222222222222444",
+        "444444444444444444444444444444444444",
+        "444444444444444444444444444444444444"
+      ],
+      "collisions": [
+        "000000000000000000000000000000000000",
+        "000000000000000000000000000000000000",
+        "001111111110000000000000000000000000",
+        "001111111110000000000000000000000000",
+        "001111111110000001111111111111110000",
+        "001111111111111111111111111111110000",
+        "001111111111111111111111111111110000",
+        "001111111110000001111111111111110000",
+        "001111111110000001111111111111110000",
+        "000011100000000000000000000000110000",
+        "000011100000000000000000000000110000",
+        "000000000000000000000000000000110000",
+        "000000000000000000000000000000110000",
+        "000000000000000000000000000000110000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000011111111111111111000",
+        "000000000000000000000000000000000000",
+        "000000000000000000000000000000000000"
+      ],
+      "spawns": [
+        {
+          "col": 20,
+          "row": 6,
+          "monsterId": "hanged_one",
+          "count": 6,
+          "dormant": {
+            "wakeRange": 2.5,
+            "rise": true,
+            "line": {"dCol": 2, "dRow": 0},
+            "faceDeg": 180
+          }
+        },
+        {
+          "col": 21,
+          "row": 17,
+          "monsterId": "hanged_one",
+          "count": 2,
+          "guard": true,
+          "dormant": {
+            "wakeRange": 5,
+            "rise": true,
+            "line": {"dCol": 6, "dRow": 0},
+            "faceDeg": 270
+          }
+        }
+      ],
+      "miniBoss": {"col": 24, "row": 18, "monsterId": "sub_rootbound"},
+      "playerStart": {"col": 5, "row": 5},
+      "exit": {"col": 5, "row": 10, "returnCol": 80, "returnRow": 96},
+      "levelRange": [18, 19],
+      "bgColor": "#0c1614",
+      "cleansedFlag": "hw_barrow_cleansed",
+      "storyDecorations": [
+        {
+          "id": "story_hw_ledger",
+          "name": "灯册",
+          "description": "一页一个名字，几百年的名字。每一页的页脚都写着同一句：“已记，未放。”",
+          "col": 18,
+          "row": 15,
+          "spriteType": "broken_altar"
+        }
+      ]
     }
   },
   "subDungeonsByZone": {
     "anvil_mountains": ["sub_dwarf_mine"],
     "abyss_rift": ["sub_demon_altar"],
-    "emerald_plains": ["sub_rf_pit"]
+    "emerald_plains": ["sub_rf_pit"],
+    "twilight_forest": ["sub_hw_barrow"]
   },
   "remake": {
     "source": [

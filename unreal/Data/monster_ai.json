@@ -61,6 +61,19 @@
         "chapterFinaleCutscene": "cs_rf_finale",
         "dawnFlag": "rf_chapter_dawn",
         "decision": "M7, DR18"
+      },
+      {
+        "zone": "twilight_forest",
+        "storyBoss": {
+          "monsterId": "volgan",
+          "oncePerVisit": true,
+          "notAfterQuestTurnIn": "q_kill_werewolf_alpha",
+          "farmableAfterChapter": true
+        },
+        "chapterCompleteQuest": "q_seal_dark_source",
+        "chapterFinaleCutscene": "cs_tf_finale",
+        "dawnFlag": "hw_chapter_dawn",
+        "decision": "M7, DR18"
       }
     ],
     "dormantRespawn": {"heroFartherThan": 16, "retryMs": 5000, "decision": "DR18"},
