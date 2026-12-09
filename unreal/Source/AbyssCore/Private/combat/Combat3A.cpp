@@ -866,6 +866,39 @@ void CombatSystem::ResolveSpatialAttack() {
     }
   }
 
+  const LabyrinthSystem* lab = ctx_.sys.labyrinth;
+  // Wave 2 Boon: ember_awaken_surge -> combo swings while Awakened emit a Fire shockwave cone (both melee & ranged).
+  auto emitAwakenSurgeShockwave = [&]() {
+    if (!action_.awakened || lab == nullptr || lab->BoonRank("ember_awaken_surge") <= 0 ||
+        ctx_.sys.monsters == nullptr) {
+      return;
+    }
+    const double waveDmg =
+        (std::max)(12.0, std::floor(hero.Derived().baseDamage * lab->BoonSecondary("ember_awaken_surge")));
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, 3.8, nearby);
+    std::vector<SpatialTarget> waveCands;
+    for (EntityId wid : nearby) {
+      if (const MonsterInstance* wm = ctx_.sys.monsters->Find(wid); wm != nullptr && wm->IsAlive()) {
+        waveCands.push_back(SpatialTarget{wid, wm->pos, 0.4});
+      }
+    }
+    for (EntityId wid : SweepArc(origin, aimDir, 3.4, 100.0, waveCands)) {
+      MonsterHitRequest req;
+      req.monster = wid;
+      req.amount = waveDmg;
+      req.hasFrom = true;
+      req.from = origin;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Fire;
+      req.skillId = "ember_awaken_surge";
+      req.impactColor = 0xff7b29;
+      req.impactBurst = true;
+      DamageMonster(req);
+    }
+  };
+
   // Ranged weapons (Bow, Staff, Wand): fire free-aim spatial basic projectile(s)!
   if (arch.ranged) {
     const bool piercing = (step == 2 && arch.finisher == WeaponFinisherKind::Pierce) || heavy;
@@ -873,6 +906,7 @@ void CombatSystem::ResolveSpatialAttack() {
     const double splashR = splash ? c3a.staffFinisherSplashRadius : 0.0;
     const bool splitAwakened = action_.awakened && hero.Class() == ClassId::Mage;
     FireHeroBasicProjectile(aimDir, step, heavy, dmgMul, poiseMul, piercing, splash, splashR, splitAwakened);
+    emitAwakenSurgeShockwave();
     if ((step == 2 || heavy) && HasEquippedLegendary("leg_valdras_emberbrand")) {
       FireUniqueEmberbrandWave(origin, aimDir);
     }
@@ -922,7 +956,6 @@ void CombatSystem::ResolveSpatialAttack() {
   }
 
   bool anyLanded = false;
-  const LabyrinthSystem* lab = ctx_.sys.labyrinth;
   for (EntityId mid : hitMonsters) {
     HeroHitSpec spec;
     spec.target = mid;
@@ -1015,31 +1048,7 @@ void CombatSystem::ResolveSpatialAttack() {
     }
   }
   // Wave 2 Boon: ember_awaken_surge -> combo swings while Awakened emit a Fire shockwave cone.
-  if (action_.awakened && lab != nullptr && lab->BoonRank("ember_awaken_surge") > 0 && ctx_.sys.monsters != nullptr) {
-    const double waveDmg = (std::max)(12.0, std::floor(hero.Derived().baseDamage * lab->BoonSecondary("ember_awaken_surge")));
-    std::vector<EntityId> nearby;
-    ctx_.sys.monsters->QueryAlive(origin, 3.8, nearby);
-    std::vector<SpatialTarget> waveCands;
-    for (EntityId wid : nearby) {
-      if (const MonsterInstance* wm = ctx_.sys.monsters->Find(wid); wm != nullptr && wm->IsAlive()) {
-        waveCands.push_back(SpatialTarget{wid, wm->pos, 0.4});
-      }
-    }
-    for (EntityId wid : SweepArc(origin, aimDir, 3.4, 100.0, waveCands)) {
-      MonsterHitRequest req;
-      req.monster = wid;
-      req.amount = waveDmg;
-      req.hasFrom = true;
-      req.from = origin;
-      req.attacker = kHeroEntityId;
-      req.source = KillSource::HeroSkill;
-      req.element = DamageType::Fire;
-      req.skillId = "ember_awaken_surge";
-      req.impactColor = 0xff7b29;
-      req.impactBurst = true;
-      DamageMonster(req);
-    }
-  }
+  emitAwakenSurgeShockwave();
   // Wave 2 Boss Unique: leg_valdras_emberbrand (emberbrand_wave) on Combo Hit 3 or Charged Heavy.
   if ((step == 2 || heavy) && HasEquippedLegendary("leg_valdras_emberbrand")) {
     FireUniqueEmberbrandWave(origin, aimDir);

@@ -593,7 +593,7 @@ bool HomesteadSystem::GrantItem(std::string_view baseId) {
 }
 
 bool HomesteadSystem::UpgradeBuilding(std::string_view buildingId) {
-  if (ctx_.sys.hero == nullptr) return false;
+  if (ctx_.sys.hero == nullptr || TowerHidden() || !tower_.TowerUnlocked()) return false;
   if (!tower_.CanUpgrade(buildingId, ctx_.sys.hero->Gold())) return false;
   const int64_t gold = tower_.Upgrade(buildingId);
   if (ctx_.sys.rewards != nullptr) {
@@ -739,7 +739,7 @@ void HomesteadSystem::FillSnapshot(Snapshot& out) const {
       w.upgradeGoldCost = cost.gold;
       w.upgradeEmberCost = cost.embers;
     }
-    w.canUpgrade = tower_.CanUpgrade(b.id, heroGold);
+    w.canUpgrade = hv.towerUnlocked && tower_.CanUpgrade(b.id, heroGold);
     hv.wings.push_back(std::move(w));
   }
   hv.gardenStock = tower_.GardenStockCount();
