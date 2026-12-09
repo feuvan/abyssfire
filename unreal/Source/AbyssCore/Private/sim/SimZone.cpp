@@ -181,13 +181,13 @@ bool SimImpl::LeaveEmberTower() {
 }
 
 bool SimImpl::EnterLabyrinth(bool cursed) {
-  if (labyrinth == nullptr) return false;
+  if (labyrinth == nullptr || !labyrinth->IsUnlocked()) return false;
+  if (!labyrinth->BeginRun(cursed)) return false;
   if (zone->HasZone() && session.currentMap != data.Homestead().towerZoneId &&
       session.currentMap != data.Labyrinth2().zoneId && data.World().FindSubDungeon(session.currentMap) == nullptr) {
     const Vec2 p = hero->Position();
     homestead->MutableTower().Return() = TowerReturn{session.currentMap, p.x, p.y};
   }
-  if (!labyrinth->BeginRun(cursed)) return false;
   ExitZone();
   return EnterZone(data.Labyrinth2().zoneId, false, Vec2());
 }

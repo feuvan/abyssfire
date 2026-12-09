@@ -191,11 +191,13 @@ TEST_SUITE("sim") {
     auto sim = MakeW2Sim(ClassId::Warrior, 4242);
     LevelUpHero(*sim, 15);
 
-    // Locked initially -> CmdLabyrinthEnter rejected.
+    // Locked initially -> CmdLabyrinthEnter rejected without clobbering TowerReturn.
     CHECK_FALSE(sim->View().labyrinth.unlocked);
+    CHECK_FALSE(sim->Context().sys.homestead->Tower().Return().has_value());
     sim->Submit(CmdLabyrinthEnter{false});
     sim->Step();
     CHECK_FALSE(sim->View().labyrinth.active);
+    CHECK_FALSE(sim->Context().sys.homestead->Tower().Return().has_value());
 
     // Unlock via debug helper + unlock Ember Tower so return/extract lands in ember_tower.
     sim->Submit(CmdDebug{"unlockLabyrinth", "", 0, {}});
@@ -400,6 +402,33 @@ TEST_SUITE("sim") {
       sim->Submit(CmdPrimaryAttack{Vec2(1.0, 0.0), false, {}, kNoEntity});
       StepMs(*sim, 900.0);
       CHECK(sim->Context().sys.monsters->Find(mId)->hp < 5000.0);
+
+      // Verify ember_awaken_surge also fires combo shockwaves on Ranged weapons (e.g., Mage with Staff).
+      auto mSim = MakeW2Sim(ClassId::Mage, 10040);
+      LevelUpHero(*mSim, 10);
+      const LootContext mlc{&W2Data(), &mSim->Context().Rand(RngStream::Loot), &mSim->Context().sys.inventory->Uids(),
+                            true};
+      auto staff = CreateItem(mlc, "w_arcane_staff", 10, ItemQuality::Normal);
+      REQUIRE(staff.has_value());
+      const std::string staffUid = staff->uid;
+      mSim->Context().sys.rewards->GrantItem(*staff, OverflowPolicy::Stash, ItemSource::Debug);
+      REQUIRE(mSim->Context().sys.inventory->Equip(staffUid) == InvResult::Ok);
+      mSim->Step();
+      mSim->Context().sys.labyrinth->DebugGrantBoon("ember_awaken_surge", 1);
+      mSim->Context().sys.hero->GetSpirit().Gain(100.0, false);
+      REQUIRE(mSim->Context().sys.combat->RequestActivateSpirit());
+      const Vec2 mhp = mSim->View().hero.pos;
+      const EntityId rmId = SpawnDummyMonster(*mSim, mhp + Vec2(2.6, 0.0));
+      mSim->Submit(CmdPrimaryAttack{Vec2(1.0, 0.0), false, {}, kNoEntity});
+      bool sawRangedSurge = false;
+      for (int i = 0; i < 60; ++i) {
+        mSim->Step();
+        for (const EvHit& h : CollectEvents<EvHit>(mSim->Events())) {
+          if (h.target == rmId && h.skillId == "ember_awaken_surge") sawRangedSurge = true;
+        }
+      }
+      CHECK(sawRangedSurge);
+      CHECK(mSim->Context().sys.monsters->Find(rmId)->hp < 5000.0);
     }
 
     // (5) ember_tar_alchemist + (7) frost_combo_chill
@@ -715,6 +744,23 @@ TEST_SUITE("sim") {
   // 5. Ember Tower Meta-Hub Unlocked & Live: All 6 Wings, All 8 Commands, HomesteadSnapshot & Anti-Exploit Checks
   // ===================================================================================================================
   TEST_CASE("Wave 2 Ember Tower: all 6 wings, all 8 commands, snapshot & insufficient-funds validation") {
+    // Negative test: while Ember Tower is still locked, CmdHomesteadUpgrade{"warehouse"} MUST be rejected
+    // (even with ample gold/embers) and snapshot canUpgrade MUST be false!
+    {
+      auto lockedSim = MakeW2Sim(ClassId::Warrior, 5554);
+      lockedSim->Submit(CmdDebug{"addGold", "", 5000, {}});
+      lockedSim->Submit(CmdDebug{"addEmbers", "", 200, {}});
+      lockedSim->Step();
+      CHECK_FALSE(lockedSim->View().homesteadView.towerUnlocked);
+      for (const HomesteadWingView& w : lockedSim->View().homesteadView.wings) {
+        CHECK_FALSE(w.canUpgrade);
+      }
+      const int32_t lockedLv = lockedSim->Context().sys.homestead->BuildingLevel("warehouse");
+      lockedSim->Submit(CmdHomesteadUpgrade{"warehouse"});
+      lockedSim->Step();
+      CHECK(lockedSim->Context().sys.homestead->BuildingLevel("warehouse") == lockedLv);
+    }
+
     auto sim = MakeW2Sim(ClassId::Warrior, 5555);
     LevelUpHero(*sim, 20);
     // Complete Chapter 1 finale quest -> unlocks Ember Tower + ALL 6 wings!
