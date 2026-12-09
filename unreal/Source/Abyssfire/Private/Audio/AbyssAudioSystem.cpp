@@ -321,6 +321,15 @@ void UAbyssAudioSystem::Initialize(FSubsystemCollectionBase& Collection)
 	// 2G (U3): the shield's clang (EvBlock) and the Living's hissed flight (EvMonsterFlee).
 	Router.On<abyss::EvBlock>().AddUObject(this, &UAbyssAudioSystem::HandleBlock);
 	Router.On<abyss::EvMonsterFlee>().AddUObject(this, &UAbyssAudioSystem::HandleMonsterFlee);
+	// 3A Action-RPG foley cues (Wave 1).
+	Router.On<abyss::EvParry>().AddUObject(this, &UAbyssAudioSystem::HandleParry);
+	Router.On<abyss::EvPoiseBroken>().AddUObject(this, &UAbyssAudioSystem::HandlePoiseBroken);
+	Router.On<abyss::EvExecution>().AddUObject(this, &UAbyssAudioSystem::HandleExecution);
+	Router.On<abyss::EvWeaponSetSwapped>().AddUObject(this, &UAbyssAudioSystem::HandleWeaponSetSwapped);
+	Router.On<abyss::EvSpiritUltimate>().AddUObject(this, &UAbyssAudioSystem::HandleSpiritUltimate);
+	Router.On<abyss::EvElementalReaction>().AddUObject(this, &UAbyssAudioSystem::HandleElementalReaction);
+	Router.On<abyss::EvPropDestroyed>().AddUObject(this, &UAbyssAudioSystem::HandlePropDestroyed);
+	Router.On<abyss::EvWallSlam>().AddUObject(this, &UAbyssAudioSystem::HandleWallSlam);
 	Router.OnFrame.AddUObject(this, &UAbyssAudioSystem::HandleFrame);
 	Router.OnSessionStarted.AddUObject(this, &UAbyssAudioSystem::HandleSessionStarted);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssAudioSystem::HandleSessionEnded);
@@ -2901,6 +2910,94 @@ void UAbyssAudioSystem::HandleMonsterFlee(const abyss::EvMonsterFlee& Event)
 	if (!Cue.empty())
 	{
 		PlayNamedCue(AbyssAudioSystemPrivate::ToName(Cue), EntityTile(Event.entity));
+	}
+}
+
+void UAbyssAudioSystem::HandleParry(const abyss::EvParry& Event)
+{
+	if (bReady && !bSuspended)
+	{
+		PlayNamedCue(FName(TEXT("parry_clang")), FVector2D(Event.pos.x, Event.pos.y));
+	}
+}
+
+void UAbyssAudioSystem::HandlePoiseBroken(const abyss::EvPoiseBroken& Event)
+{
+	if (bReady && !bSuspended)
+	{
+		PlayNamedCue(FName(TEXT("poise_break")), FVector2D(Event.pos.x, Event.pos.y));
+	}
+}
+
+void UAbyssAudioSystem::HandleExecution(const abyss::EvExecution& Event)
+{
+	if (bReady && !bSuspended)
+	{
+		PlayNamedCue(FName(TEXT("execution_hit")), FVector2D(Event.pos.x, Event.pos.y));
+	}
+}
+
+void UAbyssAudioSystem::HandleWeaponSetSwapped(const abyss::EvWeaponSetSwapped& Event)
+{
+	if (bReady && !bSuspended)
+	{
+		PlayNamedCue(FName(TEXT("weapon_swap")), HeroTile);
+	}
+}
+
+void UAbyssAudioSystem::HandleSpiritUltimate(const abyss::EvSpiritUltimate& Event)
+{
+	if (!bReady || bSuspended)
+	{
+		return;
+	}
+	FName Cue(TEXT("awaken_warrior"));
+	if (Event.cls == abyss::ClassId::Mage)
+	{
+		Cue = FName(TEXT("awaken_mage"));
+	}
+	else if (Event.cls == abyss::ClassId::Rogue)
+	{
+		Cue = FName(TEXT("awaken_rogue"));
+	}
+	PlayNamedCue(Cue, FVector2D(Event.pos.x, Event.pos.y));
+}
+
+void UAbyssAudioSystem::HandleElementalReaction(const abyss::EvElementalReaction& Event)
+{
+	if (!bReady || bSuspended)
+	{
+		return;
+	}
+	FName Cue(TEXT("reaction_detonate"));
+	switch (Event.kind)
+	{
+	case abyss::ElementalReactionKind::Shatter: Cue = FName(TEXT("reaction_shatter")); break;
+	case abyss::ElementalReactionKind::Detonate: Cue = FName(TEXT("reaction_detonate")); break;
+	case abyss::ElementalReactionKind::Overload: Cue = FName(TEXT("reaction_overload")); break;
+	}
+	PlayNamedCue(Cue, FVector2D(Event.pos.x, Event.pos.y));
+}
+
+void UAbyssAudioSystem::HandlePropDestroyed(const abyss::EvPropDestroyed& Event)
+{
+	if (!bReady || bSuspended)
+	{
+		return;
+	}
+	const FVector2D Tile(Event.pos.x, Event.pos.y);
+	PlayNamedCue(FName(TEXT("prop_smash")), Tile);
+	if (Event.exploded)
+	{
+		PlayNamedCue(FName(TEXT("reaction_detonate")), Tile);
+	}
+}
+
+void UAbyssAudioSystem::HandleWallSlam(const abyss::EvWallSlam& Event)
+{
+	if (bReady && !bSuspended)
+	{
+		PlayNamedCue(FName(TEXT("poise_break")), FVector2D(Event.pos.x, Event.pos.y));
 	}
 }
 

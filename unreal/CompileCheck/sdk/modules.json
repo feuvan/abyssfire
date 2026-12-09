@@ -13,6 +13,8 @@
   "PhysicsCore": {"roots": ["Runtime/PhysicsCore/Public"], "public_deps": ["Core", "CoreUObject"]},
   "AudioExtensions": {"roots": ["Runtime/AudioExtensions/Public"], "public_deps": ["Core", "CoreUObject"]},
   "AudioMixer": {"roots": ["Runtime/AudioMixer/Public", "Runtime/AudioMixer/Classes"], "public_deps": ["Core", "CoreUObject"]},
+  "AnimationCore": {"roots": ["Runtime/AnimationCore/Public"], "public_deps": ["Core"]},
+  "Niagara": {"roots": ["Plugins/FX/Niagara/Source/Niagara/Public"], "public_deps": ["Core", "CoreUObject", "Engine", "RenderCore", "RHI"]},
   "Engine": {"roots": ["Runtime/Engine/Classes", "Runtime/Engine/Public"],
              "public_deps": ["Core", "CoreOnline", "CoreUObject", "NetCore", "ImageCore", "Json", "JsonUtilities", "SlateCore", "Slate", "InputCore",
                              "Messaging", "MessagingCommon", "RenderCore", "AnalyticsET", "RHI", "Sockets", "AssetRegistry", "EngineMessages",

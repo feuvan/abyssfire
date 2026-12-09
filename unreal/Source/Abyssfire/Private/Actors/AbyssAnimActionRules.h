@@ -45,19 +45,27 @@ namespace AbyssAnimActionRules
 		case abyss::AnimAction::Idle:
 		case abyss::AnimAction::Walk: return EActionKind::None;
 		case abyss::AnimAction::Attack:
-		case abyss::AnimAction::Attack02: return EActionKind::Attack;
+		case abyss::AnimAction::Attack02:
+		case abyss::AnimAction::Attack03:
+		case abyss::AnimAction::Riposte:
+		case abyss::AnimAction::HeavyRelease: return EActionKind::Attack;
 		case abyss::AnimAction::Cast:
-		case abyss::AnimAction::Cast02: return EActionKind::Cast;
+		case abyss::AnimAction::Cast02:
+		case abyss::AnimAction::HeavyCharge: return EActionKind::Cast;
 		case abyss::AnimAction::Hurt: return EActionKind::Hurt;
 		case abyss::AnimAction::Dodge: return EActionKind::Dodge;
 		case abyss::AnimAction::Death: return EActionKind::Death;
-		case abyss::AnimAction::Signature: return EActionKind::Signature;
+		case abyss::AnimAction::Signature:
+		case abyss::AnimAction::Execution:
+		case abyss::AnimAction::Awaken: return EActionKind::Signature;
 		case abyss::AnimAction::Work: return EActionKind::Work;
 		case abyss::AnimAction::Talk: return EActionKind::Talk;
 		case abyss::AnimAction::Roar:
 		case abyss::AnimAction::Taunt:
 		case abyss::AnimAction::Stun:
-		case abyss::AnimAction::Rise: return EActionKind::Emote;
+		case abyss::AnimAction::Rise:
+		case abyss::AnimAction::Parry:
+		case abyss::AnimAction::Staggered: return EActionKind::Emote;
 		}
 		return EActionKind::None;
 	}
@@ -74,8 +82,16 @@ namespace AbyssAnimActionRules
 		case abyss::AnimAction::Taunt: return "Taunt";
 		case abyss::AnimAction::Stun: return "Stun";
 		case abyss::AnimAction::Attack02: return "Attack02";
+		case abyss::AnimAction::Attack03: return "Attack03";
 		case abyss::AnimAction::Cast02: return "Cast02";
 		case abyss::AnimAction::Rise: return "Rise";
+		case abyss::AnimAction::Parry: return "Parry";
+		case abyss::AnimAction::Riposte: return "Riposte";
+		case abyss::AnimAction::HeavyCharge: return "HeavyCharge";
+		case abyss::AnimAction::HeavyRelease: return "HeavyRelease";
+		case abyss::AnimAction::Staggered: return "Staggered";
+		case abyss::AnimAction::Execution: return "Execution";
+		case abyss::AnimAction::Awaken: return "Awaken";
 		default: return {};
 		}
 	}
@@ -98,7 +114,8 @@ namespace AbyssAnimActionRules
 	 */
 	inline bool IsHoldAction(abyss::AnimAction Action)
 	{
-		return Action == abyss::AnimAction::Taunt || Action == abyss::AnimAction::Stun;
+		return Action == abyss::AnimAction::Taunt || Action == abyss::AnimAction::Stun
+			|| Action == abyss::AnimAction::Staggered;
 	}
 
 	/**
@@ -116,7 +133,9 @@ namespace AbyssAnimActionRules
 	 */
 	inline bool StretchesToDuration(abyss::AnimAction Action)
 	{
-		return Action != abyss::AnimAction::Attack && Action != abyss::AnimAction::Attack02 && !ForcesLoop(Action);
+		return Action != abyss::AnimAction::Attack && Action != abyss::AnimAction::Attack02
+			&& Action != abyss::AnimAction::Attack03 && Action != abyss::AnimAction::HeavyRelease
+			&& !ForcesLoop(Action);
 	}
 
 	// =================================================================================================================

@@ -16,6 +16,7 @@ struct FBoneContainer
 	const FReferenceSkeleton& GetReferenceSkeleton() const;
 	int32 GetNumBones() const;
 	int32 GetCompactPoseNumBones() const;
+	uint16 GetSerialNumber() const;
 	const TArray<FTransform>& GetRefPoseArray() const;
 	const FTransform& GetRefPoseTransform(const FCompactPoseBoneIndex& BoneIndex) const;
 	int32 GetPoseBoneIndexForBoneName(const FName& BoneName) const;

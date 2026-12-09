@@ -389,6 +389,15 @@ void UAbyssWorldBuilder::BindEvents()
 	Router.On<abyss::EvLoreCollected>().AddUObject(this, &UAbyssWorldBuilder::HandleLoreCollected);
 	Router.On<abyss::EvQuestUpdate>().AddUObject(this, &UAbyssWorldBuilder::HandleQuestUpdate);
 	Router.On<abyss::EvAreaCleansed>().AddUObject(this, &UAbyssWorldBuilder::HandleAreaCleansed);
+	Router.On<abyss::EvParry>().AddUObject(this, &UAbyssWorldBuilder::HandleParry);
+	Router.On<abyss::EvPerfectDodge>().AddUObject(this, &UAbyssWorldBuilder::HandlePerfectDodge);
+	Router.On<abyss::EvPoiseBroken>().AddUObject(this, &UAbyssWorldBuilder::HandlePoiseBroken);
+	Router.On<abyss::EvExecution>().AddUObject(this, &UAbyssWorldBuilder::HandleExecution);
+	Router.On<abyss::EvWeaponSetSwapped>().AddUObject(this, &UAbyssWorldBuilder::HandleWeaponSetSwapped);
+	Router.On<abyss::EvSpiritUltimate>().AddUObject(this, &UAbyssWorldBuilder::HandleSpiritUltimate);
+	Router.On<abyss::EvElementalReaction>().AddUObject(this, &UAbyssWorldBuilder::HandleElementalReaction);
+	Router.On<abyss::EvPropDestroyed>().AddUObject(this, &UAbyssWorldBuilder::HandlePropDestroyed);
+	Router.On<abyss::EvWallSlam>().AddUObject(this, &UAbyssWorldBuilder::HandleWallSlam);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssWorldBuilder::HandleSessionEnded);
 	SettingsHandle = GameInstance->OnSettingsChanged.AddUObject(this, &UAbyssWorldBuilder::ApplySettings);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
@@ -479,7 +488,7 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 	case EAbyssQualityTier::Epic: Profile.Tier = 3; break;
 	}
 	Profile.bMobile = AbyssPlatform::IsMobilePlatform();
-	const int32 TableTier = FMath::Clamp(Profile.Tier, 0, 2);
+	const int32 TableTier = FMath::Clamp(Profile.Tier, 0, 3);
 	if (Data != nullptr)
 	{
 		const abyss::RenderQualityProfileDef& Def = Data->RenderQualityProfiles().profiles[static_cast<size_t>(TableTier)];
@@ -492,13 +501,13 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 	}
 	else
 	{
-		static const float Scales[] = { 1.f, 1.5f, 2.f };
+		static const float Scales[] = { 1.f, 1.5f, 2.f, 2.f };
 		Profile.ResolutionScale = Scales[TableTier];
 		Profile.bBloom = Profile.bColorGrading = Profile.Tier > 0;
 	}
 	if (AbyssQualityRules::UsesNextGenDesktop(Profile.Tier, Profile.bMobile))
 	{
-		Profile.MaxDynamicLights = AbyssQualityRules::EpicMaxDynamicLights;
+		Profile.MaxDynamicLights = FMath::Max(Profile.MaxDynamicLights, AbyssQualityRules::EpicMaxDynamicLights);
 		Profile.LightingUpdateIntervalMs = 16.f;
 		Profile.ParticleFrequencyMultiplier = FMath::Min(Profile.ParticleFrequencyMultiplier > 0.f ? Profile.ParticleFrequencyMultiplier : 1.f, 0.85f);
 		Profile.bBloom = true;
@@ -1545,6 +1554,44 @@ AAbyssPropActor* UAbyssWorldBuilder::SpawnProp(abyss::EntityId Id, abyss::Entity
 		LoopRecipe = FName(TEXT("prop.event"));
 		bWidget = true;
 	}
+	else if (StartsWith(DefId, "destructible:"))
+	{
+		const std::string KindStr = DefId.substr(13);
+		Setup.Style = EAbyssPropStyle::Static;
+		if (KindStr == "tarBarrel")
+		{
+			Ids = { FName(TEXT("SM_Prop_Camp_Barrel")), FName(TEXT("decor_camp_barrel")) };
+			Setup.Tint = FLinearColor(0.95f, 0.28f, 0.08f, 1.f);
+			Setup.TintAmount = 0.45f;
+			Setup.PoolRadiusCm = 40.f;
+			Setup.PoolColor = AbyssWorldUtil::ColorFromRgb(0xFF5418);
+			Setup.PoolAlphaMin = 0.25f;
+			Setup.PoolAlphaMax = 0.48f;
+			Setup.PoolPeriodSec = 1.1f;
+		}
+		else if (KindStr == "barrel")
+		{
+			Ids = { FName(TEXT("SM_Prop_Camp_Barrel")), FName(TEXT("decor_camp_barrel")) };
+		}
+		else if (KindStr == "crate")
+		{
+			Ids = { FName(TEXT("SM_Prop_Camp_Crate")), FName(TEXT("SM_Prop_Goblin_Crates")) };
+		}
+		else if (KindStr == "urn")
+		{
+			Ids = { FName(TEXT("SM_Prop_AbyssalBrazier")), FName(TEXT("SM_Prop_March_Brazier")), FName(TEXT("SM_Prop_Camp_Barrel")) };
+		}
+		else if (KindStr == "boneCairn")
+		{
+			Ids = { FName(TEXT("SM_Prop_Goblin_BoneTotem")), FName(TEXT("SM_Prop_Camp_Crate")) };
+		}
+		else
+		{
+			// barricade or fallback
+			Ids = { FName(TEXT("SM_Prop_Goblin_SpearRack")), FName(TEXT("SM_Prop_Camp_Crate")) };
+		}
+		bWidget = false;
+	}
 	else if (Kind == abyss::EntityKind::DefendTarget)
 	{
 		Setup.Style = EAbyssPropStyle::Static;
@@ -1786,6 +1833,24 @@ void UAbyssWorldBuilder::ReconcileMarkers(const abyss::Snapshot& Snap)
 		if (SpawnProp(Marker.id, Kind, DefId, ArtId, Marker.pos, &Snap) != nullptr)
 		{
 			ReconciledProps.Add(Marker.id);
+		}
+	}
+	// 3A Action-RPG destructible props (barrels, tar-casks, crates, urns, bone cairns, barricades).
+	for (const abyss::DestructiblePropView& Prop : Snap.props)
+	{
+		if (Prop.id == abyss::kNoEntity || Prop.destroyed)
+		{
+			continue;
+		}
+		Present.Add(Prop.id);
+		if (Props.Contains(Prop.id))
+		{
+			continue;
+		}
+		const std::string KindName(abyss::EnumName(Prop.kind));
+		if (SpawnProp(Prop.id, abyss::EntityKind::Prop, "destructible:" + KindName, KindName, Prop.pos, &Snap) != nullptr)
+		{
+			ReconciledProps.Add(Prop.id);
 		}
 	}
 	TArray<uint32> Gone;
@@ -3031,6 +3096,206 @@ void UAbyssWorldBuilder::HandleEquipment(const abyss::EvEquipmentChanged& Event)
 		{
 			ApplyHeroEquipment(*Snap);
 		}
+	}
+}
+
+void UAbyssWorldBuilder::HandleParry(const abyss::EvParry& Event)
+{
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 95.0);
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
+			FLinearColor(1.0f, 0.85f, 0.35f, 1.f), Event.reflected ? 1.25f : 1.0f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.84f, 0.35f, 1.f), 11000.f, 480.f, 0.02f, 0.06f, 0.28f, true);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->Flash(FLinearColor(1.0f, 0.90f, 0.55f, 1.f), 110.f, 0.16f);
+		FVector2D Dir(1.0, 0.0);
+		if (const AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId))
+		{
+			if (const AAbyssCharacterActor* Attacker = FindCharacter(Event.attacker))
+			{
+				const FVector Delta = Attacker->GetActorLocation() - Hero->GetActorLocation();
+				Dir = FVector2D(Delta.X, Delta.Y).GetSafeNormal();
+			}
+		}
+		CameraRig->AddDirectionalKick(Dir, 28.f, 0.14f);
+	}
+}
+
+void UAbyssWorldBuilder::HandlePerfectDodge(const abyss::EvPerfectDodge& Event)
+{
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 85.0);
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_Awakening_Burst")), Pos, FRotator::ZeroRotator,
+			FLinearColor(0.95f, 0.82f, 0.45f, 1.f), 0.55f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(0.95f, 0.84f, 0.45f, 1.f), 7500.f, 420.f, 0.02f, 0.08f, 0.24f, false);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->Flash(FLinearColor(0.95f, 0.88f, 0.65f, 1.f), 90.f, 0.12f);
+	}
+}
+
+void UAbyssWorldBuilder::HandlePoiseBroken(const abyss::EvPoiseBroken& Event)
+{
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 95.0);
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
+			FLinearColor(1.0f, 0.72f, 0.18f, 1.f), 1.35f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.72f, 0.18f, 1.f), 12500.f, 520.f, 0.02f, 0.10f, 0.34f, true);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->StartShake(150.f, 0.008f, EAbyssShakeSource::Throttled);
+	}
+}
+
+void UAbyssWorldBuilder::HandleExecution(const abyss::EvExecution& Event)
+{
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 90.0);
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_DetonateFire")), Pos, FRotator::ZeroRotator,
+			FLinearColor(1.0f, 0.35f, 0.15f, 1.f), 1.2f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.42f, 0.18f, 1.f), 16000.f, 600.f, 0.02f, 0.12f, 0.40f, true);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->TriggerExecutionDolly();
+		FVector2D Dir(1.0, 0.0);
+		if (const AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId))
+		{
+			const FVector Delta = Pos - Hero->GetActorLocation();
+			Dir = FVector2D(Delta.X, Delta.Y).GetSafeNormal();
+		}
+		CameraRig->AddDirectionalKick(Dir, 42.f, 0.18f);
+		CameraRig->StartShake(190.f, 0.012f, EAbyssShakeSource::Throttled);
+		CameraRig->Flash(FLinearColor(1.0f, 0.55f, 0.25f, 1.f), 130.f, 0.20f);
+	}
+}
+
+void UAbyssWorldBuilder::HandleWeaponSetSwapped(const abyss::EvWeaponSetSwapped& Event)
+{
+	if (const UAbyssGameInstance* GameInstance = GetAbyssGameInstance())
+	{
+		if (const abyss::Snapshot* Snap = GameInstance->GetSnapshot())
+		{
+			ApplyHeroEquipment(*Snap);
+			if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+			{
+				const FVector Pos = GroundAt(Snap->hero.pos) + FVector(0.0, 0.0, 95.0);
+				Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(0.95f, 0.85f, 0.55f, 1.f), 4500.f, 280.f, 0.01f, 0.04f, 0.18f, false);
+			}
+		}
+	}
+}
+
+void UAbyssWorldBuilder::HandleSpiritUltimate(const abyss::EvSpiritUltimate& Event)
+{
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 90.0);
+	FLinearColor Color(1.0f, 0.48f, 0.14f, 1.f);
+	if (Event.cls == abyss::ClassId::Mage)
+	{
+		Color = FLinearColor(0.45f, 0.72f, 1.0f, 1.f);
+	}
+	else if (Event.cls == abyss::ClassId::Rogue)
+	{
+		Color = FLinearColor(0.75f, 0.35f, 1.0f, 1.f);
+	}
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_Awakening_Burst")), Pos, FRotator::ZeroRotator, Color, 1.45f);
+		Vfx->SpawnDynamicSpellLight(Pos, Color, 20000.f, 750.f, 0.03f, 0.18f, 0.55f, true);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->PulseZoom(0.92f, 0.08f, 0.36f);
+		CameraRig->StartShake(220.f, 0.014f, EAbyssShakeSource::Throttled);
+		CameraRig->Flash(Color, 180.f, 0.24f);
+	}
+}
+
+void UAbyssWorldBuilder::HandleElementalReaction(const abyss::EvElementalReaction& Event)
+{
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 60.0);
+	FName SystemName(TEXT("NS_DetonateFire"));
+	FLinearColor Color(1.0f, 0.42f, 0.12f, 1.f);
+	switch (Event.kind)
+	{
+	case abyss::ElementalReactionKind::Shatter:
+		SystemName = FName(TEXT("NS_ShatterIce"));
+		Color = FLinearColor(0.45f, 0.85f, 1.0f, 1.f);
+		break;
+	case abyss::ElementalReactionKind::Detonate:
+		SystemName = FName(TEXT("NS_DetonateFire"));
+		Color = FLinearColor(1.0f, 0.42f, 0.10f, 1.f);
+		break;
+	case abyss::ElementalReactionKind::Overload:
+		SystemName = FName(TEXT("NS_OverloadArc"));
+		Color = FLinearColor(0.72f, 0.45f, 1.0f, 1.f);
+		break;
+	}
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		const float Scale = FMath::Clamp(static_cast<float>(Event.radius / 2.2), 0.8f, 1.8f);
+		Vfx->SpawnNiagaraBurst(SystemName, Pos, FRotator::ZeroRotator, Color, Scale);
+		Vfx->SpawnDynamicSpellLight(Pos, Color, 15000.f, FMath::Max(450.f, static_cast<float>(Event.radius * AbyssUnits::TileUU * 1.4)),
+			0.02f, 0.10f, 0.42f, true);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->StartShake(150.f, 0.009f, EAbyssShakeSource::Throttled);
+	}
+}
+
+void UAbyssWorldBuilder::HandlePropDestroyed(const abyss::EvPropDestroyed& Event)
+{
+	// Remove the intact prop immediately and burst fractured physics debris chunks!
+	RemoveEntity(Event.prop, /*bImmediate*/ true, abyss::DespawnReason::Died);
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 40.0);
+	const FVector HitDir(static_cast<float>(Event.impulseDir.x), static_cast<float>(Event.impulseDir.y), 0.35f);
+	FName PropStem(TEXT("crate"));
+	switch (Event.kind)
+	{
+	case abyss::DestructiblePropKind::Barrel: PropStem = FName(TEXT("barrel")); break;
+	case abyss::DestructiblePropKind::TarBarrel: PropStem = FName(TEXT("tar_cask")); break;
+	case abyss::DestructiblePropKind::Crate: PropStem = FName(TEXT("crate")); break;
+	case abyss::DestructiblePropKind::Urn: PropStem = FName(TEXT("ash_urn")); break;
+	case abyss::DestructiblePropKind::BoneCairn: PropStem = FName(TEXT("bone_cairn")); break;
+	case abyss::DestructiblePropKind::Barricade: PropStem = FName(TEXT("barricade")); break;
+	}
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		Vfx->SpawnFracturedDebris(PropStem, Pos, HitDir, Event.exploded ? 10 : 7);
+		if (Event.exploded)
+		{
+			Vfx->SpawnNiagaraBurst(FName(TEXT("NS_DetonateFire")), Pos, FRotator::ZeroRotator,
+				FLinearColor(1.0f, 0.38f, 0.10f, 1.f), 1.35f);
+			Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.42f, 0.12f, 1.f), 18000.f, 650.f, 0.02f, 0.12f, 0.45f, true);
+		}
+	}
+	if (Event.exploded && CameraRig != nullptr)
+	{
+		CameraRig->StartShake(170.f, 0.011f, EAbyssShakeSource::Throttled);
+	}
+}
+
+void UAbyssWorldBuilder::HandleWallSlam(const abyss::EvWallSlam& Event)
+{
+	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 75.0);
+	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+	{
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
+			FLinearColor(1.0f, 0.65f, 0.30f, 1.f), 0.9f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.65f, 0.30f, 1.f), 8500.f, 380.f, 0.02f, 0.05f, 0.22f, false);
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->StartShake(120.f, 0.007f, EAbyssShakeSource::Throttled);
 	}
 }
 

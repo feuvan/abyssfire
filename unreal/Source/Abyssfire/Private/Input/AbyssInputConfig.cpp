@@ -8,7 +8,8 @@ namespace
 {
 	bool AbyssInputConfig_IsAnalog(EAbyssInputAction Action)
 	{
-		return Action == EAbyssInputAction::Move || Action == EAbyssInputAction::Zoom || Action == EAbyssInputAction::ZoomStick;
+		return Action == EAbyssInputAction::Move || Action == EAbyssInputAction::Zoom
+			|| Action == EAbyssInputAction::ZoomStick || Action == EAbyssInputAction::OrbitStick;
 	}
 }
 
@@ -25,6 +26,7 @@ UInputAction* UAbyssInputConfig::MakeAction(EAbyssInputAction Action)
 		break;
 	case EAbyssInputAction::Zoom:
 	case EAbyssInputAction::ZoomStick:
+	case EAbyssInputAction::OrbitStick:
 		Created->ValueType = EInputActionValueType::Axis1D;
 		break;
 	default:
@@ -130,10 +132,13 @@ void UAbyssInputConfig::Build()
 		MapPlainKey(Kbm, EAbyssInputAction::Dodge, EKeys::SpaceBar);
 		MapPlainKey(Kbm, EAbyssInputAction::TargetCycle, EKeys::T);
 		MapPlainKey(Kbm, EAbyssInputAction::ToggleAutoCombat, EKeys::Tab);
-		MapPlainKey(Kbm, EAbyssInputAction::TownPortal, EKeys::R);
+		MapPlainKey(Kbm, EAbyssInputAction::TownPortal, EKeys::B);
 		MapPlainKey(Kbm, EAbyssInputAction::Interact, EKeys::F);
 		MapPlainKey(Kbm, EAbyssInputAction::PotionHp, EKeys::Q);
 		MapPlainKey(Kbm, EAbyssInputAction::PotionMp, EKeys::E);
+		MapPlainKey(Kbm, EAbyssInputAction::ActivateSpirit, EKeys::R);
+		MapPlainKey(Kbm, EAbyssInputAction::SwapWeaponSet, EKeys::X);
+		MapPlainKey(Kbm, EAbyssInputAction::OrbitReset, EKeys::Home);
 
 		MapPlainKey(Kbm, EAbyssInputAction::PanelInventory, EKeys::I);
 		MapPlainKey(Kbm, EAbyssInputAction::PanelCharacter, EKeys::C);
@@ -151,6 +156,7 @@ void UAbyssInputConfig::Build()
 		UInputMappingContext* Pad = GamepadContext;
 		MapStick(Pad, EAbyssInputAction::Move, EKeys::Gamepad_Left2D, 0.18f, /*bAxial*/ false);
 		MapStick(Pad, EAbyssInputAction::ZoomStick, EKeys::Gamepad_RightY, 0.25f, /*bAxial*/ true);
+		MapStick(Pad, EAbyssInputAction::OrbitStick, EKeys::Gamepad_RightX, 0.25f, /*bAxial*/ true);
 
 		MapPlainKey(Pad, EAbyssInputAction::Skill1, EKeys::Gamepad_FaceButton_Bottom);
 		MapPlainKey(Pad, EAbyssInputAction::Skill2, EKeys::Gamepad_FaceButton_Left);
@@ -234,7 +240,8 @@ FString UAbyssInputConfig::ShortKeyLabel(const FKey& Key)
 		{ &EKeys::Four, TEXT("4") }, { &EKeys::Five, TEXT("5") }, { &EKeys::Six, TEXT("6") },
 		{ &EKeys::SpaceBar, TEXT("Space") }, { &EKeys::Escape, TEXT("Esc") }, { &EKeys::Tab, TEXT("Tab") },
 		{ &EKeys::Enter, TEXT("Enter") }, { &EKeys::LeftMouseButton, TEXT("LMB") },
-		{ &EKeys::RightMouseButton, TEXT("RMB") }, { &EKeys::MouseWheelAxis, TEXT("Wheel") },
+		{ &EKeys::RightMouseButton, TEXT("RMB") }, { &EKeys::MiddleMouseButton, TEXT("MMB") },
+		{ &EKeys::MouseWheelAxis, TEXT("Wheel") }, { &EKeys::Home, TEXT("Home") },
 		{ &EKeys::Up, TEXT("Up") }, { &EKeys::Down, TEXT("Down") }, { &EKeys::Left, TEXT("Left") },
 		{ &EKeys::Right, TEXT("Right") },
 		{ &EKeys::Gamepad_FaceButton_Bottom, TEXT("A") }, { &EKeys::Gamepad_FaceButton_Right, TEXT("B") },

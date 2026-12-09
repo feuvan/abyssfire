@@ -261,6 +261,16 @@ private:
 	void HandleStoryBeat(const abyss::EvStoryBeat& Event);
 	void HandleStoryDecorFocus(const abyss::EvStoryDecorFocus& Event);
 	void HandleEquipment(const abyss::EvEquipmentChanged& Event);
+	// ---- 3A Action-RPG events (Wave 1) ----
+	void HandleParry(const abyss::EvParry& Event);
+	void HandlePerfectDodge(const abyss::EvPerfectDodge& Event);
+	void HandlePoiseBroken(const abyss::EvPoiseBroken& Event);
+	void HandleExecution(const abyss::EvExecution& Event);
+	void HandleWeaponSetSwapped(const abyss::EvWeaponSetSwapped& Event);
+	void HandleSpiritUltimate(const abyss::EvSpiritUltimate& Event);
+	void HandleElementalReaction(const abyss::EvElementalReaction& Event);
+	void HandlePropDestroyed(const abyss::EvPropDestroyed& Event);
+	void HandleWallSlam(const abyss::EvWallSlam& Event);
 	void HandlePet(const abyss::EvPet& Event);
 	void HandleRenamed(const abyss::EvMonsterRenamed& Event);
 	void HandleEmbersGained(const abyss::EvEmbersGained& Event);

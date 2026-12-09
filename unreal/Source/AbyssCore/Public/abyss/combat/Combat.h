@@ -487,6 +487,7 @@ class ABYSS_API CombatSystem {
     bool isHeavy = false;
     bool allowPoiseDamage = true;
     bool allowChemistry = true;
+    std::string skillIdOverride;  // non-empty for non-basic instant/AoE hits (execution, awakening)
   };
   struct HeroHitOutcome {
     bool attempted = false;  // the target was alive

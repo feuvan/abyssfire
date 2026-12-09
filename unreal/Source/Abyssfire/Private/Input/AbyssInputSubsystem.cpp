@@ -83,6 +83,23 @@ void UAbyssInputSubsystem::PressAction(EAbyssInputAction Action, EAbyssInputDevi
 	}
 }
 
+void UAbyssInputSubsystem::BeginParryOrHeavy(EAbyssInputDevice Device)
+{
+	NotifyInputDevice(Device);
+	if (AAbyssPlayerController* Controller = GetPlayerController())
+	{
+		Controller->BeginAbyssParryOrHeavy(Device);
+	}
+}
+
+void UAbyssInputSubsystem::EndParryOrHeavy()
+{
+	if (AAbyssPlayerController* Controller = GetPlayerController())
+	{
+		Controller->EndAbyssParryOrHeavy();
+	}
+}
+
 void UAbyssInputSubsystem::SetVirtualStick(const FVector2D& ScreenValue, bool bActive)
 {
 	bVirtualStickActive = bActive;

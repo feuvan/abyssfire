@@ -503,7 +503,7 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
   if (m == nullptr || !m->IsAlive()) return out;
   out.attempted = true;
   Hero& hero = *ctx_.sys.hero;
-  const std::string skillId = h.skill != nullptr ? h.skill->id : std::string();
+  const std::string skillId = h.skill != nullptr ? h.skill->id : h.skillIdOverride;
   // C4: a multi-tick ground effect rolls the target's one-shot hit on the first tick that reaches it, then shares it.
   const bool shared = h.ground != nullptr && h.ground->ticks > 1;
   GroundRoll* roll = shared ? FindGroundRoll(h.ground->effect, h.target) : nullptr;

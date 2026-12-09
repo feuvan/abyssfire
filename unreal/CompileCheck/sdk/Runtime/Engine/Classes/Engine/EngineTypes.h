@@ -113,6 +113,17 @@ namespace EComponentMobility
 	};
 }
 UENUM()
+namespace EAttachLocation
+{
+	enum Type : int
+	{
+		KeepRelativeOffset,
+		KeepWorldPosition,
+		SnapToTarget,
+		SnapToTargetIncludingScale,
+	};
+}
+UENUM()
 enum class EAttachmentRule : uint8
 {
 	KeepRelative,

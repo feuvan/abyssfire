@@ -584,6 +584,7 @@ void CombatSystem::OnHeroBasicProjectileHit(const Projectile& p, EntityId target
   spec.poiseMultiplier = p.spec.poiseMul;
   spec.basicType = p.spec.damageType;
   spec.isHeavy = p.spec.heavy;
+  spec.skillIdOverride = p.spec.vfxId.empty() ? "basic_projectile" : p.spec.vfxId;
   spec.hasFrom = true;
   spec.from = p.spec.from;
   spec.numberSlot = static_cast<HitNumberSlot>(p.spec.payload);
@@ -605,6 +606,7 @@ void CombatSystem::OnHeroBasicProjectileHit(const Projectile& p, EntityId target
       sp.basicMultiplier = p.spec.damageMul * 0.7;
       sp.poiseMultiplier = p.spec.poiseMul * 0.6;
       sp.basicType = p.spec.damageType;
+      sp.skillIdOverride = "basic_projectile_splash";
       sp.hasFrom = true;
       sp.from = splashCenter;
       HeroHitMonster(sp);
@@ -625,6 +627,7 @@ void CombatSystem::OnReflectedBoltHit(const Projectile& p, EntityId target) {
   req.attacker = kHeroEntityId;
   req.source = KillSource::HeroSkill;
   req.element = DamageType::Arcane;
+  req.skillId = "parry_reflect";
   req.impactColor = 0xffe066;
   req.impactBurst = true;
   DamageMonster(req);
@@ -714,6 +717,7 @@ bool CombatSystem::RequestExecute(EntityId target) {
   spec.forceCrit = true;
   spec.basicMultiplier = mult;
   spec.allowPoiseDamage = false;
+  spec.skillIdOverride = "execution";
   spec.hasFrom = true;
   spec.from = hero.Position();
   const HeroHitOutcome o = HeroHitMonster(spec);
@@ -779,6 +783,7 @@ bool CombatSystem::RequestActivateSpirit() {
       spec.poiseMultiplier = 2.5;
       spec.basicType = ultType;
       spec.isHeavy = true;
+      spec.skillIdOverride = "awakening";
       spec.hasFrom = true;
       spec.from = pos;
       const HeroHitOutcome o = HeroHitMonster(spec);
@@ -956,6 +961,7 @@ void CombatSystem::TickKnockbacks(double dtMs) {
       req.attacker = kHeroEntityId;
       req.source = KillSource::Environment;
       req.element = DamageType::Physical;
+      req.skillId = "wall_slam";
       req.impactBurst = true;
       DamageMonster(req);
       ApplyPoiseDamage(id, bonusPoise);
@@ -1087,6 +1093,7 @@ bool CombatSystem::TriggerSurfaceChemistry(Vec2 center, double radius, DamageTyp
       req.attacker = source;
       req.source = KillSource::Environment;
       req.element = blastType;
+      req.skillId = "elemental_reaction";
       req.impactBurst = true;
       DamageMonster(req);
       ++targetsHit;
@@ -1149,6 +1156,7 @@ void CombatSystem::DetonateTarBarrel(Vec2 pos, EntityId source) {
       req.attacker = source;
       req.source = KillSource::Environment;
       req.element = DamageType::Fire;
+      req.skillId = "tar_barrel";
       req.impactBurst = true;
       DamageMonster(req);
       ApplyPoiseDamage(mid, 35.0);

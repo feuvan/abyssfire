@@ -312,7 +312,13 @@ struct AutoPilotImpl {
   }
   bool Equippable(const ItemInstance& it) const {
     const ItemBaseDef* base = data.FindItemBase(it.baseId);
-    return base != nullptr && base->hasSlot && base->levelReq <= V().hero.level;
+    if (base == nullptr || !base->hasSlot || base->levelReq > V().hero.level) return false;
+    // Keep the Warrior bot on melee weapons so it doesn't swap its melee kit to a dropped bow/wand/staff.
+    if (cfg.cls == ClassId::Warrior && base->hasWeaponType) {
+      const WeaponType wt = base->weaponType;
+      if (wt == WeaponType::Bow || wt == WeaponType::Staff || wt == WeaponType::Wand) return false;
+    }
+    return true;
   }
   // Positive when `it` would be better than what its slot holds now.
   double UpgradeGain(const ItemInstance& it) const {

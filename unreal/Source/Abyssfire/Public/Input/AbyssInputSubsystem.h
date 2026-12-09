@@ -76,6 +76,9 @@ public:
 	 * presses never aim with the mouse cursor (a skill-bar click must not teleport to the skill bar).
 	 */
 	void PressAction(EAbyssInputAction Action, EAbyssInputDevice Device = EAbyssInputDevice::Touch);
+	/** Touch / virtual Parry (< 220 ms tap) vs Charged Heavy / Shield Guard (>= 220 ms hold). */
+	void BeginParryOrHeavy(EAbyssInputDevice Device = EAbyssInputDevice::Touch);
+	void EndParryOrHeavy();
 	/**
 	 * Touch joystick state, screen space: X right, Y DOWN, each in [-1, 1] after its dead zone (Q15: 0.15). The controller
 	 * injects it into IA_Move every frame while active and fresh (the joystick refreshes it each Slate tick).

@@ -9,9 +9,12 @@ namespace
 	// Ring angles (degrees, 0 = right, 90 = down) around the corner button (save-ui-input 5.7.2) + port additions.
 	constexpr float AbyssTouch_SkillAngles[6] = { 178.0f, 210.0f, 242.0f, 274.0f, 220.0f, 250.0f };
 	constexpr float AbyssTouch_DodgeAngle = 190.0f;
+	constexpr float AbyssTouch_ParryHeavyAngle = 278.0f;
+	constexpr float AbyssTouch_WeaponSwapAngle = 178.0f;
 	constexpr float AbyssTouch_PotionHpAngle = 196.0f;
 	constexpr float AbyssTouch_PotionMpAngle = 214.0f;
 	constexpr float AbyssTouch_InteractAngle = 236.0f;
+	constexpr float AbyssTouch_AwakenAngle = 260.0f;
 	// Web hit areas (MobileControlsSystem: round buttons r * 1.12, joystick grab zone r * 1.35).
 	constexpr float AbyssTouch_RoundHitScale = 1.12f;
 	constexpr float AbyssTouch_JoystickGrabScale = 1.35f;
@@ -92,6 +95,9 @@ namespace AbyssTouchLayout
 		case EAbyssTouchControl::Skill5: OutDegrees = AbyssTouch_SkillAngles[4]; return true;
 		case EAbyssTouchControl::Skill6: OutDegrees = AbyssTouch_SkillAngles[5]; return true;
 		case EAbyssTouchControl::Dodge: OutDegrees = AbyssTouch_DodgeAngle; return true;
+		case EAbyssTouchControl::ParryHeavy: OutDegrees = AbyssTouch_ParryHeavyAngle; return true;
+		case EAbyssTouchControl::Awaken: OutDegrees = AbyssTouch_AwakenAngle; return true;
+		case EAbyssTouchControl::WeaponSwap: OutDegrees = AbyssTouch_WeaponSwapAngle; return true;
 		case EAbyssTouchControl::PotionHp: OutDegrees = AbyssTouch_PotionHpAngle; return true;
 		case EAbyssTouchControl::PotionMp: OutDegrees = AbyssTouch_PotionMpAngle; return true;
 		case EAbyssTouchControl::Interact: OutDegrees = AbyssTouch_InteractAngle; return true;
@@ -141,9 +147,12 @@ namespace AbyssTouchLayout
 			}
 		}
 		AddRing(EAbyssTouchControl::Dodge, Metrics.Ring2, Metrics.DodgeR);
+		AddRing(EAbyssTouchControl::ParryHeavy, Metrics.Ring2, Metrics.DodgeR);
+		AddRing(EAbyssTouchControl::WeaponSwap, Metrics.Ring3, Metrics.PotionR);
 		AddRing(EAbyssTouchControl::PotionHp, Metrics.Ring3, Metrics.PotionR);
 		AddRing(EAbyssTouchControl::PotionMp, Metrics.Ring3, Metrics.PotionR);
 		AddRing(EAbyssTouchControl::Interact, Metrics.Ring3, Metrics.InteractR);
+		AddRing(EAbyssTouchControl::Awaken, Metrics.Ring3, Metrics.DodgeR);
 
 		// ---- top-left toggles: auto-combat, auto-loot, log, town portal (y centre = m + px(22)) ----
 		{

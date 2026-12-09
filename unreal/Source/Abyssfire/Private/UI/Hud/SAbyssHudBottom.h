@@ -53,6 +53,9 @@ private:
 		float UtilityGap = 5.f;
 		FVector2D PotionCenters[2];
 		float PotionR = 15.f;
+		FVector2D WeaponSwapPos, WeaponSwapSize;
+		FVector2D AwakenPos, AwakenSize;
+		FVector2D ComboCenter;
 		FVector2D PromptCenter;
 		FVector2D PortalCenter;
 		float FontScale = 1.f;
@@ -68,6 +71,7 @@ private:
 	void PaintSkillSlot(FAbyssPainter& P, int32 Slot, double Now) const;
 	void PaintUtility(FAbyssPainter& P) const;
 	void PaintPotion(FAbyssPainter& P, int32 Slot) const;
+	void PaintCombat3A(FAbyssPainter& P, double Now) const;
 	void PaintPrompt(FAbyssPainter& P) const;
 	/** 6.4 resonance timer ("Resonance 0.7s", 14 px over the spirit bar's centre): text, font, centre; false when not resonating. */
 	bool ResonanceLabel(FString& OutText, FSlateFontInfo& OutFont, FVector2D& OutCenter) const;
@@ -82,6 +86,8 @@ private:
 	TSharedPtr<SWidget> SkillButtons[6];
 	TSharedPtr<SWidget> UtilityButtons[3];
 	TSharedPtr<SWidget> PotionButtons[2];
+	TSharedPtr<SWidget> WeaponSwapButton;
+	TSharedPtr<SWidget> AwakenButton;
 	TSharedPtr<SWidget> BlockAreas[3];
 	FLayout Layout;
 };

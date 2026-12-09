@@ -45,8 +45,16 @@ TEST_SUITE("anim")
 			{ AnimAction::Taunt, EActionKind::Emote, "Taunt", "cast" },
 			{ AnimAction::Stun, EActionKind::Emote, "Stun", "cast" },
 			{ AnimAction::Attack02, EActionKind::Attack, "Attack02", "attack" },
+			{ AnimAction::Attack03, EActionKind::Attack, "Attack03", "attack" },
 			{ AnimAction::Cast02, EActionKind::Cast, "Cast02", "cast" },
 			{ AnimAction::Rise, EActionKind::Emote, "Rise", "cast" },
+			{ AnimAction::Parry, EActionKind::Emote, "Parry", "cast" },
+			{ AnimAction::Riposte, EActionKind::Attack, "Riposte", "attack" },
+			{ AnimAction::HeavyCharge, EActionKind::Cast, "HeavyCharge", "cast" },
+			{ AnimAction::HeavyRelease, EActionKind::Attack, "HeavyRelease", "attack" },
+			{ AnimAction::Staggered, EActionKind::Emote, "Staggered", "cast" },
+			{ AnimAction::Execution, EActionKind::Signature, "Execution", "cast" },
+			{ AnimAction::Awaken, EActionKind::Signature, "Awaken", "cast" },
 		};
 		// The table covers the whole enum (a new AnimAction must be mapped here and in the actor).
 		CHECK(sizeof(Rows) / sizeof(Rows[0]) == abyss::EnumCount<AnimAction>());

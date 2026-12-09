@@ -1167,9 +1167,13 @@ private:
 		{
 			Presence.StrikeTelegraphs += AbyssPresenceRules::ExpectsDecal(Telegraph->kind, Telegraph->source, bThemed) ? 1 : 0;
 		}
-		else if (std::holds_alternative<abyss::EvHazard>(Event))
+		else if (const abyss::EvHazard* Hazard = std::get_if<abyss::EvHazard>(&Event))
 		{
-			Presence.Hazards += bThemed ? 1 : 0;
+			// Friendly Hero elemental surfaces render via elemental VFX/lights rather than hostile crimson telegraph decals.
+			if (bThemed && Hazard->sourceFaction != abyss::Faction::Hero)
+			{
+				++Presence.Hazards;
+			}
 		}
 		else if (const abyss::EvArena* Arena = std::get_if<abyss::EvArena>(&Event))
 		{
@@ -1195,7 +1199,8 @@ private:
 		const UAbyssWorldBuilder* Builder = UAbyssWorldBuilder::Get(GameWorld);
 		const AAbyssCharacterActor* Hero = Builder != nullptr ? Builder->FindCharacter(abyss::kHeroEntityId) : nullptr;
 		const EAbyssQualityTier Tier = GameInstance->GetQualityTier();
-		const int32 TierIndex = Tier == EAbyssQualityTier::Low ? 0 : (Tier == EAbyssQualityTier::High ? 2 : 1);
+		const int32 TierIndex = Tier == EAbyssQualityTier::Epic ? 3
+			: (Tier == EAbyssQualityTier::High ? 2 : (Tier == EAbyssQualityTier::Low ? 0 : 1));
 		const bool bAshnumbExpected = Snap.hero.ashnumbStacks > 0 && Snap.hero.life == abyss::HeroLife::Alive && Hero != nullptr
 			&& Hero->HasArt() && AbyssWorldStateRules::BandAllowed(TierIndex, AbyssPlatform::IsMobilePlatform());
 		AbyssPresenceRules::Sample(Presence, Telegraphs != nullptr ? Telegraphs->GetDrawnDecalCount() : 0,
@@ -1691,7 +1696,7 @@ private:
 		}
 		else if (const abyss::EvPlayAnim* Anim = std::get_if<abyss::EvPlayAnim>(&Event))
 		{
-			if (Anim->entity == abyss::kHeroEntityId && Anim->action == abyss::AnimAction::Attack)
+			if (Anim->entity == abyss::kHeroEntityId && AbyssSmoothnessRules::IsHeroAttackContactAction(Anim->action))
 			{
 				Contacts.OnHeroAttackAnim(Anim->startMs, Anim->contactMs, Anim->clip);
 			}

@@ -56,3 +56,36 @@ struct FCompactPose : public FBaseCompactPose<FAnimStackAllocator>
 struct FCompactHeapPose : public FBaseCompactPose<FDefaultAllocator>
 {
 };
+
+struct FBoneTransform
+{
+	FCompactPoseBoneIndex BoneIndex{ INDEX_NONE };
+	FTransform Transform;
+
+	FBoneTransform() = default;
+	FBoneTransform(FCompactPoseBoneIndex InBoneIndex, const FTransform& InTransform)
+		: BoneIndex(InBoneIndex), Transform(InTransform)
+	{
+	}
+};
+
+struct FCompareBoneTransformIndex
+{
+	bool operator()(const FBoneTransform& A, const FBoneTransform& B) const
+	{
+		return A.BoneIndex < B.BoneIndex;
+	}
+};
+
+template <class PoseType>
+struct FCSPose
+{
+	void InitPose(const PoseType& SrcPose) UE_STUB_BODY
+	const FTransform& GetComponentSpaceTransform(FCompactPoseBoneIndex BoneIndex) UE_STUB_BODY
+	void SetComponentSpaceTransform(FCompactPoseBoneIndex BoneIndex, const FTransform& NewTransform) UE_STUB_BODY
+	void SafeSetCSBoneTransforms(TArrayView<const FBoneTransform> InBoneTransforms) UE_STUB_BODY
+	void LocalBlendCSBoneTransforms(const TArray<FBoneTransform>& InBoneTransforms, float BlendWeight) UE_STUB_BODY
+	template <typename AllocatorType>
+	void LocalBlendCSBoneTransforms(const TArray<FBoneTransform, AllocatorType>& InBoneTransforms, float BlendWeight) UE_STUB_BODY
+	static void ConvertComponentPosesToLocalPosesSafe(FCSPose<PoseType>& InPose, PoseType& OutPose) UE_STUB_BODY
+};

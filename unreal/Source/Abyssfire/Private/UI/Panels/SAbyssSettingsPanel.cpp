@@ -114,9 +114,10 @@ void SAbyssSettingsPanel::Refresh(const abyss::Snapshot& Snap)
 		}));
 	Row(MakeChoiceRow(Ctx->LocOr("ui.settings.quality", TEXT("Graphics")),
 		{ Ctx->LocOr("ui.settings.quality.auto", TEXT("Auto")), Ctx->LocOr("ui.settings.quality.low", TEXT("Low")),
-			Ctx->LocOr("ui.settings.quality.balanced", TEXT("Medium")), Ctx->LocOr("ui.settings.quality.high", TEXT("High")) },
+			Ctx->LocOr("ui.settings.quality.balanced", TEXT("Medium")), Ctx->LocOr("ui.settings.quality.high", TEXT("High")),
+			Ctx->LocOr("ui.settings.quality.epic", TEXT("Epic")) },
 		[](const FAbyssUserSettings& S) { return static_cast<int32>(S.Quality); },
-		[](FAbyssUserSettings& S, int32 Index) { S.Quality = static_cast<EAbyssQualitySetting>(FMath::Clamp(Index, 0, 3)); }));
+		[](FAbyssUserSettings& S, int32 Index) { S.Quality = static_cast<EAbyssQualitySetting>(FMath::Clamp(Index, 0, 4)); }));
 	// Brightness (U1): 50-150 %, an exposure bias on the 3D scene (the UI keeps its colours).
 	Row(MakeSliderRow(Ctx->LocOr("ui.settings.brightness", TEXT("Brightness")),
 		[](const FAbyssUserSettings& S) { return S.Brightness; },
@@ -170,6 +171,9 @@ void SAbyssSettingsPanel::Refresh(const abyss::Snapshot& Snap)
 	Row(MakeToggleRow(Ctx->LocOr("ui.settings.damageNumbers", TEXT("Damage numbers")),
 		[](const FAbyssUserSettings& S) { return S.bDamageNumbers; },
 		[](FAbyssUserSettings& S, bool bOn) { S.bDamageNumbers = bOn; }));
+	Row(MakeToggleRow(Ctx->LocOr("ui.settings.classicClickToMove", TEXT("Classic Click-to-Move")),
+		[](const FAbyssUserSettings& S) { return S.bClassicClickToMove; },
+		[](FAbyssUserSettings& S, bool bOn) { S.bClassicClickToMove = bOn; }));
 
 	Scroll->AddSlot()
 		.Padding(FMargin(0.f, 14.f, 0.f, 4.f))

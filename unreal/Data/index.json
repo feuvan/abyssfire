@@ -29,9 +29,9 @@
     },
     {
       "file": "assets.json",
-      "counts": {"entries": 10},
-      "bytes": 2172113,
-      "sha256": "f83f1746abe215c667f62ed566b1306f0c3a88afa114815961799d35dbdab50b"
+      "counts": {"entries": 12},
+      "bytes": 2217506,
+      "sha256": "7e80dc1c9e7b837204cdab35b0a40972b8f5f7607b1fbc0d1b609a3fa89dbd93"
     },
     {
       "file": "audio_cues.json",
@@ -119,21 +119,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 2874},
-      "bytes": 238092,
-      "sha256": "0aefa6eaaded8f094825a262bf0835ee946975a8cd4571418f9122227812ad6c"
+      "counts": {"keys": 2875},
+      "bytes": 238199,
+      "sha256": "9b567d6b5854e3cc0fb3385cb207dce7e8c8f62b863c96aa2ba9ba4f1ed50e72"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 2873},
-      "bytes": 230044,
-      "sha256": "cbf01c7c9e02595690978a4e8cc5dbc94769c47d0adaf95ce51489287390f0bf"
+      "counts": {"keys": 2874},
+      "bytes": 230148,
+      "sha256": "dcc7cb0527c063da896a7b888df7d5a8e1a351b55beb5541716a19f2e1987427"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 2873},
-      "bytes": 230211,
-      "sha256": "559ccd91226941aa0d670b2d96b5c43141a42549aef13290f0ec4dceb6164913"
+      "counts": {"keys": 2874},
+      "bytes": 230315,
+      "sha256": "bab3aeebf50720306af5b297768001d7075b4aa8d089d325956b897e70c08bc4"
     },
     {
       "file": "item_bases.json",

@@ -124,6 +124,8 @@ std::string FAbyssUserSettings::ToJson() const
 	Writer.Bool(bCameraShake);
 	Writer.Key("damageNumbers");
 	Writer.Bool(bDamageNumbers);
+	Writer.Key("classicClickToMove");
+	Writer.Bool(bClassicClickToMove);
 	Writer.EndObject();
 	return Writer.Take();
 }
@@ -176,6 +178,7 @@ bool FAbyssUserSettings::FromJson(std::string_view Json, FAbyssUserSettings& Out
 	AbyssSettings_ReadUnit(Root, "touchControlOpacity", Out.TouchControlOpacity);
 	AbyssSettings_ReadBool(Root, "cameraShake", Out.bCameraShake);
 	AbyssSettings_ReadBool(Root, "damageNumbers", Out.bDamageNumbers);
+	AbyssSettings_ReadBool(Root, "classicClickToMove", Out.bClassicClickToMove);
 	Out.Sanitize();
 	return true;
 }

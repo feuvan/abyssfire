@@ -91,6 +91,9 @@ public:
 	 * Use UAbyssInputSubsystem::PressAction rather than calling this directly.
 	 */
 	void InjectAbyssPress(EAbyssInputAction Action, EAbyssInputDevice Device);
+	/** Touch / virtual Parry (< 220 ms tap) vs Charged Heavy / Shield Guard (>= 220 ms hold). */
+	void BeginAbyssParryOrHeavy(EAbyssInputDevice Device);
+	void EndAbyssParryOrHeavy();
 	/** Releases every world pointer (hold-to-move, pinch): e.g. the UI took over the screen. */
 	void CancelAbyssWorldPointers();
 	/** The runtime Enhanced Input objects (owned by UAbyssInputSubsystem; null before SetupInputComponent). */
@@ -130,6 +133,8 @@ private:
 	void HandleAbyssActionStarted(EAbyssInputAction Action);
 	void HandleAbyssClickStarted();
 	void HandleAbyssClickCompleted();
+	void HandleAbyssAltClickStarted();
+	void HandleAbyssAltClickCompleted();
 	void HandleAbyssTouchPressed(ETouchIndex::Type FingerIndex, FVector Location);
 	void HandleAbyssTouchMoved(ETouchIndex::Type FingerIndex, FVector Location);
 	void HandleAbyssTouchReleased(ETouchIndex::Type FingerIndex, FVector Location);
@@ -168,10 +173,14 @@ private:
 	AAbyssCameraRig* FindAbyssCameraRig();
 	void TickAbyssMovement(const abyss::Snapshot& Snap);
 	void TickAbyssZoom(float DeltaTime);
+	void TickAbyssOrbitAndAimLead(const abyss::Snapshot& Snap, float DeltaTime);
+	void TickAbyssRmb(const abyss::Snapshot& Snap);
 	void TickAbyssHolds(const abyss::Snapshot& Snap);
 	void TickAbyssHover(const abyss::Snapshot& Snap);
 	void ClearAbyssHover();
 	void ResetAbyssMovementState();
+	abyss::Vec2 ComputeCursorAimDir(const abyss::Snapshot& Snap, bool& OutHasPoint, abyss::Vec2& OutPoint) const;
+	bool IsClassicClickToMove() const;
 
 	/** Keeps the runtime-created Enhanced Input objects alive while referenced (also held by UAbyssInputSubsystem). */
 	UPROPERTY(Transient)
@@ -192,11 +201,24 @@ private:
 	bool bAbyssMoveResyncPending = false;
 	bool bAbyssWasInputBlocked = false;
 
-	// mouse hold-to-move (world 7.2)
+	// mouse hold-to-move (world 7.2) & 3A LMB attack hold
 	bool bAbyssMouseHold = false;
+	bool bAbyssLmbAttackHold = false;
+	double AbyssLmbLastAttackSec = 0.0;
 	FIntPoint AbyssMouseHoldTile = FIntPoint(MIN_int32, MIN_int32);
 	/** Last pointer whose hold was released; the release is re-sent once the input block lifts (it may have been rejected). */
 	int32 AbyssLastReleasedPointer = INDEX_NONE;
+
+	// 3A RMB / touch Parry (< 220 ms tap) vs Charged Heavy / Shield Guard (>= 220 ms hold)
+	bool bAbyssRmbDown = false;
+	bool bAbyssRmbFromTouch = false;
+	bool bAbyssRmbHeavyStarted = false;
+	double AbyssRmbDownSec = 0.0;
+	double AbyssRmbLastRefreshSec = 0.0;
+
+	// 3A camera orbit (MMB drag)
+	bool bAbyssMmbDragging = false;
+	FVector2D AbyssMmbLastPos = FVector2D::ZeroVector;
 
 	// touch world fingers + pinch zoom (W1)
 	TArray<FAbyssWorldTouch, TInlineAllocator<4>> AbyssWorldTouches;

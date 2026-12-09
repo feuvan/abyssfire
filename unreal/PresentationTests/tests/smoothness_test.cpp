@@ -1046,7 +1046,7 @@ TEST_SUITE("smoothness")
 			{
 				if (const abyss::EvPlayAnim* Anim = std::get_if<abyss::EvPlayAnim>(&Event))
 				{
-					if (Anim->entity == abyss::kHeroEntityId && Anim->action == abyss::AnimAction::Attack)
+					if (Anim->entity == abyss::kHeroEntityId && IsHeroAttackContactAction(Anim->action))
 					{
 						Contacts.OnHeroAttackAnim(Anim->startMs, Anim->contactMs, Anim->clip);
 					}
