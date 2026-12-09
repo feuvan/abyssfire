@@ -609,7 +609,9 @@ private:
 	FLinearColor BaseMoodRimColor = FLinearColor(1.f, 0.925f, 0.784f);
 	TMap<int32, FBreachPropSlot> BreachPropSlots;
 
-	// Wave 4: Chapter 2 atmosphere base snapshots, Volgan Act-3 Eclipse darkening, and Root Barrow Gate slot
+	// Wave 4: Chapter 2 atmosphere base snapshots, active mood dominant, Volgan Act-3 Eclipse darkening, and Root Barrow Gate slot
+	abyss::MapTheme ActiveMoodDominant = abyss::MapTheme::Plains;
+	bool bHasActiveMoodDominant = false;
 	FLinearColor BaseAtmosphereSunColor = FLinearColor::White;
 	FLinearColor BaseAtmosphereAmbientFill = FLinearColor(0.55f, 0.55f, 0.6f);
 	float BaseAtmosphereSunIntensityScale = 1.f;

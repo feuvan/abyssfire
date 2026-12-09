@@ -425,7 +425,7 @@ namespace AbyssChapter2PresentationRules
 		float OutsideRingFactor01 = 0.f)
 	{
 		FEclipseArenaAtmosphere Out;
-		const float RawAlpha = bActive ? ClampFloat(BlendAlpha01, 0.f, 1.f) : ClampFloat(BlendAlpha01, 0.f, 1.f);
+		const float RawAlpha = ClampFloat(BlendAlpha01, 0.f, 1.f);
 		if (!bActive && RawAlpha <= 0.f)
 		{
 			Out.bActive = false;
