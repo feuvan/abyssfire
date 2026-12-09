@@ -1068,7 +1068,7 @@ def classify_texture(name: str) -> tuple[str, str, bool]:
         return "world", paths.TEXTURES_DIR, True
     if name.startswith("T_UI_Portrait_") or name.startswith("T_UI_Emblem_"):
         return "ui_portrait", paths.UI_PORTRAITS_DIR, True
-    if name.startswith("T_UI_"):
+    if name.startswith("T_UI_") or name.startswith("icon_"):
         return "ui_icon", paths.UI_ICONS_DIR, True
     if name.startswith("T_FX_"):
         return "fx", paths.FX_TEXTURES_DIR, False
@@ -1234,13 +1234,18 @@ def plan_terrain_instances(data: dict[str, Any], textures: list[TextureEntry], p
             problems.append(Problem("warning", subject, f"painted ground texture(s) missing ({', '.join(missing)}): "
                                     f"{name} not built, the theme keeps the procedural {paths.M_TERRAIN}"))
             continue
-        # Bind 2K height-lerp PBR normal / ORM / height splat maps for March & Pit themes when available
+        # Bind 2K height-lerp PBR normal / ORM / height splat maps for March, Pit & Labyrinth themes when available
         scalars: dict[str, float] = {}
         tpbr = (data.get("terrainPBR") or {}).get("surfaces") or {}
-        if str(theme).lower() in ("march", "pit") and isinstance(tpbr, dict):
+        if str(theme).lower() in ("march", "pit", "labyrinth") and isinstance(tpbr, dict):
             by_tile = {int(v["tileIndex"]): v for v in tpbr.values() if isinstance(v, dict) and "tileIndex" in v}
-            primary_id = 0 if str(theme).lower() == "march" else 2
-            secondary_id = 1 if str(theme).lower() == "march" else 3
+            t_lo = str(theme).lower()
+            if t_lo == "labyrinth":
+                primary_id, secondary_id = 6, 2
+            elif t_lo == "pit":
+                primary_id, secondary_id = 2, 3
+            else:
+                primary_id, secondary_id = 0, 1
             if primary_id != 0:
                 scalars["PrimaryTileId"] = float(primary_id)
             primary = by_tile.get(primary_id)

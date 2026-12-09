@@ -82,6 +82,55 @@ FLAGSHIP_SPECS: dict[str, dict[str, Any]] = {
             {"name": "center", "locCm": [0.0, 0.0, 0.0], "rotDeg": [0, 0, 0]},
         ],
     },
+    "SM_Prop_LabyrinthRiftGate": {
+        "kind": "StaticMesh",
+        "category": "Props",
+        "palette": "Props_March",
+        "outlineClass": "interactive",
+        "targetTris": 3400,
+        "sockets": [
+            {"name": "fx_portal", "locCm": [0.0, 0.0, 155.0], "rotDeg": [0, 0, 0]},
+            {"name": "fx_keystone", "locCm": [0.0, 0.0, 295.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
+    "SM_Prop_BoonPedestal": {
+        "kind": "StaticMesh",
+        "category": "Props",
+        "palette": "Props_March",
+        "outlineClass": "interactive",
+        "targetTris": 2800,
+        "sockets": [
+            {"name": "fx_boon", "locCm": [0.0, 0.0, 128.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
+    "SM_Weapon_CorpseherdBellStaff": {
+        "kind": "StaticMesh",
+        "category": "Weapons",
+        "palette": "Weapons",
+        "outlineClass": "weapon",
+        "attachSocket": "weapon_r",
+        "weaponType": "staff",
+        "targetTris": 3000,
+        "sockets": [
+            {"name": "guard", "locCm": [0.0, -18.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "mid", "locCm": [0.0, -78.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "tip", "locCm": [0.0, -148.0, 0.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
+    "SM_Weapon_PitwardenSpadeAxe": {
+        "kind": "StaticMesh",
+        "category": "Weapons",
+        "palette": "Weapons",
+        "outlineClass": "weapon",
+        "attachSocket": "weapon_r",
+        "weaponType": "axe",
+        "targetTris": 3000,
+        "sockets": [
+            {"name": "guard", "locCm": [0.0, -16.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "mid", "locCm": [0.0, -68.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "tip", "locCm": [0.0, -124.0, 0.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
 }
 
 FBX_SETTINGS = dict(
@@ -278,7 +327,9 @@ def build_pbr_source_material(name: str, vcol_name: str | None) -> bpy.types.Mat
     nt.links.new(rough_var.outputs["Result"], rough_add.inputs[1])
     nt.links.new(rough_add.outputs["Value"], bsdf.inputs["Roughness"])
 
-    # Emissive detection: linear R > 0.72 and B < 0.04 -> vivid molten ember glow
+    # Emissive detection:
+    # (a) Molten ember: linear R > 0.70 and B < 0.04
+    # (b) Breach-violet rune glow: linear B > 0.72 and G < 0.16 (e.g. sRGB 184,72,255 -> linear 0.48,0.065,1.0)
     em_r = nt.nodes.new("ShaderNodeMapRange")
     em_r.clamp = True
     em_r.inputs["From Min"].default_value = 0.70
@@ -295,10 +346,36 @@ def build_pbr_source_material(name: str, vcol_name: str | None) -> bpy.types.Mat
     em_b.inputs["To Max"].default_value = 0.0
     nt.links.new(sep.outputs["Blue"], em_b.inputs["Value"])
 
+    em_ember = nt.nodes.new("ShaderNodeMath")
+    em_ember.operation = "MULTIPLY"
+    nt.links.new(em_r.outputs["Result"], em_ember.inputs[0])
+    nt.links.new(em_b.outputs["Result"], em_ember.inputs[1])
+
+    em_vb = nt.nodes.new("ShaderNodeMapRange")
+    em_vb.clamp = True
+    em_vb.inputs["From Min"].default_value = 0.70
+    em_vb.inputs["From Max"].default_value = 0.88
+    em_vb.inputs["To Min"].default_value = 0.0
+    em_vb.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep.outputs["Blue"], em_vb.inputs["Value"])
+
+    em_vg = nt.nodes.new("ShaderNodeMapRange")
+    em_vg.clamp = True
+    em_vg.inputs["From Min"].default_value = 0.10
+    em_vg.inputs["From Max"].default_value = 0.20
+    em_vg.inputs["To Min"].default_value = 1.0
+    em_vg.inputs["To Max"].default_value = 0.0
+    nt.links.new(sep.outputs["Green"], em_vg.inputs["Value"])
+
+    em_violet = nt.nodes.new("ShaderNodeMath")
+    em_violet.operation = "MULTIPLY"
+    nt.links.new(em_vb.outputs["Result"], em_violet.inputs[0])
+    nt.links.new(em_vg.outputs["Result"], em_violet.inputs[1])
+
     em_mask = nt.nodes.new("ShaderNodeMath")
-    em_mask.operation = "MULTIPLY"
-    nt.links.new(em_r.outputs["Result"], em_mask.inputs[0])
-    nt.links.new(em_b.outputs["Result"], em_mask.inputs[1])
+    em_mask.operation = "MAXIMUM"
+    nt.links.new(em_ember.outputs["Value"], em_mask.inputs[0])
+    nt.links.new(em_violet.outputs["Value"], em_mask.inputs[1])
 
     em_strength = nt.nodes.new("ShaderNodeMath")
     em_strength.operation = "MULTIPLY"

@@ -41,6 +41,7 @@ from pipeline import (  # noqa: E402
 TERRAIN_PBR_DIR = EXPORT_DIR / "Textures" / "TerrainPBR"
 PORTRAITS_DIR = EXPORT_DIR / "Portraits"
 ICONS_DIR = EXPORT_DIR / "Icons" / "Skills"
+W2_UI_ICONS_DIR = EXPORT_DIR / "UI" / "Icons"
 VFX_DIR = EXPORT_DIR / "VFX"
 
 
@@ -224,6 +225,12 @@ TERRAIN_SPECS: list[dict[str, Any]] = [
         "surface": "camp",
         "desc": "Charred camp cobblestones with soot-blackened crevices, worn granite tops, and ember soot",
     },
+    {
+        "id": "LabyrinthObsidian",
+        "tileIndex": 6,
+        "surface": "obsidian",
+        "desc": "Cracked dark Labyrinth obsidian basalt slabs with glassy volcanic facets and glowing ember-ash fissure seams",
+    },
 ]
 
 
@@ -323,6 +330,46 @@ def synthesize_terrain_surface(spec_id: str, size: int) -> tuple[np.ndarray, np.
         rough = np.clip(0.64 + 0.24 * (1.0 - cobble) + 0.10 * soot, 0.52, 0.95)
         metal = np.full_like(rough, 0.03)
         strength = 5.8
+
+    elif spec_id == "LabyrinthObsidian":
+        # Cracked volcanic obsidian slabs with conchoidal glassy facets & glowing ember-ash seams (toroidal seamless).
+        # Shift periodic Voronoi half a cell so slab interiors (not bright fracture seams) cross the x=0/y=0 wrap edge.
+        f1, v_edge, cid = periodic_voronoi(size, 10, 0.42, s + 51)
+        shift1 = size // 20
+        f1 = np.roll(f1, (shift1, shift1), axis=(0, 1))
+        v_edge = np.roll(v_edge, (shift1, shift1), axis=(0, 1))
+        cid = np.roll(cid, (shift1, shift1), axis=(0, 1))
+        _, v_sub, _ = periodic_voronoi(size, 22, 0.40, s + 52)
+        shift2 = size // 44
+        v_sub = np.roll(v_sub, (shift2, shift2), axis=(0, 1))
+        # Main tectonic fissures + fine secondary obsidian fracture hairlines
+        crack_main = np.clip((v_edge - 0.022) / 0.075, 0.0, 1.0)
+        crack_fine = np.clip((v_sub - 0.014) / 0.042, 0.0, 1.0)
+        slab_mask = crack_main * (0.72 + 0.28 * crack_fine)
+        # Conchoidal glassy ripples across obsidian faces
+        conch = 0.5 + 0.5 * np.sin((n_macro * 7.5 + f1 * 3.8 + n_meso * 2.2) * math.pi)
+        bevel = np.clip((v_edge - 0.022) / 0.14, 0.0, 1.0) ** 0.55
+        height = np.clip(
+            slab_mask * (0.44 + 0.24 * bevel + 0.14 * cid + 0.10 * conch + 0.08 * n_micro)
+            + (1.0 - crack_main) * (0.10 + 0.06 * n_micro),
+            0.0,
+            1.0,
+        )
+        # Deep purple-charcoal volcanic obsidian plates with subtle violet-slate mineral sheen
+        obs_col = _mix_rgb((18, 16, 26), (48, 43, 58), np.clip(0.45 * cid + 0.35 * conch + 0.20 * n_micro, 0.0, 1.0))
+        # Subtle chipped obsidian bevel highlight along slab edges
+        edge_glint = np.clip((bevel * (1.0 - bevel)) * 4.0, 0.0, 1.0) * crack_main
+        obs_col = obs_col + np.array([26, 22, 34], dtype=np.float32) * (edge_glint[..., None] * 0.45)
+        # Glowing ash & molten ember seams deep inside the main cracks
+        seam_mask = 1.0 - crack_main
+        ash_bed = _mix_rgb((42, 36, 36), (92, 82, 74), n_micro)
+        hot_vein = np.clip((0.042 - v_edge) / 0.042, 0.0, 1.0) * np.clip((n_macro * 0.7 + n_meso * 0.3 - 0.28) * 2.1, 0.0, 1.0)
+        seam_col = ash_bed * (1.0 - hot_vein[..., None] * 0.88) + np.array([232, 92, 26], dtype=np.float32) * (hot_vein[..., None] * 0.88)
+        bc = obs_col * (1.0 - seam_mask[..., None]) + seam_col * seam_mask[..., None]
+        # Low-roughness glassy obsidian faces (0.20..0.38) vs matte dusty ash seams (0.82..0.95)
+        rough = np.clip(0.22 + 0.14 * (1.0 - conch) + 0.62 * seam_mask + 0.08 * n_micro, 0.18, 0.95)
+        metal = np.clip(0.10 * crack_main * (0.6 + 0.4 * conch) + 0.02 * seam_mask, 0.02, 0.16)
+        strength = 6.6
     else:
         raise ValueError(f"Unknown terrain PBR spec: {spec_id}")
 
@@ -340,11 +387,17 @@ def synthesize_terrain_surface(spec_id: str, size: int) -> tuple[np.ndarray, np.
     return bc_u8, normal_u8, orm_u8, h_u8
 
 
-def generate_terrain_pbr(size: int = 2048) -> dict[str, Any]:
+def generate_terrain_pbr(size: int = 2048, only_ids: set[str] | None = None,
+                         existing: dict[str, Any] | None = None) -> dict[str, Any]:
     TERRAIN_PBR_DIR.mkdir(parents=True, exist_ok=True)
-    meta: dict[str, Any] = {"size": size, "surfaces": {}}
+    meta: dict[str, Any] = {
+        "size": size,
+        "surfaces": dict((existing or {}).get("surfaces") or {}) if only_ids else {},
+    }
     for spec in TERRAIN_SPECS:
         sid = spec["id"]
+        if only_ids and sid not in only_ids:
+            continue
         print(f"[tex_pbr_gen] Synthesizing {size}x{size} seamless PBR terrain: {sid}...")
         bc_u8, n_u8, orm_u8, h_u8 = synthesize_terrain_surface(sid, size)
         prefix = f"T_AF_TerrainPBR_{sid}"
@@ -668,6 +721,329 @@ def generate_portraits_and_icons() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# 2B. Wave 2 — 21 Painterly 256x256 Dark-Fantasy Boon (15) & Boss Unique (6) Icons (`Art/Export/UI/Icons/`)
+# ---------------------------------------------------------------------------------------------------------------------
+W2_BOON_ICONS: tuple[tuple[str, str], ...] = (
+    ("icon_boon_ember_parry_nova", "ember"),
+    ("icon_boon_ember_heavy_quake", "ember"),
+    ("icon_boon_ember_exec_frenzy", "ember"),
+    ("icon_boon_ember_awaken_surge", "ember"),
+    ("icon_boon_ember_tar_alchemist", "ember"),
+    ("icon_boon_frost_dodge_shatter", "frost"),
+    ("icon_boon_frost_combo_chill", "frost"),
+    ("icon_boon_frost_parry_lance", "frost"),
+    ("icon_boon_frost_shatter_echo", "frost"),
+    ("icon_boon_frost_ranged_barrage", "frost"),
+    ("icon_boon_breach_swap_strike", "breach"),
+    ("icon_boon_breach_poison_roll", "breach"),
+    ("icon_boon_breach_wallslam_reaper", "breach"),
+    ("icon_boon_breach_chain_lightning", "breach"),
+    ("icon_boon_breach_cursed_greed", "breach"),
+)
+
+W2_UNIQUE_ICONS: tuple[str, ...] = (
+    "icon_unique_valdras_emberbrand",
+    "icon_unique_valdras_oathshield",
+    "icon_unique_corpseherd_bell",
+    "icon_unique_pitwarden_spade",
+    "icon_unique_warden_abyssbow",
+    "icon_unique_warden_ashring",
+)
+
+
+def _draw_starburst(draw: ImageDraw.ImageDraw, cx: int, cy: int, n_pts: int, r_out: int, r_in: int,
+                    fill: tuple[int, int, int, int], outline: tuple[int, int, int, int] | None = None,
+                    phase_deg: float = 0.0) -> None:
+    pts = []
+    for i in range(n_pts * 2):
+        ang = math.radians(phase_deg + i * (180.0 / n_pts))
+        r = r_out if i % 2 == 0 else r_in
+        pts.append((cx + int(math.cos(ang) * r), cy + int(math.sin(ang) * r)))
+    draw.polygon(pts, fill=fill, outline=outline)
+
+
+def _draw_w2_icon(name: str, patron: str, out_path: Path) -> None:
+    """Renders a 256x256 dark-fantasy painterly Wave 2 Boon or Bespoke Boss Unique icon."""
+    size = 256
+    s = seed_int("w2_icon", name)
+    patron_palettes = {
+        "ember": ((58, 20, 14), (18, 9, 10), (255, 114, 34), (255, 224, 134)),
+        "frost": ((14, 34, 56), (9, 14, 26), (98, 204, 248), (228, 248, 255)),
+        "breach": ((40, 14, 58), (13, 8, 22), (174, 72, 248), (240, 194, 255)),
+        "unique_fire": ((54, 18, 16), (16, 10, 12), (242, 136, 44), (255, 232, 152)),
+        "unique_violet": ((36, 16, 52), (12, 9, 20), (168, 82, 244), (236, 202, 255)),
+        "unique_gold": ((48, 32, 14), (16, 12, 10), (236, 178, 62), (255, 240, 178)),
+    }
+    if name in ("icon_unique_valdras_emberbrand", "icon_unique_valdras_oathshield", "icon_unique_pitwarden_spade"):
+        p_key = "unique_fire"
+    elif name in ("icon_unique_corpseherd_bell", "icon_unique_warden_abyssbow"):
+        p_key = "unique_violet"
+    elif name == "icon_unique_warden_ashring":
+        p_key = "unique_gold"
+    else:
+        p_key = patron
+
+    bg_t, bg_b, glow, hi = patron_palettes[p_key]
+    img = _painterly_backdrop(size, bg_t, bg_b, glow, s)
+    draw = ImageDraw.Draw(img, "RGBA")
+    cx, cy = size // 2, size // 2
+    ink = (18, 12, 24, 255)
+    steel = (176, 188, 208, 255)
+    steel_dark = (64, 70, 88, 255)
+    gold = (*COLOR_BIBLE["gold_bright"], 255)
+    gold_dark = (*COLOR_BIBLE["gold_tarnished"], 255)
+    accent = (*glow, 248)
+    hot = (*hi, 255)
+
+    # Subtle rising atmospheric motes
+    rng = np.random.default_rng(s + 91)
+    for _ in range(18):
+        px = int(rng.uniform(26, size - 26))
+        py = int(rng.uniform(26, size - 26))
+        r = int(rng.uniform(2, 5))
+        draw.ellipse([px - r, py - r, px + r, py + r], fill=(*hi, int(rng.uniform(80, 190))))
+
+    # --- 5 EMBER PATRON BOONS ---
+    if name == "icon_boon_ember_parry_nova":
+        _draw_starburst(draw, cx, cy, 12, 92, 50, (*glow, 175), ink)
+        draw.ellipse([cx - 64, cy - 64, cx + 64, cy + 64], outline=hot, width=6)
+        draw.polygon([(62, 194), (78, 208), (194, 68), (180, 52)], fill=steel, outline=ink)
+        draw.polygon([(98, 148), (158, 148), (148, 166), (108, 166)], fill=gold, outline=ink)
+        _draw_starburst(draw, cx, cy, 8, 36, 14, hot, accent)
+
+    elif name == "icon_boon_ember_heavy_quake":
+        # Massive downward blade splitting obsidian earth with glowing lava cracks
+        draw.polygon([(26, 186), (98, 166), (128, 208), (160, 164), (230, 186), (222, 224), (34, 224)], fill=(44, 38, 42, 255), outline=ink)
+        draw.line([128, 172, 68, 218], fill=accent, width=7)
+        draw.line([128, 172, 188, 218], fill=accent, width=7)
+        draw.line([128, 166, 128, 224], fill=hot, width=5)
+        draw.polygon([(108, 34), (148, 34), (138, 164), (128, 182), (118, 164)], fill=steel, outline=ink)
+        draw.rectangle([88, 72, 168, 90], fill=gold, outline=ink, width=3)
+        draw.arc([42, 42, 214, 198], start=200, end=340, fill=accent, width=8)
+
+    elif name == "icon_boon_ember_exec_frenzy":
+        # Twin crimson-ember crescent slashes through a flaming fury sigil
+        draw.arc([34, 34, 222, 222], start=195, end=355, fill=accent, width=18)
+        draw.arc([46, 52, 210, 208], start=15, end=175, fill=(214, 38, 44, 245), width=16)
+        draw.polygon([(52, 188), (128, 96), (206, 62), (142, 148)], fill=hot, outline=ink)
+        draw.polygon([(66, 70), (140, 118), (198, 192), (112, 154)], fill=steel, outline=ink)
+        draw.ellipse([cx - 20, cy - 20, cx + 20, cy + 20], fill=hot, outline=accent, width=4)
+
+    elif name == "icon_boon_ember_awaken_surge":
+        # Rising golden-ember pillar behind a crowned flaming helm
+        draw.rectangle([94, 24, 162, 232], fill=(*glow, 95))
+        draw.rectangle([110, 24, 146, 232], fill=(*hi, 125))
+        draw.polygon([(74, 108), (102, 52), (128, 86), (154, 52), (182, 108), (170, 186), (128, 216), (86, 186)], fill=gold, outline=ink)
+        draw.polygon([(92, 114), (164, 114), (156, 178), (128, 198), (100, 178)], fill=steel_dark, outline=ink)
+        draw.rectangle([104, 134, 152, 148], fill=hot)
+        draw.rectangle([122, 142, 134, 180], fill=hot)
+
+    elif name == "icon_boon_ember_tar_alchemist":
+        # Black-tar alchemical flask brimming with volatile molten embers
+        draw.polygon([(108, 42), (148, 42), (142, 86), (114, 86)], fill=gold, outline=ink)
+        draw.ellipse([66, 86, 190, 212], fill=(28, 22, 32, 255), outline=gold, width=5)
+        draw.pieslice([74, 96, 182, 204], start=10, end=170, fill=accent)
+        draw.ellipse([90, 136, 166, 192], fill=hot)
+        for bx, by, br in ((114, 62, 10), (142, 54, 8), (168, 76, 11), (86, 78, 9)):
+            draw.ellipse([bx - br, by - br, bx + br, by + br], fill=accent, outline=hot, width=2)
+
+    # --- 5 FROST PATRON BOONS ---
+    elif name == "icon_boon_frost_dodge_shatter":
+        # Spectral velocity streaks shattering a glacial crystal prism
+        for dy in (-44, -18, 12, 38):
+            draw.line([34, cy + dy + 22, 118, cy + dy - 10], fill=(*hi, 205), width=6)
+        draw.polygon([(148, 36), (192, 102), (160, 154), (114, 96)], fill=accent, outline=hot)
+        draw.polygon([(186, 116), (222, 154), (176, 212), (146, 164)], fill=hot, outline=ink)
+        draw.polygon([(106, 144), (146, 168), (118, 218), (82, 182)], fill=accent, outline=hot)
+
+    elif name == "icon_boon_frost_combo_chill":
+        # Triple cascading frost slash arcs converging into a 6-point snowflake star
+        for off, w in ((38, 12), (56, 10), (74, 8)):
+            draw.arc([off, off, size - off, size - off], start=210, end=35, fill=accent if w > 8 else hot, width=w)
+        for ang in range(0, 360, 60):
+            x2 = cx + int(math.cos(math.radians(ang)) * 58)
+            y2 = cy + int(math.sin(math.radians(ang)) * 58)
+            draw.line([cx, cy, x2, y2], fill=hot, width=6)
+        draw.ellipse([cx - 18, cy - 18, cx + 18, cy + 18], fill=hot, outline=accent, width=4)
+
+    elif name == "icon_boon_frost_parry_lance":
+        # Deflecting frost buckler launching a gleaming ice spear diagonally
+        draw.arc([44, 72, 154, 214], start=95, end=275, fill=steel, width=14)
+        draw.arc([54, 82, 144, 204], start=105, end=265, fill=accent, width=6)
+        draw.polygon([(64, 192), (154, 90), (218, 42), (170, 112), (82, 206)], fill=accent, outline=ink)
+        draw.line([76, 192, 212, 48], fill=hot, width=6)
+
+    elif name == "icon_boon_frost_shatter_echo":
+        # Twin concentric glacial shockwave rings radiating crystal shards
+        draw.ellipse([36, 36, 220, 220], outline=(*glow, 175), width=7)
+        draw.ellipse([66, 66, 190, 190], outline=hot, width=6)
+        for ang in range(0, 360, 45):
+            a = math.radians(ang)
+            p1 = (cx + int(math.cos(a) * 44), cy + int(math.sin(a) * 44))
+            p2 = (cx + int(math.cos(a + 0.14) * 86), cy + int(math.sin(a + 0.14) * 86))
+            p3 = (cx + int(math.cos(a - 0.14) * 86), cy + int(math.sin(a - 0.14) * 86))
+            draw.polygon([p1, p2, p3], fill=accent if ang % 90 else hot, outline=ink)
+        draw.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=hot, outline=accent, width=4)
+
+    elif name == "icon_boon_frost_ranged_barrage":
+        # Fan of 3 frost-tipped arrows streaking diagonally with icy wakes
+        for ox, oy in ((-34, -22), (0, 0), (34, 22)):
+            x0, y0 = 56 + ox, 192 + oy
+            x1, y1 = 186 + ox, 62 + oy
+            draw.line([x0, y0, x1, y1], fill=steel, width=6)
+            draw.line([x0 + 8, y0 - 8, x1 - 6, y1 + 6], fill=hot, width=3)
+            draw.polygon([(x1 + 14, y1 - 14), (x1 - 16, y1 - 4), (x1 + 4, y1 + 16)], fill=accent, outline=hot)
+
+    # --- 5 BREACH PATRON BOONS ---
+    elif name == "icon_boon_breach_swap_strike":
+        # Twin crossed rift blades slicing open a circular violet portal
+        draw.ellipse([48, 48, 208, 208], fill=(48, 16, 78, 160), outline=accent, width=9)
+        draw.arc([62, 62, 194, 194], start=20, end=160, fill=hot, width=5)
+        draw.arc([62, 62, 194, 194], start=200, end=340, fill=hot, width=5)
+        draw.polygon([(52, 190), (192, 52), (206, 66), (66, 204)], fill=steel, outline=ink)
+        draw.polygon([(66, 52), (206, 190), (192, 204), (52, 66)], fill=gold, outline=ink)
+
+    elif name == "icon_boon_breach_poison_roll":
+        # Cloaked shadow roll arc trailing toxic emerald-violet miasma clouds
+        toxic = (78, 232, 128, 235)
+        draw.arc([44, 48, 204, 208], start=130, end=350, fill=accent, width=16)
+        draw.polygon([(196, 124), (222, 152), (176, 156)], fill=hot, outline=ink)
+        for bx, by, br in ((82, 174, 26), (118, 186, 30), (154, 172, 24), (96, 148, 18)):
+            draw.ellipse([bx - br, by - br, bx + br, by + br], fill=toxic, outline=(28, 92, 56, 255), width=3)
+        draw.ellipse([106, 174, 130, 196], fill=(198, 255, 206, 220))
+
+    elif name == "icon_boon_breach_wallslam_reaper":
+        # Shattered obsidian monolith wall struck by a violet reaper crescent
+        draw.polygon([(156, 34), (218, 44), (212, 218), (152, 212)], fill=(38, 32, 48, 255), outline=ink)
+        draw.line([156, 124, 212, 74], fill=accent, width=6)
+        draw.line([156, 124, 214, 152], fill=hot, width=5)
+        draw.line([156, 124, 196, 206], fill=accent, width=5)
+        draw.arc([28, 44, 176, 204], start=280, end=85, fill=hot, width=16)
+        draw.polygon([(44, 124), (152, 108), (152, 142)], fill=accent, outline=ink)
+
+    elif name == "icon_boon_breach_chain_lightning":
+        # 3 glowing runic nodes bridged by forked violet-white chain lightning
+        nodes = [(62, 72), (192, 92), (114, 194)]
+        draw.line([62, 72, 126, 62, 140, 104, 192, 92], fill=accent, width=11)
+        draw.line([62, 72, 126, 62, 140, 104, 192, 92], fill=hot, width=4)
+        draw.line([192, 92, 152, 144, 168, 158, 114, 194], fill=accent, width=11)
+        draw.line([192, 92, 152, 144, 168, 158, 114, 194], fill=hot, width=4)
+        draw.line([62, 72, 88, 134, 74, 148, 114, 194], fill=(*glow, 200), width=6)
+        for nx, ny in nodes:
+            draw.ellipse([nx - 20, ny - 20, nx + 20, ny + 20], fill=hot, outline=accent, width=5)
+
+    elif name == "icon_boon_breach_cursed_greed":
+        # Cursed dark-gold skull chalice overflowing with crimson-violet abyssal coins
+        draw.polygon([(74, 88), (182, 88), (160, 158), (96, 158)], fill=gold, outline=ink)
+        draw.rectangle([114, 158, 142, 198], fill=gold_dark, outline=ink, width=3)
+        draw.polygon([(82, 198), (174, 198), (186, 218), (70, 218)], fill=gold, outline=ink)
+        # Overflowing cursed violet-gold coins
+        for cx0, cy0 in ((96, 74), (128, 62), (158, 76), (112, 84), (144, 84)):
+            draw.ellipse([cx0 - 17, cy0 - 17, cx0 + 17, cy0 + 17], fill=gold, outline=accent, width=4)
+        # Cursed eye sigil on chalice bowl
+        draw.ellipse([104, 106, 152, 142], fill=ink)
+        draw.ellipse([118, 114, 138, 134], fill=accent)
+        draw.ellipse([124, 120, 132, 128], fill=hot)
+
+    # --- 6 BESPOKE BOSS UNIQUE ICONS ---
+    elif name == "icon_unique_valdras_emberbrand":
+        # Relic greatsword blazing diagonally with molten fuller core
+        _draw_starburst(draw, cx, cy, 10, 96, 58, (*glow, 95))
+        draw.polygon([(52, 204), (82, 174), (96, 188), (66, 218)], fill=gold, outline=ink)
+        draw.polygon([(66, 144), (118, 196), (132, 182), (80, 130)], fill=gold, outline=ink)
+        draw.polygon([(94, 134), (128, 168), (218, 42)], fill=steel, outline=ink)
+        draw.line([108, 148, 206, 54], fill=accent, width=10)
+        draw.line([112, 144, 202, 58], fill=hot, width=4)
+
+    elif name == "icon_unique_valdras_oathshield":
+        # Valdras gothic crimson-and-gold kite shield wreathed in fire-ring ward
+        draw.ellipse([34, 34, 222, 222], outline=accent, width=8)
+        draw.polygon([(66, 52), (128, 38), (190, 52), (180, 156), (128, 216), (76, 156)], fill=(124, 22, 30, 255), outline=gold)
+        draw.rectangle([118, 56, 138, 198], fill=gold, outline=ink, width=2)
+        draw.rectangle([82, 96, 174, 116], fill=gold, outline=ink, width=2)
+        draw.ellipse([110, 88, 146, 124], fill=hot, outline=ink, width=3)
+
+    elif name == "icon_unique_corpseherd_bell":
+        # Iron shepherd crook & funerary bell radiating breach-violet harmonic rings
+        draw.ellipse([40, 40, 216, 216], outline=(*glow, 150), width=5)
+        draw.ellipse([60, 60, 196, 196], outline=(*hi, 180), width=4)
+        draw.line([86, 218, 86, 84], fill=steel_dark, width=10)
+        draw.arc([82, 36, 176, 128], start=180, end=20, fill=steel, width=11)
+        draw.polygon([(104, 164), (178, 164), (160, 96), (122, 96)], fill=steel_dark, outline=gold)
+        draw.rectangle([104, 154, 178, 166], fill=gold, outline=ink)
+        draw.line([114, 128, 168, 128], fill=accent, width=7)
+        draw.ellipse([128, 160, 154, 186], fill=hot, outline=accent, width=3)
+
+    elif name == "icon_unique_pitwarden_spade":
+        # Massive notched iron trench-spade battleaxe head with glowing ember channel
+        draw.line([128, 140, 128, 224], fill=(82, 54, 38, 255), width=14)
+        draw.polygon([(128, 34), (186, 76), (172, 96), (188, 114), (176, 154), (128, 138), (80, 154), (68, 114), (84, 96), (70, 76)], fill=steel, outline=ink)
+        draw.rectangle([118, 66, 138, 138], fill=steel_dark, outline=ink, width=2)
+        draw.rectangle([123, 74, 133, 128], fill=hot)
+        draw.rectangle([108, 136, 148, 156], fill=gold, outline=ink, width=3)
+
+    elif name == "icon_unique_warden_abyssbow":
+        # Obsidian recurve Abyssbow nocked with a blazing breach-violet rift arrow
+        draw.arc([44, 36, 188, 220], start=255, end=105, fill=steel_dark, width=16)
+        draw.arc([50, 42, 182, 214], start=260, end=100, fill=gold, width=5)
+        draw.line([112, 42, 64, 128, 112, 214], fill=(*hi, 210), width=4)
+        draw.line([64, 128, 214, 128], fill=accent, width=9)
+        draw.line([70, 128, 206, 128], fill=hot, width=4)
+        draw.polygon([(224, 128), (190, 108), (198, 128), (190, 148)], fill=hot, outline=accent)
+
+    elif name == "icon_unique_warden_ashring":
+        # Ornate charred dark-gold Ashring crowned by a blazing golden phoenix stone
+        _draw_starburst(draw, cx, 78, 8, 56, 24, (*glow, 190))
+        draw.ellipse([54, 72, 202, 218], outline=ink, width=26)
+        draw.ellipse([58, 76, 198, 214], outline=gold, width=18)
+        draw.ellipse([64, 82, 192, 208], outline=gold_dark, width=6)
+        # Crown phoenix gem setting
+        draw.polygon([(128, 42), (160, 76), (128, 112), (96, 76)], fill=accent, outline=gold)
+        draw.polygon([(128, 54), (146, 76), (128, 98), (110, 76)], fill=hot)
+
+    border = 12 if name.startswith("icon_unique_") else 10
+    img = _draw_ornate_frame(img, glow, border=border)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, optimize=True)
+    if MAGICK_BIN.exists():
+        run_magick([str(out_path), "-sigmoidal-contrast", "3x50%", "-modulate", "102,108,100", str(out_path)])
+
+
+def generate_w2_icons() -> dict[str, Any]:
+    """Generates all 21 painterly 256x256 Wave 2 Boon & Boss Unique icons under Art/Export/UI/Icons/."""
+    W2_UI_ICONS_DIR.mkdir(parents=True, exist_ok=True)
+    ui_entries: dict[str, Any] = {}
+    for iname, patron in W2_BOON_ICONS:
+        out = W2_UI_ICONS_DIR / f"{iname}.png"
+        print(f"[tex_pbr_gen] Generating 256x256 Wave 2 Boon icon ({patron}): {iname}")
+        _draw_w2_icon(iname, patron, out)
+        ui_entries[iname] = {
+            "alpha": "straight",
+            "artId": iname,
+            "file": f"UI/Icons/{iname}.png",
+            "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": True},
+            "kind": "boon",
+            "patron": patron,
+            "px": 256,
+            "srgb": True,
+        }
+    for iname in W2_UNIQUE_ICONS:
+        out = W2_UI_ICONS_DIR / f"{iname}.png"
+        print(f"[tex_pbr_gen] Generating 256x256 Wave 2 Boss Unique icon: {iname}")
+        _draw_w2_icon(iname, "unique", out)
+        ui_entries[iname] = {
+            "alpha": "straight",
+            "artId": iname,
+            "file": f"UI/Icons/{iname}.png",
+            "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": True},
+            "kind": "unique",
+            "px": 256,
+            "srgb": True,
+        }
+    return ui_entries
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # 3. 8x8 GPU VFX Flipbooks (Pyro / Ice / Lightning) & Seamless Curl-Noise Field
 # ---------------------------------------------------------------------------------------------------------------------
 def generate_vfx_flipbooks() -> dict[str, Any]:
@@ -776,18 +1152,25 @@ def generate_vfx_flipbooks() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--size", type=int, default=2048, help="Terrain PBR map resolution (default 2048)")
-    ap.add_argument("--only", choices=("all", "terrain", "ui", "vfx"), default="all")
+    ap.add_argument("--only", choices=("all", "terrain", "ui", "vfx", "w2"), default="all")
     ap.add_argument("--no-manifest", action="store_true")
     args = ap.parse_args(argv)
 
     manifest = load_manifest()
-    if args.only in ("all", "terrain"):
-        manifest["terrainPBR"] = generate_terrain_pbr(args.size)
-    if args.only in ("all", "ui"):
-        ui_new = generate_portraits_and_icons()
-        manifest.setdefault("ui", {}).update(ui_new)
-    if args.only in ("all", "vfx"):
-        manifest["vfxFlipbooks"] = generate_vfx_flipbooks()
+    if args.only == "w2":
+        manifest["terrainPBR"] = generate_terrain_pbr(
+            args.size, only_ids={"LabyrinthObsidian"}, existing=manifest.get("terrainPBR"),
+        )
+        manifest.setdefault("ui", {}).update(generate_w2_icons())
+    else:
+        if args.only in ("all", "terrain"):
+            manifest["terrainPBR"] = generate_terrain_pbr(args.size)
+        if args.only in ("all", "ui"):
+            ui_new = generate_portraits_and_icons()
+            ui_new.update(generate_w2_icons())
+            manifest.setdefault("ui", {}).update(ui_new)
+        if args.only in ("all", "vfx"):
+            manifest["vfxFlipbooks"] = generate_vfx_flipbooks()
 
     if not args.no_manifest:
         save_manifest(manifest)
