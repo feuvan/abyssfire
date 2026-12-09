@@ -1,9 +1,11 @@
 // FAbyssTerrainField: the render-only height field of a zone and its generated ground / water meshes
 // (world-map-nav.md 1.3, 15.1; art-inventory-ch1.md 6.1, 6.10).
 //
-// * Walkable ground is flat at Z = 0 (no gameplay depends on height). Water tiles are basins: the bank slopes from the
-//   tile edge down to the bed (-60 cm) over the outer 0.3 tile; the translucent surface sits at -12 cm. Outside the map a
-//   skirt of rolling hills (SkirtTiles wide) keeps the fixed camera from ever seeing the void.
+// * Amplified 3D verticality (render-only; gameplay stays 2D tile-space): when bEnableRelief is true (outdoor zones),
+//   walkable ground carries smooth multi-octave rolling relief, sunken dirt trenches, raised stone roadways, wall berms,
+//   elevated camp/boss daises, and carved river/seep banks clamped safely above WaterSurfaceCm (-12 cm) so water basins
+//   (bed -60 cm) never float as shelves. Hand-authored sub-dungeons (bVoidRock) stay flat at Z = 0. Outside the map a
+//   skirt of rolling hills (SkirtTiles wide) keeps the orbiting camera from ever seeing the void.
 // * Vertex grid: Subdivisions vertices per tile, covering [-0.5 - Skirt, Cols - 0.5 + Skirt] in tile space.
 // * Vertex colours (M_AF_Terrain contract, WorldContract.md): R = water depth 0..1, G = wall-tile coverage 0..1,
 //   B = skirt factor 0 (map) .. 1 (4+ tiles outside), A = 1. UV0 = tile-space position (col, row); UV1 = UV0 / 3 (the
@@ -18,6 +20,14 @@ namespace abyss
 	class ZoneGrid;
 }
 
+struct FAbyssTerrainDais
+{
+	FVector2D TileCenter = FVector2D::ZeroVector;
+	float RadiusTiles = 3.5f;
+	float ElevationCm = 42.f;
+	float BlendTiles = 2.5f;
+};
+
 struct FAbyssTerrainSettings
 {
 	int32 SkirtTiles = 18;
@@ -28,6 +38,12 @@ struct FAbyssTerrainSettings
 	float BankWidthTiles = 0.3f;
 	float SkirtHillCm = 180.f;
 	float SkirtRampTiles = 4.f;
+	/** Amplified 3D terrain verticality: multi-octave rolling relief, sunken dirt trenches, raised stone roads,
+	 *  carved river/seep banks, and elevated camp/boss daises. Automatically suppressed when bVoidRock is true. */
+	bool bEnableRelief = true;
+	float ReliefScale = 1.f;
+	float MacroReliefCm = 38.f;
+	TArray<FAbyssTerrainDais> DaisPoints;
 	/**
 	 * Wave 3 (a sub-dungeon is cut out of solid rock; implementation-plan.md 3D notes 23 / 24): the ground under wall
 	 * tiles that touch no open tile, and everything beyond the map, is void - vertex colour A = 0 there (bilinear over
@@ -41,6 +57,9 @@ struct FAbyssTerrainMesh
 	TArray<FVector> Vertices;
 	TArray<int32> Triangles;
 	TArray<FVector> Normals;
+	/** Per-vertex orthonormal tangent (+U / +X projected onto slope) and bitangent handedness flag for TerrainPBR. */
+	TArray<FVector> TangentX;
+	TArray<bool> FlipTangentY;
 	TArray<FVector2D> UV0;
 	TArray<FVector2D> UV1;
 	TArray<FLinearColor> Colors;
@@ -65,8 +84,10 @@ public:
 	bool IsWaterTile(int32 Col, int32 Row) const;
 	bool InMap(int32 Col, int32 Row) const { return Col >= 0 && Row >= 0 && Col < Cols && Row < Rows; }
 
-	/** Ground height (uu) at a UE world XY: bilinear on the vertex grid (exactly 0 on walkable ground). */
+	/** Ground height (uu) at a UE world XY: bilinear on the vertex grid. */
 	float GetHeight(double WorldX, double WorldY) const;
+	/** Smooth terrain surface normal at a UE world XY (central difference on GetHeight). */
+	FVector GetNormal(double WorldX, double WorldY) const;
 	/** Ray / height-field intersection (input picking, ue58-platform.md 8.4). Dir need not be normalised. */
 	bool Raycast(const FVector& Origin, const FVector& Dir, double MaxDistance, FVector& OutHit) const;
 
@@ -87,14 +108,18 @@ private:
 	int32 VertexIndex(int32 I, int32 J) const { return J * VertsX + I; }
 	FVector2D VertexTilePos(int32 I, int32 J) const;
 	float ComputeWaterDistance(double X, double Y) const;
+	float SampleTileGridBilinear(const TArray<float>& Grid, double X, double Y, float OutsideValue) const;
 	float ComputeHeight(double X, double Y, float& OutWaterDepth01, float& OutWall01, float& OutSkirt01) const;
 	FVector VertexNormal(int32 I, int32 J) const;
+	void VertexTangent(int32 I, int32 J, const FVector& Normal, FVector& OutTangentX, bool& OutFlipY) const;
 
 	FAbyssTerrainSettings Settings;
 	int32 Cols = 0;
 	int32 Rows = 0;
 	TArray<uint8> Tiles;      // row-major tile types
 	TArray<uint8> Walkable;   // row-major
+	TArray<float> SmoothedTileRelief; // row-major smoothed tile-type sculptural relief (uu)
+	TArray<float> WaterBankFactor;    // row-major [0..1]: 1 at/adjacent to water, 0 away from water
 	int32 VertsX = 0;
 	int32 VertsY = 0;
 	double OriginX = 0.0;     // tile-space position of vertex (0, 0)

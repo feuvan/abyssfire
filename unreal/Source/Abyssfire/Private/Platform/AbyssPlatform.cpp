@@ -16,7 +16,7 @@
 static TAutoConsoleVariable<int32> CVarAbyssQuality(
 	TEXT("abyss.Quality"),
 	-1,
-	TEXT("Render quality tier override: -1 = settings / automatic, 0 = low, 1 = balanced, 2 = high."),
+	TEXT("Render quality tier override: -1 = settings / automatic, 0 = low, 1 = balanced, 2 = high, 3 = epic."),
 	ECVF_Default);
 
 static TAutoConsoleVariable<float> CVarAbyssRenderScale(
@@ -43,6 +43,11 @@ namespace
 		if (Text == TEXT("2") || Text.Equals(TEXT("high"), ESearchCase::IgnoreCase))
 		{
 			Out = EAbyssQualityTier::High;
+			return true;
+		}
+		if (Text == TEXT("3") || Text.Equals(TEXT("epic"), ESearchCase::IgnoreCase))
+		{
+			Out = EAbyssQualityTier::Epic;
 			return true;
 		}
 		return false;
@@ -86,6 +91,7 @@ namespace AbyssPlatform
 		case EAbyssQualitySetting::Low: return EAbyssQualityTier::Low;
 		case EAbyssQualitySetting::Balanced: return EAbyssQualityTier::Balanced;
 		case EAbyssQualitySetting::High: return EAbyssQualityTier::High;
+		case EAbyssQualitySetting::Epic: return EAbyssQualityTier::Epic;
 		case EAbyssQualitySetting::Auto: break;
 		}
 
@@ -99,7 +105,10 @@ namespace AbyssPlatform
 		const int32 CVarValue = CVarAbyssQuality.GetValueOnGameThread();
 		if (CVarValue >= 0)
 		{
-			return CVarValue == 0 ? EAbyssQualityTier::Low : (CVarValue == 1 ? EAbyssQualityTier::Balanced : EAbyssQualityTier::High);
+			if (CVarValue == 0) return EAbyssQualityTier::Low;
+			if (CVarValue == 1) return EAbyssQualityTier::Balanced;
+			if (CVarValue == 2) return EAbyssQualityTier::High;
+			return EAbyssQualityTier::Epic;
 		}
 		if (IsMobilePlatform())
 		{
@@ -107,13 +116,25 @@ namespace AbyssPlatform
 			return EAbyssQualityTier::Balanced;
 		}
 
-		// Web rule (src/rendering/RenderQuality.ts:50-62) on the default window (physical pixels).
+		// Desktop auto tier: Apple Silicon Mac and high-end desktops (>= 8 cores & >= 16 GB RAM) default to Epic.
 		const int32 Cores = FPlatformMisc::NumberOfCores();
 		const uint32 MemoryGB = FPlatformMemory::GetConstants().TotalPhysicalGB;
 		if (Cores <= 4 || MemoryGB <= 4)
 		{
 			return EAbyssQualityTier::Low;
 		}
+#if PLATFORM_MAC
+		// UE 5.8 Mac targets Apple Silicon exclusively: default Auto to Epic desktop tier.
+		if (MemoryGB >= 8)
+		{
+			return EAbyssQualityTier::Epic;
+		}
+#else
+		if (Cores >= 8 && MemoryGB >= 16)
+		{
+			return EAbyssQualityTier::Epic;
+		}
+#endif
 		const float DpiScale = FPlatformApplicationMisc::GetDPIScaleFactorAtPoint(0.0f, 0.0f);
 		FIntPoint Resolution(1280, 720);
 		if (const UGameUserSettings* UserSettings = GEngine ? GEngine->GetGameUserSettings() : nullptr)

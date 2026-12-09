@@ -18,14 +18,16 @@ enum class EAbyssQualitySetting : uint8
 	Low,
 	Balanced,
 	High,
+	Epic,
 };
 
-/** The resolved render tier (ue58-platform.md 6.8: web RenderQuality low / balanced / high). */
+/** The resolved render tier (ue58-platform.md 6.8: low / balanced / high / epic desktop next-gen). */
 enum class EAbyssQualityTier : uint8
 {
 	Low,
 	Balanced,
 	High,
+	Epic,
 };
 
 /** Control layout (save-ui-input.md 5.7.1): Auto = touch on iOS / Android, keyboard + mouse elsewhere. */

@@ -67,11 +67,29 @@ struct FAbyssMusicTrackDef
 {
 	FName Key;
 	FName Asset;
+	/** Optional 4-stem interactive layers in order: 0=Ambient, 1=Tension, 2=Percussion, 3=Choir. */
+	FName StemAssets[4];
 	bool bLoop = true;
 	float LengthSec = 0.f;
 	float Gain = 1.f;
 	/** Recordings only (procedural scores have no credit). */
 	TOptional<FAbyssMusicCredit> Credit;
+
+	bool HasStems() const
+	{
+		if (StemAssets[0].IsNone())
+		{
+			return false;
+		}
+		for (int32 i = 1; i < 4; ++i)
+		{
+			if (!StemAssets[i].IsNone())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 };
 
 /** One title-menu soundtrack entry (audio.md 8.3; i18n menu.jukebox.track.*). */

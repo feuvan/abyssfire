@@ -237,6 +237,8 @@ private:
 		bool bActive = false;     // the current track (fading in or playing)
 		bool bFadingOut = false;
 		bool bPaused = false;     // jukebox pause (the position does not advance)
+		bool bFourStem = false;   // synchronized 4-stem playback (Ambient / Tension / Percussion / Choir)
+		float StemAssetGains[4] = { 1.f, 1.f, 1.f, 1.f };
 		double FadeOutRemainingSec = 0.0;
 	};
 	/** Crossfade to TrackKey ("" / None = silence). StartAt < 0: resume (A2) or 0 when unknown. */
@@ -245,7 +247,10 @@ private:
 	void TickMusic(float RealDeltaSec);
 	int32 FindFreeMusicSlot() const;
 	int32 FindActiveMusicVoice() const;
+	bool IsMusicVoiceSounding(int32 Slot) const;
 	UAudioComponent* EnsureMusicComponent(int32 Slot, USoundBase* Sound);
+	UAudioComponent* EnsureStemComponent(int32 Slot, int32 StemIndex, USoundBase* Sound);
+	void UpdateCombatThreat(const abyss::Snapshot& Snap);
 	float MusicBusGain() const;
 	/** Seconds of one pass through a track: manifest, then the asset's own duration (0 = unknown). */
 	double ResolveTrackDuration(const FAbyssMusicTrackDef& Track, USoundBase* Sound) const;
@@ -326,10 +331,14 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> SpatialAttenuation;
 
-	// Music: two crossfading voices.
+	// Music: two crossfading voices (each either single-track or 4 synchronized combat stems).
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAudioComponent>> MusicComponents;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAudioComponent>> MusicStemComponents;
 	TArray<FMusicVoice> MusicVoices;
+	float StemMixCurrent[4] = { 1.f, 0.f, 0.f, 0.f };
+	float StemMixTarget[4] = { 1.f, 0.f, 0.f, 0.f };
 	TMap<FName, double> ResumePositions;
 	FName CurrentTrack;
 	/**

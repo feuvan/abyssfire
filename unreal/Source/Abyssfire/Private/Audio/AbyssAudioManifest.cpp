@@ -52,6 +52,27 @@ namespace AbyssAudioManifestPrivate
 		Out.OutSec = FMath::Max(0.f, JsonFloat(Json.Get("outSec"), Out.OutSec));
 	}
 
+	void ReadStemObject(const abyss::JsonValue& Stems, FName (&OutStems)[4])
+	{
+		if (!Stems.IsObject())
+		{
+			return;
+		}
+		for (const abyss::JsonMember& Entry : Stems.Members())
+		{
+			const FName Asset = JsonName(Entry.value);
+			if (Asset.IsNone())
+			{
+				continue;
+			}
+			const FString KeyLower = AbyssText::ToFString(Entry.key).ToLower();
+			if (KeyLower == TEXT("ambient"))         OutStems[0] = Asset;
+			else if (KeyLower == TEXT("tension"))    OutStems[1] = Asset;
+			else if (KeyLower == TEXT("percussion")) OutStems[2] = Asset;
+			else if (KeyLower == TEXT("choir"))      OutStems[3] = Asset;
+		}
+	}
+
 	FString PascalCase(const FString& Snake)
 	{
 		TArray<FString> Words;
@@ -279,6 +300,11 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 		Track.bLoop = M.Get("loop").AsBool(true);
 		Track.LengthSec = JsonFloat(M.Get("lengthSec"), 0.f);
 		Track.Gain = FMath::Max(0.f, JsonFloat(M.Get("gain"), 1.f));
+		// Never stem a non-looping one-shot (e.g. boss victory fanfare); honor only explicit inline stems on looping tracks.
+		if (Track.bLoop)
+		{
+			ReadStemObject(M.Get("stems"), Track.StemAssets);
+		}
 		const abyss::JsonValue& Credit = M.Get("credit");
 		if (Credit.IsObject())
 		{
@@ -290,6 +316,40 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 			Track.Credit = MoveTemp(Out);
 		}
 		Tracks.Add(Track.Key, Track);
+	}
+	// Optional top-level musicStems with an EXPLICIT tracks:[...] list (no name heuristics; never stems loop:false).
+	const abyss::JsonValue& TopStems = Root.Get("musicStems");
+	if (TopStems.IsObject())
+	{
+		for (const abyss::JsonMember& Group : TopStems.Members())
+		{
+			const abyss::JsonValue& TrackList = Group.value.Get("tracks");
+			if (!TrackList.IsArray())
+			{
+				continue;
+			}
+			FName GroupStems[4];
+			const abyss::JsonValue& Sub = Group.value.Get("stems").IsObject() ? Group.value.Get("stems") : Group.value;
+			ReadStemObject(Sub, GroupStems);
+			if (GroupStems[0].IsNone())
+			{
+				continue;
+			}
+			for (const abyss::JsonValue& TrackEntry : TrackList.Items())
+			{
+				const FName TargetKey = JsonName(TrackEntry);
+				if (FAbyssMusicTrackDef* Track = TargetKey.IsNone() ? nullptr : Tracks.Find(TargetKey))
+				{
+					if (Track->bLoop && !Track->HasStems())
+					{
+						for (int32 S = 0; S < 4; ++S)
+						{
+							Track->StemAssets[S] = GroupStems[S];
+						}
+					}
+				}
+			}
+		}
 	}
 	if (const FName Menu = JsonName(Root.Get("menuTrack")); !Menu.IsNone())
 	{

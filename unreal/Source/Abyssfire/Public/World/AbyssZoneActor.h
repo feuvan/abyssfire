@@ -81,6 +81,8 @@ class UMaterialInterface;
 class UPostProcessComponent;
 class UProceduralMeshComponent;
 class USceneComponent;
+class USkyAtmosphereComponent;
+class USkyLightComponent;
 class UStaticMesh;
 class UTexture2D;
 struct FAbyssArtAsset;
@@ -364,6 +366,8 @@ private:
 	void ApplyViewDistance();
 	/** Height fog of the mood (colour, opacity, density / ln 2 x abyss.FogScale, visibility abyss.Fog). */
 	void ApplyFog();
+	/** Mood-tinted movable SkyLight (+ SkyAtmosphere on desktop Epic) for StylizedPBR metals & Lumen sky GI. */
+	void ApplySkyLight();
 	FVector GroundPoint(double TileX, double TileY) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
@@ -374,6 +378,14 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
 	TObjectPtr<UDirectionalLightComponent> Sun;
+
+	/** Environment light for StylizedPBR metallic reflections & Lumen GI (real-time capture on Epic; captured ambient otherwise). */
+	UPROPERTY(VisibleAnywhere, Category = "Abyss")
+	TObjectPtr<USkyLightComponent> SkyLight;
+
+	/** Atmospheric sky dome feeding Lumen sky GI & real-time SkyLight capture on desktop Epic. */
+	UPROPERTY(VisibleAnywhere, Category = "Abyss")
+	TObjectPtr<USkyAtmosphereComponent> SkyAtmosphere;
 
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
 	TObjectPtr<UPostProcessComponent> PostProcess;

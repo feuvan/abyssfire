@@ -6,6 +6,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "HAL/IConsoleManager.h"
@@ -387,6 +389,22 @@ AAbyssZoneActor::AAbyssZoneActor()
 	Sun->SetShadowBias(AbyssZonePrivate::SunShadowBias);
 	Sun->SetShadowSlopeBias(AbyssZonePrivate::SunShadowSlopeBias);
 
+	// Movable SkyLight + SkyAtmosphere: supplies specular environment reflections for StylizedPBR metals (0.78..0.90
+	// metallic armor/weapons) on every tier and real-time Lumen sky GI on desktop Epic.
+	SkyAtmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("SkyAtmosphere"));
+	SkyAtmosphere->SetupAttachment(SceneRoot);
+	SkyAtmosphere->SetMobility(EComponentMobility::Movable);
+	SkyAtmosphere->SetVisibility(false);
+
+	SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
+	SkyLight->SetupAttachment(SceneRoot);
+	SkyLight->SetMobility(EComponentMobility::Movable);
+	SkyLight->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+	SkyLight->bLowerHemisphereIsBlack = false;
+	SkyLight->SetCastShadows(false);
+	SkyLight->SetIntensity(0.55f);
+	SkyLight->SetRealTimeCapture(false);
+
 	// Height fog of the zone mood (P14), at the zone origin's height; configured by BuildLighting / UpdateView.
 	HeightFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("HeightFog"));
 	HeightFog->SetupAttachment(SceneRoot);
@@ -581,8 +599,50 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 		// U6 (3D notes 23 / 24): a hand-authored sub-dungeon - the rock the rooms are cut from and everything beyond the map is void
 		// (vertex alpha 0: black), flat (no hills to light) and only as wide as the camera can see past the border.
 		Settings.bVoidRock = true;
+		Settings.bEnableRelief = false;
 		Settings.SkirtHillCm = 0.f;
 		Settings.SkirtTiles = 14;
+	}
+	else
+	{
+		// Populate elevated camp & boss daises so major landmarks sit on sculpted plateaus.
+		for (const abyss::Vec2& Camp : Snap.zone.camps)
+		{
+			FAbyssTerrainDais Dais;
+			Dais.TileCenter = FVector2D(Camp.x, Camp.y);
+			Dais.RadiusTiles = 3.5f;
+			Dais.ElevationCm = 36.f;
+			Dais.BlendTiles = 2.5f;
+			Settings.DaisPoints.Add(Dais);
+		}
+		if (const abyss::MapDef* MapDef = Data.FindMap(Snap.zone.mapId))
+		{
+			for (const abyss::MapSpawnDef& Spawn : MapDef->spawns)
+			{
+				const abyss::MonsterDef* Monster = Data.FindMonster(Spawn.monsterId);
+				if (Monster != nullptr && (Monster->isMiniBoss || Monster->isSubDungeonMiniBoss || !Monster->phases.empty()))
+				{
+					FAbyssTerrainDais BossDais;
+					BossDais.TileCenter = FVector2D(static_cast<double>(Spawn.pos.col), static_cast<double>(Spawn.pos.row));
+					BossDais.RadiusTiles = 5.0f;
+					BossDais.ElevationCm = 52.f;
+					BossDais.BlendTiles = 3.5f;
+					Settings.DaisPoints.Add(BossDais);
+				}
+			}
+			for (const abyss::MapRegionDef& Region : MapDef->regions)
+			{
+				if (Region.radius >= 4.0)
+				{
+					FAbyssTerrainDais RegionDais;
+					RegionDais.TileCenter = FVector2D(static_cast<double>(Region.center.col), static_cast<double>(Region.center.row));
+					RegionDais.RadiusTiles = FMath::Clamp(static_cast<float>(Region.radius * 0.45), 3.0f, 7.0f);
+					RegionDais.ElevationCm = 46.f;
+					RegionDais.BlendTiles = 3.5f;
+					Settings.DaisPoints.Add(RegionDais);
+				}
+			}
+		}
 	}
 	Terrain.Build(*Grid, Settings);
 
@@ -652,7 +712,24 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 	}
 	ApplyTerrainStyle(Data);
 
-	const TArray<FProcMeshTangent> NoTangents;
+	auto BuildProcTangents = [](const FAbyssTerrainMesh& Mesh, TArray<FProcMeshTangent>& Out)
+	{
+		const int32 Count = Mesh.Vertices.Num();
+		Out.Reset(Count);
+		const bool bHasTangents = Mesh.TangentX.Num() == Count && Mesh.FlipTangentY.Num() == Count;
+		for (int32 Idx = 0; Idx < Count; ++Idx)
+		{
+			if (bHasTangents)
+			{
+				Out.Emplace(Mesh.TangentX[Idx], Mesh.FlipTangentY[Idx]);
+			}
+			else
+			{
+				Out.Emplace(FVector(1.0, 0.0, 0.0), false);
+			}
+		}
+	};
+	TArray<FProcMeshTangent> SectionTangents;
 	int32 Section = 0;
 	int32 GroundSections = 0;
 	int32 WaterSections = 0;
@@ -675,8 +752,9 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 					UE_CLOG(FrontNormal.Z <= 0.0, LogAbyss, Error,
 						TEXT("Terrain triangles face down (front normal %s): the ground is back-face culled"), *FrontNormal.ToString());
 				}
+				BuildProcTangents(Ground, SectionTangents);
 				TerrainMesh->CreateMeshSection_LinearColor(Section, Ground.Vertices, Ground.Triangles, Ground.Normals, Ground.UV0,
-					Ground.Colors, NoTangents, /*bCreateCollision*/ false);
+					Ground.Colors, SectionTangents, /*bCreateCollision*/ false);
 				if (TerrainMaterial != nullptr)
 				{
 					TerrainMesh->SetMaterial(Section, TerrainMaterial);
@@ -686,8 +764,9 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 			}
 			if (!Water.IsEmpty())
 			{
+				BuildProcTangents(Water, SectionTangents);
 				TerrainMesh->CreateMeshSection_LinearColor(Section, Water.Vertices, Water.Triangles, Water.Normals, Water.UV0,
-					Water.Colors, NoTangents, /*bCreateCollision*/ false);
+					Water.Colors, SectionTangents, /*bCreateCollision*/ false);
 				if (WaterMaterial != nullptr)
 				{
 					TerrainMesh->SetMaterial(Section, WaterMaterial);
@@ -1547,11 +1626,12 @@ void AAbyssZoneActor::ApplyMoodDef(const abyss::ZoneMoodDef& MoodDef, bool bLive
 		}
 	}
 
-	// Height fog (P14, zone_moods.json port.fog).
+	// Height fog (P14, zone_moods.json port.fog) and environment SkyLight (StylizedPBR metallic reflections + Lumen sky).
 	Mood.FogColor = AbyssWorldUtil::ColorFromRgb(MoodDef.fogColor);
 	Mood.FogMaxOpacity = static_cast<float>(FMath::Clamp(MoodDef.fogMaxOpacity, 0.0, 1.0));
 	Mood.FogDensity = static_cast<float>(FMath::Max(0.0, MoodDef.fogDensity));
 	ApplyFog();
+	ApplySkyLight();
 	if (bLive)
 	{
 		ApplyPostProcess();
@@ -1819,17 +1899,21 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 		Sun->SetCascadeDistributionExponent(CascadeDistributionExponent);
 		// The 5 % fade at the shadow distance (audit F1: it was a console variable that does not exist).
 		Sun->SetShadowDistanceFadeoutFraction(AbyssQualityRules::SunShadowFadeoutFraction);
-		// Screen-space contact shadows (the feet / blade on the ground) on desktop balanced / high.
+		// Screen-space contact shadows (the feet / blade on the ground) on desktop balanced / high / epic.
 		const float Contact = !Quality.bMobile && Quality.Tier >= 1 ? ContactShadowLength : 0.f;
 		if (!FMath::IsNearlyEqual(Sun->ContactShadowLength, Contact))
 		{
 			Sun->ContactShadowLength = Contact;
 			Sun->MarkRenderStateDirty();
 		}
+		const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(Quality.Tier, Quality.bMobile);
+		Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? 1.25f : 0.f);
+		Sun->SetCastVolumetricShadow(bVolumetricSun);
 	}
 	AppliedViewDistanceCm = -1.f;
 	ApplyViewDistance();
 	ApplyFog();
+	ApplySkyLight();
 	ApplyPostProcess();
 }
 
@@ -1870,6 +1954,10 @@ void AAbyssZoneActor::ApplyViewDistance()
 	if (HeightFog != nullptr)
 	{
 		HeightFog->SetStartDistance(ViewDistanceCm + FogStartBeyondFocusCm);
+		if (AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile))
+		{
+			HeightFog->SetVolumetricFogDistance(FMath::Max(4500.f, ViewDistanceCm * 2.25f));
+		}
 	}
 }
 
@@ -1883,16 +1971,85 @@ void AAbyssZoneActor::ApplyFog()
 		return;
 	}
 	// UE's height fog: transmittance = 2^(-ln2 x FogDensity / 1000 x height term x cm along the ray past the start),
-	// capped at FogMaxOpacity. Plains 0.85: ~0.20 at the top screen edge (ground ~26 m away at the default framing), 0 on
-	// the hero. No directional inscattering (no sky atmosphere), no volumetric fog. Mobile renders it per vertex.
-	const bool bOn = AppliedFogMode != 0 && Mood.FogMaxOpacity > 0.f && Mood.FogDensity > 0.f;
+	// capped at FogMaxOpacity. Desktop Epic (Tier 3) additionally enables 3D Volumetric Fog tuned per zone mood so
+	// hearthfires, spell lights, Breach Rim violet uplight, and Pit lamps cast real volumetric light shafts through ash.
+	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+	const bool bOn = AppliedFogMode != 0 && ((Mood.FogMaxOpacity > 0.f && Mood.FogDensity > 0.f) || bVolumetric);
 	HeightFog->SetVisibility(bOn);
 	HeightFog->SetFogInscatteringColor(Mood.FogColor);
 	HeightFog->SetFogMaxOpacity(Mood.FogMaxOpacity);
 	HeightFog->SetFogDensity(Mood.FogDensity * FogDensityToUE * FMath::Max(0.f, AppliedFogScale));
 	HeightFog->SetFogHeightFalloff(FogHeightFalloff);
-	HeightFog->SetDirectionalInscatteringColor(FLinearColor::Black);
-	HeightFog->SetVolumetricFog(false);
+	HeightFog->SetDirectionalInscatteringColor(bVolumetric ? (Mood.FogColor * 0.25f) : FLinearColor::Black);
+	HeightFog->SetVolumetricFog(bOn && bVolumetric);
+	if (bOn && bVolumetric)
+	{
+		const bool bSubDungeon = SubDungeonState.IsValid() && SubDungeonState->bInside;
+		const bool bBreachMood = bMoodRegionDominant || Theme == abyss::MapTheme::Abyss || Theme == abyss::MapTheme::BreachRim;
+		// Lift mood fog color slightly into an albedo suited for dynamic light shafts through ash / mist.
+		FLinearColor ScatterAlbedo = FMath::Lerp(Mood.FogColor, FLinearColor(0.72f, 0.70f, 0.68f, 1.f), 0.45f);
+		FLinearColor EmissiveLift = Mood.FogColor * 0.008f;
+		float ScatteringDistribution = 0.35f;
+		float ExtinctionScale = 1.25f;
+		if (bBreachMood)
+		{
+			// Breach Rim / Void: cool violet uplight scattering through drifting ash.
+			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.68f, 0.48f, 0.86f, 1.f), 0.45f);
+			EmissiveLift = FLinearColor(0.018f, 0.006f, 0.028f, 1.f);
+			ScatteringDistribution = 0.45f;
+			ExtinctionScale = 1.55f;
+		}
+		else if (bSubDungeon)
+		{
+			// Pit of the Faithful: thicker catacomb haze catching lamp & spell shafts.
+			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.62f, 0.64f, 0.70f, 1.f), 0.35f);
+			EmissiveLift = FLinearColor(0.004f, 0.005f, 0.007f, 1.f);
+			ScatteringDistribution = 0.42f;
+			ExtinctionScale = 1.75f;
+		}
+		HeightFog->SetVolumetricFogScatteringDistribution(ScatteringDistribution);
+		HeightFog->SetVolumetricFogAlbedo(ScatterAlbedo.ToFColor(/*bSRGB*/ true));
+		HeightFog->SetVolumetricFogEmissive(EmissiveLift);
+		HeightFog->SetVolumetricFogExtinctionScale(ExtinctionScale * FMath::Clamp(AppliedFogScale, 0.25f, 2.5f));
+		HeightFog->SetVolumetricFogDistance(FMath::Max(4500.f, ViewDistanceCm * 2.25f));
+	}
+}
+
+void AAbyssZoneActor::ApplySkyLight()
+{
+	const bool bNextGenDesktop = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+	const bool bDarkSubDungeon = SubDungeonState.IsValid() && SubDungeonState->bInside && SubDungeonState->Alpha < 0.5;
+	const bool bUseSkyAtmo = !QualityProfile.bMobile && !bDarkSubDungeon;
+	if (Sun != nullptr)
+	{
+		Sun->SetAtmosphereSunLight(bUseSkyAtmo);
+	}
+	if (SkyAtmosphere != nullptr)
+	{
+		// Keep SkyAtmosphere visible across desktop tiers so static RecaptureSky() captures a real sky hemisphere
+		// (zero per-frame cost on Low/Balanced/High; real-time capture + Lumen sky GI on Epic).
+		SkyAtmosphere->SetVisibility(bUseSkyAtmo);
+	}
+	if (SkyLight == nullptr)
+	{
+		return;
+	}
+
+	// Mood-tinted environment reflection color balanced against MPC AmbientFill (diffuse floor stays calibrated while
+	// StylizedPBR metallic armor/weapons at 0.78..0.90 metallic reflect a rich moody sky + earth bounce).
+	const FLinearColor SkyTint = FMath::Lerp(AmbientFill, Mood.FogColor, 0.40f).GetClamped(0.22f, 1.0f);
+	const FLinearColor GroundBounce = FMath::Lerp(AmbientFill * 0.48f, Mood.Ambient * 0.40f, 0.5f).GetClamped(0.10f, 0.55f);
+	const float BaseIntensity = bDarkSubDungeon ? 0.34f : (bNextGenDesktop ? 0.65f : 0.55f);
+
+	SkyLight->SkyDistanceThreshold = bUseSkyAtmo ? 150000.f : 600.f;
+	SkyLight->SetLightColor(SkyTint);
+	SkyLight->SetLowerHemisphereColor(GroundBounce);
+	SkyLight->SetIntensity(BaseIntensity);
+	SkyLight->SetRealTimeCapture(bNextGenDesktop);
+	if (!bNextGenDesktop)
+	{
+		SkyLight->RecaptureSky();
+	}
 }
 
 void AAbyssZoneActor::ApplyPostProcess()

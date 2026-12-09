@@ -733,14 +733,13 @@ namespace AbyssCorpseRules
 	}
 
 	/** Husks drawn at once per quality tier (the core keeps 24 kill bodies + the map's seeds; overflow only). Desktop:
-	 *  16 on low / balanced, 32 on high (performance audit F8: a husk is a full character, 19 draws for a footman; the
-	 *  cap retires the oldest kill bodies first and never a seed or a story body). On desktop the map's seeds do not
-	 *  count against it: see HuskCapWithSeeds. */
+	 *  16 on low / balanced, 32 on high, 48 on epic (Tier 3). On desktop the map's seeds do not count against it: see
+	 *  HuskCapWithSeeds. */
 	inline int HuskCap(int Tier, bool bMobile)
 	{
 		if (!bMobile)
 		{
-			return Tier >= 2 ? 32 : 16;
+			return Tier >= 3 ? 48 : (Tier >= 2 ? 32 : 16);
 		}
 		return Tier <= 0 ? 12 : (Tier == 1 ? 20 : 32);
 	}

@@ -34,6 +34,7 @@
 #include "Vfx/AbyssTelegraphRules.h"
 #include "World/AbyssAssetLibrary.h"
 #include "World/AbyssSubDungeonRules.h"
+#include "World/AbyssWorldBuilder.h"
 #include "World/AbyssWorldStateRules.h"
 
 // Wave 3 (U6): the Unburied's idle variant (manifest clip Idle_Order: the Pitwarden digs a pit that is already full).
@@ -956,6 +957,8 @@ void AAbyssCharacterActor::ResetPresentation()
 	RecoilElapsedSec = -1.f;
 	DodgeElapsedSec = -1.f;
 	DodgeOffset = FVector::ZeroVector;
+	SustainedMoveSec = 0.f;
+	SustainedStopSec = 0.f;
 	bDying = false;
 	bDeathFinished = false;
 	bHeroDeath = false;
@@ -978,6 +981,9 @@ void AAbyssCharacterActor::ResetPresentation()
 	bCpdDirty = true;
 	if (UAbyssAnimInstance* Anim = GetAnim())
 	{
+		Anim->ClearUpperBodyAction(0.f);
+		Anim->SetTorsoAimYawOffset(0.f);
+		Anim->SetFootGroundOffsets(0.f, 0.f, 0.f, 0.f, 0.f);
 		Anim->SetFrozen(false);
 	}
 	if (VisualRoot != nullptr)
@@ -1048,7 +1054,19 @@ const FAbyssArtClip* AAbyssCharacterActor::ResolveActionClip(const abyss::EvPlay
 	using namespace AbyssCharacterPrivate;
 	const FName Requested = ClipName(Event.clip);
 	auto ByName = [this](const TCHAR* Name) { return FindArtClip(FName(Name)); };
-	auto BySkillOrName = [this](FName Name) -> const FAbyssArtClip*
+	auto ByFallbackChain = [this](std::string_view ReqStr) -> const FAbyssArtClip*
+	{
+		const AbyssAnimActionRules::FCombatClipFallbacks Chain = AbyssAnimActionRules::CombatClipFallbacks(ReqStr);
+		for (int Idx = 0; Idx < Chain.Count; ++Idx)
+		{
+			if (const FAbyssArtClip* Found = FindArtClip(FName(*AbyssText::ToFString(Chain.Candidates[Idx]))))
+			{
+				return Found;
+			}
+		}
+		return nullptr;
+	};
+	auto BySkillOrName = [this, &ByFallbackChain, &Event](FName Name) -> const FAbyssArtClip*
 	{
 		for (const FAbyssArtClip& Clip : ArtClips)
 		{
@@ -1064,7 +1082,11 @@ const FAbyssArtClip* AAbyssCharacterActor::ResolveActionClip(const abyss::EvPlay
 				return &Clip;
 			}
 		}
-		return FindArtClip(Name);
+		if (const FAbyssArtClip* Exact = FindArtClip(Name))
+		{
+			return Exact;
+		}
+		return ByFallbackChain(Event.clip);
 	};
 
 	switch (Event.action)
@@ -1135,6 +1157,10 @@ const FAbyssArtClip* AAbyssCharacterActor::ResolveActionClip(const abyss::EvPlay
 			if (const FAbyssArtClip* Clip = FindArtClip(Requested))
 			{
 				return Clip;
+			}
+			if (const FAbyssArtClip* Fallback = ByFallbackChain(Event.clip))
+			{
+				return Fallback;
 			}
 		}
 		return FindArtClip(NamedActionClip(Event.action));
@@ -1285,8 +1311,26 @@ void AAbyssCharacterActor::OnPlayAnim(const abyss::EvPlayAnim& Event, const FAby
 	if (Clip != nullptr)
 	{
 		const char* State = AbyssAnimActionRules::BlendState(AbyssAnimActionRules::KindOf(Event.action));
-		PlayClip(*Clip, Rate, AbyssAnimActionRules::PlanClipTime(RatePlan, ElapsedSec, Clip->LengthSec), State,
-			AbyssAnimActionRules::ForcesLoop(Event.action) || RatePlan.bLoopThrough);
+		const float StartSec = AbyssAnimActionRules::PlanClipTime(RatePlan, ElapsedSec, Clip->LengthSec);
+		const bool bForceLoop = AbyssAnimActionRules::ForcesLoop(Event.action) || RatePlan.bLoopThrough;
+		ActionState.ClipName = Clip->Name;
+		ActionState.PlayRate = Rate;
+		ActionState.bForceLoop = bForceLoop;
+		ActionState.BlendState = State;
+		ActionState.bCanSplitUpper = EntityKind == abyss::EntityKind::Hero
+			&& (ActionState.Action == EAbyssCharacterAction::Attack
+				|| ActionState.Action == EAbyssCharacterAction::Cast
+				|| ActionState.Action == EAbyssCharacterAction::Signature)
+			&& Body != nullptr && Body->GetBoneIndex(FName(TEXT("spine_01"))) != INDEX_NONE;
+		ActionState.bUpperBodyOnly = false;
+		ActionState.bBackpedalLegs = false;
+		// Start full-body here; SyncUpperBodySplit promotes on PresentFrame iff the hero is actually moving this frame,
+		// so click/auto-attack stops never lose their full-body stance and lunge.
+		if (UAbyssAnimInstance* Anim = GetAnim())
+		{
+			Anim->ClearUpperBodyAction(0.04f);
+		}
+		PlayClip(*Clip, Rate, StartSec, State, bForceLoop);
 		LocomotionClip = NAME_None;
 	}
 }
@@ -1471,6 +1515,9 @@ void AAbyssCharacterActor::BeginDeath(const abyss::EvPlayAnim& Event)
 	RecoilElapsedSec = -1.f;
 	if (UAbyssAnimInstance* Anim = GetAnim())
 	{
+		Anim->ClearUpperBodyAction(0.f);
+		Anim->SetTorsoAimYawOffset(0.f);
+		Anim->SetFootGroundOffsets(0.f, 0.f, 0.f, 0.f, 0.f);
 		Anim->SetFrozen(false);
 	}
 	bCorpseDeath = false;
@@ -2255,8 +2302,57 @@ bool AAbyssCharacterActor::UpdateFacing(const FAbyssCharacterFrame& Frame, float
 		{
 			ActionState.FaceDir = Frame.Facing;
 		}
-		Desired = ActionState.FaceDir;
-		bAimed = true;
+		if (ActionState.bUpperBodyOnly && Frame.bMoving && Frame.SpeedCmS > MinMovingSpeedCmS)
+		{
+			// Split upper-body strafe/backpedal: keep lower-body yaw aligned with travel (turning only past +-55 deg),
+			// flip + backpedal past 110 deg, and let UpdateUpperBodyAndFootIk twist the spine to cover the remainder.
+			const FVector2D MoveDir = !Frame.MoveDir.IsNearlyZero() ? Frame.MoveDir.GetSafeNormal() : Frame.Facing.GetSafeNormal();
+			const FVector2D AimDir = ActionState.FaceDir.GetSafeNormal();
+			if (!MoveDir.IsNearlyZero() && !AimDir.IsNearlyZero())
+			{
+				const float MoveYawDeg = FMath::RadiansToDegrees(FMath::Atan2(MoveDir.Y, MoveDir.X));
+				const float AimYawDeg = FMath::RadiansToDegrees(FMath::Atan2(AimDir.Y, AimDir.X));
+				const float DeltaDeg = FMath::FindDeltaAngleDegrees(MoveYawDeg, AimYawDeg);
+				const float AbsDelta = FMath::Abs(DeltaDeg);
+				float BodyYawDeg = MoveYawDeg;
+				if (AbsDelta > 110.f)
+				{
+					ActionState.bBackpedalLegs = true;
+					const float ReverseMoveYaw = FMath::UnwindDegrees(MoveYawDeg + 180.f);
+					const float RevDelta = FMath::FindDeltaAngleDegrees(ReverseMoveYaw, AimYawDeg);
+					BodyYawDeg = FMath::Abs(RevDelta) <= 55.f
+						? ReverseMoveYaw
+						: FMath::UnwindDegrees(AimYawDeg - FMath::Sign(RevDelta) * 55.f);
+				}
+				else
+				{
+					ActionState.bBackpedalLegs = false;
+					if (AbsDelta > 55.f)
+					{
+						BodyYawDeg = FMath::UnwindDegrees(AimYawDeg - FMath::Sign(DeltaDeg) * 55.f);
+					}
+				}
+				const float BodyYawRad = FMath::DegreesToRadians(BodyYawDeg);
+				Desired = FVector2D(FMath::Cos(BodyYawRad), FMath::Sin(BodyYawRad));
+				bAimed = false;
+			}
+			else
+			{
+				ActionState.bBackpedalLegs = false;
+				Desired = ActionState.FaceDir;
+				bAimed = true;
+			}
+		}
+		else
+		{
+			ActionState.bBackpedalLegs = false;
+			Desired = ActionState.FaceDir;
+			bAimed = true;
+		}
+	}
+	else
+	{
+		ActionState.bBackpedalLegs = false;
 	}
 	// C14 (4): the hero's aimed attack / cast completes its turn within the aim budget (action time, so a hit-stop or a
 	// frozen world pauses it with the clip).
@@ -2313,7 +2409,7 @@ void AAbyssCharacterActor::UpdateLocomotion(const FAbyssCharacterFrame& Frame)
 	const FAbyssArtClip* StunClip = Frame.bStunned ? FindArtClip(NamedActionClip(abyss::AnimAction::Stun)) : nullptr;
 	AbyssAnimActionRules::FLayerInputs LayerInputs;
 	LayerInputs.bDying = bDying;
-	LayerInputs.bInAction = ActionState.Action != EAbyssCharacterAction::None;
+	LayerInputs.bInAction = ActionState.Action != EAbyssCharacterAction::None && !ActionState.bUpperBodyOnly;
 	LayerInputs.bHoldClip = HoldClip != nullptr;
 	LayerInputs.bStunClip = StunClip != nullptr;
 	LayerInputs.bMoving = Frame.bMoving && Frame.SpeedCmS > MinMovingSpeedCmS;
@@ -2356,6 +2452,18 @@ void AAbyssCharacterActor::UpdateLocomotion(const FAbyssCharacterFrame& Frame)
 		if (Chosen != nullptr && Chosen->RefSpeedCmS > 0.f)
 		{
 			Rate = FMath::Clamp(Frame.SpeedCmS / Chosen->RefSpeedCmS, 0.4f, 2.5f);
+		}
+		if (ActionState.bUpperBodyOnly && ActionState.bBackpedalLegs)
+		{
+			// Prefer dedicated Strafe clip if authored; otherwise reverse Run/Walk stride so feet never moonwalk.
+			if (const FAbyssArtClip* StrafeClip = FindArtClip(FName(TEXT("Strafe"))))
+			{
+				Chosen = StrafeClip;
+			}
+			else
+			{
+				Rate = -Rate;
+			}
 		}
 		State = "walk";
 	}
@@ -2462,6 +2570,131 @@ void AAbyssCharacterActor::UpdateLocomotion(const FAbyssCharacterFrame& Frame)
 	{
 		Anim->SetPlayRate(Rate);
 	}
+}
+
+void AAbyssCharacterActor::SyncUpperBodySplit(const FAbyssCharacterFrame& Frame, const FAbyssFrameInfo& Info, float DeltaSec)
+{
+	// Track sustained locomotion vs stopped duration so melee micro-lunges (<120 ms) and dodge velocity spikes
+	// never trigger a false mid-swing split promote/demote re-blend.
+	constexpr float SplitPromoteDelaySec = 0.12f;
+	constexpr float SplitDemoteDelaySec = 0.10f;
+	constexpr float LungeSpeedSpikeCmS = 650.f;
+
+	const bool bDodgeOrLungeSpike = ActionState.Action == EAbyssCharacterAction::Dodge
+		|| DodgeElapsedSec >= 0.f
+		|| Frame.SpeedCmS > LungeSpeedSpikeCmS;
+	const bool bMovingNow = Frame.bMoving
+		&& Frame.SpeedCmS > AbyssCharacterPrivate::MinMovingSpeedCmS
+		&& !Info.bFrozen
+		&& !bDodgeOrLungeSpike;
+
+	const float ClampedDt = FMath::Max(0.f, DeltaSec);
+	if (bMovingNow)
+	{
+		SustainedMoveSec = FMath::Min(1.f, SustainedMoveSec + ClampedDt);
+		SustainedStopSec = 0.f;
+	}
+	else if (!bDodgeOrLungeSpike)
+	{
+		SustainedStopSec = FMath::Min(1.f, SustainedStopSec + ClampedDt);
+		SustainedMoveSec = 0.f;
+	}
+
+	if (bDying || ActionState.Action == EAbyssCharacterAction::None || !ActionState.bCanSplitUpper)
+	{
+		return;
+	}
+	UAbyssAnimInstance* Anim = GetAnim();
+	const FAbyssArtClip* Clip = FindArtClip(ActionState.ClipName);
+	UAnimSequence* Seq = Clip != nullptr ? FindClip(Clip->Name) : nullptr;
+	if (Anim == nullptr || Clip == nullptr || Seq == nullptr)
+	{
+		return;
+	}
+	if (bMovingNow && !ActionState.bUpperBodyOnly && SustainedMoveSec >= SplitPromoteDelaySec)
+	{
+		// Promote full-body action to spine-split upper-body at the exact current playhead while legs take locomotion.
+		const float Playhead = Anim->GetCurrentSequence() == Seq ? Anim->GetCurrentTime() : 0.f;
+		ActionState.bUpperBodyOnly = true;
+		Anim->SetUpperBodyAction(Seq, Clip->bLoop || ActionState.bForceLoop, ActionState.PlayRate, 0.05f, 0.10f,
+			Playhead, Clip->Notifies);
+		LocomotionClip = NAME_None;
+	}
+	else if (!bMovingNow && ActionState.bUpperBodyOnly && SustainedStopSec >= SplitDemoteDelaySec)
+	{
+		// Demote back to full-body stance at the exact current upper-body playhead after sustained stop.
+		const float Playhead = Anim->IsUpperBodyActionActive() ? Anim->GetUpperBodyTime() : 0.f;
+		ActionState.bUpperBodyOnly = false;
+		ActionState.bBackpedalLegs = false;
+		Anim->ClearUpperBodyAction(0.05f);
+		PlayClip(*Clip, ActionState.PlayRate, Playhead, ActionState.BlendState, ActionState.bForceLoop);
+		LocomotionClip = NAME_None;
+	}
+}
+
+void AAbyssCharacterActor::UpdateUpperBodyAndFootIk(const FAbyssCharacterFrame& Frame)
+{
+	UAbyssAnimInstance* Anim = GetAnim();
+	if (Anim == nullptr || Body == nullptr)
+	{
+		return;
+	}
+
+	// ---- procedural torso aim yaw twist during split upper-body actions ----
+	float DesiredTorsoYawDeg = 0.f;
+	if (!bDying && ActionState.bUpperBodyOnly && ActionState.bFaceLock && !ActionState.FaceDir.IsNearlyZero())
+	{
+		const float AimYawDeg = FMath::RadiansToDegrees(FMath::Atan2(ActionState.FaceDir.Y, ActionState.FaceDir.X));
+		const float BodyYawDeg = bHasYaw ? CurrentYawDeg : AimYawDeg;
+		DesiredTorsoYawDeg = FMath::Clamp(FMath::FindDeltaAngleDegrees(BodyYawDeg, AimYawDeg), -55.f, 55.f);
+	}
+	Anim->SetTorsoAimYawOffset(DesiredTorsoYawDeg);
+
+	// ---- game-thread terrain sampling for two-bone foot IK on 3D slopes ----
+	const bool bEligibleForIk = !bFlying && !bDying && !bDormantPose && Frame.bAlive
+		&& ActionState.Action != EAbyssCharacterAction::Dodge
+		&& Body->GetBoneIndex(FName(TEXT("foot_l"))) != INDEX_NONE
+		&& Body->GetBoneIndex(FName(TEXT("foot_r"))) != INDEX_NONE;
+	if (!bEligibleForIk)
+	{
+		Anim->SetFootGroundOffsets(0.f, 0.f, 0.f, 0.f, 0.f);
+		return;
+	}
+
+	const UWorld* OwningWorld = GetWorld();
+	const UAbyssWorldBuilder* WorldView = OwningWorld != nullptr ? OwningWorld->GetSubsystem<UAbyssWorldBuilder>() : nullptr;
+	if (WorldView == nullptr)
+	{
+		Anim->SetFootGroundOffsets(0.f, 0.f, 0.f, 0.f, 0.f);
+		return;
+	}
+
+	const FVector ActorLoc = GetActorLocation();
+	const double ActorGroundZ = ActorLoc.Z;
+	const FVector LeftFootWorld = Body->GetSocketLocation(FName(TEXT("foot_l")));
+	const FVector RightFootWorld = Body->GetSocketLocation(FName(TEXT("foot_r")));
+
+	const double LeftGroundZ = WorldView->GetGroundHeight(LeftFootWorld.X, LeftFootWorld.Y);
+	const double RightGroundZ = WorldView->GetGroundHeight(RightFootWorld.X, RightFootWorld.Y);
+	const float LeftOffsetCm = static_cast<float>(LeftGroundZ - ActorGroundZ);
+	const float RightOffsetCm = static_cast<float>(RightGroundZ - ActorGroundZ);
+
+	// Sample forward/back ground heights along facing to derive foot slope pitch.
+	const double YawRad = FMath::DegreesToRadians(static_cast<double>(CurrentYawDeg));
+	const double FwdX = FMath::Cos(YawRad) * 15.0;
+	const double FwdY = FMath::Sin(YawRad) * 15.0;
+	const double LeftFrontZ = WorldView->GetGroundHeight(LeftFootWorld.X + FwdX, LeftFootWorld.Y + FwdY);
+	const double LeftBackZ = WorldView->GetGroundHeight(LeftFootWorld.X - FwdX, LeftFootWorld.Y - FwdY);
+	const double RightFrontZ = WorldView->GetGroundHeight(RightFootWorld.X + FwdX, RightFootWorld.Y + FwdY);
+	const double RightBackZ = WorldView->GetGroundHeight(RightFootWorld.X - FwdX, RightFootWorld.Y - FwdY);
+	const float LeftPitchDeg = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(LeftFrontZ - LeftBackZ, 30.0)));
+	const float RightPitchDeg = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(RightFrontZ - RightBackZ, 30.0)));
+
+	// Zero-cost bypass on completely flat floors (sub-dungeons): keep IkAlpha 0 when all deltas are negligible.
+	const bool bHasSlope = FMath::Abs(LeftOffsetCm) > 0.5f || FMath::Abs(RightOffsetCm) > 0.5f
+		|| FMath::Abs(LeftPitchDeg) > 1.0f || FMath::Abs(RightPitchDeg) > 1.0f;
+	const float IkAlpha = bHasSlope ? (Frame.bMoving ? 0.72f : 1.0f) : 0.f;
+	Anim->SetFootGroundOffsets(LeftOffsetCm, RightOffsetCm, LeftPitchDeg, RightPitchDeg, IkAlpha);
 }
 
 void AAbyssCharacterActor::UpdateRecoil(float DeltaSec)
@@ -2713,6 +2946,10 @@ void AAbyssCharacterActor::PresentFrame(const FAbyssCharacterFrame& Frame, const
 	const bool bFrozen = bHitStop || bWorldHold;
 	const float ActionDelta = bFrozen ? 0.f : VisualDeltaSec;
 
+	// ---- live camera yaw (single-view rigs track the orbiting camera every frame) & split promotion ----
+	SingleViewCameraYawDeg = Frame.CameraYawDeg;
+	SyncUpperBodySplit(Frame, Info, ActionDelta);
+
 	// ---- root ----
 	// One transform update per frame for a character that moves and turns (audit F6c: SetActorLocation followed by
 	// SetActorRotation updated the whole attachment tree twice). The facing is still decided before the locomotion.
@@ -2758,9 +2995,22 @@ void AAbyssCharacterActor::PresentFrame(const FAbyssCharacterFrame& Frame, const
 		ActionState.RemainingSec -= ActionDelta;
 		if (ActionState.RemainingSec <= 0.f)
 		{
+			if (ActionState.bUpperBodyOnly)
+			{
+				if (UAbyssAnimInstance* Anim = GetAnim())
+				{
+					Anim->ClearUpperBodyAction(0.10f);
+				}
+			}
 			ActionState.Action = EAbyssCharacterAction::None;
 			ActionState.bFaceLock = false;
+			ActionState.bUpperBodyOnly = false;
 		}
+	}
+	bLastFrameMoving = Frame.bMoving && Frame.SpeedCmS > AbyssCharacterPrivate::MinMovingSpeedCmS;
+	if (bLastFrameMoving && !Frame.Facing.IsNearlyZero())
+	{
+		LastMoveFacing = Frame.Facing.GetSafeNormal();
 	}
 	if (!bDying && !Frame.bAlive && !bHasPendingDeath)
 	{
@@ -2780,6 +3030,7 @@ void AAbyssCharacterActor::PresentFrame(const FAbyssCharacterFrame& Frame, const
 	{
 		UpdateLocomotion(Frame);
 	}
+	UpdateUpperBodyAndFootIk(Frame);
 
 	// ---- procedural offsets on the visual root ----
 	UpdateRecoil(ActionDelta);
