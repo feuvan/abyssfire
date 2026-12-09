@@ -799,4 +799,84 @@ namespace AbyssMusicRules
 		}
 		return Out;
 	}
+
+	// =================================================================================================================
+	// Wave 3: Dynamic Breach Fissure 4-stem overlay escalation (idempotent from BaseMix, never double-stacking)
+	// =================================================================================================================
+
+	inline constexpr int MinBreachMusicWave = 1;
+	inline constexpr int MaxBreachMusicWave = 3;
+
+	struct FBreachMusicOverlay
+	{
+		bool bInBreach = false;
+		int Wave = 0;   // 1..3 while bInBreach is true
+	};
+
+	/**
+	 * Escalates 4-stem target gains (`Ambient`, `Tension`, `Percussion`, `Choir`) during an active Breach Fissure
+	 * Incursion across Waves 1..3:
+	 *   - Outside a Breach: returns BaseMix unchanged.
+	 *   - Wave 1 (Vanguard): lifts tension/percussion floor and trims ambient.
+	 *   - Wave 2 (Surge): drives tension/percussion high and brings in breach choir.
+	 *   - Wave 3 (Breach Herald Champion): maxes tension/percussion to 1.0 and swells choir to boss intensity.
+	 * Always evaluate from BaseMix (never from an already-escalated Target) so repeated calls are strictly idempotent.
+	 */
+	inline FStemMix ApplyBreachStemEscalation(const FStemMix& BaseMix, const FBreachMusicOverlay& Overlay)
+	{
+		FStemMix Out = BaseMix;
+		if (!Overlay.bInBreach)
+		{
+			return Out;
+		}
+		const int ClampedWave = Overlay.Wave < MinBreachMusicWave
+			? MinBreachMusicWave
+			: (Overlay.Wave > MaxBreachMusicWave ? MaxBreachMusicWave : Overlay.Wave);
+
+		if (ClampedWave == 1)
+		{
+			if (Out.Gain[0] > 0.80f) Out.Gain[0] = 0.80f;
+			const float T = Out.Gain[1] + 0.18f;
+			Out.Gain[1] = ClampStemGain(T > 0.72f ? T : 0.72f);
+			const float P = Out.Gain[2] + 0.18f;
+			Out.Gain[2] = ClampStemGain(P > 0.60f ? P : 0.60f);
+			const float C = Out.Gain[3] + 0.12f;
+			Out.Gain[3] = ClampStemGain(C > 0.20f ? C : 0.20f);
+		}
+		else if (ClampedWave == 2)
+		{
+			if (Out.Gain[0] > 0.68f) Out.Gain[0] = 0.68f;
+			const float T = Out.Gain[1] + 0.28f;
+			Out.Gain[1] = ClampStemGain(T > 0.88f ? T : 0.88f);
+			const float P = Out.Gain[2] + 0.28f;
+			Out.Gain[2] = ClampStemGain(P > 0.84f ? P : 0.84f);
+			const float C = Out.Gain[3] + 0.30f;
+			Out.Gain[3] = ClampStemGain(C > 0.55f ? C : 0.55f);
+		}
+		else
+		{
+			if (Out.Gain[0] > 0.52f) Out.Gain[0] = 0.52f;
+			Out.Gain[1] = 1.00f;
+			Out.Gain[2] = 1.00f;
+			const float C = Out.Gain[3] + 0.45f;
+			Out.Gain[3] = ClampStemGain(C > 0.92f ? C : 0.92f);
+		}
+
+		for (int i = 0; i < 4; ++i)
+		{
+			Out.Gain[i] = ClampStemGain(Out.Gain[i]);
+		}
+		return Out;
+	}
+
+	/**
+	 * Evaluates the combined 4-stem target mix from BaseMix with both Labyrinth and Breach overlays applied cleanly
+	 * once (strictly idempotent across repeated overlay updates).
+	 */
+	inline FStemMix EvaluateCombinedStemMix(const FStemMix& BaseMix, const FLabyrinthMusicContext& LabCtx,
+		const FBreachMusicOverlay& BreachOverlay)
+	{
+		const FStemMix AfterLab = ApplyLabyrinthStemEscalation(BaseMix, LabCtx);
+		return ApplyBreachStemEscalation(AfterLab, BreachOverlay);
+	}
 }

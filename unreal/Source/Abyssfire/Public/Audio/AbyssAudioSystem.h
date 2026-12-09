@@ -167,6 +167,19 @@ public:
 	bool IsLabyrinthMusicCursed() const { return bLabyrinthMusicCursed; }
 	bool IsLabyrinthWardenFloor() const { return bLabyrinthMusicWarden; }
 
+	// ---- Wave 3: Breach Fissure music overlay & Wave 3 SFX cues ----
+	/**
+	 * Escalates 4-stem adaptive music (`StemMixTarget`) cleanly from `StemMixBase` during an active Breach Fissure
+	 * incursion (Wave 1..3). Idempotent across repeated calls and cleanly restores base mix when `bInBreach` is false.
+	 */
+	void SetBreachMusicOverlay(bool bInBreach, int32 Wave);
+	/** Plays one of the 5 Wave 3 SFX cues (`sfx_breach_*`, `sfx_armor_tier_equip`) at Tile. */
+	void PlayWave3Cue(FName CueId, const FVector2D& Tile);
+	/** Plays a 2D Wave 3 UI/hero SFX cue (`sfx_armor_tier_equip`, etc.). */
+	void PlayWave3UiCue(FName CueId);
+	bool IsBreachMusicActive() const { return bBreachMusicActive; }
+	int32 GetBreachMusicWave() const { return BreachMusicWave; }
+
 	// ---- diagnostics (console abyss.Audio.*) ----
 	FString DescribeState() const;
 	/** Forces a music request as the core would (debug). */
@@ -278,6 +291,8 @@ private:
 	UAudioComponent* EnsureMusicComponent(int32 Slot, USoundBase* Sound);
 	UAudioComponent* EnsureStemComponent(int32 Slot, int32 StemIndex, USoundBase* Sound);
 	void UpdateCombatThreat(const abyss::Snapshot& Snap);
+	/** Recomputes `StemMixTarget` cleanly from `StemMixBase` + active Labyrinth & Breach overlays (idempotent). */
+	void RecomputeStemMixTarget();
 	float MusicBusGain() const;
 	/** Seconds of one pass through a track: manifest, then the asset's own duration (0 = unknown). */
 	double ResolveTrackDuration(const FAbyssMusicTrackDef& Track, USoundBase* Sound) const;
@@ -370,6 +385,8 @@ private:
 	bool bLabyrinthMusicActive = false;
 	bool bLabyrinthMusicCursed = false;
 	bool bLabyrinthMusicWarden = false;
+	bool bBreachMusicActive = false;
+	int32 BreachMusicWave = 0;
 	TMap<FName, double> ResumePositions;
 	FName CurrentTrack;
 	/**

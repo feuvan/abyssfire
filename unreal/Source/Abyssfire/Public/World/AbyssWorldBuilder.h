@@ -152,6 +152,14 @@ public:
 	/** Places or updates a Labyrinth Rift Gate or Boon Pedestal prop with safe fallback meshes. */
 	void SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& WorldPos, float YawDeg = 0.f);
 
+	// ---- Wave 3: Dynamic Breach Fissure atmosphere/props & Hero Visual Armor Tier forwarding hooks ----
+	/** Forwards Breach storm atmosphere state (crimson-violet volumetric haze & rim tint) to the active zone actor. */
+	void SetBreachStormState(bool bActive, const FVector& WorldPos, float RadiusCm, int32 InstabilityTier);
+	/** Forwards Breach Fissure prop placement/state (`SM_Prop_BreachFissureRift`) to the active zone actor. */
+	void SpawnOrUpdateBreachFissureProp(int32 FissureId, const FVector& WorldPos, bool bActive);
+	/** Forwards Hero Visual Armor Tier (1..3) skeletal mesh swap to the live hero character actor. */
+	void SetHeroArmorVisualTier(int32 NewTier);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 

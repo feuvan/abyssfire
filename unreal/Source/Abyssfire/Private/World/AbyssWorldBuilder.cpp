@@ -2553,6 +2553,10 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 	SyncWave2Presentation(Snap, /*bForce*/ false);
 	if (ZoneActor != nullptr)
 	{
+		if (ZoneActor->IsBreachStormActive())
+		{
+			ZoneActor->UpdateBreachProximity(GroundAt(Snap.hero.pos));
+		}
 		ZoneActor->TickAtmosphere(RealDelta);
 	}
 	UpdateGradeCollection(&Snap);
@@ -3642,6 +3646,30 @@ void UAbyssWorldBuilder::SpawnOrUpdateLabyrinthProp(FName PropId, const FVector&
 	if (ZoneActor != nullptr)
 	{
 		ZoneActor->SpawnOrUpdateLabyrinthProp(PropId, WorldPos, YawDeg);
+	}
+}
+
+void UAbyssWorldBuilder::SetBreachStormState(bool bActive, const FVector& WorldPos, float RadiusCm, int32 InstabilityTier)
+{
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->SetBreachStormState(bActive, WorldPos, RadiusCm, InstabilityTier);
+	}
+}
+
+void UAbyssWorldBuilder::SpawnOrUpdateBreachFissureProp(int32 FissureId, const FVector& WorldPos, bool bActive)
+{
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->SpawnOrUpdateBreachFissureProp(FissureId, WorldPos, bActive);
+	}
+}
+
+void UAbyssWorldBuilder::SetHeroArmorVisualTier(int32 NewTier)
+{
+	if (TObjectPtr<AAbyssCharacterActor>* HeroPtr = Characters.Find(abyss::kHeroEntityId); HeroPtr != nullptr && *HeroPtr != nullptr)
+	{
+		(*HeroPtr)->SetArmorVisualTier(NewTier);
 	}
 }
 

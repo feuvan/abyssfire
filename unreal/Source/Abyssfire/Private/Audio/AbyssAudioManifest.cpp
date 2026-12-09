@@ -12,6 +12,7 @@
 #include "Abyssfire.h"
 #include "Framework/AbyssText.h"
 #include "Vfx/AbyssUniqueVfxRules.h"
+#include "World/AbyssBreachPresentationRules.h"
 
 namespace AbyssAudioManifestPrivate
 {
@@ -194,6 +195,23 @@ void FAbyssAudioManifest::MakeDefaults(const abyss::AudioTables* CoreCues)
 		LabyrinthZone.Add(FName(TEXT("emerald_plains_combat")), FName(TEXT("labyrinth_combat")));
 
 		for (const AbyssUniqueVfxRules::FWave2SfxCueSpec& Spec : AbyssUniqueVfxRules::Wave2SfxCues)
+		{
+			FAbyssAudioCueDef Cue;
+			Cue.Id = FName(*AbyssText::ToFString(Spec.CueId));
+			Cue.Assets.Add(FName(*AbyssText::ToFString(Spec.DefaultAssetName)));
+			Cue.Variants = 1;
+			Cue.bUiBus = Spec.bUiBus;
+			Cue.bSpatial = Spec.bSpatial3d;
+			Cue.ConcurrencyMax = Spec.ConcurrencyMax;
+			Cue.MinRetriggerSec = Spec.MinRetriggerSec;
+			Cue.Gain = Spec.Gain;
+			Cues.Add(Cue.Id, MoveTemp(Cue));
+		}
+	}
+
+	// Wave 3: 5 Breach Fissure & Armor Tier Forge SFX cues.
+	{
+		for (const AbyssBreachPresentationRules::FWave3SfxCueSpec& Spec : AbyssBreachPresentationRules::Wave3SfxCues)
 		{
 			FAbyssAudioCueDef Cue;
 			Cue.Id = FName(*AbyssText::ToFString(Spec.CueId));
