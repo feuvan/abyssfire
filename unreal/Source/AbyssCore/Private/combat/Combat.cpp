@@ -18,6 +18,7 @@
 #include "abyss/base/I18n.h"
 #include "abyss/base/Math.h"
 #include "abyss/base/StrUtil.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/combat/SoulEcho.h"
 #include "abyss/data/DataStore.h"
 #include "abyss/hero/Hero.h"
@@ -105,6 +106,30 @@ TeleportAim CmbTeleportAim(const SimContext& ctx, const SkillAim& aim, EntityId 
   return ta;
 }
 
+double CmbEffectiveCooldownMs(const SimContext& ctx, const SkillBook& book, int32_t skillIndex, int32_t level) {
+  const SkillDef& s = book.Skill(skillIndex);
+  double cd = SkillCooldownMs(ctx.data.Classes().skillRules, s, level, ctx.equip.Get(Stat::CooldownReduction));
+  if (book.Morph(skillIndex) == static_cast<uint8_t>(SkillMorphBranch::BranchB)) {
+    cd = std::floor(cd * ctx.data.Combat().action3a.morph.branchBCooldownMul);
+  }
+  return cd;
+}
+
+double CmbEffectiveAoeRadius(const SimContext& ctx, const SkillBook& book, int32_t skillIndex, const SkillDef& s,
+                             int32_t level) {
+  double r = SkillAoeRadius(ctx.data.Classes().skillRules, s, level);
+  if (skillIndex >= 0 && book.Morph(skillIndex) == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+    r *= ctx.data.Combat().action3a.morph.branchARadiusMul;
+  }
+  return r;
+}
+
+const ItemBaseDef* CmbActiveWeaponBase(const SimContext& ctx) {
+  if (ctx.sys.inventory == nullptr) return nullptr;
+  const ItemInstance* w = ctx.sys.inventory->Items().Equipped(EquipSlot::Weapon);
+  return w != nullptr ? ctx.data.Items().FindBase(w->baseId) : nullptr;
+}
+
 }  // namespace
 
 CombatSystem::CombatSystem(SimContext& ctx)
@@ -125,6 +150,7 @@ bool CombatSystem::HeroAlive() const {
 }
 
 bool CombatSystem::HeroImmobilized() const {
+  if (action_.awakened && ctx_.sys.hero != nullptr && ctx_.sys.hero->Class() == ClassId::Warrior) return false;
   return ctx_.sys.status != nullptr && ctx_.sys.status->IsImmobilized(kHeroEntityId);
 }
 
@@ -151,9 +177,14 @@ int32_t CombatSystem::HotbarSlotOf(int32_t skillIndex) const {
 
 int32_t CombatSystem::CastManaCost(int32_t skillIndex) const {
   const Hero& hero = *ctx_.sys.hero;
+  if (action_.awakened && hero.Class() == ClassId::Mage) return 0;  // Astral Archon: 0 mana cost
   const SkillBook& book = hero.Skills();
-  return SkillCastMana(ctx_.data.Classes().skillRules, book.Skill(skillIndex), book.Level(skillIndex),
-                       hero.GetSpirit().ManaCostMultiplier());
+  int32_t cost = SkillCastMana(ctx_.data.Classes().skillRules, book.Skill(skillIndex), book.Level(skillIndex),
+                               hero.GetSpirit().ManaCostMultiplier());
+  if (book.Morph(skillIndex) == static_cast<uint8_t>(SkillMorphBranch::BranchB) && cost > 0) {
+    cost = (std::max)(1, static_cast<int32_t>(std::floor(cost * ctx_.data.Combat().action3a.morph.branchBManaMul)));
+  }
+  return cost;
 }
 
 void CombatSystem::EmitSfx(SfxId cue, Vec2 pos, EntityId source) {
@@ -207,7 +238,8 @@ void CombatSystem::StartEliteSlowMotion() {
 void CombatSystem::GainSpirit(SpiritSource source, bool crit) {
   Hero& hero = *ctx_.sys.hero;
   Spirit& sp = hero.GetSpirit();
-  const SpiritGainResult g = sp.GainFromCombat(source, hero.BaseStats().spi, crit);
+  // 3A Action-RPG: combat Spirit fills to 100 and waits for active CmdActivateSpirit (Key R) Awakening.
+  const SpiritGainResult g = sp.GainFromCombat(source, hero.BaseStats().spi, crit, false);
   if (g.gained > 0) {
     ctx_.events.Emit(EvSpiritChanged{sp.Value(), sp.MaxValue(), sp.IsResonating(), g.gained, true, source});
   }
@@ -477,17 +509,30 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
   GroundRoll* roll = shared ? FindGroundRoll(h.ground->effect, h.target) : nullptr;
   GroundRoll hit;  // this hit's whole damage and steal (a fresh roll, or the effect's stored one)
   int32_t spiritDamage = 0;  // Spirit 'hit' (classes 12.1): once per rolled hit, from the formula damage
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  uint8_t skillMorph = 0;
+  if (h.skill != nullptr) {
+    const int32_t sidx = hero.Skills().IndexOf(h.skill->id);
+    if (sidx >= 0) skillMorph = hero.Skills().Morph(sidx);
+  }
+  const Vec2 targetPos = m->pos;
   if (roll == nullptr) {
     const Combatant attacker = HeroCombatant();
     const Combatant defender = MonsterCombatant(*m);
     SkillHitInput in;
+    in.basicMultiplier = h.basicMultiplier;
+    in.basicType = h.basicType;
     if (h.skill != nullptr) {
       in.skill = h.skill;
       in.level = h.level;
       in.synergyFactor = hero.Skills().SynergyFactor(*h.skill);
+      if (skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+        in.morphDamageMul = c3a.morph.branchADamageMul;
+      }
     }
+    const bool hasRiposte = hero.Buffs().Has(BuffStat::Riposte);
     const DamageResult r =
-        CalculateDamage(Rules(), attacker, defender, in, h.forceCrit, ctx_.Rand(RngStream::Combat));
+        CalculateDamage(Rules(), attacker, defender, in, h.forceCrit || hasRiposte, ctx_.Rand(RngStream::Combat));
     hit.effect = shared ? h.ground->effect : kNoEntity;
     hit.target = h.target;
     if (r.isDodged) {  // C1 / FIX Q9: a dodged hit applies nothing (a ground effect: for its whole duration)
@@ -510,6 +555,7 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
     if (shared) hit.impactDone = GroundTickShare(hit.total, h.ground->index, h.ground->ticks) > 0;
     if (shared) groundRolls_.push_back(hit);
     ConsumeCritBonus();
+    if (hasRiposte) hero.Buffs().RemoveStat(BuffStat::Riposte);
     out.statusDamage = hit.total;
   } else {
     if (roll->dodged) {  // missed on its first tick (MISS shown then)
@@ -558,7 +604,7 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
   req.from = h.hasFrom ? h.from : hero.Position();
   req.attacker = kHeroEntityId;
   req.source = h.skill != nullptr ? KillSource::HeroSkill : KillSource::HeroBasic;
-  req.element = h.skill != nullptr ? h.skill->damageType : DamageType::Physical;
+  req.element = h.skill != nullptr ? h.skill->damageType : h.basicType;
   req.impactColor = h.skill != nullptr ? h.skill->impactColor
                                        : ClassImpactColor(ctx_.data.Combat().hitFeedback, hero.Class());
   req.skillId = skillId;
@@ -572,6 +618,34 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
   out.weight = DamageMonster(req);
   out.landed = true;
   out.impact = impact;
+  // 3A Action-RPG on-hit hooks: Warrior Awakening leech, Poise damage, Surface Chemistry, Knockback + Wall-Slam.
+  if (!lateShare) {
+    if (action_.awakened && hero.Class() == ClassId::Warrior && hero.Hp() > 0) {
+      const double leech = std::floor(static_cast<double>(amount) * c3a.awakening.warriorLeechPct);
+      if (leech > 0.0) hero.Heal(leech);
+    }
+    double poiseDmg = 0.0;
+    if (h.allowPoiseDamage) {
+      const WeaponArchetypeDef& arch = ResolveWeaponArchetype(c3a, CmbActiveWeaponBase(ctx_));
+      double morphPoiseMul = 1.0;
+      if (skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA)) morphPoiseMul = c3a.morph.branchAPoiseMul;
+      if (skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB)) morphPoiseMul = c3a.morph.branchBPoiseMul;
+      poiseDmg = arch.poiseRating * 14.0 * h.poiseMultiplier * morphPoiseMul;
+      ApplyPoiseDamage(h.target, poiseDmg);
+    }
+    if (h.allowChemistry) {
+      TriggerSurfaceChemistry(targetPos, 1.8, req.element, static_cast<double>(amount), kHeroEntityId);
+    }
+    const MonsterInstance* stillAlive = ms->Find(h.target);
+    if (stillAlive != nullptr && stillAlive->IsAlive()) {
+      const double kbStat = ctx_.equip.Get(Stat::Knockback);
+      if (h.isHeavy || kbStat > 0.0) {
+        const double kbDist = h.isHeavy ? c3a.physics.heavyKnockbackTiles
+                                        : c3a.physics.knockbackBaseTiles * (1.0 + kbStat / 100.0);
+        ApplyHeroKnockback(h.target, req.from, kbDist, static_cast<double>(amount), poiseDmg);
+      }
+    }
+  }
   const MonsterInstance* after = ms->Find(h.target);
   out.killed = after == nullptr || !after->IsAlive();
   return out;
@@ -690,6 +764,49 @@ void CombatSystem::ResolveMonsterStrike(EntityId monster) {
 void CombatSystem::OnMonsterBoltArrived(const Projectile& p) {
   const MonsterInstance* m = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(p.spec.source) : nullptr;
   if (m == nullptr || !m->IsAlive() || !HeroAlive() || ctx_.session.transitioning) return;
+  const double now = ctx_.Now();
+  // 3A Timed Parry / Deflect on incoming enemy projectiles: reflects back at 1.6x speed for 250% damage!
+  if (now <= action_.parryActiveUntilMs && ctx_.sys.projectiles != nullptr) {
+    Hero& hero = *ctx_.sys.hero;
+    const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+    ProjectileSpec ref;
+    ref.kind = ProjectileKind::ReflectedBolt;
+    ref.source = kHeroEntityId;
+    ref.target = p.spec.source;
+    ref.from = hero.Position();
+    ref.to = m->pos;
+    ref.dir = CmbDirOr(m->pos - hero.Position(), hero.Facing());
+    const double baseTravel = p.spec.travelMs > 0.0 ? p.spec.travelMs : 300.0;
+    ref.travelMs = (std::max)(80.0, baseTravel / (std::max)(0.5, c3a.parry.reflectSpeedMul));
+    ref.vfxId = "reflected_bolt";
+    ref.color = 0xffe066;
+    ref.radius = 0.55;
+    ref.reflectedDamage = (std::max)(1.0, std::floor(m->def.damage * c3a.parry.reflectDamageMul));
+    ctx_.sys.projectiles->Launch(ref);
+    const SpiritGainResult g = hero.GetSpirit().Gain(c3a.parry.spiritGain, false);
+    if (g.gained > 0.0) {
+      ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
+                                       hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Dodge});
+    }
+    ActiveBuff rip;
+    rip.stat = BuffStat::Riposte;
+    rip.value = c3a.parry.riposteDamageBonus;
+    rip.durationMs = c3a.parry.riposteDurationMs;
+    rip.startMs = now;
+    rip.tag = BuffTag::Riposte;
+    rip.source = kHeroEntityId;
+    hero.Buffs().RefreshTagged(rip);
+    ctx_.events.Emit(EvParry{p.spec.source, hero.Position(), true, 0.0, g.gained});
+    EvFloatingText ft;
+    ft.kind = FloatingTextKind::Custom;
+    ft.anchor = kHeroEntityId;
+    ft.pos = hero.Position();
+    ft.text = MakeLoc("ui.combat3a.deflect");
+    ctx_.events.Emit(ft);
+    EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+    Shake(110, 0.006);
+    return;
+  }
   // K2: an ability bolt carries its ability (payload = index + 1).
   if (p.spec.payload > 0 && static_cast<size_t>(p.spec.payload) <= m->def.abilities.size()) {
     const MonsterHitMods mods = AbilityHitMods(*m, m->def.abilities[static_cast<size_t>(p.spec.payload - 1)]);
@@ -707,6 +824,35 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
   if (m == nullptr) return;
   Hero& hero = *ctx_.sys.hero;
   const double now = ctx_.Now();
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  // 0. 3A Timed Parry (180 ms window): negates melee hit, deals heavy Poise damage, +30 Spirit, arms Riposte!
+  if (!ranged && now <= action_.parryActiveUntilMs) {
+    const double poiseDmg = c3a.parry.poiseDamage;
+    ApplyPoiseDamage(monsterId, poiseDmg);
+    const SpiritGainResult g = hero.GetSpirit().Gain(c3a.parry.spiritGain, false);
+    if (g.gained > 0.0) {
+      ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
+                                       hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Dodge});
+    }
+    ActiveBuff rip;
+    rip.stat = BuffStat::Riposte;
+    rip.value = c3a.parry.riposteDamageBonus;
+    rip.durationMs = c3a.parry.riposteDurationMs;
+    rip.startMs = now;
+    rip.tag = BuffTag::Riposte;
+    rip.source = kHeroEntityId;
+    hero.Buffs().RefreshTagged(rip);
+    ctx_.events.Emit(EvParry{monsterId, hero.Position(), false, poiseDmg, g.gained});
+    EvFloatingText ft;
+    ft.kind = FloatingTextKind::Custom;
+    ft.anchor = kHeroEntityId;
+    ft.pos = hero.Position();
+    ft.text = MakeLoc("ui.combat3a.parry");
+    ctx_.events.Emit(ft);
+    EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+    Shake(120, 0.007);
+    return;
+  }
   // The roll comes first (RNG consumed even when the i-frames avoid the hit).
   SkillHitInput hitIn;
   hitIn.basicType = mods != nullptr ? mods->type : m->def.damageType;
@@ -714,9 +860,38 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
   Combatant attacker = MonsterCombatant(*m);
   attacker.outgoingMultiplier = MonsterDamageBuffMul(*m, now);  // K5: its damage buff / aura (1 = none)
   const DamageResult r = CalculateDamage(Rules(), attacker, HeroCombatant(), hitIn, false, ctx_.Rand(RngStream::Combat));
-  // 1. dodge-roll i-frames.
+  // 1. dodge-roll i-frames (+ 3A Perfect-Dodge Bullet-Time, +25 Spirit, -1500 ms CDR, Riposte).
   if (dodge_.IsInvulnerable(now)) {
-    if (dodge_.ClaimAvoidanceReward(now)) GainSpirit(SpiritSource::Dodge, false);
+    if (action_.rollStartMs > 0.0 && now - action_.rollStartMs <= c3a.dodgeRoll.perfectWindowMs &&
+        !action_.perfectDodgeClaimed) {
+      action_.perfectDodgeClaimed = true;
+      dodge_.ClaimAvoidanceReward(now);
+      const SpiritGainResult g = hero.GetSpirit().Gain(c3a.dodgeRoll.perfectSpiritGain, false);
+      if (g.gained > 0.0) {
+        ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
+                                         hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Dodge});
+      }
+      hero.Skills().ReduceAllCooldowns(c3a.dodgeRoll.perfectCdrMs, now);
+      ActiveBuff rip;
+      rip.stat = BuffStat::Riposte;
+      rip.value = c3a.parry.riposteDamageBonus;
+      rip.durationMs = c3a.parry.riposteDurationMs;
+      rip.startMs = now;
+      rip.tag = BuffTag::Riposte;
+      rip.source = kHeroEntityId;
+      hero.Buffs().RefreshTagged(rip);
+      ctx_.clock.StartDilation(c3a.dodgeRoll.slowMoTimeScale, c3a.dodgeRoll.slowMoDurationMs);
+      ctx_.events.Emit(EvSlowMotion{c3a.dodgeRoll.slowMoTimeScale, c3a.dodgeRoll.slowMoDurationMs});
+      ctx_.events.Emit(EvPerfectDodge{monsterId, hero.Position(), g.gained, c3a.dodgeRoll.perfectCdrMs});
+      EvFloatingText ft;
+      ft.kind = FloatingTextKind::Custom;
+      ft.anchor = kHeroEntityId;
+      ft.pos = hero.Position();
+      ft.text = MakeLoc("ui.combat3a.perfectDodge");
+      ctx_.events.Emit(ft);
+    } else if (dodge_.ClaimAvoidanceReward(now)) {
+      GainSpirit(SpiritSource::Dodge, false);
+    }
     EmitMiss(kHeroEntityId, Faction::Hero, monsterId, std::string(), true);
     return;
   }
@@ -730,8 +905,26 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
     }
     return;
   }
-  // 3. hit (K2 hit cap: no single hit above the monster's share of the hero's max life).
-  const double dmg = ApplyMonsterHitCap(r.damage, hero.MaxHp(), m->def.hitCapHeroMaxHpPct, DifficultyDamageMul());
+  // 3. hit (K2 hit cap + 3A Directional Shield Guard / Passive Shield Block).
+  double dmg = ApplyMonsterHitCap(r.damage, hero.MaxHp(), m->def.hitCapHeroMaxHpPct, DifficultyDamageMul());
+  if (hero.Derived().hasShield) {
+    const Vec2 guardDir = action_.shieldGuarding ? action_.guardAimDir : hero.Facing();
+    if (BlockArcContains(hero.Position(), guardDir, c3a.heavy.shieldGuardArcDeg, m->pos)) {
+      double mit = 0.0;
+      if (action_.shieldGuarding) {
+        mit = c3a.heavy.shieldGuardMitigation;
+      } else if (!ranged && ctx_.Rand(RngStream::Combat).Float01() < c3a.heavy.passiveShieldBlockChance) {
+        mit = c3a.heavy.passiveShieldBlockMitigation;
+      }
+      if (mit > 0.0) {
+        const double after = (std::max)(1.0, std::floor(dmg * (1.0 - mit)));
+        const double blockedAmt = (std::max)(0.0, dmg - after);
+        dmg = after;
+        ctx_.events.Emit(EvBlock{kHeroEntityId, monsterId, m->pos, after, blockedAmt});
+        EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+      }
+    }
+  }
   if (r.manaDamage > 0) hero.SpendMana(r.manaDamage);  // FIX Q16: the mana shield drains mana
   const HitFeedbackTable& t = ctx_.data.Combat().hitFeedback;
   const HitWeight w = ClassifyHit(t, dmg, hero.MaxHp(), r.isCrit, false, false);
@@ -1261,8 +1454,10 @@ void CombatSystem::ResolveHazardTick(const HazardEntry& h) {
       if (roll.applies) ApplyStatus(kHeroEntityId, roll.status, roll.value, roll.durationMs, h.source);
     }
   }
-  // K3: every tick of a fire hazard burns the bodies in it.
-  BurnCorpsesIfFire(h.damageType, h.shape, h.origin, h.dir, h.source);
+  // K3: every tick of a damaging fire hazard burns the bodies in it.
+  if (h.heroTickDamage > 0 || h.monsterTickDamage > 0) {
+    BurnCorpsesIfFire(h.damageType, h.shape, h.origin, h.dir, h.source);
+  }
   if (!h.hitsMonsters || !(h.monsterTickDamage > 0) || ctx_.sys.monsters == nullptr) return;
   MonsterSystem* ms = ctx_.sys.monsters;
   std::vector<EntityId> ids;
@@ -2008,8 +2203,7 @@ void CombatSystem::TryUseSkill(int32_t skillIndex, const SkillAim& aim, EntityId
   const double now = ctx_.Now();
   const int32_t cost = CastManaCost(skillIndex);
 
-  book.StartCooldown(skillIndex, now + SkillCooldownMs(ctx_.data.Classes().skillRules, s, level,
-                                                       ctx_.equip.Get(Stat::CooldownReduction)));
+  book.StartCooldown(skillIndex, now + CmbEffectiveCooldownMs(ctx_, book, skillIndex, level));
   hero.SpendMana(cost);
   ctx_.events.Emit(EvSkillUsed{s.id, s.damageType, HotbarSlotOf(skillIndex)});
   EmitSfx(SfxForSkill(ctx_.data.Audio().rules, s.damageType), hero.Position(), kHeroEntityId);
@@ -2135,7 +2329,7 @@ void CombatSystem::ReleaseSkill(int32_t skillIndex, int32_t level, const CastTar
     case SkillExecKind::SlowTrap: {
       // C14: on the target's tile (clamped to the cast reach), else the cursor point, else the hero's feet.
       const SkillRules& rules = ctx_.data.Classes().skillRules;
-      const double radius = SkillAoeRadius(rules, s, level);
+      const double radius = CmbEffectiveAoeRadius(ctx_, ctx_.sys.hero->Skills(), skillIndex, s, level);
       const Vec2 center = GroundCastPoint(ctx_.sys.hero->Position(), MakeCastAim(target, aim), SkillCastReach(rules, s),
                                           CmbNoTargetAhead(rules, s, CastShape::Trap));
       if (s.port.persistentGround && ctx_.sys.projectiles != nullptr) {  // C4: an armed trap
@@ -2160,7 +2354,7 @@ void CombatSystem::ReleaseSkill(int32_t skillIndex, int32_t level, const CastTar
       if (s.hasBuff) ReleaseBuff(s, level);
       return;
     case SkillExecKind::Aoe:
-      if (s.aoe && SkillAoeRadius(ctx_.data.Classes().skillRules, s, level) > 0) {
+      if (s.aoe && CmbEffectiveAoeRadius(ctx_, ctx_.sys.hero->Skills(), skillIndex, s, level) > 0) {
         ReleaseAoe(s, level, target, aim);
       } else if (alive != kNoEntity) {
         ReleaseSingle(s, level, target, aim);
@@ -2353,7 +2547,8 @@ void CombatSystem::ReleaseBuff(const SkillDef& s, int32_t level) {
   v.origin = hero.Position();
   v.point = hero.Position();
   if (s.tauntAoe && s.aoe) {
-    const double radius = SkillAoeRadius(rules, s, level);
+    const int32_t sidx = hero.Skills().IndexOf(s.id);
+    const double radius = CmbEffectiveAoeRadius(ctx_, hero.Skills(), sidx, s, level);
     v.radius = radius;
     const std::vector<TargetCandidate> cands = AliveCandidates(hero.Position(), radius);
     const std::vector<EntityId> targets = CandidatesInRadius(cands, hero.Position(), radius);
@@ -2381,7 +2576,8 @@ void CombatSystem::ReleaseAoe(const SkillDef& s, int32_t level, const CastTarget
   MonsterSystem* ms = ctx_.sys.monsters;
   const SkillRules& rules = ctx_.data.Classes().skillRules;
   const double now = ctx_.Now();
-  const double radius = SkillAoeRadius(rules, s, level);
+  const int32_t sidx = hero.Skills().IndexOf(s.id);
+  const double radius = CmbEffectiveAoeRadius(ctx_, hero.Skills(), sidx, s, level);
   const Vec2 heroPos = hero.Position();
   const CastShape shape = SkillCastShape(s);
   const double reach = SkillCastReach(rules, s);
@@ -2497,6 +2693,14 @@ void CombatSystem::ReleaseAoe(const SkillDef& s, int32_t level, const CastTarget
       area.radius = radius;
     }
     BurnCorpsesIfFire(s.damageType, area, areaOrigin, dir, kHeroEntityId);
+  }
+  // 3A Elemental Surface Chemistry: ground / nova elemental AoEs react with existing surfaces or leave a fresh patch.
+  const SurfaceKind surf = SurfaceForDamageType(s.damageType);
+  if (surf != SurfaceKind::None && !(s.aoeDelayMs > 0) && (grounded || shape == CastShape::Nova)) {
+    const bool reacted = TriggerSurfaceChemistry(center, radius, s.damageType, hero.Derived().baseDamage, kHeroEntityId);
+    if (!reacted) {
+      PlaceElementalSurface(surf, center, (std::max)(1.4, radius * 0.7), 6000.0, 0.0, kHeroEntityId, s.id);
+    }
   }
 
   // Delays: the meteor batch, per-target arrows, the chain stagger; everything else lands now.
@@ -2700,6 +2904,18 @@ void CombatSystem::ReleaseSingle(const SkillDef& s, int32_t level, const CastTar
     p.skillIndex = skillIndex;
     p.skillLevel = level;
     ctx_.sys.projectiles->Launch(p);
+    // Mage Awakening (Astral Archon): 3-star split bolts on single-target skill projectiles!
+    if (action_.awakened && hero.Class() == ClassId::Mage) {
+      const double halfSpread = ctx_.data.Combat().action3a.awakening.mageSplitSpreadDeg * 0.5;
+      const double rad = halfSpread * 3.14159265358979323846 / 180.0;
+      const Vec2 baseDir = CmbDirOr(mpos - heroPos, hero.Facing());
+      for (double sign : {-1.0, 1.0}) {
+        const double c = std::cos(sign * rad);
+        const double sn = std::sin(sign * rad);
+        const Vec2 sdir(baseDir.x * c - baseDir.y * sn, baseDir.x * sn + baseDir.y * c);
+        FireHeroBasicProjectile(sdir, 0, false, 0.75, 0.6, false, false, 0.0, false);
+      }
+    }
     return;
   }
   EmitSkillVfx(s, v);
@@ -2800,6 +3016,15 @@ void CombatSystem::ResolveGroundTick(const GroundEffect& g, const GroundTick& ti
     area.radius = g.spec.radius;
     BurnCorpsesIfFire(s.damageType, area, g.spec.center, Vec2(1, 0), kHeroEntityId);
   }
+  if (tick.index == 0) {
+    const SurfaceKind surf = SurfaceForDamageType(s.damageType);
+    if (surf != SurfaceKind::None &&
+        !TriggerSurfaceChemistry(g.spec.center, g.spec.radius, s.damageType, ctx_.sys.hero->Derived().baseDamage,
+                                 kHeroEntityId)) {
+      PlaceElementalSurface(surf, g.spec.center, (std::max)(1.4, g.spec.radius * 0.7), 6000.0, 0.0, kHeroEntityId,
+                            s.id);
+    }
+  }
   if (hits > 0) {
     const ShakeRequest sh = AoeHitShake(ctx_.data.Combat().hitFeedback, hits);
     Shake(sh.durationMs, sh.intensity);
@@ -2855,24 +3080,34 @@ bool CombatSystem::RequestDodge(Vec2 requestedDir) {
   if (zone == nullptr || !zone->HasZone()) return false;
   if (ctx_.sys.locomotion != nullptr && ctx_.sys.locomotion->IsDashing()) return false;
   const CombatInputDef& def = ctx_.data.Combat().input;
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
   Vec2 dest;
   const auto walkable = [zone](int32_t c, int32_t r) { return zone->Walkable(c, r); };
   if (!ComputeDodgeDestination(def, hero.Class(), hero.Position(), requestedDir, hero.Facing(), walkable, dest)) {
     return false;  // no landing tile: no dodge, cooldown not spent
   }
+  // 3A Action-RPG: any-frame swing/charge/guard cancel on dodge-roll!
+  CancelPendingHeroAttack();
+  action_.heavyCharging = false;
+  action_.shieldGuarding = false;
+  hero.Buffs().RemoveTag(BuffTag::ShieldGuard);
   dodge_.Start(now);
+  action_.rollStartMs = now;
+  action_.perfectDodgeClaimed = false;
   const Vec2 from = hero.Position();
+  const Vec2 rollDir = CmbDirOr(dest - from, hero.Facing());
+  const double rollDist = Dist(from, dest);
   if (ctx_.sys.locomotion != nullptr) {
-    ctx_.sys.locomotion->Teleport(dest, TeleportReason::Dodge);  // clears the path; the attack target is kept
+    ctx_.sys.locomotion->StartRoll(rollDir, rollDist, c3a.dodgeRoll.durationMs);
   } else {
     hero.SetPosition(dest);
   }
-  hero.SetFacing(CmbDirOr(dest - from, hero.Facing()));
+  hero.SetFacing(rollDir);
   EvPlayAnim anim;
   anim.entity = kHeroEntityId;
   anim.action = AnimAction::Dodge;
   anim.startMs = now;
-  anim.durationMs = ctx_.data.Combat().anim.Preset(HeroRig(hero.Class())).dodgeDuration;
+  anim.durationMs = c3a.dodgeRoll.durationMs;
   ctx_.events.Emit(anim);
   ctx_.events.Emit(EvDodgeStarted{dodge_.CooldownMs(), dodge_.InvulnerabilityMs(), from, dest});
   EmitSfx(ctx_.data.Audio().rules.dodgeStarted, from, kHeroEntityId);
@@ -3018,6 +3253,11 @@ void CombatSystem::TickCombat() {
   AbortImmobilizedAbilities();  // K2 (S7): before the dead-hero gate, like the buff prune
   if (!HeroAlive()) return;
   hero.Buffs().Prune(now);
+  // 3A Action-RPG per-step updates: Poise/Stagger, Awakening, Soft-Body Separation, Spatial Projectiles.
+  TickPoiseAndStagger(kSimStepMs);
+  TickAwakening(kSimStepMs);
+  ApplySoftBodySeparation();
+  if (ctx_.sys.projectiles != nullptr) ctx_.sys.projectiles->TickSpatialProjectiles();
   if (ms == nullptr) return;
 
   // Monster swings (5.1).
@@ -3076,10 +3316,10 @@ void CombatSystem::TickCombat() {
     strikes_.push_back(st);
   }
 
-  // Hero basic attack (4.1): no auto-attack while hold-moving, dashing (C4) or immobilized (C5).
+  // Hero basic attack (4.1): no auto-attack while hold-moving, dashing/rolling (C4/3A) or immobilized (C5).
   HeroLocomotion* loco = ctx_.sys.locomotion;
   const bool holding = loco != nullptr && loco->IsHoldMoving();
-  const bool dashing = loco != nullptr && loco->IsDashing();
+  const bool dashing = loco != nullptr && (loco->IsDashing() || loco->IsRolling());
   if (!holding && !dashing && !HeroImmobilized()) {
     EntityId target = kNoEntity;
     if (hero.attackTarget != kNoEntity) {
@@ -3107,25 +3347,31 @@ void CombatSystem::TickCombat() {
     }
     if (tm != nullptr && tm->IsAlive() && DistSq(hero.Position(), tm->pos) <= d.attackRange * d.attackRange &&
         (hero.lastAttackMs == 0 || now - hero.lastAttackMs + kCombatSwingEpsilonMs >= d.attackSpeedMs)) {
-      hero.lastAttackMs = now;
-      const std::string art = HeroArtGameId(ctx_.data.Assets(), hero.Class());
-      const ActionTiming timing =
-          ComputeAttackTiming(at, ctx_.data.Assets(), art, HeroRig(hero.Class()), d.attackSpeedMs, "Attack01");
-      hero.SetFacing(CmbDirOr(tm->pos - hero.Position(), hero.Facing()));
-      EvPlayAnim anim;
-      anim.entity = kHeroEntityId;
-      anim.action = AnimAction::Attack;
-      anim.clip = "Attack01";
-      anim.startMs = now;
-      anim.contactMs = timing.contactMs;
-      anim.windupMs = 0;
-      anim.durationMs = timing.durationMs;
-      anim.playRate = timing.playRate;
-      anim.hasFaceTarget = true;
-      anim.faceTarget = tm->pos;
-      ctx_.events.Emit(anim);
-      ctx_.timers.Schedule(now + timing.contactMs, TimerOwner::Combat,
-                           static_cast<uint16_t>(CombatTimerKind::HeroStrikeContact), kHeroEntityId, target);
+      const WeaponArchetypeDef& arch = ResolveWeaponArchetype(ctx_.data.Combat().action3a, CmbActiveWeaponBase(ctx_));
+      if (arch.ranged || d.weaponArchetype != WeaponArchetypeId::Unarmed) {
+        // Equipped weapons route auto-attack through the 3A spatial combo & ranged projectile pipeline!
+        RequestPrimaryAttack(tm->pos - hero.Position(), true, tm->pos, target);
+      } else {
+        hero.lastAttackMs = now;
+        const std::string art = HeroArtGameId(ctx_.data.Assets(), hero.Class());
+        const ActionTiming timing =
+            ComputeAttackTiming(at, ctx_.data.Assets(), art, HeroRig(hero.Class()), d.attackSpeedMs, "Attack01");
+        hero.SetFacing(CmbDirOr(tm->pos - hero.Position(), hero.Facing()));
+        EvPlayAnim anim;
+        anim.entity = kHeroEntityId;
+        anim.action = AnimAction::Attack;
+        anim.clip = "Attack01";
+        anim.startMs = now;
+        anim.contactMs = timing.contactMs;
+        anim.windupMs = 0;
+        anim.durationMs = timing.durationMs;
+        anim.playRate = timing.playRate;
+        anim.hasFaceTarget = true;
+        anim.faceTarget = tm->pos;
+        ctx_.events.Emit(anim);
+        ctx_.timers.Schedule(now + timing.contactMs, TimerOwner::Combat,
+                             static_cast<uint16_t>(CombatTimerKind::HeroStrikeContact), kHeroEntityId, target);
+      }
     }
   }
 
@@ -3190,9 +3436,8 @@ bool CombatSystem::AutoSkillFits(int32_t skillIndex, EntityId lock) const {
   if (shape == CastShape::Blink) return false;
   const MonsterInstance* m = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(lock) : nullptr;
   if (m == nullptr || !m->IsAlive()) return false;
-  const SkillRules& rules = ctx_.data.Classes().skillRules;
   const Vec2 heroPos = ctx_.sys.hero->Position();
-  const double radius = SkillAoeRadius(rules, s, book.Level(skillIndex));
+  const double radius = CmbEffectiveAoeRadius(ctx_, book, skillIndex, s, book.Level(skillIndex));
   switch (shape) {
     case CastShape::Self:
       return !s.aoe || DistSq(heroPos, m->pos) <= radius * radius;
@@ -3356,6 +3601,9 @@ void CombatSystem::OnTimer(const Timer& t) {
       CameraShake(ShakeRequest{sh.durationMs, sh.intensity}, ShakeChannel::Skill);
       return;
     }
+    case CombatTimerKind::SpatialAttackContact:
+      ResolveSpatialAttack();
+      return;
   }
 }
 
@@ -3384,6 +3632,8 @@ void CombatSystem::OnZoneEnter() {
   buffer_.Clear();
   dodge_.Reset();
   shake_.Reset();
+  CancelPendingHeroAttack();
+  action_.ResetForZone();
 }
 
 // Zone unload: every pending combat timer is dropped. A Dying hero is respawned first (at this zone's camp), so the
@@ -3405,6 +3655,8 @@ void CombatSystem::OnZoneExit() {
   zoneOnDeathLabel_.clear();
   DropGroundRolls(kNoEntity);
   buffer_.Clear();
+  CancelPendingHeroAttack();
+  action_.ResetForZone();
   if (inCombat_) {
     inCombat_ = false;
     ctx_.events.Emit(EvCombatStateChanged{false});
@@ -3470,6 +3722,21 @@ void CombatSystem::FillSnapshot(Snapshot& out) const {
   out.hero.target = AttackTarget();
   out.hero.indicator = indicator_;
   out.hero.inCombat = inCombat_;
+  // 3A Action-RPG hero combat views.
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  out.hero.comboStep = now <= action_.comboResetAtMs ? action_.comboStep : 0;
+  out.hero.weaponArchetype = ctx_.sys.hero->Derived().weaponArchetype;
+  out.hero.parrying = now <= action_.parryActiveUntilMs;
+  out.hero.shieldGuarding = action_.shieldGuarding;
+  out.hero.heavyCharging = action_.heavyCharging;
+  out.hero.heavyChargeRatio =
+      action_.heavyCharging && c3a.heavy.maxChargeMs > 0.0
+          ? Clamp((now - action_.heavyChargeStartMs) / c3a.heavy.maxChargeMs, 0.0, 1.0)
+          : 0.0;
+  out.hero.riposteReady = ctx_.sys.hero->Buffs().Has(BuffStat::Riposte);
+  out.hero.awakened = action_.awakened;
+  out.hero.awakenedRemainingMs = action_.awakened ? (std::max)(0.0, action_.awakenedUntilMs - now) : 0.0;
+  out.hero.executableTarget = FindExecutableTarget();
   // Hotbar extras (mana cost, cooldown length, affordability, CanExecute).
   const Hero& hero = *ctx_.sys.hero;
   const SkillBook& book = hero.Skills();
@@ -3481,7 +3748,7 @@ void CombatSystem::FillSnapshot(Snapshot& out) const {
     const int32_t level = book.Level(v.skillIndex);
     if (level <= 0) continue;
     v.manaCost = CastManaCost(v.skillIndex);
-    v.cooldownTotalMs = SkillCooldownMs(rules, s, level, ctx_.equip.Get(Stat::CooldownReduction));
+    v.cooldownTotalMs = CmbEffectiveCooldownMs(ctx_, book, v.skillIndex, level);
     v.affordable = hero.Mana() >= v.manaCost;
     v.usable = EvaluateCast(v.skillIndex, ResolveCastTarget(s, SkillAim{}, false, SkillCastReach(rules, s), &acquire),
                             false) == CastGate::Ok;
@@ -3560,6 +3827,7 @@ void CombatSystem::FillSnapshot(Snapshot& out) const {
     v.damageType = h.damageType;
     v.startMs = h.startMs;
     v.untilMs = h.untilMs;
+    v.surface = h.surface;
     out.hazards.push_back(std::move(v));
   }
 }

@@ -148,6 +148,73 @@ bool HeroLocomotion::TickDash() {
   return true;
 }
 
+bool HeroLocomotion::StartRoll(Vec2 dir, double distanceTiles, double durationMs) {
+  if (!(durationMs > 0.0) || !(distanceTiles > 0.0) || dash_.active || roll_.active) return false;
+  Hero& hero = *ctx_.sys.hero;
+  const Vec2 unit = dir.LengthSq() > 1e-12 ? dir.Normalized() : hero.Facing().Normalized();
+  if (unit.LengthSq() <= 1e-12) return false;
+  ++generation_;
+  path_.clear();
+  moving_ = true;
+  approach_ = ApproachState{};
+  hold_ = HoldMoveState{};
+  directSpeed_ = 0;
+  roll_.active = true;
+  roll_.from = hero.Position();
+  roll_.dir = unit;
+  roll_.startMs = ctx_.Now();
+  roll_.durationMs = durationMs;
+  roll_.distanceTiles = distanceTiles;
+  roll_.traveledTiles = 0.0;
+  hero.SetFacing(unit);
+  lastDir_ = unit;
+  ctx_.bus.Publish(HeroMoveInputMsg{});
+  return true;
+}
+
+bool HeroLocomotion::TickRoll(double dtMs) {
+  if (!roll_.active) return false;
+  Hero& hero = *ctx_.sys.hero;
+  const bool immobilized = ctx_.sys.status != nullptr && ctx_.sys.status->IsImmobilized(kHeroEntityId);
+  if (immobilized || hero.Life() != HeroLife::Alive) {
+    roll_ = RollState{};
+    moving_ = false;
+    speed_ = 0.0;
+    return true;
+  }
+  const double elapsed = (std::max)(0.0, ctx_.Now() - roll_.startMs);
+  const double t = Clamp(elapsed / roll_.durationMs, 0.0, 1.0);
+  // Smooth ease-out quadratic displacement: fast burst at start, settling into stance at end.
+  const double eased = 1.0 - (1.0 - t) * (1.0 - t);
+  const double targetDist = roll_.distanceTiles * eased;
+  const double stepDist = (std::max)(0.0, targetDist - roll_.traveledTiles);
+  const Vec2 before = hero.Position();
+  if (stepDist > 1e-9) {
+    if (TryDirectStep(roll_.dir * stepDist, true)) {
+      roll_.traveledTiles += (hero.Position() - before).Length();
+    }
+  }
+  const double dtSec = dtMs / 1000.0;
+  speed_ = dtSec > 0.0 ? (hero.Position() - before).Length() / dtSec : 0.0;
+  moving_ = true;
+  if (t >= 1.0) {
+    roll_ = RollState{};
+    moving_ = false;
+  }
+  return true;
+}
+
+bool HeroLocomotion::ApplyMicroLunge(Vec2 dir, double distanceTiles) {
+  if (!(distanceTiles > 0.0) || dash_.active || roll_.active) return false;
+  if (dir.LengthSq() <= 1e-12) return false;
+  return TryDirectStep(dir.Normalized() * distanceTiles, true);
+}
+
+void HeroLocomotion::ApplySoftSeparation(Vec2 delta) {
+  if (dash_.active || roll_.active || delta.LengthSq() <= 1e-12) return;
+  TryDirectStep(delta, true);
+}
+
 void HeroLocomotion::SetPath(std::vector<TilePos> path) {
   path_ = std::move(path);
   moving_ = !path_.empty();
@@ -377,6 +444,7 @@ void HeroLocomotion::Tick(double dtMs) {
   Hero& hero = *ctx_.sys.hero;
   const Vec2 before = hero.Position();
   if (TickDash()) return;  // the dash owns the position (C4); input is suppressed meanwhile
+  if (TickRoll(dtMs)) return;  // 3A continuous velocity dodge-roll owns position while active
   if (hero.Life() != HeroLife::Alive || hero.Hp() <= 0) {  // 6.2: a dead hero has no path and does not move
     path_.clear();
     hold_ = HoldMoveState{};
@@ -415,6 +483,7 @@ void HeroLocomotion::OnFreezeBegin(bool cinematic) {
 void HeroLocomotion::OnZoneEnter() {
   Stop();
   dash_ = DashState{};
+  roll_ = RollState{};
   speed_ = 0;
   pathSpeedPx_ = 0;
 }
@@ -425,6 +494,7 @@ void HeroLocomotion::Teleport(Vec2 to, TeleportReason reason) {
   path_.clear();
   approach_ = ApproachState{};
   dash_ = DashState{};
+  roll_ = RollState{};
   directSpeed_ = 0;
   moving_ = false;
   ctx_.sys.hero->SetPosition(to);
@@ -432,9 +502,10 @@ void HeroLocomotion::Teleport(Vec2 to, TeleportReason reason) {
 }
 
 void HeroLocomotion::FillSnapshot(Snapshot& out) const {
-  out.hero.moving = moving_ || dash_.active;
+  out.hero.moving = moving_ || dash_.active || roll_.active;
   out.hero.speedTilesPerSec = speed_;
   out.hero.dashing = dash_.active;
+  out.hero.dodgeRolling = roll_.active;
 }
 
 }  // namespace abyss

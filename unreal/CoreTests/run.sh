@@ -8,7 +8,7 @@
 #   CTEST_ARGS="-R core.base" ./run.sh   pass extra arguments to ctest
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-jobs="$(nproc 2>/dev/null || echo 4)"
+jobs="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 generator=()
 if command -v ninja >/dev/null 2>&1; then generator=(-G Ninja); fi
 
@@ -21,9 +21,24 @@ if [[ "${ABYSS_SANITIZE:-0}" == "1" ]]; then suffix="-asan"; sanitize=ON; fi
 if [[ "${ABYSS_SHARED:-0}" == "1" ]]; then suffix="$suffix-shared"; shared=ON; fi
 
 # Core sources are ASCII-only (ue58-platform.md 3.3: MSVC without /utf-8 decodes them in the system code page).
-if LC_ALL=C grep -rlP '[^\x00-\x7F]' "$here/../Source/AbyssCore" >/dev/null 2>&1; then
-  echo "non-ASCII bytes in core sources:"
-  LC_ALL=C grep -rlP '[^\x00-\x7F]' "$here/../Source/AbyssCore"
+if python3 -c '
+import os, sys
+root = sys.argv[1]
+bad = []
+for dp, _, fns in os.walk(root):
+    for fn in sorted(fns):
+        p = os.path.join(dp, fn)
+        with open(p, "rb") as f:
+            if any(b > 127 for b in f.read()):
+                bad.append(p)
+if bad:
+    print("non-ASCII bytes in core sources:")
+    for p in bad:
+        print(p)
+    sys.exit(1)
+' "$here/../Source/AbyssCore"; then
+  :
+else
   exit 1
 fi
 
@@ -36,7 +51,7 @@ for comp in "${which_compilers[@]}"; do
   esac
   dir="$here/build-$comp$suffix"
   echo "=== [$comp] configure ($dir)"
-  CC="$cc" CXX="$cxx" cmake -S "$here" -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  CC="$cc" CXX="$cxx" cmake -S "$here" -B "$dir" ${generator[@]+"${generator[@]}"} -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DABYSS_SANITIZE="$sanitize" -DABYSS_SHARED="$shared" >/dev/null
   echo "=== [$comp] build"
   cmake --build "$dir" -j "$jobs"

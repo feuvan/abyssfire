@@ -28,6 +28,13 @@ struct Combatant {
   const EquipStats* eq = nullptr;  // nullptr = no equip stats (monsters)
   double outgoingMultiplier = 1.0;
   double extraCritPercent = 0;     // shadow_step critBonus buff converted to points (FIX Q18)
+  // 3A Action-RPG active weapon & primary-stat scaling (Wave 1, appended with backward-compatible defaults).
+  double weaponDamageMin = 0;
+  double weaponDamageMax = 0;
+  bool hasPrimaryStatOverride = false;
+  PrimaryStat basicPrimaryStat = PrimaryStat::Str;
+  bool hasClassId = false;
+  ClassId classId = ClassId::Warrior;
 };
 
 struct DamageResult {
@@ -57,6 +64,8 @@ struct SkillHitInput {
   double synergyFactor = 1.0;
   DamageType basicType = DamageType::Physical;
   double basicMultiplier = 1.0;
+  // 3A Action-RPG skill morph multiplier (1.0 = no morph / default).
+  double morphDamageMul = 1.0;
 };
 
 // getResistance (classes 12 step 15): the defender's allResist + the type's own resist (arcane: allResist only), clamped to

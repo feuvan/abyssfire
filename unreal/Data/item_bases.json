@@ -288,7 +288,8 @@
         "baseDamage": [0, 0],
         "attackSpeed": 0,
         "weaponType": "shield",
-        "sockets": 0
+        "sockets": 0,
+        "baseDefense": 6
       },
       {
         "id": "w_iron_shield",
@@ -305,7 +306,8 @@
         "baseDamage": [0, 0],
         "attackSpeed": 0,
         "weaponType": "shield",
-        "sockets": 1
+        "sockets": 1,
+        "baseDefense": 14
       },
       {
         "id": "w_militia_sword",
@@ -390,7 +392,8 @@
         "baseDamage": [0, 0],
         "attackSpeed": 0,
         "weaponType": "shield",
-        "sockets": 1
+        "sockets": 1,
+        "baseDefense": 24
       },
       {
         "id": "w_claymore",
@@ -475,7 +478,8 @@
         "baseDamage": [0, 0],
         "attackSpeed": 0,
         "weaponType": "shield",
-        "sockets": 1
+        "sockets": 1,
+        "baseDefense": 32
       },
       {
         "id": "w_flamberge",
@@ -560,7 +564,8 @@
         "baseDamage": [0, 0],
         "attackSpeed": 0,
         "weaponType": "shield",
-        "sockets": 2
+        "sockets": 2,
+        "baseDefense": 44
       },
       {
         "id": "w_demon_blade",
@@ -645,7 +650,8 @@
         "baseDamage": [0, 0],
         "attackSpeed": 0,
         "weaponType": "shield",
-        "sockets": 2
+        "sockets": 2,
+        "baseDefense": 58
       }
     ],
     "armors": [

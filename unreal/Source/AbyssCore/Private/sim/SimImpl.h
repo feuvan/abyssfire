@@ -143,6 +143,7 @@ struct SimImpl {
   bool EnterZone(std::string_view mapId, bool hasTarget, Vec2 target);
   void ExitZone();
   void RebuildEquipStats();
+  void RecalcHeroDerived();
   void RetroGrantStoryPets();
   // SimSave.cpp
   void BuildSave(SaveData& out, int64_t unixMs) const;

@@ -3014,6 +3014,7 @@ TEST_SUITE("world") {
     // order of a visit changes on purpose).
     // 3B review: re-pinned - the cleanse now settles what still stood (EvMonsterCollapsed for each).
     // Stage H: re-pinned - the parent zone's trench detail stands at (30,24) (map.spawnAt), so its placements move.
-    CHECK(a == 904783347280090348ull);
+    // 3A Action-RPG Wave 1: re-pinned for poise/stagger & velocity dodge-roll combat events (GCC = Clang).
+    CHECK(a == 8075795303166017623ull);
   }
 }

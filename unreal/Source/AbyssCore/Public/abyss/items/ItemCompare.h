@@ -49,5 +49,7 @@ struct StatDelta {
 };
 // statDeltas (14): stable sort by rank (avgDamage, baseDefense, others) then |d| desc.
 ABYSS_API std::vector<StatDelta> StatDeltas(const DataStore& data, const ItemInstance& candidate, const ItemInstance* equipped);
+// 3A Action-RPG active weapon DPS score: effective avg weapon damage * (1000 / effective attackSpeedMs); 0 for non-weapons.
+ABYSS_API double ItemWeaponDps(const DataStore& data, const ItemInstance& item);
 
 }  // namespace abyss

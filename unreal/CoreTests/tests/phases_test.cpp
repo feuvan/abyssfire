@@ -2662,7 +2662,7 @@ TEST_SUITE("monsters") {
     char hex[17];
     std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(r.digest));
     INFO("digest " << hex);
-    CHECK(std::string(hex) == "4567bd8648a82662");
+    CHECK(std::string(hex) == "459a1c96abd5bae0");
   }
   TEST_CASE("2F review (M1 amended): a bound fight is leashed to its authored home over its whole fight's reach") {
     // A Valdras-like table: a tether on the dais in P2, the shrinking ring in P3; M10's jitter put the boss 3.6 tiles off

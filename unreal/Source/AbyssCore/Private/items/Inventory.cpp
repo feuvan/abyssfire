@@ -9,6 +9,7 @@
 
 #include "abyss/base/Math.h"
 #include "abyss/base/StrUtil.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/combat/StatusEffects.h"
 #include "abyss/data/DataStore.h"
 #include "abyss/hero/Hero.h"
@@ -243,6 +244,40 @@ ItemInstance* Inventory::EquippedMutable(EquipSlot slot) {
   return e.has_value() ? &*e : nullptr;
 }
 
+void Inventory::SwapWeaponSet() {
+  std::swap(equipment_[EnumIndex(EquipSlot::Weapon)], secondaryWeapon_);
+  std::swap(equipment_[EnumIndex(EquipSlot::Offhand)], secondaryOffhand_);
+  activeWeaponSet_ = activeWeaponSet_ == 0 ? 1 : 0;
+}
+
+InvResult Inventory::EquipSecondary(std::string_view uid, int32_t heroLevel, bool offhand) {
+  const int32_t idx = BagIndex(uid);
+  if (idx < 0) return InvResult::UnknownItem;
+  const ItemBaseDef* base = data_->Items().FindBase(bag_[static_cast<size_t>(idx)].baseId);
+  if (base == nullptr || !base->hasSlot) return InvResult::NotEquipment;
+  const EquipSlot wantSlot = offhand ? EquipSlot::Offhand : EquipSlot::Weapon;
+  if (base->slot != wantSlot) return InvResult::NotEquipment;
+  if (heroLevel < base->levelReq) return InvResult::LevelTooLow;
+  std::optional<ItemInstance>& dst = offhand ? secondaryOffhand_ : secondaryWeapon_;
+  ItemInstance item = std::move(bag_[static_cast<size_t>(idx)]);
+  if (dst.has_value()) {
+    bag_[static_cast<size_t>(idx)] = std::move(*dst);
+  } else {
+    bag_.erase(bag_.begin() + idx);
+  }
+  dst = std::move(item);
+  return InvResult::Ok;
+}
+
+InvResult Inventory::UnequipSecondary(bool offhand) {
+  std::optional<ItemInstance>& e = offhand ? secondaryOffhand_ : secondaryWeapon_;
+  if (!e.has_value()) return InvResult::UnknownItem;
+  if (IsFull()) return InvResult::BagFull;
+  bag_.push_back(std::move(*e));
+  e.reset();
+  return InvResult::Ok;
+}
+
 StatBag Inventory::EquipmentStatBag() const {
   StatBag s;
   FillEquipmentStatBag(s);
@@ -417,6 +452,9 @@ InvResult Inventory::Buyback(int32_t index, int64_t& outCost, ItemInstance& outI
 void Inventory::Clear() {
   bag_.clear();
   for (auto& e : equipment_) e.reset();
+  secondaryWeapon_.reset();
+  secondaryOffhand_.reset();
+  activeWeaponSet_ = 0;
   stash_.clear();
   buyback_.clear();
 }
@@ -461,6 +499,43 @@ InvResult InventorySystem::Unequip(EquipSlot slot) {
   const InvResult r = inv_.Unequip(slot);
   if (r == InvResult::BagFull) ctx_.events.Log(MakeLoc("sys.inventory.bagFull"), LogType::System);
   if (r == InvResult::Ok) EquipmentChanged(slot);
+  return r;
+}
+
+bool InventorySystem::SwapWeaponSet() {
+  if (HeroDying()) return false;
+  inv_.SwapWeaponSet();
+  const ItemInstance* w = inv_.Equipped(EquipSlot::Weapon);
+  const ItemBaseDef* wb = w != nullptr ? ctx_.data.Items().FindBase(w->baseId) : nullptr;
+  const WeaponArchetypeId arch = ResolveWeaponArchetype(ctx_.data.Combat().action3a, wb).id;
+  EquipmentChanged(EquipSlot::Weapon);
+  EquipmentChanged(EquipSlot::Offhand);
+  ctx_.events.Emit(EvWeaponSetSwapped{inv_.ActiveWeaponSet(), arch});
+  ctx_.events.Sfx(SfxId::Equip);
+  ctx_.events.Log(MakeLoc("ui.combat3a.weaponSwap", {{"set", ToStr(inv_.ActiveWeaponSet() + 1)}}), LogType::Info);
+  return true;
+}
+
+InvResult InventorySystem::EquipSecondary(std::string_view uid, bool offhand) {
+  if (HeroDying()) return InvResult::Dying;
+  const int32_t level = ctx_.sys.hero != nullptr ? ctx_.sys.hero->Level() : 1;
+  const InvResult r = inv_.EquipSecondary(uid, level, offhand);
+  if (r == InvResult::LevelTooLow) {
+    const ItemInstance* it = inv_.FindInBag(uid);
+    const ItemBaseDef* base = it != nullptr ? ctx_.data.Items().FindBase(it->baseId) : nullptr;
+    ctx_.events.Log(MakeLoc("sys.inventory.levelTooLow", {{"level", ToStr(base != nullptr ? base->levelReq : 0)}}),
+                    LogType::System);
+    ctx_.events.Sfx(SfxId::Error);
+  }
+  if (r == InvResult::Ok) BagChanged();
+  return r;
+}
+
+InvResult InventorySystem::UnequipSecondary(bool offhand) {
+  if (HeroDying()) return InvResult::Dying;
+  const InvResult r = inv_.UnequipSecondary(offhand);
+  if (r == InvResult::BagFull) ctx_.events.Log(MakeLoc("sys.inventory.bagFull"), LogType::System);
+  if (r == InvResult::Ok) BagChanged();
   return r;
 }
 
@@ -698,6 +773,7 @@ void InventorySystem::FillSnapshot(Snapshot& out) const {
   out.inventory = &inv_;
   out.stash = &stash_;
   out.stashCapacity = StashCapacity();
+  out.hero.activeWeaponSet = inv_.ActiveWeaponSet();
   for (size_t i = 0; i < out.potionSlots.size(); ++i) out.potionSlots[i] = PotionSlotState(static_cast<PotionSlot>(i));
 }
 
@@ -707,6 +783,11 @@ void InventorySystem::WriteSave(SaveData& out) const {
   out.stash.assign(inv_.Stash().begin(), inv_.Stash().end());
   out.itemUidCounter = uids_.Counter();
   out.potionSlots = potionSlots_;
+  out.activeWeaponSet = inv_.ActiveWeaponSet();
+  out.weaponSet2Weapon = inv_.SecondaryWeapon() != nullptr ? std::optional<ItemInstance>(*inv_.SecondaryWeapon())
+                                                           : std::nullopt;
+  out.weaponSet2Offhand = inv_.SecondaryOffhand() != nullptr ? std::optional<ItemInstance>(*inv_.SecondaryOffhand())
+                                                             : std::nullopt;
 }
 
 void InventorySystem::ReadSave(const SaveData& in) {
@@ -718,6 +799,9 @@ void InventorySystem::ReadSave(const SaveData& in) {
   }
   inv_.MutableBag() = in.inventory;
   inv_.MutableEquipment() = in.equipment;
+  inv_.SetActiveWeaponSet(in.activeWeaponSet);
+  inv_.MutableSecondaryWeapon() = in.weaponSet2Weapon;
+  inv_.MutableSecondaryOffhand() = in.weaponSet2Offhand;
   inv_.MutableStash() = in.stash;
 
   // The counter never re-issues a uid that is already in the save.
@@ -730,6 +814,8 @@ void InventorySystem::ReadSave(const SaveData& in) {
   for (const auto& e : inv_.Equipment()) {
     if (e.has_value()) bump(*e);
   }
+  if (inv_.SecondaryWeapon() != nullptr) bump(*inv_.SecondaryWeapon());
+  if (inv_.SecondaryOffhand() != nullptr) bump(*inv_.SecondaryOffhand());
   for (const ItemInstance& it : inv_.Stash()) bump(it);
   uids_.SetCounter(next);
 
@@ -764,6 +850,8 @@ void InventorySystem::ReadSave(const SaveData& in) {
   for (auto& e : inv_.MutableEquipment()) {
     if (e.has_value()) normalise(*e);
   }
+  if (inv_.MutableSecondaryWeapon().has_value()) normalise(*inv_.MutableSecondaryWeapon());
+  if (inv_.MutableSecondaryOffhand().has_value()) normalise(*inv_.MutableSecondaryOffhand());
   for (ItemInstance& it : inv_.MutableStash()) normalise(it);
 }
 

@@ -19,10 +19,10 @@
 
 namespace abyss {
 
-// AI states (monsters 3.1) + the port's leash `Returning` state (M1) + the dark remake's `Flee` (K5 morale, appended:
-// its pack's leader died; it runs from the leader's body until MonsterInstance::fleeUntilMs, no swing or cast).
-enum class MonsterState : uint8_t { Idle, Patrol, Chase, Attack, Returning, Dead, Flee };
-ABYSS_ENUM_STRINGS(MonsterState, "idle", "patrol", "chase", "attack", "returning", "dead", "flee")
+// AI states (monsters 3.1) + the port's leash `Returning` state (M1) + the dark remake's `Flee` (K5 morale) +
+// 3A Action-RPG `Staggered` (poise broken, vulnerable to visceral execution).
+enum class MonsterState : uint8_t { Idle, Patrol, Chase, Attack, Returning, Dead, Flee, Staggered };
+ABYSS_ENUM_STRINGS(MonsterState, "idle", "patrol", "chase", "attack", "returning", "dead", "flee", "staggered")
 
 // Why a monster exists; drives respawn eligibility (M4/W9), affix rolls and loot floors (monsters 1.2).
 // StoryBoss (M7): the zone spawn of its chapter row's storyBossId (ChapterDef, DR18); once per visit, no respawn.
@@ -225,8 +225,14 @@ struct ABYSS_API MonsterInstance {
   // presentation flags
   bool storyNameShown = false;      // boss label renamed (story 8.3)
   bool active = true;               // in the AI activity set (30 tiles / aggro), monsters 3.8
+  // 3A Action-RPG poise / stagger gauge (Wave 1, appended).
+  double poise = 0;
+  double maxPoise = 0;
+  double lastPoiseDamageMs = -1e300;
+  double staggerUntilMs = 0;
 
   bool IsAlive() const { return state != MonsterState::Dead && hp > 0; }
+  bool IsStaggered() const { return state == MonsterState::Staggered; }
   bool IsAggro() const { return state == MonsterState::Chase || state == MonsterState::Attack; }
   int32_t AffixCount() const { return static_cast<int32_t>(affixes.size()); }
   // ms between swing starts: the definition's attackSpeed, divided by the K4 phase's attackSpeedMul and the K5

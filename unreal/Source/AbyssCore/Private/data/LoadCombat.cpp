@@ -358,4 +358,124 @@ void LoadSoulEchoFile(const JNode& r, CombatTables& out) {
   s.claimRangeTiles = r.Num("claimRangeTiles");
 }
 
+namespace {
+
+WeaponArchetypeDef ReadWeaponArchetype(const JNode& n) {
+  WeaponArchetypeDef a;
+  a.id = n.Enum<WeaponArchetypeId>("id");
+  a.ranged = n.Bool("ranged");
+  a.offhand = n.Bool("offhand");
+  a.rangeTiles = n.Num("rangeTiles");
+  a.arcDeg = n.Num("arcDeg");
+  a.attackSpeedMs = n.Num("attackSpeedMs");
+  a.primaryStat = n.Enum<PrimaryStat>("primaryStat");
+  a.poiseRating = n.Num("poiseRating");
+  const std::vector<double> cm = n.NumList("comboMultipliers");
+  if (cm.size() == 3) {
+    a.comboMultipliers = {cm[0], cm[1], cm[2]};
+  } else {
+    n.Child("comboMultipliers").Error("expected [m1, m2, m3]");
+  }
+  a.finisher = n.Enum<WeaponFinisherKind>("finisher");
+  a.finisherArcDeg = n.Num("finisherArcDeg");
+  a.finisherRangeBonus = n.Num("finisherRangeBonus");
+  a.lungeTiles = n.Num("lungeTiles");
+  a.projectileSpeedTilesPerSec = n.Num("projectileSpeedTilesPerSec");
+  a.blockMitigation = n.Num("blockMitigation");
+  a.blockArcDeg = n.Num("blockArcDeg");
+  return a;
+}
+
+}  // namespace
+
+void LoadCombat3AFile(const JNode& r, CombatTables& out) {
+  Combat3ADef& c = out.action3a;
+  c = Combat3ADef{};
+  c.loaded = true;
+  c.comboChainWindowMs = r.Num("comboChainWindowMs");
+  c.meleeLungeTiles = r.Num("meleeLungeTiles");
+  c.bowFinisherHalfWidth = r.Num("bowFinisherHalfWidth");
+  c.staffFinisherSplashRadius = r.Num("staffFinisherSplashRadius");
+  c.basicProjectileRadius = r.Num("basicProjectileRadius");
+  const JNode p = r.Child("parry");
+  c.parry.windowMs = p.Num("windowMs");
+  c.parry.cooldownMs = p.Num("cooldownMs");
+  c.parry.poiseDamage = p.Num("poiseDamage");
+  c.parry.spiritGain = p.Num("spiritGain");
+  c.parry.riposteDurationMs = p.Num("riposteDurationMs");
+  c.parry.riposteDamageBonus = p.Num("riposteDamageBonus");
+  c.parry.reflectSpeedMul = p.Num("reflectSpeedMul");
+  c.parry.reflectDamageMul = p.Num("reflectDamageMul");
+  const JNode h = r.Child("heavyAttack");
+  c.heavy.maxChargeMs = h.Num("maxChargeMs");
+  c.heavy.minDamageMul = h.Num("minDamageMul");
+  c.heavy.maxDamageMul = h.Num("maxDamageMul");
+  c.heavy.minPoiseMul = h.Num("minPoiseMul");
+  c.heavy.maxPoiseMul = h.Num("maxPoiseMul");
+  c.heavy.shieldGuardMitigation = h.Num("shieldGuardMitigation");
+  c.heavy.shieldGuardArcDeg = h.Num("shieldGuardArcDeg");
+  c.heavy.passiveShieldBlockChance = h.Num("passiveShieldBlockChance");
+  c.heavy.passiveShieldBlockMitigation = h.Num("passiveShieldBlockMitigation");
+  const JNode d = r.Child("dodgeRoll");
+  c.dodgeRoll.durationMs = d.Num("durationMs");
+  c.dodgeRoll.perfectWindowMs = d.Num("perfectWindowMs");
+  c.dodgeRoll.slowMoDurationMs = d.Num("slowMoDurationMs");
+  c.dodgeRoll.slowMoTimeScale = d.Num("slowMoTimeScale");
+  c.dodgeRoll.perfectSpiritGain = d.Num("perfectSpiritGain");
+  c.dodgeRoll.perfectCdrMs = d.Num("perfectCdrMs");
+  const JNode ph = r.Child("physics");
+  c.physics.separationRadiusTiles = ph.Num("separationRadiusTiles");
+  c.physics.knockbackBaseTiles = ph.Num("knockbackBaseTiles");
+  c.physics.heavyKnockbackTiles = ph.Num("heavyKnockbackTiles");
+  c.physics.wallSlamDamageBonus = ph.Num("wallSlamDamageBonus");
+  c.physics.wallSlamPoiseBonus = ph.Num("wallSlamPoiseBonus");
+  const JNode po = r.Child("poise");
+  c.poise.baseMonsterPoise = po.Num("baseMonsterPoise");
+  c.poise.elitePoiseMul = po.Num("elitePoiseMul");
+  c.poise.bossPoiseMul = po.Num("bossPoiseMul");
+  c.poise.staggerDurationMs = po.Num("staggerDurationMs");
+  c.poise.regenDelayMs = po.Num("regenDelayMs");
+  c.poise.regenPerSecPct = po.Num("regenPerSecPct");
+  c.poise.executionRangeTiles = po.Num("executionRangeTiles");
+  c.poise.executionDamageMul = po.Num("executionDamageMul");
+  c.poise.executionBossDamageMul = po.Num("executionBossDamageMul");
+  c.poise.executionHealPct = po.Num("executionHealPct");
+  c.poise.executionSpiritGain = po.Num("executionSpiritGain");
+  const JNode aw = r.Child("awakening");
+  c.awakening.durationMs = aw.Num("durationMs");
+  c.awakening.aoeRadius = aw.Num("aoeRadius");
+  c.awakening.aoeDamageMul = aw.Num("aoeDamageMul");
+  c.awakening.warriorShockwaveRange = aw.Num("warriorShockwaveRange");
+  c.awakening.warriorShockwaveArcDeg = aw.Num("warriorShockwaveArcDeg");
+  c.awakening.warriorLeechPct = aw.Num("warriorLeechPct");
+  c.awakening.mageCooldownRateMul = aw.Num("mageCooldownRateMul");
+  c.awakening.mageSplitCount = aw.Int("mageSplitCount");
+  c.awakening.mageSplitSpreadDeg = aw.Num("mageSplitSpreadDeg");
+  c.awakening.rogueSpeedBonus = aw.Num("rogueSpeedBonus");
+  c.awakening.rogueEchoDamageMul = aw.Num("rogueEchoDamageMul");
+  const JNode ch = r.Child("chemistry");
+  c.chemistry.shatterDamageMul = ch.Num("shatterDamageMul");
+  c.chemistry.shatterRadius = ch.Num("shatterRadius");
+  c.chemistry.detonateDamageMul = ch.Num("detonateDamageMul");
+  c.chemistry.detonateRadius = ch.Num("detonateRadius");
+  c.chemistry.overloadDamageMul = ch.Num("overloadDamageMul");
+  c.chemistry.overloadRadius = ch.Num("overloadRadius");
+  c.chemistry.overloadStunMs = ch.Num("overloadStunMs");
+  c.chemistry.barrelExplosionRadius = ch.Num("barrelExplosionRadius");
+  c.chemistry.barrelDamageBase = ch.Num("barrelDamageBase");
+  c.chemistry.barrelDamagePerLevel = ch.Num("barrelDamagePerLevel");
+  const JNode mp = r.Child("skillMorphs");
+  c.morph.unlockRank = mp.Int("unlockRank");
+  c.morph.branchADamageMul = mp.Num("branchADamageMul");
+  c.morph.branchARadiusMul = mp.Num("branchARadiusMul");
+  c.morph.branchAPoiseMul = mp.Num("branchAPoiseMul");
+  c.morph.branchBCooldownMul = mp.Num("branchBCooldownMul");
+  c.morph.branchBManaMul = mp.Num("branchBManaMul");
+  c.morph.branchBPoiseMul = mp.Num("branchBPoiseMul");
+  const JNode rs = r.Child("respec");
+  c.respec.baseGoldCost = rs.Int("baseGoldCost");
+  c.respec.goldPerLevel = rs.Int("goldPerLevel");
+  ReadKeyed<WeaponArchetypeId>(r.Child("weaponArchetypes"), c.archetypes, &ReadWeaponArchetype);
+}
+
 }  // namespace abyss::dataload

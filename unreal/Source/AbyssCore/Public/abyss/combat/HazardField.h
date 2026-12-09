@@ -23,6 +23,7 @@
 #include "abyss/base/Types.h"
 #include "abyss/data/MonsterData.h"
 #include "abyss/data/SkillData.h"
+#include "abyss/sim/SimTypes.h"
 
 namespace abyss {
 
@@ -50,6 +51,8 @@ struct HazardEntry {
   StatusRule status;             // rolled per tick on the hero inside
   double hitCapPct = 0;          // the caster's hitCapHeroMaxHpPct (copied: the caster may die)
   double extraCapPct = 0;        // K3: an on-death puddle's own cap (capHeroMaxHpPct); the smaller cap binds
+  // 3A Action-RPG elemental surface chemistry (Wave 1, appended).
+  SurfaceKind surface = SurfaceKind::None;
 
   double TickAtMs(int32_t k) const { return startMs + (pulseAtStart ? k : k + 1) * tickMs; }
 };
@@ -76,6 +79,8 @@ class ABYSS_API HazardField {
   void Clear() { entries_.clear(); }
 
   const HazardEntry* Find(uint32_t id) const;
+  HazardEntry* FindMutable(uint32_t id);
+  bool Remove(uint32_t id);
   std::span<const HazardEntry> Entries() const { return entries_; }
 
  private:

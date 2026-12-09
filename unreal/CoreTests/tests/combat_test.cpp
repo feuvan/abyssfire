@@ -1574,15 +1574,17 @@ TEST_SUITE("combat") {
     hero.SetFacing(Vec2(0, 1));
     const Vec2 start = hero.Position();
     REQUIRE(rig.combat.RequestDodge(Vec2()));
-    CHECK(hero.Position().x == doctest::Approx(start.x));
-    CHECK(hero.Position().y == doctest::Approx(start.y + 2.6));
     const auto started = EventsOf<EvDodgeStarted>(rig.h.events);
     REQUIRE(started.size() == 1);
     CHECK(started[0].cooldownMs == 900);
     CHECK(started[0].invulnerabilityMs == 220);
     CHECK(rig.combat.Dodge().IsInvulnerable(rig.h.clock.NowMs()));
     CHECK_FALSE(rig.combat.RequestDodge(Vec2(1, 0)));  // cooldown
-    rig.Step(54);                                       // 900 ms
+    // 3A continuous velocity roll: travels smoothly over ~280 ms (17 steps) to the landing spot.
+    rig.Step(17);
+    CHECK(hero.Position().x == doctest::Approx(start.x));
+    CHECK(hero.Position().y == doctest::Approx(start.y + 2.6).epsilon(0.05));
+    rig.Step(37);  // remaining steps to reach 900 ms cooldown
     CHECK(rig.combat.RequestDodge(Vec2(1, 0)));
   }
 

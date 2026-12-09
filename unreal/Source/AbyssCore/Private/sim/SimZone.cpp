@@ -142,4 +142,18 @@ void SimImpl::RebuildEquipStats() {
   ctx.equip = e;
 }
 
+void SimImpl::RecalcHeroDerived() {
+  const ItemBaseDef* weaponBase = nullptr;
+  const ItemBaseDef* offhandBase = nullptr;
+  if (inventory != nullptr) {
+    if (const ItemInstance* w = inventory->Items().Equipped(EquipSlot::Weapon)) {
+      weaponBase = data.Items().FindBase(w->baseId);
+    }
+    if (const ItemInstance* o = inventory->Items().Equipped(EquipSlot::Offhand)) {
+      offhandBase = data.Items().FindBase(o->baseId);
+    }
+  }
+  hero->RecalcDerived(ctx.equip, weaponBase, offhandBase);
+}
+
 }  // namespace abyss

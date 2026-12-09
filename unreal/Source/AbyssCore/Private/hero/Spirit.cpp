@@ -22,7 +22,7 @@ const SpiritProfileDef& SpiritProfileFor(const SpiritTable& table, ClassId cls) 
 
 Spirit::Spirit(const SpiritTable& table, ClassId cls) : table_(&table), profile_(&SpiritProfileFor(table, cls)) {}
 
-SpiritGainResult Spirit::GainFromCombat(SpiritSource source, double rawSpi, bool isCrit) {
+SpiritGainResult Spirit::GainFromCombat(SpiritSource source, double rawSpi, bool isCrit, bool autoStartResonance) {
   double base = profile_->hitGain;
   if (source == SpiritSource::Kill) {
     base = profile_->killGain;
@@ -33,30 +33,45 @@ SpiritGainResult Spirit::GainFromCombat(SpiritSource source, double rawSpi, bool
   // clamp(spi, 0, 200) as MathUtils.clamp: max(min, min(max, v)).
   const double spi = (std::max)(table_->spiClampMin, (std::min)(table_->spiClampMax, rawSpi));
   const double statMultiplier = 1.0 + spi * table_->spiGainFactor;
-  return Gain((base + critGain) * statMultiplier);
+  return Gain((base + critGain) * statMultiplier, autoStartResonance);
 }
 
-SpiritGainResult Spirit::Gain(double amount) {
+SpiritGainResult Spirit::Gain(double amount, bool autoStartResonance) {
   if (!std::isfinite(amount) || amount <= 0 || IsResonating()) return {};
   const double max = profile_->maxValue;
   const double previous = value_;
   value_ = (std::max)(0.0, (std::min)(max, previous + amount));
   SpiritGainResult r;
   r.gained = value_ - previous;
-  r.resonanceStarted = previous < max && value_ >= max;
-  if (r.resonanceStarted) remainingMs_ = profile_->resonanceDurationMs;
+  r.resonanceStarted = autoStartResonance && previous < max && value_ >= max;
+  if (r.resonanceStarted) {
+    remainingMs_ = profile_->resonanceDurationMs;
+    activeDurationMs_ = profile_->resonanceDurationMs;
+    awakened_ = false;
+  }
   return r;
+}
+
+bool Spirit::ActivateAwakening(double durationMs) {
+  if (!CanActivateAwakening() || !(durationMs > 0.0)) return false;
+  remainingMs_ = durationMs;
+  activeDurationMs_ = durationMs;
+  awakened_ = true;
+  return true;
 }
 
 bool Spirit::Update(double dtMs) {
   if (!IsResonating() || !std::isfinite(dtMs) || dtMs <= 0) return false;
   const double elapsed = (std::min)(dtMs, remainingMs_);
+  const double dur = activeDurationMs_ > 0.0 ? activeDurationMs_ : profile_->resonanceDurationMs;
   remainingMs_ = (std::max)(0.0, remainingMs_ - elapsed);
-  value_ = (std::max)(0.0, value_ - (profile_->maxValue / profile_->resonanceDurationMs) * elapsed);
+  value_ = (std::max)(0.0, value_ - (profile_->maxValue / dur) * elapsed);
   const bool ended = remainingMs_ <= 0 || value_ <= 0;
   if (ended) {
     value_ = 0;
     remainingMs_ = 0;
+    activeDurationMs_ = 0;
+    awakened_ = false;
   }
   return ended;
 }
@@ -64,11 +79,17 @@ bool Spirit::Update(double dtMs) {
 void Spirit::Reset() {
   value_ = 0;
   remainingMs_ = 0;
+  activeDurationMs_ = 0;
+  awakened_ = false;
 }
 
 double Spirit::DamageMultiplier() const { return IsResonating() ? 1.0 + profile_->resonanceDamageBonus : 1.0; }
 
-double Spirit::ManaCostMultiplier() const { return IsResonating() ? profile_->resonanceManaCostMultiplier : 1.0; }
+double Spirit::ManaCostMultiplier() const {
+  if (!IsResonating()) return 1.0;
+  if (awakened_ && profile_->classId == ClassId::Mage) return 0.0;  // 3A Astral Archon: 0-mana skills
+  return profile_->resonanceManaCostMultiplier;
+}
 
 double Spirit::MoveSpeedMultiplier() const { return IsResonating() ? 1.0 + profile_->resonanceMoveSpeedBonus : 1.0; }
 
@@ -77,6 +98,8 @@ void Spirit::Restore(const SpiritSaveState& s) {
   const double remaining = std::isfinite(s.resonanceRemainingMs) ? s.resonanceRemainingMs : 0.0;
   value_ = Clamp(value, 0.0, profile_->maxValue);
   remainingMs_ = Clamp(remaining, 0.0, profile_->resonanceDurationMs);
+  activeDurationMs_ = profile_->resonanceDurationMs;
+  awakened_ = false;
   if (value_ <= 0 || remainingMs_ <= 0) remainingMs_ = 0;
 }
 

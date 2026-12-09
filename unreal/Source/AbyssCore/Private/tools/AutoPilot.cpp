@@ -284,10 +284,27 @@ struct AutoPilotImpl {
   double Score(const ItemInstance* it) const {
     if (it == nullptr) return 0;
     double s = 1.0;  // anything beats an empty slot
+    const ItemBaseDef* base = data.FindItemBase(it->baseId);
     for (const StatTotal& t : ItemStatTotals(data, *it)) {
       switch (t.key.kind) {
-        case CompareKey::Kind::AvgDamage: break;  // inert in milestone 1 (C10)
-        case CompareKey::Kind::BaseDefense: s += t.value * 0.4; break;
+        case CompareKey::Kind::AvgDamage: {
+          const double dps = ItemWeaponDps(data, *it);
+          double classMul = 1.0;
+          if (base != nullptr && base->hasWeaponType) {
+            const WeaponType wt = base->weaponType;
+            if (cfg.cls == ClassId::Warrior &&
+                (wt == WeaponType::Sword || wt == WeaponType::Axe || wt == WeaponType::Mace)) {
+              classMul = 1.35;
+            } else if (cfg.cls == ClassId::Rogue && (wt == WeaponType::Dagger || wt == WeaponType::Bow)) {
+              classMul = 1.35;
+            } else if (cfg.cls == ClassId::Mage && (wt == WeaponType::Staff || wt == WeaponType::Wand)) {
+              classMul = 1.35;
+            }
+          }
+          s += (dps > 0.0 ? dps : t.value) * 1.8 * classMul;
+          break;
+        }
+        case CompareKey::Kind::BaseDefense: s += t.value * 0.7; break;
         case CompareKey::Kind::StatKey: s += t.value * StatWeight(t.key.stat); break;
       }
     }
@@ -1315,9 +1332,33 @@ ApRun ApEngage::Run(AutoPilotImpl& b) {
     // of its reach (2F: a long boss fight). Since the 2F review the core walks a held lock that stepped back by itself
     // (a tether, a kite, a blink: CombatSystem::TickCombat's re-approach) for a player too; this click still covers the
     // bot's own orders (a dodge, a hazard step-out), which end that rule as a player's move would.
-    const bool outOfReach = Dist(m->pos, b.HeroPos()) > b.V().hero.derived.attackRange + 0.6 && !b.V().hero.moving;
-    if ((b.V().hero.target != target_ || outOfReach) && b.frames - lastOrder_ > 15) {
+    // 3A Action-RPG combat instincts: Visceral Execution, Class Awakening, Timed Parry, and Spatial Primary Combos.
+    const HeroView& hv = b.V().hero;
+    if (hv.executableTarget != kNoEntity) {
+      b.Submit(CmdExecute{hv.executableTarget});
+      return ApRun::Frame;
+    }
+    if (hv.spirit >= hv.spiritMax && !hv.awakened && (m->elite || m->miniBoss || m->hp > hv.derived.baseDamage * 2.5)) {
+      b.Submit(CmdActivateSpirit{});
+      return ApRun::Frame;
+    }
+    const double distToTarget = Dist(m->pos, b.HeroPos());
+    if (m->windingUp && distToTarget <= 2.3 && !hv.parrying && b.frames - lastCast_ >= 12) {
+      b.Submit(CmdParry{(m->pos - b.HeroPos()).Normalized()});
+      lastCast_ = b.frames;
+      return ApRun::Frame;
+    }
+    const bool outOfReach = distToTarget > hv.derived.attackRange + 0.6 && !hv.moving;
+    if ((hv.target != target_ || outOfReach) && b.frames - lastOrder_ > 15) {
       b.Submit(CmdAttackTarget{target_});
+      lastOrder_ = b.frames;
+    } else if (distToTarget <= hv.derived.attackRange + 0.35 && b.frames - lastOrder_ >= 14) {
+      const Vec2 aimDir = (m->pos - b.HeroPos()).Normalized();
+      if ((m->elite || m->miniBoss) && !m->staggered && hv.comboStep == 2 && !hv.derived.hasShield) {
+        b.Submit(CmdHeavyAttack{true, 450.0, aimDir});
+      } else {
+        b.Submit(CmdPrimaryAttack{aimDir, true, m->pos, target_});
+      }
       lastOrder_ = b.frames;
     }
     if (b.frames - lastCast_ >= 8 && b.TryCast(*m)) lastCast_ = b.frames;

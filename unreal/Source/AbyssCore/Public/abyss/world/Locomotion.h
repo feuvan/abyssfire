@@ -59,6 +59,17 @@ struct DashState {
   std::string skillId;
 };
 
+// 3A Action-RPG continuous physical velocity Dodge-Roll (replaces 1-tick teleport).
+struct RollState {
+  bool active = false;
+  Vec2 from;
+  Vec2 dir{1, 0};
+  double startMs = 0;
+  double durationMs = 0;
+  double distanceTiles = 0;
+  double traveledTiles = 0;
+};
+
 class ABYSS_API HeroLocomotion {
  public:
   explicit HeroLocomotion(SimContext& ctx);
@@ -83,6 +94,13 @@ class ABYSS_API HeroLocomotion {
   bool StartDash(Vec2 to, double durationMs, std::string_view skillId);
   bool IsDashing() const { return dash_.active; }
   const DashState& Dash() const { return dash_; }
+  // 3A Action-RPG continuous velocity Dodge-Roll (ease-out physical displacement along walkable tiles).
+  bool StartRoll(Vec2 dir, double distanceTiles, double durationMs);
+  bool IsRolling() const { return roll_.active; }
+  const RollState& Roll() const { return roll_; }
+  // 3A melee micro-lunge (0.25 tiles) and soft-body separation nudge (respects walkability without bumping generation).
+  bool ApplyMicroLunge(Vec2 dir, double distanceTiles);
+  void ApplySoftSeparation(Vec2 delta);
   void SetPath(std::vector<TilePos> path);
   void Stop();  // clears path, hold-move, approach and direct input (a running dash finishes)
   // Direct input direction in tile space (keyboard / stick / joystick, already ScreenDirToTile-mapped); zero = none.
@@ -115,6 +133,8 @@ class ABYSS_API HeroLocomotion {
  private:
   // Advances a running dash by one step; returns true while the dash owns the hero this step.
   bool TickDash();
+  // Advances a running dodge-roll by one step; returns true while the roll owns the hero this step.
+  bool TickRoll(double dtMs);
   // Re-goals a running approach (or ends it: in range / target gone).
   void TickApproach();
   // Path request shared by MoveTo (which also cancels an approach) and the approach re-goal. An unwalkable goal tile
@@ -142,6 +162,7 @@ class ABYSS_API HeroLocomotion {
   HoldMoveState hold_;
   ApproachState approach_;
   DashState dash_;
+  RollState roll_;
   double stopRange_ = 0;
   Vec2 goal_;
 };

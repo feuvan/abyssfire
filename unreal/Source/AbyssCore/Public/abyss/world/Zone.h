@@ -53,6 +53,17 @@ struct ExitState {
   int32_t gate = -1;    // DR18 [R1]: the WorldConstants::sealedGates row of its target (-1 = none)
 };
 
+// 3A Action-RPG destructible battlefield prop (barrels, explosive tar barrels, crates, urns, bone cairns, barricades).
+struct DestructibleProp {
+  EntityId id = kNoEntity;
+  DestructiblePropKind kind = DestructiblePropKind::Crate;
+  Vec2 pos;
+  double hp = 30.0;
+  double maxHp = 30.0;
+  double radius = 0.5;
+  bool destroyed = false;
+};
+
 struct InteractTarget {
   InteractKind kind = InteractKind::None;
   EntityId id = kNoEntity;
@@ -166,6 +177,13 @@ class ABYSS_API ZoneRuntime {
   const PendingInteraction& Pending() const { return pending_; }
   const InteractTarget& Prompt() const { return prompt_; }
   Vec2 PortalDestination() const { return portalDestination_; }
+  // ---- 3A destructible battlefield props (Wave 1) ----
+  std::span<const DestructibleProp> Props() const { return props_; }
+  const DestructibleProp* FindProp(EntityId id) const;
+  EntityId SpawnDestructibleProp(DestructiblePropKind kind, Vec2 pos, double maxHp = 0.0);
+  // Applies damage to a destructible prop; emits EvPropDestroyed on break. Returns true if the hit landed.
+  bool DamageProp(EntityId id, double damage, Vec2 impulseDir, bool& outDestroyed, bool& outExploded,
+                  Vec2& outPos);
 
   void FillSnapshot(Snapshot& out) const;
 
@@ -187,6 +205,8 @@ class ABYSS_API ZoneRuntime {
   std::unique_ptr<Pathfinder> pathfinder_;
   std::vector<NpcPlacement> npcs_;
   std::vector<ExitState> exits_;
+  std::vector<DestructibleProp> props_;
+  uint32_t nextPropId_ = 0x40000000u;
   PendingInteraction pending_;
   InteractTarget prompt_;
   TimerId portalTimer_ = kNoTimer;

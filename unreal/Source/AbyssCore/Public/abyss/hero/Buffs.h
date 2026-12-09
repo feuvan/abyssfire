@@ -24,6 +24,9 @@ enum class BuffTag : uint8_t {
   PetShield,         // ley ward
   PetHowl,           // wolf moon howl
   PetMark,           // owl moon mark (on a monster)
+  Riposte,           // 3A parry / perfect-dodge guaranteed crit + damage bonus
+  Awakening,         // 3A active class awakening form
+  ShieldGuard,       // 3A directional shield guard
 };
 
 struct ActiveBuff {

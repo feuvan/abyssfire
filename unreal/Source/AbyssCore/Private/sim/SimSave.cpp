@@ -126,6 +126,8 @@ void SimImpl::BuildSave(SaveData& out, int64_t unixMs) const {
   out.worldFlags = session.worldFlags;
   out.permanentRewards = session.permanentRewards;
   out.slainGuardians = session.slainGuardians;  // K7 (3B review)
+  // v5: 3A Action-RPG rank-5 skill morphs (weaponSet2 / activeWeaponSet written in inventory->WriteSave).
+  out.skillMorphs = hero->Skills().MorphsForSave();
 }
 
 SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
@@ -191,6 +193,9 @@ SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
   // 5 homestead -> 6 pets -> 7 achievements -> 9 settings / difficulty -> 11-12 dialogue + id sets.
   hero->FromSave(s.player);
   if (s.hasHotbar) hero->Skills().LoadHotbar(s.hotbar);
+  if (!s.skillMorphs.empty()) {
+    hero->Skills().LoadMorphs(s.skillMorphs, data.Combat().action3a.morph.unlockRank);
+  }
   inventory->ReadSave(s);
   for (size_t i = 0; i < s.potionSlots.size(); ++i) {
     inventory->SetPotionSlot(static_cast<PotionSlot>(i), s.potionSlots[i]);
@@ -222,7 +227,7 @@ SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
   monsters->ReadSave(s);
   lore->ReadSave(s);
   RebuildEquipStats();
-  hero->RecalcDerived(ctx.equip);
+  RecalcHeroDerived();
   hasSession = true;
 
   // FIX Q35: a dead (or non-finite) saved hero loads as a completed respawn at camps[0]; else Q8 clamps and the 3.7

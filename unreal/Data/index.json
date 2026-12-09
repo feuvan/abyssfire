@@ -58,6 +58,12 @@
       "sha256": "8bd43433ccf88337feaa4f1a257f62d98f1000b3f34d02cbc10a91a82240961e"
     },
     {
+      "file": "combat_3a.json",
+      "counts": {"archetypes": 9},
+      "bytes": 6593,
+      "sha256": "eb17ea0499a564a34bf4bf6b49e767f461901595eee88647c71195e3e0ebbadd"
+    },
+    {
       "file": "combat_input.json",
       "counts": {"constants": 12},
       "bytes": 791,
@@ -113,21 +119,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 2830},
-      "bytes": 235982,
-      "sha256": "8df39663fcd1316e94bfe8ebfba40de3a9d3132176e502df869f0663288f9ef4"
+      "counts": {"keys": 2874},
+      "bytes": 238092,
+      "sha256": "0aefa6eaaded8f094825a262bf0835ee946975a8cd4571418f9122227812ad6c"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 2829},
-      "bytes": 227901,
-      "sha256": "5392c38dbf453f203e72ac1c0cd1e245435d765ba498e33738c8a83e1ad316bd"
+      "counts": {"keys": 2873},
+      "bytes": 230044,
+      "sha256": "cbf01c7c9e02595690978a4e8cc5dbc94769c47d0adaf95ce51489287390f0bf"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 2829},
-      "bytes": 228068,
-      "sha256": "5b0733e11c3769c59d19434104795fb74f3259f602298e723284013871908f85"
+      "counts": {"keys": 2873},
+      "bytes": 230211,
+      "sha256": "559ccd91226941aa0d670b2d96b5c43141a42549aef13290f0ec4dceb6164913"
     },
     {
       "file": "item_bases.json",
@@ -140,8 +146,8 @@
         "gems": 17,
         "materials": 3
       },
-      "bytes": 40810,
-      "sha256": "106d8619bae08e48edd1cb2e1e5038cc3eeb4429a509a66b3d2c424d9deaefba"
+      "bytes": 40971,
+      "sha256": "c10a5ea4a69a1614313a61058916aff002f23bb5aff08adc641985394ecbe298"
     },
     {
       "file": "legendaries.json",
@@ -241,9 +247,9 @@
     },
     {
       "file": "render_quality.json",
-      "counts": {"profiles": 3},
-      "bytes": 991,
-      "sha256": "65aba683e77b39bbf78b0ae16590e1eac22d89f67e0a5eb3eaa26cd9e0877a53"
+      "counts": {"profiles": 4},
+      "bytes": 1206,
+      "sha256": "60286e924a12e21058c1acbbb7695699232343f0a4b1ea0413a5674518ba91d1"
     },
     {
       "file": "set_pieces.json",

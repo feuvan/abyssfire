@@ -700,6 +700,70 @@ struct EvSlowMotion {
   double realDurationMs = 0;  // S6: dilation of sim + visuals
 };
 
+// ---- 3A Action-RPG combat & buildcraft events (Wave 1, appended) ----
+struct EvParry {
+  EntityId attacker = kNoEntity;
+  Vec2 pos;
+  bool reflected = false;
+  double poiseDamage = 0;
+  double spiritGained = 0;
+};
+struct EvPerfectDodge {
+  EntityId attacker = kNoEntity;
+  Vec2 pos;
+  double spiritGained = 0;
+  double cdrMs = 0;
+};
+struct EvPoiseBroken {
+  EntityId monster = kNoEntity;
+  Vec2 pos;
+  double durationMs = 0;
+};
+struct EvExecution {
+  EntityId target = kNoEntity;
+  Vec2 pos;
+  double damage = 0;
+  bool killed = false;
+  double healAmount = 0;
+  double spiritGained = 0;
+};
+struct EvWeaponSetSwapped {
+  int32_t activeSet = 0;
+  WeaponArchetypeId archetype = WeaponArchetypeId::Unarmed;
+};
+struct EvSpiritUltimate {
+  ClassId cls = ClassId::Warrior;
+  Vec2 pos;
+  double radius = 0;
+  double durationMs = 0;
+  int32_t hits = 0;
+};
+struct EvElementalReaction {
+  ElementalReactionKind kind = ElementalReactionKind::Detonate;
+  Vec2 pos;
+  double radius = 0;
+  double damage = 0;
+  int32_t targetsHit = 0;
+};
+struct EvPropDestroyed {
+  EntityId prop = kNoEntity;
+  DestructiblePropKind kind = DestructiblePropKind::Crate;
+  Vec2 pos;
+  Vec2 impulseDir;
+  bool exploded = false;
+};
+struct EvSkillMorphChanged {
+  std::string skillId;
+  int32_t skillIndex = -1;
+  uint8_t morph = 0;
+};
+struct EvWallSlam {
+  EntityId monster = kNoEntity;
+  Vec2 pos;
+  double bonusDamage = 0;
+  double bonusPoise = 0;
+};
+
 using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleported, EvPlayAnim, EvHit,
                            EvMonsterAttackCancelled, EvProjectileLaunched, EvProjectileEnded, EvGroundEffectStarted,
                            EvGroundEffectTriggered, EvGroundEffectEnded, EvSkillVfx, EvStatusApplied, EvStatusExpired,
@@ -715,7 +779,9 @@ using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleporte
                            EvPanelRequest, EvSaveRequested, EvMusic, EvSfx, EvCameraShake, EvCameraFlash, EvSlowMotion,
                            EvTelegraph, EvHazard, EvCorpseAdded, EvCorpseRemoved, EvMonsterRaised,
                            EvMonsterCollapsed, EvMonsterPhase, EvArena, EvMonsterFeed, EvBlock, EvMonsterFlee,
-                           EvMonsterBuffCast, EvWorldFlag, EvPermanentReward, EvAreaCleansed>;
+                           EvMonsterBuffCast, EvWorldFlag, EvPermanentReward, EvAreaCleansed, EvParry, EvPerfectDodge,
+                           EvPoiseBroken, EvExecution, EvWeaponSetSwapped, EvSpiritUltimate, EvElementalReaction,
+                           EvPropDestroyed, EvSkillMorphChanged, EvWallSlam>;
 
 // Append-only event list shared by every subsystem of one GameSim.
 class EventSink {

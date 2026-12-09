@@ -167,6 +167,14 @@ void SaveIoMigrateV3toV4(JsonValue& save) {
   save.Set("version", JsonValue::Integer(4));
 }
 
+// v4 -> v5 (3A Action-RPG Wave 1): dual weapon set + Rank-5 skill morphs (defaults when absent).
+void SaveIoMigrateV4toV5(JsonValue& save) {
+  if (!save.Has("activeWeaponSet")) save.Set("activeWeaponSet", JsonValue::Integer(0));
+  if (!save.Has("weaponSet2")) save.Set("weaponSet2", JsonValue::Object());
+  if (!save.Has("skillMorphs")) save.Set("skillMorphs", JsonValue::Object());
+  save.Set("version", JsonValue::Integer(5));
+}
+
 // ---- typed reading helpers ----
 std::string SaveIoString(const JsonValue& obj, std::string_view key, std::string_view def = {}) {
   const JsonValue& v = obj.Get(key);
@@ -223,6 +231,7 @@ bool MigrateRaw(JsonValue& raw, const DataStore* data) {
   if (SaveIoVersion(raw) < 2) SaveIoMigrateV1toV2(raw);
   if (SaveIoVersion(raw) < 3) SaveIoMigrateV2toV3(raw, data);
   if (SaveIoVersion(raw) < 4) SaveIoMigrateV3toV4(raw);
+  if (SaveIoVersion(raw) < 5) SaveIoMigrateV4toV5(raw);
   return true;
 }
 
@@ -342,6 +351,29 @@ SaveError ParseSave(std::string_view json, SaveData& out, std::string* errorMess
   savejson::ReadPermanentRewards(raw.Get("permanentRewards"), s.permanentRewards);
   savejson::ReadBossAffixes(raw.Get("bossAffixes"), s.bossAffixes);  // 2F review
   savejson::ReadWorldFlags(raw.Get("slainGuardians"), s.slainGuardians);  // K7 (3B review): a sorted id set, as flags
+  // ---- v5 (3A Action-RPG Wave 1) ----
+  if (const JsonValue& aws = raw.Get("activeWeaponSet"); aws.IsInteger()) {
+    s.activeWeaponSet = aws.AsInt64(0) == 1 ? 1 : 0;
+  }
+  if (const JsonValue& ws2 = raw.Get("weaponSet2"); ws2.IsObject()) {
+    ItemInstance item;
+    if (ReadItemJson(ws2.Get("weapon"), item)) {
+      item.identified = true;
+      s.weaponSet2Weapon = std::move(item);
+    }
+    ItemInstance off;
+    if (ReadItemJson(ws2.Get("offhand"), off)) {
+      off.identified = true;
+      s.weaponSet2Offhand = std::move(off);
+    }
+  }
+  if (const JsonValue& sm = raw.Get("skillMorphs"); sm.IsObject()) {
+    for (const JsonMember& m : sm.Members()) {
+      if (!m.value.IsInteger()) continue;
+      const int64_t b = m.value.AsInt64(0);
+      if (b >= 1 && b <= 2) s.skillMorphs.emplace_back(m.key, static_cast<uint8_t>(b));
+    }
+  }
 
   out = std::move(s);
   if (errorMessage != nullptr) errorMessage->clear();
@@ -479,6 +511,35 @@ std::string SerializeSave(const SaveData& s, bool pretty) {
   if (!s.slainGuardians.empty()) {  // K7 (3B review)
     w.Key("slainGuardians");
     savejson::WriteWorldFlags(w, s.slainGuardians);
+  }
+  // ---- v5 (3A Action-RPG Wave 1; written when non-default) ----
+  if (s.activeWeaponSet != 0) {
+    w.Key("activeWeaponSet");
+    w.Int(s.activeWeaponSet == 1 ? 1 : 0);
+  }
+  if (s.weaponSet2Weapon.has_value() || s.weaponSet2Offhand.has_value()) {
+    w.Key("weaponSet2");
+    w.StartObject();
+    if (s.weaponSet2Weapon.has_value()) {
+      w.Key("weapon");
+      WriteItemJson(w, *s.weaponSet2Weapon);
+    }
+    if (s.weaponSet2Offhand.has_value()) {
+      w.Key("offhand");
+      WriteItemJson(w, *s.weaponSet2Offhand);
+    }
+    w.EndObject();
+  }
+  if (!s.skillMorphs.empty()) {
+    w.Key("skillMorphs");
+    w.StartObject();
+    for (const auto& [skillId, branch] : s.skillMorphs) {
+      if (branch >= 1 && branch <= 2) {
+        w.Key(skillId);
+        w.Int(branch);
+      }
+    }
+    w.EndObject();
   }
   w.EndObject();
   std::string out = w.Take();

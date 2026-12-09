@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "abyss/base/Math.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/data/DataStore.h"
 
 namespace abyss {
@@ -32,7 +33,13 @@ CompareKey CmpStatKey(Stat s) {
 
 double CmpItemScore(const DataStore& data, const ItemInstance& item) {
   double s = 0;
-  for (const StatTotal& t : ItemStatTotals(data, item)) s += std::fabs(t.value);
+  for (const StatTotal& t : ItemStatTotals(data, item)) {
+    if (t.key.kind == CompareKey::Kind::AvgDamage) {
+      s += ItemWeaponDps(data, item);
+    } else {
+      s += std::fabs(t.value);
+    }
+  }
   return s + item.level * 0.1;
 }
 
@@ -121,6 +128,35 @@ std::vector<StatDelta> StatDeltas(const DataStore& data, const ItemInstance& can
     return std::fabs(x.delta) > std::fabs(y.delta);
   });
   return out;
+}
+
+double ItemWeaponDps(const DataStore& data, const ItemInstance& item) {
+  const ItemBaseDef* base = data.Items().FindBase(item.baseId);
+  if (base == nullptr || !base->hasBaseDamage) return 0.0;
+  if (base->hasWeaponType && base->weaponType == WeaponType::Shield) return 0.0;
+  const double avg = (base->baseDamageMin + base->baseDamageMax) * 0.5;
+  if (!(avg > 0.0)) return 0.0;
+  double bonusDmg = 0.0;
+  double dmgPct = 0.0;
+  double aspdPct = 0.0;
+  if (item.identified || item.quality == ItemQuality::Normal) {
+    for (const ItemAffix& a : item.affixes) {
+      if (a.stat == Stat::Damage) bonusDmg += a.value;
+      if (a.stat == Stat::DamagePercent) dmgPct += a.value;
+      if (a.stat == Stat::AttackSpeed) aspdPct += a.value;
+    }
+  }
+  for (const GemInstance& g : item.sockets) {
+    if (g.stat == Stat::Damage) bonusDmg += g.value;
+    if (g.stat == Stat::DamagePercent) dmgPct += g.value;
+    if (g.stat == Stat::AttackSpeed) aspdPct += g.value;
+  }
+  const WeaponArchetypeDef& arch = ResolveWeaponArchetype(data.Combat().action3a, base);
+  double intervalMs = base->attackSpeedMs > 0 ? static_cast<double>(base->attackSpeedMs)
+                                              : (arch.attackSpeedMs > 0.0 ? arch.attackSpeedMs : 1000.0);
+  intervalMs = (std::max)(data.Classes().formulas.attackIntervalMinMs, intervalMs * (1.0 - aspdPct / 100.0));
+  const double effectiveAvg = (avg + bonusDmg) * (1.0 + dmgPct / 100.0);
+  return effectiveAvg * (1000.0 / intervalMs);
 }
 
 }  // namespace abyss

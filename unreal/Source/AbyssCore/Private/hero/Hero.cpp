@@ -9,6 +9,7 @@
 
 #include "abyss/base/Assert.h"
 #include "abyss/base/Units.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/combat/StatusEffects.h"
 #include "abyss/data/DataStore.h"
 #include "abyss/save/SaveData.h"
@@ -88,12 +89,32 @@ void Hero::GrantFreePoints(int32_t statPoints, int32_t skillPoints) {
   add(freeSkillPoints_, skillPoints);
 }
 
+int32_t Hero::ResetAllocatedStats() {
+  if (class_ == nullptr) return 0;
+  const PrimaryStats& base = class_->baseStats;
+  int32_t refunded = 0;
+  for (size_t i = 0; i < EnumCount<PrimaryStat>(); ++i) {
+    const PrimaryStat p = static_cast<PrimaryStat>(i);
+    const int32_t diff = stats_.Get(p) - base.Get(p);
+    if (diff > 0) refunded += diff;
+  }
+  stats_ = base;
+  GrantFreePoints(refunded, 0);
+  RecalcDerived(eq_);
+  return refunded;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Derived (3): recalcDerived with equipStats present. An all-zero bag reproduces the gear-less constructor values.
 // ---------------------------------------------------------------------------------------------------------------------
-void Hero::RecalcDerived(const EquipStats& eq) {
+void Hero::RecalcDerived(const EquipStats& eq) { RecalcDerived(eq, lastWeaponBase_, lastOffhandBase_); }
+
+void Hero::RecalcDerived(const EquipStats& eq, const ItemBaseDef* weaponBase, const ItemBaseDef* offhandBase) {
   const HeroFormulas& f = data_->Classes().formulas;
+  const Combat3ADef& c3a = data_->Combat().action3a;
   eq_ = eq;
+  lastWeaponBase_ = weaponBase;
+  lastOffhandBase_ = offhandBase;
   // Effective primaries include gear (3.1 matrix: maxHp/maxMana/baseDamage/defense only).
   const double eStr = static_cast<double>(stats_.str) + eq.Get(Stat::Str);
   const double eVit = static_cast<double>(stats_.vit) + eq.Get(Stat::Vit);
@@ -107,6 +128,25 @@ void Hero::RecalcDerived(const EquipStats& eq) {
   const double def = f.defenseBase + eVit * f.defensePerVit + level * f.defensePerLevel;
   double spd = f.moveSpeed;
   double aspd = f.attackIntervalMs;
+  double range = f.attackRange;
+  double wMin = 0.0;
+  double wMax = 0.0;
+  WeaponArchetypeId archetype = WeaponArchetypeId::Unarmed;
+
+  if (weaponBase != nullptr) {
+    const WeaponArchetypeDef& arch = ResolveWeaponArchetype(c3a, weaponBase);
+    archetype = arch.id;
+    range = arch.rangeTiles > 0.0 ? arch.rangeTiles : f.attackRange;
+    if (weaponBase->hasBaseDamage) {
+      wMin = static_cast<double>(weaponBase->baseDamageMin);
+      wMax = static_cast<double>(weaponBase->baseDamageMax);
+    }
+    if (weaponBase->attackSpeedMs > 0) {
+      aspd = static_cast<double>(weaponBase->attackSpeedMs);
+    } else if (arch.attackSpeedMs > 0.0) {
+      aspd = arch.attackSpeedMs;
+    }
+  }
 
   hp += eq.Get(Stat::MaxHp);
   hp = std::floor(hp * (1 + eq.Get(Stat::MaxHpPercent) / 100));
@@ -115,13 +155,24 @@ void Hero::RecalcDerived(const EquipStats& eq) {
   spd = std::floor(spd * (1 + eq.Get(Stat::MoveSpeed) / 100));
   aspd = (std::max)(f.attackIntervalMinMs, std::floor(aspd * (1 - eq.Get(Stat::AttackSpeed) / 100)));
 
+  double moveMul = spirit_.MoveSpeedMultiplier();
+  if (spirit_.IsAwakened() && cls_ == ClassId::Rogue) {
+    const double rogueBoost = c3a.awakening.rogueSpeedBonus;
+    moveMul = (std::max)(moveMul, 1.0 + rogueBoost);
+    aspd = (std::max)(f.attackIntervalMinMs, std::floor(aspd / (1.0 + rogueBoost)));
+  }
+
   derived_.maxHp = hp;
   derived_.maxMana = mp;
   derived_.baseDamage = dmg;
   derived_.defense = def;
-  derived_.moveSpeed = std::floor(spd * spirit_.MoveSpeedMultiplier());
+  derived_.moveSpeed = std::floor(spd * moveMul);
   derived_.attackSpeedMs = aspd;
-  derived_.attackRange = f.attackRange;
+  derived_.attackRange = range;
+  derived_.weaponDamageMin = wMin;
+  derived_.weaponDamageMax = wMax;
+  derived_.weaponArchetype = archetype;
+  derived_.hasShield = offhandBase != nullptr && offhandBase->hasWeaponType && offhandBase->weaponType == WeaponType::Shield;
 }
 
 double Hero::GroundSpeedTilesPerSec() const { return HeroTilesPerSecond(derived_.moveSpeed); }
@@ -209,6 +260,14 @@ Combatant Hero::AsCombatant() const {
   c.eq = &eq_;
   c.outgoingMultiplier = spirit_.DamageMultiplier();
   c.extraCritPercent = 0;  // the shadow_step crit buff (FIX Q18) is added by CombatSystem
+  c.weaponDamageMin = derived_.weaponDamageMin;
+  c.weaponDamageMax = derived_.weaponDamageMax;
+  c.hasClassId = true;
+  c.classId = cls_;
+  if (derived_.weaponArchetype != WeaponArchetypeId::Unarmed && data_->Combat().action3a.loaded) {
+    c.hasPrimaryStatOverride = true;
+    c.basicPrimaryStat = data_->Combat().action3a.Archetype(derived_.weaponArchetype).primaryStat;
+  }
   return c;
 }
 
@@ -249,6 +308,8 @@ void Hero::FromSave(const SaveHero& in) {
   spirit_.Restore(in.hasSpirit ? in.spirit : SpiritSaveState{});
   buffs_.Clear();
   life_ = HeroLife::Alive;
+  lastWeaponBase_ = nullptr;
+  lastOffhandBase_ = nullptr;
   RecalcDerived(eq_);
   // Raw values; GameSim re-derives with gear and clamps (FIX Q8) or respawns a dead save (FIX Q35).
   hp_ = std::isfinite(in.hp) ? in.hp : 0.0;

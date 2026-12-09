@@ -1026,10 +1026,10 @@ TEST_SUITE("items") {
     CHECK(e.Get(Stat::Defense) == 10);
     CHECK(e.Get(Stat::Lck) == 3);
     CHECK(e.Get(Stat::WeaponDamageMin) == 0);  // not an EquipStats key (C10 inert)
-    // Shields add 0 weapon damage and no defense.
+    // 3A: shields add 0 weapon damage and active baseDefense (w_wooden_shield = 6).
     Inventory sh(D());
     sh.MutableEquipment()[EnumIndex(EquipSlot::Offhand)] = Itm("w_wooden_shield");
-    CHECK(sh.EquipmentStatBag().Get(Stat::Defense) == 0);
+    CHECK(sh.EquipmentStatBag().Get(Stat::Defense) == 6);
     CHECK(sh.EquipmentStatBag().Get(Stat::WeaponDamageMax) == 0);
   }
 
@@ -1667,7 +1667,10 @@ TEST_SUITE("items") {
     std::optional<CompareTarget> t = FindCompareTarget(D(), Itm("w_wooden_shield"), eq);
     CHECK(t->slot == EquipSlot::Offhand);
     CHECK(t->equipped == nullptr);
-    CHECK(StatDeltas(D(), Itm("w_wooden_shield"), nullptr).empty());  // -> "empty slot" line
+    const std::vector<StatDelta> sdShield = StatDeltas(D(), Itm("w_wooden_shield"), nullptr);
+    REQUIRE(sdShield.size() == 1);
+    CHECK(sdShield[0].key.kind == CompareKey::Kind::BaseDefense);
+    CHECK(sdShield[0].delta == 6);
     ItemInstance r1 = Itm("j_copper_ring", ItemQuality::Magic, 1);
     r1.affixes = {StatAffix(Stat::Str, 5)};  // score 5.1
     ItemInstance r2 = Itm("j_copper_ring", ItemQuality::Magic, 1);

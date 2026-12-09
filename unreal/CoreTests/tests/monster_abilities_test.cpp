@@ -2253,7 +2253,7 @@ TEST_SUITE("monsters") {
     char hex[17];
     std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(r.digest));
     INFO("digest " << hex);
-    CHECK(std::string(hex) == "aeebb747324d47b9");
+    CHECK(std::string(hex) == "3c4300e29c3a7e43");
   }
   // =================================================================================================================
   // 2F review: ranged specials, clipless abilities, status-only strikes, dashes

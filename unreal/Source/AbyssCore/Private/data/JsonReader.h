@@ -131,6 +131,7 @@ void LoadHitFeedbackFile(const JNode& r, CombatTables& out);
 void LoadEliteAffixesFile(const JNode& r, CombatTables& out);
 void LoadDifficultyFile(const JNode& r, CombatTables& out);
 void LoadSoulEchoFile(const JNode& r, CombatTables& out);
+void LoadCombat3AFile(const JNode& r, CombatTables& out);
 
 void LoadItemBasesFile(const JNode& r, ItemTables& out);
 void LoadAffixesFile(const JNode& r, ItemTables& out);

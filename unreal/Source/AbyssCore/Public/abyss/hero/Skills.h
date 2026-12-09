@@ -95,6 +95,18 @@ class ABYSS_API SkillBook {
   bool IsReady(int32_t index, double nowMs) const { return nowMs >= ReadyAtMs(index); }
   void StartCooldown(int32_t index, double readyAtMs);
   void ResetCooldowns();
+  // 3A Action-RPG: reduces every active cooldown ready time by `deltaMs` (Perfect-Dodge CDR, Mage Awakening 2x tick).
+  void ReduceAllCooldowns(double deltaMs, double nowMs);
+
+  // ---- 3A Rank-5 Skill Morphs & Respec (Wave 1) ----
+  // Morph branch: 0 = None, 1 = BranchA (Power/AoE), 2 = BranchB (Tempo/Poise).
+  uint8_t Morph(int32_t index) const;
+  uint8_t Morph(std::string_view skillId) const;
+  bool SetMorph(int32_t index, uint8_t morph, int32_t unlockRank = 5);
+  // Resets all skills to starter levels (tier 1 = 1, others = 0), clears morphs, returns total refunded skill points.
+  int32_t ResetForRespec();
+  std::vector<std::pair<std::string, uint8_t>> MorphsForSave() const;
+  void LoadMorphs(const std::vector<std::pair<std::string, uint8_t>>& morphs, int32_t unlockRank = 5);
 
   // ---- save ----
   // skillLevels as {skillId: level} in class definition order.
@@ -115,6 +127,7 @@ class ABYSS_API SkillBook {
   const ClassDef* class_;
   std::vector<int32_t> levels_;
   std::vector<double> readyAt_;
+  std::vector<uint8_t> morphs_;
   std::array<int32_t, kHotbarSlots> hotbar_{};
 };
 

@@ -92,9 +92,19 @@ enum class AnimAction : uint8_t {
   Attack02,
   Cast02,
   Rise,
+  // 3A Action-RPG combat actions (Wave 1, appended).
+  Attack03,
+  Parry,
+  Riposte,
+  HeavyCharge,
+  HeavyRelease,
+  Staggered,
+  Execution,
+  Awaken,
 };
 ABYSS_ENUM_STRINGS(AnimAction, "idle", "walk", "attack", "cast", "hurt", "dodge", "death", "signature", "work", "talk",
-                   "roar", "taunt", "stun", "attack02", "cast02", "rise")
+                   "roar", "taunt", "stun", "attack02", "cast02", "rise", "attack03", "parry", "riposte", "heavyCharge",
+                   "heavyRelease", "staggered", "execution", "awaken")
 
 // Telegraph decal variant (dark remake K2 EvTelegraph, DR5: crimson rim, bone fill; implementation-plan.md U2): Boss for
 // the story boss, zone / sub-dungeon mini-bosses and seal keepers, Elite for elites (affixes, hunt leaders), else Normal.
@@ -134,8 +144,8 @@ enum class TeleportReason : uint8_t {
 ABYSS_ENUM_STRINGS(TeleportReason, "skill", "dodge", "townPortal", "respawn", "load", "zoneEntry", "eliteBlink",
                    "catchUp", "debug", "dash")
 
-enum class ProjectileKind : uint8_t { HeroSkill, MonsterBolt, PetBolt };
-ABYSS_ENUM_STRINGS(ProjectileKind, "heroSkill", "monsterBolt", "petBolt")
+enum class ProjectileKind : uint8_t { HeroSkill, MonsterBolt, PetBolt, HeroBasic, ReflectedBolt };
+ABYSS_ENUM_STRINGS(ProjectileKind, "heroSkill", "monsterBolt", "petBolt", "heroBasic", "reflectedBolt")
 
 enum class FloatingTextKind : uint8_t { MonsterDamage, HeroDamage, Miss, Heal, Exp, Gold, Embers, Status, Custom };
 ABYSS_ENUM_STRINGS(FloatingTextKind, "monsterDamage", "heroDamage", "miss", "heal", "exp", "gold", "embers", "status",
@@ -174,14 +184,15 @@ enum class GoldReason : uint8_t {
   Craft,           // blacksmith forge
   Homestead,       // building upgrades (later milestone)
   Debug,
+  Respec,          // 3A buildcraft stat / skill respec
 };
 ABYSS_ENUM_STRINGS(GoldReason, "kill", "questReward", "dialogueReward", "randomEvent", "hiddenReward", "soulEchoClaim",
-                   "deathPenalty", "shopBuy", "shopSell", "shopBuyback", "craft", "homestead", "debug")
+                   "deathPenalty", "shopBuy", "shopSell", "shopBuyback", "craft", "homestead", "debug", "respec")
 
 // Player transactions (refused while the hero is Dying, save-ui-input 5.1.1); passive credits still apply.
 constexpr bool IsPlayerGoldTransaction(GoldReason r) {
   return r == GoldReason::ShopBuy || r == GoldReason::ShopSell || r == GoldReason::ShopBuyback ||
-         r == GoldReason::Craft || r == GoldReason::Homestead;
+         r == GoldReason::Craft || r == GoldReason::Homestead || r == GoldReason::Respec;
 }
 
 // Where exp came from (EvExpGained::source; RewardService::GrantExp).
@@ -213,5 +224,18 @@ enum class PointerButton : uint8_t { Primary, Secondary };
 enum class BannerKind : uint8_t { Zone, QuestComplete, LevelUp, Death, Discovery, Toast, Achievement, ComingSoon };
 ABYSS_ENUM_STRINGS(BannerKind, "zone", "questComplete", "levelUp", "death", "discovery", "toast", "achievement",
                    "comingSoon")
+
+// 3A Action-RPG elemental surfaces, reactions, destructible props and Rank-5 skill morph branches (Wave 1).
+enum class SurfaceKind : uint8_t { None, Oil, Fire, Ice, PoisonMiasma, Electrified };
+ABYSS_ENUM_STRINGS(SurfaceKind, "none", "oil", "fire", "ice", "poisonMiasma", "electrified")
+
+enum class ElementalReactionKind : uint8_t { Shatter, Detonate, Overload };
+ABYSS_ENUM_STRINGS(ElementalReactionKind, "shatter", "detonate", "overload")
+
+enum class DestructiblePropKind : uint8_t { Barrel, TarBarrel, Crate, Urn, BoneCairn, Barricade };
+ABYSS_ENUM_STRINGS(DestructiblePropKind, "barrel", "tarBarrel", "crate", "urn", "boneCairn", "barricade")
+
+enum class SkillMorphBranch : uint8_t { None, BranchA, BranchB };
+ABYSS_ENUM_STRINGS(SkillMorphBranch, "none", "branchA", "branchB")
 
 }  // namespace abyss

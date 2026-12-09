@@ -23,6 +23,7 @@ import { getItemBase } from '../../../../../src/data/items/bases';
 import { AllMaps } from '../../../../../src/data/maps';
 import type { DialogueTree } from '../../../../../src/data/types';
 import { CHAPTER_CONFIG } from '../../../../GameData/config';
+import { EPIC_RENDER_QUALITY } from '../../../../GameData/combat3a';
 import { assert, assertSource, plain, type TableResult } from '../util';
 import { noteConfig, overrideById, overrideEntries, requireTableFeature, withholdRemakeFields } from '../remake';
 import { AllQuests } from '../../../../../src/data/quests/all_quests';
@@ -490,8 +491,14 @@ export function exportWorld(): TableResult[] {
     'if (hiddenChest && distanceSq(this.player.tileCol, this.player.tileRow, hiddenChest.col, hiddenChest.row) <= 4) {');
 
   const rq = {
-    profiles: plain(exp<Record<string, unknown>>(RenderQualityMod, 'PROFILES')),
-    resolutionScale: plain(exp<Record<string, number>>(RenderQualityMod, 'RESOLUTION_BY_QUALITY')),
+    profiles: {
+      ...(plain(exp<Record<string, unknown>>(RenderQualityMod, 'PROFILES')) as Record<string, unknown>),
+      epic: plain(EPIC_RENDER_QUALITY.profile),
+    },
+    resolutionScale: {
+      ...(plain(exp<Record<string, number>>(RenderQualityMod, 'RESOLUTION_BY_QUALITY')) as Record<string, number>),
+      epic: EPIC_RENDER_QUALITY.resolutionScale,
+    },
     selection: { lowPixelBudget: 5_000_000, highMaxPixelBudget: 3_700_000, highMinDpr: 2, constrainedCores: 4, constrainedMemoryGb: 4 },
     clampResolution: { step: 0.5, min: 1, max: 2 },
   };
