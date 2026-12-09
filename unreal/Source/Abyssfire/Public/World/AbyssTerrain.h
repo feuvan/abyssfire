@@ -57,6 +57,9 @@ struct FAbyssTerrainMesh
 	TArray<FVector> Vertices;
 	TArray<int32> Triangles;
 	TArray<FVector> Normals;
+	/** Per-vertex orthonormal tangent (+U / +X projected onto slope) and bitangent handedness flag for TerrainPBR. */
+	TArray<FVector> TangentX;
+	TArray<bool> FlipTangentY;
 	TArray<FVector2D> UV0;
 	TArray<FVector2D> UV1;
 	TArray<FLinearColor> Colors;
@@ -108,6 +111,7 @@ private:
 	float SampleTileGridBilinear(const TArray<float>& Grid, double X, double Y, float OutsideValue) const;
 	float ComputeHeight(double X, double Y, float& OutWaterDepth01, float& OutWall01, float& OutSkirt01) const;
 	FVector VertexNormal(int32 I, int32 J) const;
+	void VertexTangent(int32 I, int32 J, const FVector& Normal, FVector& OutTangentX, bool& OutFlipY) const;
 
 	FAbyssTerrainSettings Settings;
 	int32 Cols = 0;

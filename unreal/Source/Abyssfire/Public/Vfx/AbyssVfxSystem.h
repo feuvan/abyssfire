@@ -183,7 +183,7 @@ public:
 		const FRotator& Rotation = FRotator::ZeroRotator, const FLinearColor& Color = FLinearColor::White, float Scale = 1.f);
 	/** Spawns an attached /Game/Abyssfire/VFX/Niagara/NS_* system on a component/socket. */
 	UNiagaraComponent* SpawnNiagaraAttached(FName SystemName, USceneComponent* AttachTo, FName SocketName = NAME_None,
-		const FLinearColor& Color = FLinearColor::White, float Scale = 1.f);
+		const FLinearColor& Color = FLinearColor::White, float Scale = 1.f, bool bPooled = true);
 	/** Spawns pooled fractured debris chunks (SM_Frac_<PropId>_* or procedural wood/stone shards) with bounce & 2.5 s fade. */
 	void SpawnFracturedDebris(FName PropId, const FVector& WorldPos, const FVector& HitDir, int32 ChunkCount = 7);
 
@@ -491,9 +491,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> FallbackDebrisCube;
 
-	/** Wood/stone material for procedural fallback debris shards so they never show gray BasicShapeMaterial. */
+	/** Solid tinted MID (M_AF_FX_Mesh) for procedural fallback debris shards so they never sample a palette atlas. */
 	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> FallbackDebrisMaterial;
+	TObjectPtr<UMaterialInstanceDynamic> FallbackDebrisMaterial;
 
 	/** Attached weapon-swing Niagara ribbon (NS_WeaponTrail_{Ember,Frost,Shadow}) on hero weapon_r. */
 	UPROPERTY(Transient)

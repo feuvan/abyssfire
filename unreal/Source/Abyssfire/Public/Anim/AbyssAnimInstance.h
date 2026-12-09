@@ -140,7 +140,8 @@ private:
 	 * after PreUpdateAnimation (the copy would always sample the previous update's times).
 	 */
 	void AdvanceClock(float DeltaSeconds);
-	void FireNotifies(const TArray<FAbyssArtNotify>& Notifies, float PrevTimeSec, float NewTimeSec, float LengthSec, bool bWrapped);
+	void FireNotifies(const TArray<FAbyssArtNotify>& Notifies, float PrevTimeSec, float NewTimeSec, float LengthSec,
+		bool bWrapped, bool bReverse = false);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> FromSeq;

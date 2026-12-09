@@ -957,6 +957,8 @@ void AAbyssCharacterActor::ResetPresentation()
 	RecoilElapsedSec = -1.f;
 	DodgeElapsedSec = -1.f;
 	DodgeOffset = FVector::ZeroVector;
+	SustainedMoveSec = 0.f;
+	SustainedStopSec = 0.f;
 	bDying = false;
 	bDeathFinished = false;
 	bHeroDeath = false;
@@ -2570,8 +2572,34 @@ void AAbyssCharacterActor::UpdateLocomotion(const FAbyssCharacterFrame& Frame)
 	}
 }
 
-void AAbyssCharacterActor::SyncUpperBodySplit(const FAbyssCharacterFrame& Frame, const FAbyssFrameInfo& Info)
+void AAbyssCharacterActor::SyncUpperBodySplit(const FAbyssCharacterFrame& Frame, const FAbyssFrameInfo& Info, float DeltaSec)
 {
+	// Track sustained locomotion vs stopped duration so melee micro-lunges (<120 ms) and dodge velocity spikes
+	// never trigger a false mid-swing split promote/demote re-blend.
+	constexpr float SplitPromoteDelaySec = 0.12f;
+	constexpr float SplitDemoteDelaySec = 0.10f;
+	constexpr float LungeSpeedSpikeCmS = 650.f;
+
+	const bool bDodgeOrLungeSpike = ActionState.Action == EAbyssCharacterAction::Dodge
+		|| DodgeElapsedSec >= 0.f
+		|| Frame.SpeedCmS > LungeSpeedSpikeCmS;
+	const bool bMovingNow = Frame.bMoving
+		&& Frame.SpeedCmS > AbyssCharacterPrivate::MinMovingSpeedCmS
+		&& !Info.bFrozen
+		&& !bDodgeOrLungeSpike;
+
+	const float ClampedDt = FMath::Max(0.f, DeltaSec);
+	if (bMovingNow)
+	{
+		SustainedMoveSec = FMath::Min(1.f, SustainedMoveSec + ClampedDt);
+		SustainedStopSec = 0.f;
+	}
+	else if (!bDodgeOrLungeSpike)
+	{
+		SustainedStopSec = FMath::Min(1.f, SustainedStopSec + ClampedDt);
+		SustainedMoveSec = 0.f;
+	}
+
 	if (bDying || ActionState.Action == EAbyssCharacterAction::None || !ActionState.bCanSplitUpper)
 	{
 		return;
@@ -2583,8 +2611,7 @@ void AAbyssCharacterActor::SyncUpperBodySplit(const FAbyssCharacterFrame& Frame,
 	{
 		return;
 	}
-	const bool bMovingNow = Frame.bMoving && Frame.SpeedCmS > AbyssCharacterPrivate::MinMovingSpeedCmS && !Info.bFrozen;
-	if (bMovingNow && !ActionState.bUpperBodyOnly)
+	if (bMovingNow && !ActionState.bUpperBodyOnly && SustainedMoveSec >= SplitPromoteDelaySec)
 	{
 		// Promote full-body action to spine-split upper-body at the exact current playhead while legs take locomotion.
 		const float Playhead = Anim->GetCurrentSequence() == Seq ? Anim->GetCurrentTime() : 0.f;
@@ -2593,9 +2620,9 @@ void AAbyssCharacterActor::SyncUpperBodySplit(const FAbyssCharacterFrame& Frame,
 			Playhead, Clip->Notifies);
 		LocomotionClip = NAME_None;
 	}
-	else if (!bMovingNow && ActionState.bUpperBodyOnly)
+	else if (!bMovingNow && ActionState.bUpperBodyOnly && SustainedStopSec >= SplitDemoteDelaySec)
 	{
-		// Demote back to full-body stance at the exact current upper-body playhead when movement stops.
+		// Demote back to full-body stance at the exact current upper-body playhead after sustained stop.
 		const float Playhead = Anim->IsUpperBodyActionActive() ? Anim->GetUpperBodyTime() : 0.f;
 		ActionState.bUpperBodyOnly = false;
 		ActionState.bBackpedalLegs = false;
@@ -2921,7 +2948,7 @@ void AAbyssCharacterActor::PresentFrame(const FAbyssCharacterFrame& Frame, const
 
 	// ---- live camera yaw (single-view rigs track the orbiting camera every frame) & split promotion ----
 	SingleViewCameraYawDeg = Frame.CameraYawDeg;
-	SyncUpperBodySplit(Frame, Info);
+	SyncUpperBodySplit(Frame, Info, ActionDelta);
 
 	// ---- root ----
 	// One transform update per frame for a character that moves and turns (audit F6c: SetActorLocation followed by

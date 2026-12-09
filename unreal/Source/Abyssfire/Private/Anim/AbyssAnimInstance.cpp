@@ -37,7 +37,12 @@ namespace AbyssAnimPrivate
 			}
 			if (Time < 0.f)
 			{
-				Time = Length + FMath::Fmod(Time, Length);
+				Time = FMath::Fmod(Time, Length);
+				if (Time < 0.f)
+				{
+					Time += Length;
+				}
+				return true;
 			}
 			return false;
 		}
@@ -457,7 +462,7 @@ bool UAbyssAnimInstance::IsCurrentFinished() const
 }
 
 void UAbyssAnimInstance::FireNotifies(const TArray<FAbyssArtNotify>& Notifies, float PrevTimeSec, float NewTimeSec,
-	float LengthSec, bool bWrapped)
+	float LengthSec, bool bWrapped, bool bReverse)
 {
 	if (Notifies.Num() == 0 || !OnNotify.IsBound())
 	{
@@ -466,8 +471,17 @@ void UAbyssAnimInstance::FireNotifies(const TArray<FAbyssArtNotify>& Notifies, f
 	for (const FAbyssArtNotify& Notify : Notifies)
 	{
 		const float T = Notify.TimeSec;
-		const bool bCrossed = bWrapped ? (T > PrevTimeSec && T <= LengthSec) || (T >= 0.f && T <= NewTimeSec)
-									   : (T > PrevTimeSec && T <= NewTimeSec);
+		bool bCrossed = false;
+		if (bReverse)
+		{
+			bCrossed = bWrapped ? ((T < PrevTimeSec && T >= 0.f) || (T <= LengthSec && T >= NewTimeSec))
+								: (T < PrevTimeSec && T >= NewTimeSec);
+		}
+		else
+		{
+			bCrossed = bWrapped ? ((T > PrevTimeSec && T <= LengthSec) || (T >= 0.f && T <= NewTimeSec))
+								: (T > PrevTimeSec && T <= NewTimeSec);
+		}
 		if (bCrossed)
 		{
 			OnNotify.Broadcast(Notify.Name);
@@ -501,10 +515,11 @@ void UAbyssAnimInstance::AdvanceClock(float DeltaSeconds)
 	{
 		const float Length = SequenceLength(ToSeq);
 		const float Previous = ToTime;
-		const bool bWrapped = AdvanceTime(ToTime, DeltaSeconds * Rate, Length, bToLoop);
+		const float Step = DeltaSeconds * Rate;
+		const bool bWrapped = AdvanceTime(ToTime, Step, Length, bToLoop);
 		if (ToTime != Previous || bWrapped)
 		{
-			FireNotifies(CurrentNotifies, Previous, ToTime, Length, bWrapped);
+			FireNotifies(CurrentNotifies, Previous, ToTime, Length, bWrapped, Step < 0.f);
 		}
 	}
 	if (FromSeq != nullptr)
@@ -522,10 +537,11 @@ void UAbyssAnimInstance::AdvanceClock(float DeltaSeconds)
 	{
 		const float Length = SequenceLength(UpperSeq);
 		const float Previous = UpperTime;
-		const bool bWrapped = AdvanceTime(UpperTime, DeltaSeconds * UpperRate, Length, bUpperLoop);
+		const float Step = DeltaSeconds * UpperRate;
+		const bool bWrapped = AdvanceTime(UpperTime, Step, Length, bUpperLoop);
 		if (UpperTime != Previous || bWrapped)
 		{
-			FireNotifies(UpperNotifies, Previous, UpperTime, Length, bWrapped);
+			FireNotifies(UpperNotifies, Previous, UpperTime, Length, bWrapped, Step < 0.f);
 		}
 		if (bUpperFadingOut)
 		{

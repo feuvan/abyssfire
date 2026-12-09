@@ -6,6 +6,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "HAL/IConsoleManager.h"
@@ -387,6 +389,22 @@ AAbyssZoneActor::AAbyssZoneActor()
 	Sun->SetShadowBias(AbyssZonePrivate::SunShadowBias);
 	Sun->SetShadowSlopeBias(AbyssZonePrivate::SunShadowSlopeBias);
 
+	// Movable SkyLight + SkyAtmosphere: supplies specular environment reflections for StylizedPBR metals (0.78..0.90
+	// metallic armor/weapons) on every tier and real-time Lumen sky GI on desktop Epic.
+	SkyAtmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("SkyAtmosphere"));
+	SkyAtmosphere->SetupAttachment(SceneRoot);
+	SkyAtmosphere->SetMobility(EComponentMobility::Movable);
+	SkyAtmosphere->SetVisibility(false);
+
+	SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
+	SkyLight->SetupAttachment(SceneRoot);
+	SkyLight->SetMobility(EComponentMobility::Movable);
+	SkyLight->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+	SkyLight->bLowerHemisphereIsBlack = false;
+	SkyLight->SetCastShadows(false);
+	SkyLight->SetIntensity(0.55f);
+	SkyLight->SetRealTimeCapture(false);
+
 	// Height fog of the zone mood (P14), at the zone origin's height; configured by BuildLighting / UpdateView.
 	HeightFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("HeightFog"));
 	HeightFog->SetupAttachment(SceneRoot);
@@ -694,7 +712,24 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 	}
 	ApplyTerrainStyle(Data);
 
-	const TArray<FProcMeshTangent> NoTangents;
+	auto BuildProcTangents = [](const FAbyssTerrainMesh& Mesh, TArray<FProcMeshTangent>& Out)
+	{
+		const int32 Count = Mesh.Vertices.Num();
+		Out.Reset(Count);
+		const bool bHasTangents = Mesh.TangentX.Num() == Count && Mesh.FlipTangentY.Num() == Count;
+		for (int32 Idx = 0; Idx < Count; ++Idx)
+		{
+			if (bHasTangents)
+			{
+				Out.Emplace(Mesh.TangentX[Idx], Mesh.FlipTangentY[Idx]);
+			}
+			else
+			{
+				Out.Emplace(FVector(1.0, 0.0, 0.0), false);
+			}
+		}
+	};
+	TArray<FProcMeshTangent> SectionTangents;
 	int32 Section = 0;
 	int32 GroundSections = 0;
 	int32 WaterSections = 0;
@@ -717,8 +752,9 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 					UE_CLOG(FrontNormal.Z <= 0.0, LogAbyss, Error,
 						TEXT("Terrain triangles face down (front normal %s): the ground is back-face culled"), *FrontNormal.ToString());
 				}
+				BuildProcTangents(Ground, SectionTangents);
 				TerrainMesh->CreateMeshSection_LinearColor(Section, Ground.Vertices, Ground.Triangles, Ground.Normals, Ground.UV0,
-					Ground.Colors, NoTangents, /*bCreateCollision*/ false);
+					Ground.Colors, SectionTangents, /*bCreateCollision*/ false);
 				if (TerrainMaterial != nullptr)
 				{
 					TerrainMesh->SetMaterial(Section, TerrainMaterial);
@@ -728,8 +764,9 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 			}
 			if (!Water.IsEmpty())
 			{
+				BuildProcTangents(Water, SectionTangents);
 				TerrainMesh->CreateMeshSection_LinearColor(Section, Water.Vertices, Water.Triangles, Water.Normals, Water.UV0,
-					Water.Colors, NoTangents, /*bCreateCollision*/ false);
+					Water.Colors, SectionTangents, /*bCreateCollision*/ false);
 				if (WaterMaterial != nullptr)
 				{
 					TerrainMesh->SetMaterial(Section, WaterMaterial);
@@ -1589,11 +1626,12 @@ void AAbyssZoneActor::ApplyMoodDef(const abyss::ZoneMoodDef& MoodDef, bool bLive
 		}
 	}
 
-	// Height fog (P14, zone_moods.json port.fog).
+	// Height fog (P14, zone_moods.json port.fog) and environment SkyLight (StylizedPBR metallic reflections + Lumen sky).
 	Mood.FogColor = AbyssWorldUtil::ColorFromRgb(MoodDef.fogColor);
 	Mood.FogMaxOpacity = static_cast<float>(FMath::Clamp(MoodDef.fogMaxOpacity, 0.0, 1.0));
 	Mood.FogDensity = static_cast<float>(FMath::Max(0.0, MoodDef.fogDensity));
 	ApplyFog();
+	ApplySkyLight();
 	if (bLive)
 	{
 		ApplyPostProcess();
@@ -1875,6 +1913,7 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 	AppliedViewDistanceCm = -1.f;
 	ApplyViewDistance();
 	ApplyFog();
+	ApplySkyLight();
 	ApplyPostProcess();
 }
 
@@ -1973,6 +2012,43 @@ void AAbyssZoneActor::ApplyFog()
 		HeightFog->SetVolumetricFogEmissive(EmissiveLift);
 		HeightFog->SetVolumetricFogExtinctionScale(ExtinctionScale * FMath::Clamp(AppliedFogScale, 0.25f, 2.5f));
 		HeightFog->SetVolumetricFogDistance(FMath::Max(4500.f, ViewDistanceCm * 2.25f));
+	}
+}
+
+void AAbyssZoneActor::ApplySkyLight()
+{
+	const bool bNextGenDesktop = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+	const bool bDarkSubDungeon = SubDungeonState.IsValid() && SubDungeonState->bInside && SubDungeonState->Alpha < 0.5;
+	const bool bUseSkyAtmo = !QualityProfile.bMobile && !bDarkSubDungeon;
+	if (Sun != nullptr)
+	{
+		Sun->SetAtmosphereSunLight(bUseSkyAtmo);
+	}
+	if (SkyAtmosphere != nullptr)
+	{
+		// Keep SkyAtmosphere visible across desktop tiers so static RecaptureSky() captures a real sky hemisphere
+		// (zero per-frame cost on Low/Balanced/High; real-time capture + Lumen sky GI on Epic).
+		SkyAtmosphere->SetVisibility(bUseSkyAtmo);
+	}
+	if (SkyLight == nullptr)
+	{
+		return;
+	}
+
+	// Mood-tinted environment reflection color balanced against MPC AmbientFill (diffuse floor stays calibrated while
+	// StylizedPBR metallic armor/weapons at 0.78..0.90 metallic reflect a rich moody sky + earth bounce).
+	const FLinearColor SkyTint = FMath::Lerp(AmbientFill, Mood.FogColor, 0.40f).GetClamped(0.22f, 1.0f);
+	const FLinearColor GroundBounce = FMath::Lerp(AmbientFill * 0.48f, Mood.Ambient * 0.40f, 0.5f).GetClamped(0.10f, 0.55f);
+	const float BaseIntensity = bDarkSubDungeon ? 0.34f : (bNextGenDesktop ? 0.65f : 0.55f);
+
+	SkyLight->SkyDistanceThreshold = bUseSkyAtmo ? 150000.f : 600.f;
+	SkyLight->SetLightColor(SkyTint);
+	SkyLight->SetLowerHemisphereColor(GroundBounce);
+	SkyLight->SetIntensity(BaseIntensity);
+	SkyLight->SetRealTimeCapture(bNextGenDesktop);
+	if (!bNextGenDesktop)
+	{
+		SkyLight->RecaptureSky();
 	}
 }
 

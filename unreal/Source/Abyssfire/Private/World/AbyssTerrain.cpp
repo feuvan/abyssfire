@@ -103,6 +103,8 @@ void FAbyssTerrainMesh::Reset()
 	Vertices.Reset();
 	Triangles.Reset();
 	Normals.Reset();
+	TangentX.Reset();
+	FlipTangentY.Reset();
 	UV0.Reset();
 	UV1.Reset();
 	Colors.Reset();
@@ -578,6 +580,30 @@ FVector FAbyssTerrainField::VertexNormal(int32 I, int32 J) const
 	return FVector(-DhDx, -DhDy, 1.0).GetSafeNormal();
 }
 
+void FAbyssTerrainField::VertexTangent(int32 I, int32 J, const FVector& Normal, FVector& OutTangentX, bool& OutFlipY) const
+{
+	const int32 Il = FMath::Max(I - 1, 0);
+	const int32 Ir = FMath::Min(I + 1, VertsX - 1);
+	const int32 Jd = FMath::Max(J - 1, 0);
+	const int32 Ju = FMath::Min(J + 1, VertsY - 1);
+	const double SpanX = (Ir - Il) * Step * AbyssUnits::TileUU;
+	const double SpanY = (Ju - Jd) * Step * AbyssUnits::TileUU;
+	const double DhDx = SpanX > 0.0 ? (Heights[VertexIndex(Ir, J)] - Heights[VertexIndex(Il, J)]) / SpanX : 0.0;
+	const double DhDy = SpanY > 0.0 ? (Heights[VertexIndex(I, Ju)] - Heights[VertexIndex(I, Jd)]) / SpanY : 0.0;
+
+	// UV0 = (col, row) -> +U = +X, +V = +Y. Orthogonalize TangentX = (1, 0, dh/dx) against Normal.
+	const FVector RawT(1.0, 0.0, DhDx);
+	const FVector RawB(0.0, 1.0, DhDy);
+	FVector OrthoT = RawT - Normal * FVector::DotProduct(Normal, RawT);
+	if (!OrthoT.Normalize())
+	{
+		OrthoT = FVector(1.0, 0.0, 0.0);
+	}
+	OutTangentX = OrthoT;
+	// UE KismetProceduralMeshLibrary convention: flip bitangent when (N x T) disagrees with +V bitangent.
+	OutFlipY = FVector::DotProduct(FVector::CrossProduct(Normal, OrthoT), RawB) < 0.0;
+}
+
 void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerrainMesh& OutGround, FAbyssTerrainMesh& OutWater) const
 {
 	OutGround.Reset();
@@ -601,6 +627,8 @@ void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerr
 	const int32 H = J1 - J0 + 1;
 	OutGround.Vertices.Reserve(W * H);
 	OutGround.Normals.Reserve(W * H);
+	OutGround.TangentX.Reserve(W * H);
+	OutGround.FlipTangentY.Reserve(W * H);
 	OutGround.UV0.Reserve(W * H);
 	OutGround.UV1.Reserve(W * H);
 	OutGround.Colors.Reserve(W * H);
@@ -609,8 +637,14 @@ void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerr
 		for (int32 I = I0; I <= I1; ++I)
 		{
 			const FVector2D P = VertexTilePos(I, J);
+			const FVector N = VertexNormal(I, J);
+			FVector T;
+			bool bFlipY = false;
+			VertexTangent(I, J, N, T, bFlipY);
 			OutGround.Vertices.Add(FVector(P.X * AbyssUnits::TileUU, P.Y * AbyssUnits::TileUU, Heights[VertexIndex(I, J)]));
-			OutGround.Normals.Add(VertexNormal(I, J));
+			OutGround.Normals.Add(N);
+			OutGround.TangentX.Add(T);
+			OutGround.FlipTangentY.Add(bFlipY);
 			OutGround.UV0.Add(P);
 			OutGround.UV1.Add(P / 3.0);
 			OutGround.Colors.Add(VertexColors[VertexIndex(I, J)]);
@@ -660,6 +694,8 @@ void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerr
 					const float Depth = Settings.BankWidthTiles > 0.f ? FMath::Clamp(Distance / Settings.BankWidthTiles, 0.f, 1.f) : 1.f;
 					OutWater.Vertices.Add(FVector(X * AbyssUnits::TileUU, Y * AbyssUnits::TileUU, Settings.WaterSurfaceCm));
 					OutWater.Normals.Add(FVector::UpVector);
+					OutWater.TangentX.Add(FVector(1.0, 0.0, 0.0));
+					OutWater.FlipTangentY.Add(FVector::DotProduct(FVector::CrossProduct(FVector::UpVector, FVector(1.0, 0.0, 0.0)), FVector(0.0, 1.0, 0.0)) < 0.0);
 					OutWater.UV0.Add(FVector2D(X, Y));
 					OutWater.UV1.Add(FVector2D(X, Y) / 3.0);
 					OutWater.Colors.Add(FLinearColor(Shore, Depth, 0.f, 1.f));
