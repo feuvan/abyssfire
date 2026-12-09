@@ -37,6 +37,7 @@
 #include "Actors/AbyssCharacterActor.h"
 #include "Actors/AbyssMonsterLookRules.h"
 #include "Actors/AbyssPropActor.h"
+#include "Audio/AbyssAudioSystem.h"
 #include "Framework/AbyssActorRegistry.h"
 #include "Framework/AbyssGameInstance.h"
 #include "Framework/AbyssPerfProbe.h"
@@ -46,6 +47,7 @@
 #include "Framework/AbyssWorldView.h"
 #include "Vfx/AbyssCombatSpectacleRules.h"
 #include "Vfx/AbyssDynamicLightPool.h"
+#include "Vfx/AbyssUniqueVfxRules.h"
 #include "Vfx/AbyssVfxBudgetRules.h"
 #include "World/AbyssAssetLibrary.h"
 
@@ -3537,5 +3539,159 @@ void UAbyssVfxSystem::UpdateDebris(float DeltaSec)
 		const float Fade = AbyssCombatSpectacleRules::ComputeDebrisFade(Chunk.AgeSec, Chunk.LifeSec);
 		Comp->SetWorldLocationAndRotation(Chunk.Position, Chunk.Rotation);
 		Comp->SetWorldScale3D(Chunk.BaseScale * FMath::Max(0.01f, Fade));
+	}
+}
+
+// =====================================================================================================================
+// Wave 2: Bespoke Boss Unique active procs, Patron Boon Acquire & Labyrinth Rift Portal VFX
+// =====================================================================================================================
+
+void UAbyssVfxSystem::SpawnUniqueProcFx(FName ProcId, const FVector& WorldOrigin, const FVector& Dir, float RadiusCm)
+{
+	const std::string ProcStd = ProcId.IsNone() ? std::string() : AbyssText::ToStd(ProcId.ToString());
+	const AbyssUniqueVfxRules::FUniqueVfxSpec* Spec = AbyssUniqueVfxRules::FindUniqueProcSpec(ProcStd);
+	if (Spec == nullptr)
+	{
+		Spec = &AbyssUniqueVfxRules::UniqueProcSpecs[0];
+	}
+
+	const FLinearColor Color(Spec->ColorLinearRgb[0], Spec->ColorLinearRgb[1], Spec->ColorLinearRgb[2], 1.f);
+	const FVector2D FlatDir(Dir.X, Dir.Y);
+	const FVector2D UnitDir = FlatDir.IsNearlyZero() ? FVector2D(1.0, 0.0) : FlatDir.GetSafeNormal();
+	const FRotator BurstRot(0.f, FMath::RadiansToDegrees(FMath::Atan2(UnitDir.Y, UnitDir.X)), 0.f);
+	const float EffectiveRadius = RadiusCm > 1.f ? RadiusCm : Spec->DefaultRadiusCm;
+	const float NiagaraScale = AbyssUniqueVfxRules::ComputeScaledBurstMultiplier(*Spec, EffectiveRadius);
+	const FVector FxPos = WorldOrigin + FVector(0.0, 0.0, 65.0);
+
+	// 1. Cooked Niagara GPU burst, with graceful ISM/particle recipe fallback when uncooked.
+	const FName SystemName(*AbyssText::ToFString(Spec->NiagaraAssetName));
+	UNiagaraComponent* Spawned = SpawnNiagaraBurst(SystemName, FxPos, BurstRot, Color, NiagaraScale);
+	if (Spawned == nullptr)
+	{
+		FAbyssVfxContext Context;
+		Context.Origin = WorldOrigin;
+		Context.Point = WorldOrigin;
+		Context.Target = WorldOrigin + FVector(UnitDir.X * EffectiveRadius, UnitDir.Y * EffectiveRadius, 0.0);
+		Context.Blow = UnitDir;
+		Context.RadiusCm = EffectiveRadius;
+		Context.bBig = true;
+		Context.bHasColor = true;
+		Context.Color = Color;
+		const FName FallbackIds[] = {
+			FName(*AbyssText::ToFString(Spec->FallbackRecipes[0])),
+			FName(*AbyssText::ToFString(Spec->FallbackRecipes[1])),
+			FName(TEXT("hit.impact.heavy")),
+		};
+		PlayFirst(FallbackIds, Context);
+	}
+
+	// 2. Candela-calibrated dynamic spell light (strictly clamped to 45..135 cd).
+	const float CalibratedCd = AbyssUniqueVfxRules::ClampCandela(Spec->LightIntensityCd);
+	const float LightRadius = FMath::Max(Spec->LightRadiusCm, EffectiveRadius * 1.45f);
+	SpawnDynamicSpellLight(WorldOrigin + FVector(0.0, 0.0, 105.0), Color, CalibratedCd, LightRadius,
+		Spec->LightAttackSec, Spec->LightHoldSec, Spec->LightDecaySec, /*bPreferShadows*/ true);
+
+	// 3. Camera shake + directional impulse kick.
+	if (Spec->CameraShakeIntensity > 0.f)
+	{
+		RequestShake(Spec->CameraShakeDurationMs, Spec->CameraShakeIntensity);
+	}
+	if (Spec->CameraKickCm > 0.f)
+	{
+		OnDirectionalKick.Broadcast(UnitDir, Spec->CameraKickCm, Spec->CameraKickDurationSec);
+	}
+
+	// 4. Associated Wave 2 SFX cue.
+	if (!Spec->SfxCueId.empty())
+	{
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			const FVector2D TilePos(WorldOrigin.X / AbyssUnits::TileUU, WorldOrigin.Y / AbyssUnits::TileUU);
+			Audio->PlayWave2Cue(FName(*AbyssText::ToFString(Spec->SfxCueId)), TilePos);
+		}
+	}
+}
+
+void UAbyssVfxSystem::SpawnBoonAcquireFx(FName PatronId, const FVector& WorldPos)
+{
+	const std::string PatronStd = PatronId.IsNone() ? std::string() : AbyssText::ToStd(PatronId.ToString());
+	const AbyssUniqueVfxRules::FUniqueVfxSpec& Spec = AbyssUniqueVfxRules::ResolveBoonAcquireSpec(PatronStd);
+
+	const FLinearColor Color(Spec.ColorLinearRgb[0], Spec.ColorLinearRgb[1], Spec.ColorLinearRgb[2], 1.f);
+	const FVector FxPos = WorldPos + FVector(0.0, 0.0, 45.0);
+	const FName SystemName(*AbyssText::ToFString(Spec.NiagaraAssetName));
+	UNiagaraComponent* Spawned = SpawnNiagaraBurst(SystemName, FxPos, FRotator::ZeroRotator, Color, Spec.BaseScale);
+	if (Spawned == nullptr)
+	{
+		FAbyssVfxContext Context;
+		Context.Origin = Context.Point = Context.Target = WorldPos;
+		Context.RadiusCm = Spec.DefaultRadiusCm;
+		Context.bBig = true;
+		Context.bHasColor = true;
+		Context.Color = Color;
+		const FName FallbackIds[] = {
+			FName(*AbyssText::ToFString(Spec.FallbackRecipes[0])),
+			FName(*AbyssText::ToFString(Spec.FallbackRecipes[1])),
+			FName(TEXT("hero.levelup")),
+		};
+		PlayFirst(FallbackIds, Context);
+	}
+
+	const float CalibratedCd = AbyssUniqueVfxRules::ClampCandela(Spec.LightIntensityCd);
+	SpawnDynamicSpellLight(WorldPos + FVector(0.0, 0.0, 125.0), Color, CalibratedCd, Spec.LightRadiusCm,
+		Spec.LightAttackSec, Spec.LightHoldSec, Spec.LightDecaySec, /*bPreferShadows*/ true);
+
+	if (Spec.CameraShakeIntensity > 0.f)
+	{
+		RequestShake(Spec.CameraShakeDurationMs, Spec.CameraShakeIntensity);
+	}
+	if (!Spec.SfxCueId.empty())
+	{
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			const FVector2D TilePos(WorldPos.X / AbyssUnits::TileUU, WorldPos.Y / AbyssUnits::TileUU);
+			Audio->PlayWave2Cue(FName(*AbyssText::ToFString(Spec.SfxCueId)), TilePos);
+		}
+	}
+}
+
+void UAbyssVfxSystem::SpawnLabyrinthRiftFx(const FVector& WorldPos)
+{
+	const AbyssUniqueVfxRules::FUniqueVfxSpec& Spec = AbyssUniqueVfxRules::LabyrinthRiftPortalSpec;
+	const FLinearColor Color(Spec.ColorLinearRgb[0], Spec.ColorLinearRgb[1], Spec.ColorLinearRgb[2], 1.f);
+	const FVector FxPos = WorldPos + FVector(0.0, 0.0, 80.0);
+	const FName SystemName(*AbyssText::ToFString(Spec.NiagaraAssetName));
+	UNiagaraComponent* Spawned = SpawnNiagaraBurst(SystemName, FxPos, FRotator::ZeroRotator, Color, Spec.BaseScale);
+	if (Spawned == nullptr)
+	{
+		FAbyssVfxContext Context;
+		Context.Origin = Context.Point = Context.Target = WorldPos;
+		Context.RadiusCm = Spec.DefaultRadiusCm;
+		Context.bBig = true;
+		Context.bHasColor = true;
+		Context.Color = Color;
+		const FName FallbackIds[] = {
+			FName(*AbyssText::ToFString(Spec.FallbackRecipes[0])),
+			FName(*AbyssText::ToFString(Spec.FallbackRecipes[1])),
+			FName(TEXT("exit.portal")),
+		};
+		PlayFirst(FallbackIds, Context);
+	}
+
+	const float CalibratedCd = AbyssUniqueVfxRules::ClampCandela(Spec.LightIntensityCd);
+	SpawnDynamicSpellLight(WorldPos + FVector(0.0, 0.0, 145.0), Color, CalibratedCd, Spec.LightRadiusCm,
+		Spec.LightAttackSec, Spec.LightHoldSec, Spec.LightDecaySec, /*bPreferShadows*/ true);
+
+	if (Spec.CameraShakeIntensity > 0.f)
+	{
+		RequestShake(Spec.CameraShakeDurationMs, Spec.CameraShakeIntensity);
+	}
+	if (!Spec.SfxCueId.empty())
+	{
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			const FVector2D TilePos(WorldPos.X / AbyssUnits::TileUU, WorldPos.Y / AbyssUnits::TileUU);
+			Audio->PlayWave2Cue(FName(*AbyssText::ToFString(Spec.SfxCueId)), TilePos);
+		}
 	}
 }

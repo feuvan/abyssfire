@@ -148,6 +148,24 @@ namespace AbyssCombatSpectacleRules
 		if (LogicalKey == "loot.legendary")                                       return "NS_LootBeam_Legendary";
 		if (LogicalKey == "loot.set")                                             return "NS_LootBeam_Set";
 		if (LogicalKey == "loot.rare")                                            return "NS_LootBeam_Rare";
+
+		// Wave 2: Labyrinth Rift, Patron Boons, and 6 Bespoke Boss Unique active procs
+		if (LogicalKey == "labyrinth_rift_portal" || LogicalKey == "labyrinth.rift")
+			return "NS_AF_LabyrinthRiftPortal";
+		if (LogicalKey == "boon_acquire" || LogicalKey == "labyrinth.boon")
+			return "NS_AF_BoonAcquire";
+		if (LogicalKey == "emberbrand_wave" || LogicalKey == "unique.emberbrand_wave")
+			return "NS_AF_Unique_EmberbrandWave";
+		if (LogicalKey == "oath_counter" || LogicalKey == "unique.oath_counter")
+			return "NS_AF_Unique_OathNova";
+		if (LogicalKey == "bell_toll_echo" || LogicalKey == "unique.bell_toll_echo")
+			return "NS_AF_Unique_BellToll";
+		if (LogicalKey == "grave_cleave" || LogicalKey == "unique.grave_cleave")
+			return "NS_AF_Unique_GraveEruption";
+		if (LogicalKey == "abyss_volley" || LogicalKey == "unique.abyss_volley")
+			return "NS_AF_Unique_AbyssVolley";
+		if (LogicalKey == "ash_phoenix_pulse" || LogicalKey == "unique.ash_phoenix_pulse")
+			return "NS_AF_Unique_AshPhoenix";
 		return {};
 	}
 
