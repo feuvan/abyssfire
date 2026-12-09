@@ -102,6 +102,7 @@ class ABYSS_API DataStore {
   const UiThemeDef& UiTheme() const { return uiTheme_; }
   const RenderQualityTables& RenderQualityProfiles() const { return renderQuality_; }
   const AbyssRunTables& AbyssRun() const { return abyssRun_; }
+  const Labyrinth2Tables& Labyrinth2() const { return labyrinth2_; }
   const AutoPilotRouteTables& AutoPilotRoutes() const { return autopilot_; }  // the bot's routes (tools)
   // The UE set-piece layer (set_pieces.json, optional; presentation only, never read by the sim).
   const SetPieceTables& SetPieces() const { return setPieces_; }
@@ -146,6 +147,7 @@ class ABYSS_API DataStore {
   UiThemeDef uiTheme_;
   RenderQualityTables renderQuality_;
   AbyssRunTables abyssRun_;
+  Labyrinth2Tables labyrinth2_;
   AutoPilotRouteTables autopilot_;
   SetPieceTables setPieces_;
   I18n i18n_;

@@ -153,7 +153,21 @@ const LegendaryDef* ItemTables::FindLegendary(std::string_view id) const {
 
 const LegendaryDef* ItemTables::FindLegendaryForBase(std::string_view baseId) const {
   for (const LegendaryDef& l : legendaries) {
-    if (l.baseId == baseId) return &l;
+    if (!l.bossExclusive && l.baseId == baseId) return &l;
+  }
+  return nullptr;
+}
+
+const Labyrinth2BoonDef* Labyrinth2Tables::FindBoon(std::string_view id) const {
+  for (const Labyrinth2BoonDef& b : boons) {
+    if (b.id == id) return &b;
+  }
+  return nullptr;
+}
+
+const Labyrinth2CurseDef* Labyrinth2Tables::FindCurse(std::string_view id) const {
+  for (const Labyrinth2CurseDef& c : curses) {
+    if (c.id == id) return &c;
   }
   return nullptr;
 }

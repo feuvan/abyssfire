@@ -175,6 +175,21 @@ void SaveIoMigrateV4toV5(JsonValue& save) {
   save.Set("version", JsonValue::Integer(5));
 }
 
+// v5 -> v6 (Wave 2): Abyss Labyrinth 2.0 meta-progression (deepestFloor, totalRuns, bestStreak, unlocked,
+// bossesFirstKilled). Defaults when absent; 100% backwards-compatible with v1..v5.
+void SaveIoMigrateV5toV6(JsonValue& save) {
+  if (!save.Has("labyrinth")) {
+    JsonValue lab = JsonValue::Object();
+    lab.AppendMember("deepestFloor", JsonValue::Integer(0));
+    lab.AppendMember("totalRuns", JsonValue::Integer(0));
+    lab.AppendMember("bestStreak", JsonValue::Integer(0));
+    lab.AppendMember("unlocked", JsonValue::Bool(false));
+    lab.AppendMember("bossesFirstKilled", JsonValue::Array());
+    save.Set("labyrinth", std::move(lab));
+  }
+  save.Set("version", JsonValue::Integer(6));
+}
+
 // ---- typed reading helpers ----
 std::string SaveIoString(const JsonValue& obj, std::string_view key, std::string_view def = {}) {
   const JsonValue& v = obj.Get(key);
@@ -232,6 +247,7 @@ bool MigrateRaw(JsonValue& raw, const DataStore* data) {
   if (SaveIoVersion(raw) < 3) SaveIoMigrateV2toV3(raw, data);
   if (SaveIoVersion(raw) < 4) SaveIoMigrateV3toV4(raw);
   if (SaveIoVersion(raw) < 5) SaveIoMigrateV4toV5(raw);
+  if (SaveIoVersion(raw) < 6) SaveIoMigrateV5toV6(raw);
   return true;
 }
 
@@ -373,6 +389,17 @@ SaveError ParseSave(std::string_view json, SaveData& out, std::string* errorMess
       const int64_t b = m.value.AsInt64(0);
       if (b >= 1 && b <= 2) s.skillMorphs.emplace_back(m.key, static_cast<uint8_t>(b));
     }
+  }
+  // ---- v6 (Wave 2: Abyss Labyrinth 2.0 meta) ----
+  if (const JsonValue& lab = raw.Get("labyrinth"); lab.IsObject()) {
+    const double df = SaveIoNumber(lab, "deepestFloor", 0);
+    const double tr = SaveIoNumber(lab, "totalRuns", 0);
+    const double bs = SaveIoNumber(lab, "bestStreak", 0);
+    s.labyrinth.deepestFloor = (std::max)(0, std::isfinite(df) ? FloorInt(df) : 0);
+    s.labyrinth.totalRuns = (std::max)(0, std::isfinite(tr) ? FloorInt(tr) : 0);
+    s.labyrinth.bestStreak = (std::max)(0, std::isfinite(bs) ? FloorInt(bs) : 0);
+    if (const JsonValue& ul = lab.Get("unlocked"); ul.IsBool()) s.labyrinth.unlocked = ul.AsBool();
+    savejson::ReadWorldFlags(lab.Get("bossesFirstKilled"), s.labyrinth.bossesFirstKilled);
   }
 
   out = std::move(s);
@@ -538,6 +565,25 @@ std::string SerializeSave(const SaveData& s, bool pretty) {
         w.Key(skillId);
         w.Int(branch);
       }
+    }
+    w.EndObject();
+  }
+  // ---- v6 (Wave 2: Abyss Labyrinth 2.0 meta; written when non-default) ----
+  if (s.labyrinth.deepestFloor > 0 || s.labyrinth.totalRuns > 0 || s.labyrinth.bestStreak > 0 ||
+      s.labyrinth.unlocked || !s.labyrinth.bossesFirstKilled.empty()) {
+    w.Key("labyrinth");
+    w.StartObject();
+    w.Key("deepestFloor");
+    w.Int(s.labyrinth.deepestFloor);
+    w.Key("totalRuns");
+    w.Int(s.labyrinth.totalRuns);
+    w.Key("bestStreak");
+    w.Int(s.labyrinth.bestStreak);
+    w.Key("unlocked");
+    w.Bool(s.labyrinth.unlocked);
+    if (!s.labyrinth.bossesFirstKilled.empty()) {
+      w.Key("bossesFirstKilled");
+      savejson::WriteWorldFlags(w, s.labyrinth.bossesFirstKilled);
     }
     w.EndObject();
   }

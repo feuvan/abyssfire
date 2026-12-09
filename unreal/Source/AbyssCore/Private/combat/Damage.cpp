@@ -117,10 +117,11 @@ DamageResult CalculateDamage(const DamageRules& rules, const Combatant& attacker
   const double poisonBuff = DamageBuff(rules, attacker, BuffStat::PoisonDamage);
   if (poisonBuff > 0) elem += attacker.baseDamage * poisonBuff;
 
-  // 9. Attacker multipliers (including 3A Riposte +35% damage bonus).
+  // 9. Attacker multipliers (including 3A Riposte +35% & Wave 2 SwapStrike bonus).
   const double stealth = DamageBuff(rules, attacker, BuffStat::StealthDamage);
   const double dmgBonus = DamageBuff(rules, attacker, BuffStat::DamageBonus);
   const double riposteBonus = DamageBuff(rules, attacker, BuffStat::Riposte);
+  const double swapBonus = DamageBuff(rules, attacker, BuffStat::SwapStrike);
 
   // 10. Damage reduction (buffs + gear, capped).
   double dr = DamageBuff(rules, defender, BuffStat::DamageReduction);
@@ -146,6 +147,7 @@ DamageResult CalculateDamage(const DamageRules& rules, const Combatant& attacker
   if (dmgBonus > 0) fin *= 1 + dmgBonus;
   if (stealth > 0) fin *= 1 + stealth;
   if (riposteBonus > 0) fin *= 1 + riposteBonus;
+  if (swapBonus > 0) fin *= 1 + swapBonus;
   const double amplify = DamageBuff(rules, defender, BuffStat::DamageAmplify);
   if (amplify > 0) fin *= 1 + amplify;
 

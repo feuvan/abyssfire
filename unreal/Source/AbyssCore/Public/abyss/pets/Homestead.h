@@ -129,12 +129,15 @@ class ABYSS_API HomesteadTower {
   // upgrade: spends the embers, raises the level; returns the gold cost for the caller to deduct (0 = nothing happened).
   int64_t Upgrade(std::string_view buildingId);
 
-  // ---- unlocks (4.6) ----
+  // ---- unlocks (4.6 + Wave 2) ----
   // syncUnlocks: remembers the turned-in set; every story wing whose unlockQuest is turned in is raised to Lv1 when it
   // is at 0 (never lowered); returns the wings newly unlocked by this call (building order).
   std::vector<std::string> SyncUnlocks(std::span<const std::string> turnedInQuests);
+  void SetWave2Unlocks(bool enabled) { wave2Unlocks_ = enabled; }
+  void SetLabyrinthDepth(int32_t deepestFloor) { labyrinthDepth_ = (std::max)(0, deepestFloor); }
+  void SetDebugTowerUnlocked(bool unlocked) { debugTowerUnlocked_ = unlocked; }
   bool TowerUnlocked() const;
-  bool IsBuildingUnlocked(std::string_view buildingId) const;  // known and (no unlockQuest or it is turned in)
+  bool IsBuildingUnlocked(std::string_view buildingId) const;  // known and unlocked by quest or Wave 2 rule
 
   // ---- embers ----
   int32_t AddEmbers(int32_t n);  // max(0, n); returns the amount added
@@ -198,6 +201,9 @@ class ABYSS_API HomesteadTower {
   std::optional<ExpeditionState> expedition_;
   std::optional<BlessingState> blessing_;
   std::optional<TowerReturn> towerReturn_;
+  bool wave2Unlocks_ = false;
+  int32_t labyrinthDepth_ = 0;
+  bool debugTowerUnlocked_ = false;
 };
 
 class ABYSS_API HomesteadSystem {
@@ -224,8 +230,11 @@ class ABYSS_API HomesteadSystem {
   // Expedition / blessing timers (sim time; in the tower only the expedition travels). Blessing end -> log
   // homestead.log.blessingFaded + EquipStatsDirtyMsg; expedition back -> homestead.log.expeditionBack.
   void Tick(double dtMs);
-  // Tower zone entry (later milestone wiring): the blessing ends (homestead.log.blessingHome + EquipStatsDirtyMsg).
+  // Tower zone entry (Wave 2): syncs unlocks & ends the blessing (homestead.log.blessingHome + EquipStatsDirtyMsg).
   void OnEnterTower();
+  // Wave 2: re-syncs wing unlocks after clearing a Labyrinth floor (Floor 1 -> gem_workshop/altar, Floor 2 -> pet_house/training_ground).
+  void OnLabyrinthProgress();
+  void DebugUnlockTower();
 
   // ---- tower actions (later milestone; the web gates harvest / combine / expedition / blessing on being in the
   // tower, upgrades on the panel only) ----

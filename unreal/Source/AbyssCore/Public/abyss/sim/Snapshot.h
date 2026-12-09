@@ -22,6 +22,7 @@
 #include "abyss/data/CombatData.h"
 #include "abyss/data/ItemData.h"
 #include "abyss/data/MapData.h"
+#include "abyss/data/UiData.h"
 #include "abyss/hero/Hero.h"
 #include "abyss/items/Inventory.h"
 #include "abyss/monsters/Monster.h"
@@ -401,6 +402,81 @@ struct InteractPromptView {
   Vec2 pos;
 };
 
+// Wave 2: Abyss Labyrinth 2.0 & Ember Tower Meta-Hub snapshots.
+struct LabyrinthActiveBoonView {
+  std::string boonId;
+  LabyrinthPatron patron = LabyrinthPatron::Ember;
+  LabyrinthBoonRarity rarity = LabyrinthBoonRarity::Common;
+  int32_t rank = 1;
+  int32_t maxRank = 3;
+  std::string icon;
+  std::string nameKey;
+  std::string descKey;
+};
+
+struct LabyrinthBoonOfferView {
+  std::string boonId;
+  LabyrinthPatron patron = LabyrinthPatron::Ember;
+  LabyrinthBoonRarity rarity = LabyrinthBoonRarity::Common;
+  int32_t nextRank = 1;
+  int32_t maxRank = 3;
+  std::string icon;
+  std::string nameKey;
+  std::string descKey;
+};
+
+struct LabyrinthSnapshot {
+  bool unlocked = false;
+  bool active = false;
+  int32_t floor = 0;
+  int32_t floorsCleared = 0;
+  bool cursed = false;
+  bool wardenFloor = false;
+  std::string curseId;
+  std::string curseNameKey;
+  std::string curseDescKey;
+  int32_t enemiesRemaining = 0;
+  int32_t enemiesTotal = 0;
+  bool floorCleared = false;
+  bool boonDraftOpen = false;
+  bool canDescend = false;
+  bool canExtract = false;
+  int32_t bankedRunEmbers = 0;
+  int32_t deepestFloor = 0;
+  int32_t totalRuns = 0;
+  int32_t bestStreak = 0;
+  std::vector<LabyrinthActiveBoonView> activeBoons;
+  std::vector<LabyrinthBoonOfferView> boonOffers;
+};
+
+struct HomesteadWingView {
+  std::string id;
+  std::string nameKey;
+  bool unlocked = false;
+  int32_t level = 0;
+  int32_t maxLevel = 0;
+  int32_t upgradeGoldCost = 0;
+  int32_t upgradeEmberCost = 0;
+  bool canUpgrade = false;
+};
+
+struct HomesteadSnapshot {
+  bool towerUnlocked = false;
+  bool inTower = false;
+  int32_t embers = 0;
+  std::vector<HomesteadWingView> wings;
+  int32_t gardenStock = 0;
+  int32_t gardenMaxStock = 0;
+  bool expeditionActive = false;
+  bool expeditionComplete = false;
+  std::string expeditionPetId;
+  std::string expeditionOptionId;
+  double expeditionRemainingMs = 0;
+  bool blessingActive = false;
+  std::string blessingId;
+  double blessingRemainingMs = 0;
+};
+
 struct ABYSS_API Snapshot {
   // ---- clock / flow ----
   double simNowMs = 0;
@@ -465,6 +541,9 @@ struct ABYSS_API Snapshot {
   const PermanentRewardsState* permanentRewards = nullptr;
   // 3A Action-RPG destructible battlefield props in the current zone (Wave 1, appended).
   std::vector<DestructiblePropView> props;
+  // Wave 2: Abyss Labyrinth 2.0 & Ember Tower Meta-Hub views (appended).
+  LabyrinthSnapshot labyrinth;
+  HomesteadSnapshot homesteadView;
 
   // Clears the per-step vectors (keeps capacity). `monsters` / `npcs` are not cleared: MonsterSystem / ZoneRuntime
   // FillSnapshot resize them and assign EVERY field of each reused view (a new MonsterView / NpcView field must be set

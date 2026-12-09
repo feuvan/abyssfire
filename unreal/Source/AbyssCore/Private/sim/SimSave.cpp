@@ -64,6 +64,19 @@ void SimImpl::BuildSave(SaveData& out, int64_t unixMs) const {
   // out (the 400 ms fade) the save names where that zone change leads: the return tile again for the exit, the parent's
   // camp for a death's restart - also the one ResolvePendingDeath starts when the app goes to the background or quits
   // (save-ui-input 3.4 rule 3: "placed at the parent zone's camps[0] ... then save").
+  // Wave 2: a save made inside the procedural Abyss Labyrinth remaps safely to Ember Tower (or defaultMap if locked).
+  if (session.currentMap == data.Labyrinth2().zoneId) {
+    const MapDef* towerMap = data.FindMap(data.Homestead().towerZoneId);
+    const MapDef* fallback = (towerMap != nullptr && homestead->Tower().TowerUnlocked())
+                                 ? towerMap
+                                 : data.FindMap(data.World().defaultMap);
+    if (fallback != nullptr) {
+      const TilePos t = !fallback->camps.empty() ? fallback->camps[0].pos : fallback->playerStart;
+      out.player.currentMap = fallback->id;
+      out.player.tileCol = t.col;
+      out.player.tileRow = t.row;
+    }
+  }
   const SubDungeonDef* sub = data.World().FindSubDungeon(session.currentMap);
   const MapDef* subParent = sub != nullptr ? data.World().FindMapProper(sub->parentZone) : nullptr;
   if (subParent != nullptr) {
@@ -128,6 +141,8 @@ void SimImpl::BuildSave(SaveData& out, int64_t unixMs) const {
   out.slainGuardians = session.slainGuardians;  // K7 (3B review)
   // v5: 3A Action-RPG rank-5 skill morphs (weaponSet2 / activeWeaponSet written in inventory->WriteSave).
   out.skillMorphs = hero->Skills().MorphsForSave();
+  // v6: Wave 2 Abyss Labyrinth 2.0 meta-progression.
+  out.labyrinth = session.labyrinth;
 }
 
 SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
@@ -188,6 +203,9 @@ SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
   session.permanentRewards.Normalize();
   session.slainGuardians = s.slainGuardians;  // K7 (3B review): before the zone entry spawns a guardian
   NormalizeWorldFlags(session.slainGuardians);
+  // v6: Wave 2 Abyss Labyrinth 2.0 meta-progression.
+  session.labyrinth = s.labyrinth;
+  NormalizeWorldFlags(session.labyrinth.bossesFirstKilled);
 
   // 3.5 order: 1 hero (no position) -> 3 items (equipment before deriving maxima, FIX Q8) -> 4 quests / story / echo ->
   // 5 homestead -> 6 pets -> 7 achievements -> 9 settings / difficulty -> 11-12 dialogue + id sets.
@@ -239,6 +257,11 @@ SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
   // it, DECISIONS DR3) loads at the camp of the zone it would return to (its saved towerReturn map, else the default
   // map), as if its position were unusable.
   std::string mapId = s.player.currentMap;
+  if (!mapId.empty() && mapId == data.Labyrinth2().zoneId) {
+    mapId = homestead->Tower().TowerUnlocked() ? data.Homestead().towerZoneId : data.World().defaultMap;
+    badPos = true;
+    LogWarning("save: '" + data.Labyrinth2().zoneId + "' is a procedural run; the hero loads in " + mapId);
+  }
   if (!mapId.empty() && mapId == data.Homestead().towerZoneId && !homestead->Tower().TowerUnlocked()) {
     const std::optional<TowerReturn>& back = homestead->Tower().Return();
     mapId = back.has_value() && data.FindMap(back->mapId) != nullptr ? back->mapId : data.World().defaultMap;

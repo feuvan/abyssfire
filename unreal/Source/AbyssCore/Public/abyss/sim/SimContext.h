@@ -77,13 +77,14 @@ class HeroLocomotion;
 class ExplorationSystem;
 class RandomEventSystem;
 class AudioDirector;
+class LabyrinthSystem;
 
 struct SimConfig {
   uint64_t defaultSeed = 0x0AB5F17E5EEDull;  // NewGame(seed == 0) uses this
   bool touchMode = false;                     // U7: HUD panels pause the sim on touch
-  // U6 / Q3: hide later-milestone features (tower UI, mercenary, labyrinth). DECISIONS DR18 [R1]: it no longer seals any
-  // exit (WorldConstants::sealedGates does); in Phase 4 it only means "the Ember Tower is hidden" (chapter2.md 22 O7).
-  bool milestone1 = true;
+  // U6 / Q3: hide later-milestone features (Ember Tower UI, Labyrinth). Wave 2 unlocks Ember Tower & Labyrinth by
+  // default (milestone1 = false); legacy milestone-1 tests set milestone1 = true explicitly.
+  bool milestone1 = false;
   double autosaveIntervalMs = 60000;          // U1 / FIX Q4
   int32_t maxStepsPerFrame = 4;               // S1 spiral-of-death clamp
   double maxFrameMs = 250;                    // ue58-platform 13: resume from background
@@ -116,6 +117,7 @@ struct SimSystems {
   PetCompanion* petCompanion = nullptr;
   RandomEventSystem* randomEvents = nullptr;
   AudioDirector* audio = nullptr;
+  LabyrinthSystem* labyrinth = nullptr;
 };
 
 struct SimContext {

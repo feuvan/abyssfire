@@ -27,6 +27,9 @@ enum class BuffTag : uint8_t {
   Riposte,           // 3A parry / perfect-dodge guaranteed crit + damage bonus
   Awakening,         // 3A active class awakening form
   ShieldGuard,       // 3A directional shield guard
+  ExecFrenzy,        // Wave 2 ember_exec_frenzy attack-speed frenzy
+  SwapStrike,        // Wave 2 breach_swap_strike guaranteed crit + bonus dmg
+  FrostChillVuln,    // Wave 2 frost_combo_chill vulnerable debuff on monster
 };
 
 struct ActiveBuff {

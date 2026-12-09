@@ -52,6 +52,7 @@ void SimImpl::Wire() {
   bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) {
     if (m.role != MonsterRole::Raised && !m.spent) groundLoot->OnMonsterKilled(m);
   });
+  bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) { labyrinth->OnMonsterKilled(m); });
   bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) { audio->OnMonsterKilled(m); });
   bus.Subscribe<MonsterKilledMsg>([this](const MonsterKilledMsg& m) {
     ++session.totalKills;
@@ -120,6 +121,7 @@ void SimImpl::Wire() {
   // Turn-in listeners run before exp / gold are paid (quests 4.1): story cutscene enqueue, embers + unlocks.
   bus.Subscribe<QuestTurnedInMsg>([this](const QuestTurnedInMsg& m) { story->OnQuestTurnedIn(m); });
   bus.Subscribe<QuestTurnedInMsg>([this](const QuestTurnedInMsg& m) { homestead->OnQuestTurnedIn(m); });
+  bus.Subscribe<QuestTurnedInMsg>([this](const QuestTurnedInMsg& m) { labyrinth->OnQuestTurnedIn(m); });
   bus.Subscribe<StoryBeatFinishedMsg>([this](const StoryBeatFinishedMsg& m) {
     // A replayed beat (ReplayLostTurnInBeats) whose pet the retroGrantPets net already granted adds nothing (and does
     // not log sys.pet.duplicate: the web never replays a beat).

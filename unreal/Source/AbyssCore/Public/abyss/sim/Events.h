@@ -23,6 +23,7 @@
 #include "abyss/data/MonsterData.h"
 #include "abyss/data/SkillData.h"
 #include "abyss/data/StoryData.h"
+#include "abyss/data/UiData.h"
 #include "abyss/hero/Spirit.h"
 #include "abyss/items/Item.h"
 #include "abyss/sim/SimTypes.h"
@@ -767,6 +768,60 @@ struct EvWallSlam {
   double bonusPoise = 0;
 };
 
+// ---- Wave 2: Abyss Labyrinth 2.0, Ember Tower Meta-Hub & Boss Unique Procs (appended) ----
+struct LabyrinthBoonOfferEntry {
+  std::string boonId;
+  LabyrinthPatron patron = LabyrinthPatron::Ember;
+  LabyrinthBoonRarity rarity = LabyrinthBoonRarity::Common;
+  int32_t nextRank = 1;
+  std::string icon;
+  std::string nameKey;
+  std::string descKey;
+};
+struct EvUniqueProc {
+  EntityId hero = kHeroEntityId;
+  std::string legendaryId;
+  std::string procId;
+  Vec2 origin;
+  Vec2 dir{1, 0};
+  double radius = 0;
+  uint32_t color = 0;
+  double damage = 0;
+  int32_t hitCount = 0;
+};
+struct EvLabyrinthBoonOffered {
+  int32_t floor = 0;
+  bool cursed = false;
+  std::vector<LabyrinthBoonOfferEntry> offers;
+};
+struct EvLabyrinthBoonPicked {
+  std::string boonId;
+  LabyrinthPatron patron = LabyrinthPatron::Ember;
+  LabyrinthBoonRarity rarity = LabyrinthBoonRarity::Common;
+  int32_t newRank = 1;
+};
+struct EvLabyrinthFloorCleared {
+  int32_t floor = 0;
+  bool cursed = false;
+  bool wardenFloor = false;
+  int32_t embersEarned = 0;
+  int32_t bankedEmbers = 0;
+  int32_t deepestFloor = 0;
+};
+struct EvLabyrinthRunEnded {
+  bool extracted = false;
+  int32_t floorReached = 0;
+  int32_t floorsCleared = 0;
+  int32_t embersKept = 0;
+  int32_t streakBonusEmbers = 0;
+};
+struct EvEmberTowerUpdated {
+  std::string action;    // "upgrade", "harvest", "combineGem", "sendExpedition", "claimExpedition", "buyBlessing", "unlock"
+  std::string targetId;  // buildingId / gemId / petId / blessingId
+  int32_t level = 0;
+  int32_t embers = 0;
+};
+
 using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleported, EvPlayAnim, EvHit,
                            EvMonsterAttackCancelled, EvProjectileLaunched, EvProjectileEnded, EvGroundEffectStarted,
                            EvGroundEffectTriggered, EvGroundEffectEnded, EvSkillVfx, EvStatusApplied, EvStatusExpired,
@@ -784,7 +839,8 @@ using Event = std::variant<EvEntitySpawned, EvEntityDespawned, EvEntityTeleporte
                            EvMonsterCollapsed, EvMonsterPhase, EvArena, EvMonsterFeed, EvBlock, EvMonsterFlee,
                            EvMonsterBuffCast, EvWorldFlag, EvPermanentReward, EvAreaCleansed, EvParry, EvPerfectDodge,
                            EvPoiseBroken, EvExecution, EvWeaponSetSwapped, EvSpiritUltimate, EvElementalReaction,
-                           EvPropDestroyed, EvSkillMorphChanged, EvWallSlam>;
+                           EvPropDestroyed, EvSkillMorphChanged, EvWallSlam, EvUniqueProc, EvLabyrinthBoonOffered,
+                           EvLabyrinthBoonPicked, EvLabyrinthFloorCleared, EvLabyrinthRunEnded, EvEmberTowerUpdated>;
 
 // Append-only event list shared by every subsystem of one GameSim.
 class EventSink {

@@ -277,6 +277,17 @@ class ABYSS_API CombatSystem {
   void OnWeaponSetSwapped();
   EntityId FindExecutableTarget() const;
   const ActionCombatState& ActionState() const { return action_; }
+  // Wave 2: Labyrinth Boons & Bespoke Boss Unique combat hooks.
+  bool HasEquippedLegendary(std::string_view legendaryId) const;
+  void OnParryTriggered(EntityId attacker, Vec2 dir);
+  void OnShieldBlockTriggered(EntityId attacker);
+  void OnPerfectDodgeTriggered(EntityId attacker);
+  void FireUniqueEmberbrandWave(Vec2 origin, Vec2 aimDir);
+  void FireUniqueOathCounter(Vec2 origin);
+  void FireUniqueBellTollEcho(Vec2 center);
+  void FireUniqueGraveCleave(Vec2 center);
+  void FireUniqueAbyssVolley(Vec2 origin, Vec2 aimDir);
+  bool FireUniqueAshPhoenixPulse(bool fatalDefiance);
 
   // ---- per-step hooks, called by GameSim in classes 16 order ----
   void TickPassives(double dtMs);   // step 6: Life Regen, Unyielding proc (60 s), Dual Wield buff

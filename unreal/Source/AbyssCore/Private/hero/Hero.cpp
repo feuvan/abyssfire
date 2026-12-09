@@ -154,6 +154,10 @@ void Hero::RecalcDerived(const EquipStats& eq, const ItemBaseDef* weaponBase, co
   mp = std::floor(mp * (1 + eq.Get(Stat::MaxManaPercent) / 100));
   spd = std::floor(spd * (1 + eq.Get(Stat::MoveSpeed) / 100));
   aspd = (std::max)(f.attackIntervalMinMs, std::floor(aspd * (1 - eq.Get(Stat::AttackSpeed) / 100)));
+  const double buffAspd = buffs_.Value(BuffStat::AttackSpeed, data_->Classes().buffCaps);
+  if (buffAspd > 0.0) {
+    aspd = (std::max)(f.attackIntervalMinMs, std::floor(aspd / (1.0 + buffAspd)));
+  }
 
   double moveMul = spirit_.MoveSpeedMultiplier();
   if (spirit_.IsAwakened() && cls_ == ClassId::Rogue) {
