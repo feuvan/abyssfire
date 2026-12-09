@@ -168,10 +168,10 @@ def dark_entries(dark: dict) -> list[dict]:
 
 
 def stem_entries() -> list[dict]:
-    """Wave 1 3A synchronized interactive combat music stems."""
+    """Wave 1 + Wave 2 3A synchronized interactive combat music stems."""
     return [{"key": st["key"], "asset": st["asset"], "kind": "stem", "loop": True,
              "stem": st["stem"], "targetLufs": st["targetLufs"], "use": st["use"]}
-            for st in foley_3a.STEM_ENTRIES]
+            for st in foley_3a.ALL_STEM_ENTRIES]
 
 
 STINGERS = [
@@ -280,10 +280,11 @@ def render_foley3a() -> list[Asset]:
 
 
 def render_stems() -> list[Asset]:
-    """Wave 1 3A 4-stem sample-synchronized seamless looping March combat music stems."""
+    """Wave 1 + Wave 2 3A 4-stem sample-synchronized seamless looping combat music stems."""
     stems_audio = foley_3a.render_march_stems()
+    stems_audio.update(foley_3a.render_labyrinth_stems())
     out: list[Asset] = []
-    for st in foley_3a.STEM_ENTRIES:
+    for st in foley_3a.ALL_STEM_ENTRIES:
         y = stems_audio[st["key"]]
         meta = {
             "key": st["key"],
@@ -885,13 +886,13 @@ def build_manifest(assets: dict, levels: dict, cue_table: dict, music_entries: l
                 music[e["key"]].update({"use": e["use"], "stem": e["stem"], "decision": "3A"})
     stem_assets = {st["stem"]: st["asset"] for st in foley_3a.STEM_ENTRIES if st["asset"] in assets}
     march_stem_tracks = ("march_drones", "red_field", "siege", "boss_ch1")
+    music_stems: dict[str, dict] = {}
     if len(stem_assets) == len(foley_3a.STEM_ENTRIES):
         stems_lower = {k.lower(): v for k, v in stem_assets.items()}
         for tkey in march_stem_tracks:
             if tkey in music and music[tkey].get("loop", False):
                 music[tkey]["stems"] = dict(stems_lower)
-    music_stems = {
-        "march": {
+        music_stems["march"] = {
             "bpm": foley_3a.STEM_BPM,
             "bars": foley_3a.STEM_BARS,
             "lengthSec": foley_3a.STEM_SECONDS,
@@ -899,7 +900,31 @@ def build_manifest(assets: dict, levels: dict, cue_table: dict, music_entries: l
             "tracks": [k for k in march_stem_tracks if k in music and music[k].get("loop", False)],
             "stems": stem_assets,
         }
-    } if len(stem_assets) == len(foley_3a.STEM_ENTRIES) else {}
+    lab_stem_assets = {st["stem"]: st["asset"] for st in foley_3a.LABYRINTH_STEM_ENTRIES if st["asset"] in assets}
+    if len(lab_stem_assets) == len(foley_3a.LABYRINTH_STEM_ENTRIES):
+        lab_lower = {k.lower(): v for k, v in lab_stem_assets.items()}
+        amb_a = assets[lab_stem_assets["Ambient"]]
+        music["labyrinth_combat"] = {
+            "asset": lab_stem_assets["Ambient"],
+            "loop": True,
+            "lengthSec": amb_a["lengthSec"],
+            "loopStartSample": 0,
+            "loopEndSample": amb_a["loopEndSample"],
+            "gain": 1.0,
+            "source": "hybridStem",
+            "credit": None,
+            "use": "Abyss Labyrinth 2.0 4-stem adaptive combat track (escalates on Cursed & Warden Boss floors)",
+            "decision": "3A",
+            "stems": dict(lab_lower),
+        }
+        music_stems["labyrinth_combat"] = {
+            "bpm": foley_3a.STEM_BPM,
+            "bars": foley_3a.STEM_BARS,
+            "lengthSec": foley_3a.STEM_SECONDS,
+            "frames": foley_3a.STEM_FRAMES,
+            "tracks": ["labyrinth_combat"],
+            "stems": lab_stem_assets,
+        }
     footsteps = {s: [f"SW_SFX_Footstep_{pascal(s)}_{v:02d}" for v in range(1, 5)] for s in port_sfx.FOOTSTEPS}
     return {
         "schemaVersion": 1,

@@ -75,6 +75,15 @@ NIAGARA_SYSTEMS: tuple[NiagaraSystemSpec, ...] = (
     NiagaraSystemSpec("NS_LootBeam_Legendary", "beam", "#FF9E2C", "#FFF0B8", "T_FX_Beam", "T_FX_CurlNoise_512", 32, 1.60),
     NiagaraSystemSpec("NS_LootBeam_Set", "beam", "#4CE07A", "#D8FFE6", "T_FX_Beam", "T_FX_CurlNoise_512", 28, 1.50),
     NiagaraSystemSpec("NS_LootBeam_Rare", "beam", "#5CA8FF", "#DCEEFF", "T_FX_Beam", "T_FX_CurlNoise_512", 24, 1.40),
+    # Wave 2 — Abyss Labyrinth 2.0, Run Boons & Boss Unique Active Proc GPU VFX
+    NiagaraSystemSpec("NS_AF_LabyrinthRiftPortal", "flipbook", "#8E3BFF", "#FF7A26", "T_FX_Flipbook_Lightning_8x8", "T_FX_CurlNoise_512", 72, 1.80, (8, 8)),
+    NiagaraSystemSpec("NS_AF_BoonAcquire", "beam", "#FFD25A", "#FFF4CC", "T_FX_Beam", "T_FX_CurlNoise_512", 64, 1.35),
+    NiagaraSystemSpec("NS_AF_Unique_EmberbrandWave", "flipbook", "#FF6A1E", "#FFE082", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 80, 0.90, (8, 8)),
+    NiagaraSystemSpec("NS_AF_Unique_OathNova", "flipbook", "#FF8E2B", "#FFF0B8", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 88, 0.95, (8, 8)),
+    NiagaraSystemSpec("NS_AF_Unique_BellToll", "burst", "#9C4EFF", "#E6C8FF", "T_FX_Spark", "T_FX_CurlNoise_512", 72, 0.85),
+    NiagaraSystemSpec("NS_AF_Unique_GraveEruption", "flipbook", "#C4A478", "#FF6228", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 68, 0.90, (8, 8)),
+    NiagaraSystemSpec("NS_AF_Unique_AbyssVolley", "ribbon", "#A448FF", "#F0D8FF", "T_FX_Glow", "T_FX_CurlNoise_512", 56, 0.45),
+    NiagaraSystemSpec("NS_AF_Unique_AshPhoenix", "flipbook", "#FFAA2E", "#FFF5C8", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 112, 1.45, (8, 8)),
 )
 
 
@@ -84,9 +93,15 @@ def _fingerprint(spec: NiagaraSystemSpec) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _fx_material_name(spec: NiagaraSystemSpec) -> str:
+    """Computes clean MI_AF_FX_<Stem> name without double-prefixing NS_AF_* systems."""
+    stem = spec.name.removeprefix("NS_AF_").removeprefix("NS_")
+    return f"MI_AF_FX_{stem}"
+
+
 def _ensure_fx_material_instance(ed: Editor, spec: NiagaraSystemSpec, report: BuildReport) -> Any | None:
     """Creates/updates MI_AF_FX_<Name> (parent M_AF_FX_Additive) binding the system's flipbook/sprite texture."""
-    mi_name = f"MI_AF_FX_{spec.name.removeprefix('NS_')}"
+    mi_name = _fx_material_name(spec)
     parent = ed.load(f"{paths.FX_MATERIALS_DIR}/{paths.M_FX_ADDITIVE}")
     if parent is None:
         return None

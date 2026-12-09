@@ -38,11 +38,10 @@ SR = 48000
 
 pytestmark = pytest.mark.skipif(not MANIFEST.exists(), reason="no rendered exports in this checkout")
 
-# Chapter 1 package budget (README "Package budget"; audio.md 9.1 estimated ~10 MB of music and < 1 MB of SFX for the
-# web port: the remake adds AU1-AU3 and keeps the CC0 recordings for the jukebox and the Ember Tower).
-BUDGET_OGG_MB = {"Music": 22.0, "Ambience": 4.0, "SFX": 2.5, "Stingers": 1.2, "Footsteps": 0.1}
-BUDGET_TOTAL_OGG_MB = 29.0
-BUDGET_RETAINED_MB = 2.5  # RETAIN_ON_LOAD ADPCM, resident for the whole session (4 bits per sample)
+# Chapter 1 + Wave 2 package budget (README "Package budget"; Wave 2 adds 4-stem Labyrinth adaptive music + 8 SFX).
+BUDGET_OGG_MB = {"Music": 24.0, "Ambience": 4.0, "SFX": 2.8, "Stingers": 1.2, "Footsteps": 0.1}
+BUDGET_TOTAL_OGG_MB = 31.5
+BUDGET_RETAINED_MB = 2.9  # RETAIN_ON_LOAD ADPCM, resident for the whole session (4 bits per sample)
 
 
 @pytest.fixture(scope="module")
@@ -296,3 +295,48 @@ def test_3a_stems_and_hybrid_foley_cues(manifest):
         e = manifest["assets"][name]
         assert e["peakDbfs"] >= heavy["peakDbfs"] - 0.5, (name, e["peakDbfs"], heavy["peakDbfs"])
         assert e["rmsDbfs"] >= heavy["rmsDbfs"], (name, e["rmsDbfs"], heavy["rmsDbfs"])
+
+
+def test_wave2_labyrinth_stems_and_sfx_cues(manifest):
+    """Wave 2 3A: 4-stem sample-synchronized Labyrinth adaptive music track + 8 normalized hybrid-foley SFX cues."""
+    rules = _import_rules()
+    lab_group = manifest["musicStems"]["labyrinth_combat"]
+    expected_stems = {
+        "Ambient": "SW_MUS_LabyrinthStem_Ambient",
+        "Tension": "SW_MUS_LabyrinthStem_Tension",
+        "Percussion": "SW_MUS_LabyrinthStem_Percussion",
+        "Choir": "SW_MUS_LabyrinthStem_Choir",
+    }
+    expected_lower = {k.lower(): v for k, v in expected_stems.items()}
+    assert lab_group["stems"] == expected_stems
+    assert lab_group["tracks"] == ["labyrinth_combat"]
+    assert lab_group["lengthSec"] == 32.0
+    assert manifest["music"]["labyrinth_combat"]["loop"] is True
+    assert manifest["music"]["labyrinth_combat"]["stems"] == expected_lower
+
+    frame_counts = set()
+    for name in expected_stems.values():
+        e = manifest["assets"][name]
+        assert e["kind"] == "music" and e["channels"] == 2 and e["loop"] is True
+        assert rules.settings_for(e)[3] is True, f"{name} must import with PLAY_WHEN_SILENT"
+        frame_counts.add(e["frames"])
+    assert frame_counts == {1536000}, f"Labyrinth stems must be 32s sample-synchronized: {frame_counts}"
+
+    w2_cues = (
+        ("sfx_labyrinth_rift_enter", "SW_SFX_LabyrinthRiftEnter"),
+        ("sfx_boon_pick", "SW_SFX_BoonPick"),
+        ("sfx_cursed_floor_gong", "SW_SFX_CursedFloorGong"),
+        ("sfx_tower_upgrade", "SW_SFX_TowerUpgrade"),
+        ("sfx_tower_blessing", "SW_SFX_TowerBlessing"),
+        ("sfx_unique_emberbrand", "SW_SFX_UniqueEmberbrand"),
+        ("sfx_unique_bell_toll", "SW_SFX_UniqueBellToll"),
+        ("sfx_unique_grave_cleave", "SW_SFX_UniqueGraveCleave"),
+    )
+    for cid, asset_name in w2_cues:
+        assert cid in manifest["cues"], f"Missing Wave 2 cue: {cid}"
+        assert manifest["cues"][cid]["assets"] == [asset_name], cid
+        assert manifest["cues"][cid].get("loop", False) is False, cid
+        e = manifest["assets"][asset_name]
+        assert e["sampleRate"] == 48000 and e["channels"] == 1 and e["loop"] is False, asset_name
+        assert -3.5 <= e["peakDbfs"] <= -2.5, f"{asset_name}: peak {e['peakDbfs']} dBFS outside -3.5..-2.5 dBFS"
+        assert e["truePeakDbtp"] <= -1.0 and e["limiterGainReductionDb"] == 0.0, asset_name
