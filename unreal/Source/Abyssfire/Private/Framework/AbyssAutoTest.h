@@ -54,6 +54,8 @@ struct FAbyssAutoTestOptions
 	int32 TimelineRows = 120000;
 	/** -abyssautotest=wave2: scripted Wave 2 Ember Tower, Abyss Labyrinth 2.0, Boon Draft & Boss Unique showcase. */
 	bool bWave2Showcase = false;
+	/** -abyssautotest=wave3: scripted Wave 3 Breach Fissure Incursion & Hero Armor Tier 3 showcase. */
+	bool bWave3Showcase = false;
 	/** Unusable switch values (unknown scenario / class): the run reports them and fails without playing. */
 	TArray<FString> Problems;
 };

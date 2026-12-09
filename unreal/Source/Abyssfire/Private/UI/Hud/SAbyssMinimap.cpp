@@ -191,6 +191,31 @@ void SAbyssMinimap::PaintMap(FAbyssPainter& P, const FAbyssUiContext& Ctx, const
 	{
 		P.Box(X.ToLocal(Point) - FVector2D(2.0, 2.0), FVector2D(4.0, 4.0), FAbyssUiStyle::Rgb(0x777777));
 	}
+	// Wave 3: pulsing crimson-violet Breach Fissure icons on the minimap
+	if (M.BreachFissures.Num() > 0)
+	{
+		const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(Ctx.Now()) * 4.2f);
+		const FSlateBrush* BreachIcon = Ctx.TextureBrush(FName(TEXT("icon_breach_fissure")), false);
+		for (const FAbyssMinimapMarkers::FDot& Fissure : M.BreachFissures)
+		{
+			const bool bActive = Fissure.Kind == 1;
+			const FVector2D Local = X.ToLocal(Fissure.Pos);
+			const FLinearColor OuterCol = bActive ? FAbyssUiStyle::Rgb(0xff3478) : FAbyssUiStyle::Rgb(0xb240e8);
+			const FLinearColor CoreCol = bActive ? FAbyssUiStyle::Rgb(0xff80b4) : FAbyssUiStyle::Rgb(0xd966ff);
+			const float RingR = (bActive ? 5.6f : 4.2f) + Pulse * (bActive ? 2.4f : 1.5f);
+			P.Ring(Local, RingR, FAbyssUiStyle::WithAlpha(OuterCol, bActive ? (0.55f + 0.35f * Pulse) : (0.40f + 0.30f * Pulse)), bActive ? 1.6f : 1.1f);
+			if (BreachIcon != nullptr)
+			{
+				const float IconSz = bActive ? 11.f : 9.f;
+				P.Brush(Local - FVector2D(IconSz * 0.5f, IconSz * 0.5f), FVector2D(IconSz, IconSz), BreachIcon,
+					FLinearColor(1.f, 0.90f, 1.f, 0.96f));
+			}
+			else
+			{
+				P.Diamond(Local, bActive ? 4.8f : 3.8f, CoreCol);
+			}
+		}
+	}
 	// monsters (layer 7): only on explored tiles. The web minimap has no fog (Q24); with the W2 fog a dot in the dark
 	// would give away monsters the hero has not discovered. (Exits, quest givers and the guide star stay: guidance.)
 	for (const FAbyssMinimapMarkers::FDot& Monster : M.Monsters)

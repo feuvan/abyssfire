@@ -306,6 +306,11 @@ void UAbyssVfxSystem::BindEvents()
 	Router.On<abyss::EvLabyrinthFloorCleared>().AddUObject(this, &UAbyssVfxSystem::HandleLabyrinthFloorCleared);
 	Router.On<abyss::EvLabyrinthRunEnded>().AddUObject(this, &UAbyssVfxSystem::HandleLabyrinthRunEnded);
 	Router.On<abyss::EvEmberTowerUpdated>().AddUObject(this, &UAbyssVfxSystem::HandleEmberTowerUpdated);
+	Router.On<abyss::EvBreachOpened>().AddUObject(this, &UAbyssVfxSystem::HandleBreachOpened);
+	Router.On<abyss::EvBreachWaveStarted>().AddUObject(this, &UAbyssVfxSystem::HandleBreachWaveStarted);
+	Router.On<abyss::EvBreachSealed>().AddUObject(this, &UAbyssVfxSystem::HandleBreachSealed);
+	Router.On<abyss::EvBreachCollapsed>().AddUObject(this, &UAbyssVfxSystem::HandleBreachCollapsed);
+	Router.On<abyss::EvArmorTierChanged>().AddUObject(this, &UAbyssVfxSystem::HandleArmorTierChanged);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssVfxSystem::ClearAll);
 	bEventsBound = true;
 }
@@ -3899,4 +3904,35 @@ void UAbyssVfxSystem::SpawnArmorTierForgeFx(const FVector& WorldPos, int32 NewTi
 			Audio->PlayWave3UiCue(FName(*AbyssText::ToFString(Flash.SfxCueId)));
 		}
 	}
+}
+
+void UAbyssVfxSystem::HandleBreachOpened(const abyss::EvBreachOpened& Event)
+{
+	const float RadiusCm = static_cast<float>(FMath::Max(1.0, Event.radius) * AbyssUnits::TileUU);
+	SpawnBreachFx(FName(TEXT("breach_open")), TileToGround(Event.pos), RadiusCm);
+}
+
+void UAbyssVfxSystem::HandleBreachWaveStarted(const abyss::EvBreachWaveStarted& Event)
+{
+	SpawnBreachFx(FName(TEXT("breach_wave")), TileToGround(Event.pos), Event.championWave ? 620.f : 480.f);
+}
+
+void UAbyssVfxSystem::HandleBreachSealed(const abyss::EvBreachSealed& Event)
+{
+	SpawnBreachFx(FName(TEXT("breach_seal")), TileToGround(Event.pos), 560.f);
+}
+
+void UAbyssVfxSystem::HandleBreachCollapsed(const abyss::EvBreachCollapsed& Event)
+{
+	SpawnBreachFx(FName(TEXT("breach_collapse")), TileToGround(Event.pos), 460.f);
+}
+
+void UAbyssVfxSystem::HandleArmorTierChanged(const abyss::EvArmorTierChanged& Event)
+{
+	FVector HeroGround = FVector::ZeroVector;
+	if (!EntityGround(Event.hero, HeroGround))
+	{
+		EntityGround(abyss::kHeroEntityId, HeroGround);
+	}
+	SpawnArmorTierForgeFx(HeroGround, Event.newTier);
 }

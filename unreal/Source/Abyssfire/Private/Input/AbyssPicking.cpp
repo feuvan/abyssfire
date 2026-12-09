@@ -270,7 +270,8 @@ namespace AbyssPicking
 				{
 				case abyss::MarkerKind::HiddenReward:
 				case abyss::MarkerKind::EventProp:
-					// ZoneRuntime::InteractWith: walk-then-act (W8), chest within 2 tiles / puzzle prompt.
+				case abyss::MarkerKind::BreachFissure:
+					// ZoneRuntime::InteractWith: walk-then-act (W8), chest within 2 tiles / puzzle prompt / Breach Fissure.
 					OutPriority = AbyssPickPriorityProp;
 					return EAbyssPickAction::Interact;
 				case abyss::MarkerKind::Exit:

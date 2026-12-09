@@ -52,6 +52,7 @@
 
 #include "Actors/AbyssCharacterActor.h"
 #include "Actors/AbyssCorpses.h"
+#include "Camera/AbyssCameraRig.h"
 #include "Framework/AbyssActorRegistry.h"
 #include "Framework/AbyssAutoTest.h"
 #include "Framework/AbyssConsoleVars.h"
@@ -187,6 +188,11 @@ namespace AbyssAutoTest
 				Options.Scenario = abyss::AutoPilotScenario::Smoke;
 				Options.bWave2Showcase = true;
 			}
+			else if (ScenarioText == TEXT("wave3"))
+			{
+				Options.Scenario = abyss::AutoPilotScenario::Smoke;
+				Options.bWave3Showcase = true;
+			}
 			else
 			{
 				abyss::AutoPilotScenario Parsed = abyss::AutoPilotScenario::Smoke;
@@ -196,7 +202,7 @@ namespace AbyssAutoTest
 				}
 				else
 				{
-					Options.Problems.Add(FString::Printf(TEXT("unknown scenario '%s' (-abyssautotest=smoke|chapter|wave2)"), *ScenarioText));
+					Options.Problems.Add(FString::Printf(TEXT("unknown scenario '%s' (-abyssautotest=smoke|chapter|wave2|wave3)"), *ScenarioText));
 				}
 			}
 		}
@@ -1106,6 +1112,11 @@ public:
 				TickWave2Showcase(Snap, Now);
 				return;
 			}
+			if (Options.bWave3Showcase)
+			{
+				TickWave3Showcase(Snap, Now);
+				return;
+			}
 			FrameShots(Snap, Now);
 			for (int32 Guard = 0; Guard < 32 && !bPilotFinished; ++Guard)
 			{
@@ -1509,6 +1520,247 @@ private:
 		}
 	}
 
+	void TickWave3Showcase(const abyss::Snapshot& Snap, double Now)
+	{
+		UAbyssGameInstance* GI = GetAbyssGameInstance();
+		if (GI == nullptr)
+		{
+			return;
+		}
+		if (Snap.cinematic || Snap.storyBusy)
+		{
+			GI->Submit(abyss::CmdStorySkip{});
+			return;
+		}
+
+		// Mage showcase mode: Hero Armor Tier 3 Sovereign Archon Regalia (`SK_Hero_Mage_T3`) in Epic lighting.
+		if (Options.HeroClass == abyss::ClassId::Mage)
+		{
+			if (Wave3Step == 0)
+			{
+				// Move to open sunlit meadow clearing (unobstructed by Knellwatch shelter roof) & face toward camera.
+				GI->Submit(abyss::CmdDebug{ "addGold", "", 5000.0, {} });
+				GI->Submit(abyss::CmdDebug{ "addBreachShards", "", 24.0, {} });
+				GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, abyss::Vec2{ 24.0, 22.0 } });
+				GI->Submit(abyss::CmdMoveTo{ abyss::Vec2{ 22.8, 20.8 } });
+				GI->Submit(abyss::CmdUnlockArmorTier{ 2 });
+				GI->Submit(abyss::CmdUnlockArmorTier{ 3 });
+				GI->Submit(abyss::CmdSetArmorCosmeticTier{ 3 });
+				Wave3Step = 1;
+				Wave3StepAt = Now;
+				return;
+			}
+			if (Wave3Step == 1)
+			{
+				if (Snap.hero.armorVisualTier < 3 && Now - Wave3StepAt < 6.0)
+				{
+					return;
+				}
+				if (UWorld* World = GI->GetWorld())
+				{
+					if (UAbyssWorldBuilder* WB = UAbyssWorldBuilder::Get(World))
+					{
+						WB->SetHeroArmorVisualTier(3);
+						if (AAbyssCameraRig* Rig = WB->GetCameraRig())
+						{
+							Rig->SetZoomFactor(0.50f);
+						}
+					}
+				}
+				Wave3Step = 2;
+				Wave3StepAt = Now;
+				return;
+			}
+			if (Wave3Step == 2)
+			{
+				// Wait for forge flash/floating callout to settle cleanly so Mage T3 armor is 100% unobstructed.
+				if (Now - Wave3StepAt < 2.4)
+				{
+					return;
+				}
+				Wave3ShotIdx = QueueNamedShot(TEXT("screenshots/w3_hero_armor_t3_mage.png"), TEXT("w3_hero_armor_t3_mage"),
+					TEXT("Mage in Tier 3 Sovereign Archon Regalia SK_Hero_Mage_T3"), Now + 0.25);
+				Wave3Step = 3;
+				Wave3StepAt = Now;
+				return;
+			}
+			if (Wave3Step == 3)
+			{
+				if (!ShotDone(Wave3ShotIdx) && Now - Wave3StepAt < 15.0)
+				{
+					return;
+				}
+				bPilotFinished = true;
+				EnterPhase(EAbyssAutoTestPhase::Ending, Now);
+				AddMilestone(TEXT("wave3ShowcaseMage"), TEXT("Mage Tier 3 armor capture complete"), Now);
+				Wave3Step = 4;
+			}
+			return;
+		}
+
+		// Warrior showcase mode:
+		//   1) Active Breach Fissure Incursion combat (`w3_breach_incursion_combat.png`)
+		//   2) Warrior in Tier 3 Abyssal Lord-Marshal Plate + Character Armor Tier UI (`w3_hero_armor_t3_warrior.png`)
+		if (Wave3Step == 0)
+		{
+			Wave3CampPos = Snap.hero.pos;
+			GI->Submit(abyss::CmdDebug{ "addExp", "", 8000.0, {} });
+			GI->Submit(abyss::CmdDebug{ "addGold", "", 5000.0, {} });
+			GI->Submit(abyss::CmdDebug{ "addBreachShards", "", 24.0, {} });
+
+			// Locate an existing dormant Breach Fissure marker, or spawn one near open ground.
+			bool bFoundFissure = false;
+			abyss::Vec2 FissurePos;
+			for (const abyss::WorldMarkerView& Marker : Snap.markers)
+			{
+				if (Marker.kind == abyss::MarkerKind::BreachFissure && Marker.armed && !Marker.sealed)
+				{
+					bFoundFissure = true;
+					FissurePos = Marker.pos;
+					break;
+				}
+			}
+			if (bFoundFissure)
+			{
+				const abyss::Vec2 StandPos{ FissurePos.x - 1.5, FissurePos.y + 1.5 };
+				GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, StandPos });
+			}
+			else
+			{
+				const abyss::Vec2 SpawnPos{ Snap.hero.pos.x + 12.0, Snap.hero.pos.y + 4.0 };
+				GI->Submit(abyss::CmdBreachSpawnDebug{ true, SpawnPos });
+				GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, abyss::Vec2{ SpawnPos.x - 1.5, SpawnPos.y + 1.5 } });
+			}
+			Wave3Step = 1;
+			Wave3StepAt = Now;
+			return;
+		}
+		if (Wave3Step == 1)
+		{
+			if (Now - Wave3StepAt < 0.8)
+			{
+				return;
+			}
+			// Ensure hero is adjacent to a dormant fissure and open it via CmdBreachInteract.
+			if (!Snap.breach.active)
+			{
+				for (const abyss::WorldMarkerView& Marker : Snap.markers)
+				{
+					if (Marker.kind == abyss::MarkerKind::BreachFissure && Marker.armed && !Marker.sealed)
+					{
+						if (abyss::Dist(Snap.hero.pos, Marker.pos) > 3.2)
+						{
+							GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, abyss::Vec2{ Marker.pos.x - 1.4, Marker.pos.y + 1.4 } });
+						}
+						break;
+					}
+				}
+				GI->Submit(abyss::CmdBreachInteract{ 0 });
+				Wave3StepAt = Now;
+				return;
+			}
+			// Breach is active! Engage the nearest Breach wave monster for dynamic combat framing.
+			for (const abyss::MonsterView& M : Snap.monsters)
+			{
+				if (M.alive && abyss::Dist(M.pos, Snap.breach.pos) <= Snap.breach.radius + 4.0)
+				{
+					GI->Submit(abyss::CmdPrimaryAttack{ (M.pos - Snap.hero.pos).Normalized(), true, M.pos, M.id });
+					break;
+				}
+			}
+			Wave3Step = 2;
+			Wave3StepAt = Now;
+			return;
+		}
+		if (Wave3Step == 2)
+		{
+			if (Now - Wave3StepAt < 1.8)
+			{
+				return;
+			}
+			if (UWorld* World = GI->GetWorld())
+			{
+				if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(World))
+				{
+					const UAbyssWorldBuilder* WB = UAbyssWorldBuilder::Get(World);
+					const FVector BreachW(Snap.breach.pos.x * 100.0, Snap.breach.pos.y * 100.0,
+						WB ? WB->GetGroundHeight(Snap.breach.pos.x * 100.0, Snap.breach.pos.y * 100.0) : 0.0);
+					Vfx->SpawnBreachFx(FName(TEXT("breach_wave")), BreachW, 520.f);
+				}
+			}
+			Wave3ShotIdx = QueueNamedShot(TEXT("screenshots/w3_breach_incursion_combat.png"), TEXT("w3_breach_incursion_combat"),
+				TEXT("Active Breach Fissure Incursion with storm haze, rift prop and HUD"), Now + 0.35);
+			Wave3Step = 3;
+			Wave3StepAt = Now;
+			return;
+		}
+		if (Wave3Step == 3)
+		{
+			if (!ShotDone(Wave3ShotIdx) && Now - Wave3StepAt < 15.0)
+			{
+				return;
+			}
+			// Seal all Breach waves cleanly via killAll so Breach Shards & EvBreachSealed fire!
+			if (Snap.breach.active && Now - Wave3StepAt < 8.0)
+			{
+				GI->Submit(abyss::CmdDebug{ "killAll", "", 0.0, {} });
+				return;
+			}
+			// Move to open sunlit meadow clearing (unobstructed by camp shelter), face camera, unlock T2+T3 & open Character Panel.
+			GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, abyss::Vec2{ 24.0, 22.0 } });
+			GI->Submit(abyss::CmdMoveTo{ abyss::Vec2{ 22.8, 20.8 } });
+			GI->Submit(abyss::CmdUnlockArmorTier{ 2 });
+			GI->Submit(abyss::CmdUnlockArmorTier{ 3 });
+			GI->Submit(abyss::CmdSetArmorCosmeticTier{ 3 });
+			if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+			{
+				Ui->OpenPanelById(abyss::PanelId::Character);
+			}
+			if (UWorld* World = GI->GetWorld())
+			{
+				if (UAbyssWorldBuilder* WB = UAbyssWorldBuilder::Get(World))
+				{
+					WB->SetHeroArmorVisualTier(3);
+					if (AAbyssCameraRig* Rig = WB->GetCameraRig())
+					{
+						Rig->SetZoomFactor(0.56f);
+					}
+				}
+			}
+			Wave3Step = 4;
+			Wave3StepAt = Now;
+			return;
+		}
+		if (Wave3Step == 4)
+		{
+			// Wait for seal/level-up banners & forge flash to fade completely so Warrior T3 stands crisp beside the UI.
+			if (Now - Wave3StepAt < 3.0)
+			{
+				return;
+			}
+			Wave3ShotIdx = QueueNamedShot(TEXT("screenshots/w3_hero_armor_t3_warrior.png"), TEXT("w3_hero_armor_t3_warrior"),
+				TEXT("Warrior in Tier 3 Abyssal Lord-Marshal Plate with Character Armor UI"), Now + 0.25);
+			Wave3Step = 5;
+			Wave3StepAt = Now;
+			return;
+		}
+		if (Wave3Step == 5)
+		{
+			if (!ShotDone(Wave3ShotIdx) && Now - Wave3StepAt < 15.0)
+			{
+				return;
+			}
+			if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+			{
+				Ui->ClosePanelById(abyss::PanelId::Character);
+			}
+			bPilotFinished = true;
+			EnterPhase(EAbyssAutoTestPhase::Ending, Now);
+			AddMilestone(TEXT("wave3ShowcaseWarrior"), TEXT("Breach combat and Warrior Tier 3 armor captures complete"), Now);
+			Wave3Step = 6;
+		}
+	}
+
 	/** Queues a screenshot WITH the UI. Returns its index, or INDEX_NONE when nothing renders (-nullrhi). */
 	int32 QueueShot(const FString& Tag, const FString& Caption, double DueSeconds, bool bReleaseHold)
 	{
@@ -1816,7 +2068,7 @@ private:
 
 	bool ScenarioCompleted() const
 	{
-		if (Options.bWave2Showcase)
+		if (Options.bWave2Showcase || Options.bWave3Showcase)
 		{
 			return bPilotFinished;
 		}
@@ -3035,6 +3287,10 @@ private:
 	int32 Wave2Step = 0;
 	double Wave2StepAt = 0.0;
 	int32 Wave2ShotIdx = INDEX_NONE;
+	int32 Wave3Step = 0;
+	double Wave3StepAt = 0.0;
+	int32 Wave3ShotIdx = INDEX_NONE;
+	abyss::Vec2 Wave3CampPos;
 	int64 TotalEvLogLines = 0;
 	int32 ShotTagFrames = 0;
 	// the frame being sampled (set from the router's OnFrame and events, cleared by CloseFrame)

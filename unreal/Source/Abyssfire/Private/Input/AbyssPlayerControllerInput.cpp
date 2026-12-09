@@ -1285,6 +1285,19 @@ bool AAbyssPlayerController::PressAbyssWorld(const FVector2D& ScreenPosition, in
 	{
 		return false;
 	}
+	// Wave 3: clicking directly on or near a dormant Breach Fissure walks there & opens it via CmdInteract.
+	{
+		const double BreachRadiusSq = 1.85 * 1.85;
+		for (const abyss::WorldMarkerView& Marker : Snap->markers)
+		{
+			if (Marker.kind == abyss::MarkerKind::BreachFissure && Marker.armed && !Marker.sealed
+				&& abyss::DistSq(Marker.pos, GroundTile) <= BreachRadiusSq)
+			{
+				SubmitCommand(abyss::CmdInteract{ Marker.id });
+				return false;
+			}
+		}
+	}
 	if (!bClassic)
 	{
 		bool bClickedExit = false;

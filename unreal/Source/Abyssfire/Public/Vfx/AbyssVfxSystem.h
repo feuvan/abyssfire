@@ -407,6 +407,12 @@ private:
 	void HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event);
 	void HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event);
 	void HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event);
+	// ---- Wave 3: Dynamic Breach Fissure Incursions & Visual Armor Tiers ----
+	void HandleBreachOpened(const abyss::EvBreachOpened& Event);
+	void HandleBreachWaveStarted(const abyss::EvBreachWaveStarted& Event);
+	void HandleBreachSealed(const abyss::EvBreachSealed& Event);
+	void HandleBreachCollapsed(const abyss::EvBreachCollapsed& Event);
+	void HandleArmorTierChanged(const abyss::EvArmorTierChanged& Event);
 
 	// ---- helpers ----
 	bool EnsureRenderer();

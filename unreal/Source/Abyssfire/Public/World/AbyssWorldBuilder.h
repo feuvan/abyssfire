@@ -296,6 +296,14 @@ private:
 	void HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event);
 	/** Per frame / zone build: syncs Snapshot::labyrinth & Snapshot::homesteadView into zone actor & audio. */
 	void SyncWave2Presentation(const abyss::Snapshot& Snap, bool bForce = false);
+	// ---- Wave 3: Dynamic Breach Fissure Incursions & Visual Armor Tiers ----
+	void HandleBreachOpened(const abyss::EvBreachOpened& Event);
+	void HandleBreachWaveStarted(const abyss::EvBreachWaveStarted& Event);
+	void HandleBreachSealed(const abyss::EvBreachSealed& Event);
+	void HandleBreachCollapsed(const abyss::EvBreachCollapsed& Event);
+	void HandleArmorTierChanged(const abyss::EvArmorTierChanged& Event);
+	/** Per frame / zone build: syncs Snapshot::breach, MarkerKind::BreachFissure props, Breach music & Hero armor tier. */
+	void SyncWave3Presentation(const abyss::Snapshot& Snap, bool bForce = false);
 	void HandlePet(const abyss::EvPet& Event);
 	void HandleRenamed(const abyss::EvMonsterRenamed& Event);
 	void HandleEmbersGained(const abyss::EvEmbersGained& Event);
@@ -443,4 +451,12 @@ private:
 	FName LabyrinthVisualModifier;
 	int32 LabyrinthVisualFloor = 1;
 	TArray<TPair<FName, int32>> CachedEmberTowerWingStages;
+
+	// ---- Wave 3: cached Breach Fissure & Hero Armor Tier presentation state ----
+	bool bBreachVisualActive = false;
+	int32 BreachVisualFissureId = 0;
+	int32 BreachVisualInstability = 0;
+	int32 BreachVisualWave = 0;
+	int32 AppliedHeroArmorTier = 0;
+	TMap<int32, bool> SyncedBreachFissures;
 };

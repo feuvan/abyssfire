@@ -760,6 +760,9 @@ void SAbyssHudBottom::PaintPrompt(FAbyssPainter& P) const
 	case abyss::InteractKind::SubDungeon:
 		Label = S.PromptName.IsEmpty() ? Ctx->LocOrStr("ui.abyss.enter", TEXT("Enter")) : S.PromptName;
 		break;
+	case abyss::InteractKind::BreachFissure:
+		Label = Ctx->LocOrStr("breach.prompt.interact", TEXT("Open Breach Fissure"));
+		break;
 	default: Label = Ctx->LocOrStr("sys.mobile.interact.use", TEXT("Use")); break;
 	}
 	const FString Key = Ctx->KeyHint(EAbyssInputAction::Interact);

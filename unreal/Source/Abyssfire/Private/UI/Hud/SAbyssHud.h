@@ -17,6 +17,7 @@
 
 class FAbyssMinimapTexture;
 class SAbyssBossBar;
+class SAbyssBreachHudOverlay;
 class SAbyssBuffRow;
 class SAbyssCombatLog;
 class SAbyssDodgePlate;
@@ -77,6 +78,7 @@ private:
 	TSharedPtr<SAbyssBuffRow> Buffs;
 	TSharedPtr<SAbyssPetMedallion> PetMedallion;
 	TSharedPtr<SAbyssLabyrinthHudOverlay> LabyrinthOverlay;
+	TSharedPtr<SAbyssBreachHudOverlay> BreachOverlay;
 	TSharedPtr<SBox> EmberTowerButtonBox;
 	TSharedPtr<SAbyssNotices> Notices;
 	TWeakPtr<SAbyssTouchControls> TouchControls;

@@ -585,6 +585,240 @@
         ],
         "triangles": {"outline": 9608, "toon": 16394}
       },
+      "SK_Hero_Mage_T2": {
+        "anims": [],
+        "armorTier": 2,
+        "baseHero": "SK_Hero_Mage",
+        "boundsCm": {
+          "max": [55.726, 26.462, 173.32],
+          "min": [-57.562, -31.295, -1.793]
+        },
+        "category": "Characters",
+        "clipLibrary": "SK_Hero_Mage",
+        "fbx": "Characters/SK_Hero_Mage_T2.fbx",
+        "gameIds": [],
+        "heightCm": 171,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Hero_Mage_T2_LOD1",
+            "fbx": "Characters/SK_Hero_Mage_T2_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 9894, "toon": 9894}
+          }
+        ],
+        "materialSlots": [
+          {"index": 0, "name": "MI_AF_PBR_SK_Hero_Mage_T2", "palette": "Heroes", "parent": "M_AF_StylizedPBR"},
+          {
+            "class": "hero",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Heroes",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 3 Armor Tier 2 (Astral Arcanist Vestments), local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SK_Hero_Mage SKEL_Human armature (57 bones) sharing SK_Hero_Mage clip library.",
+        "outline": {"class": "hero", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T2_BC.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T2_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T2_E.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T2_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T2_N.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T2_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T2_ORM.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T2_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Hero_Mage_T2/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 17.355, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 94.05]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -14.504, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 146.826]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -63.678, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 196]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -4.879, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [51.036, 4.096, 79.622]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -4.879, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-51.036, 4.096, 79.622]
+          },
+          {
+            "bone": "head",
+            "name": "eyes",
+            "relLocCm": [0, -17.104, 17.613],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 17.613, 149.425]
+          }
+        ],
+        "triangles": {"outline": 21990, "toon": 21990}
+      },
+      "SK_Hero_Mage_T3": {
+        "anims": [],
+        "armorTier": 3,
+        "baseHero": "SK_Hero_Mage",
+        "boundsCm": {
+          "max": [55.726, 26.462, 195.095],
+          "min": [-57.562, -31.295, -1.793]
+        },
+        "category": "Characters",
+        "clipLibrary": "SK_Hero_Mage",
+        "fbx": "Characters/SK_Hero_Mage_T3.fbx",
+        "gameIds": [],
+        "heightCm": 171,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Hero_Mage_T3_LOD1",
+            "fbx": "Characters/SK_Hero_Mage_T3_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 10532, "toon": 10532}
+          }
+        ],
+        "materialSlots": [
+          {"index": 0, "name": "MI_AF_PBR_SK_Hero_Mage_T3", "palette": "Heroes", "parent": "M_AF_StylizedPBR"},
+          {
+            "class": "hero",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Heroes",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 3 Armor Tier 3 (Sovereign Archon Regalia), local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SK_Hero_Mage SKEL_Human armature (57 bones) sharing SK_Hero_Mage clip library.",
+        "outline": {"class": "hero", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T3_BC.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T3_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T3_E.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T3_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T3_N.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T3_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Mage_T3_ORM.png",
+            "name": "T_AF_PBR_SK_Hero_Mage_T3_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Hero_Mage_T3/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 17.355, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 94.05]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -14.504, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 146.826]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -63.678, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 196]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -4.879, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [51.036, 4.096, 79.622]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -4.879, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-51.036, 4.096, 79.622]
+          },
+          {
+            "bone": "head",
+            "name": "eyes",
+            "relLocCm": [0, -17.104, 17.613],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 17.613, 149.425]
+          }
+        ],
+        "triangles": {"outline": 23406, "toon": 23406}
+      },
       "SK_Hero_Rogue": {
         "anims": [
           {
@@ -1176,6 +1410,264 @@
         ],
         "triangles": {"outline": 8360, "toon": 17874}
       },
+      "SK_Hero_Rogue_T2": {
+        "anims": [],
+        "armorTier": 2,
+        "baseHero": "SK_Hero_Rogue",
+        "boundsCm": {
+          "max": [55.393, 21.06, 163.668],
+          "min": [-55.393, -28.713, -1.794]
+        },
+        "category": "Characters",
+        "clipLibrary": "SK_Hero_Rogue",
+        "fbx": "Characters/SK_Hero_Rogue_T2.fbx",
+        "gameIds": [],
+        "heightCm": 162,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Hero_Rogue_T2_LOD1",
+            "fbx": "Characters/SK_Hero_Rogue_T2_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 9201, "toon": 9201}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Hero_Rogue_T2",
+            "palette": "Heroes",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "hero",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Heroes",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 3 Armor Tier 2 (Nightstalker Brigandine), local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SK_Hero_Rogue SKEL_Human armature (56 bones) sharing SK_Hero_Rogue clip library.",
+        "outline": {"class": "hero", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T2_BC.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T2_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T2_E.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T2_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T2_N.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T2_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T2_ORM.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T2_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Hero_Rogue_T2/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 16.043, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 89.1]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -15.024, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 136.96]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -65.064, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 187]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -4.474, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [49.203, 3.888, 74.275]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -4.474, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-49.203, 3.888, 74.275]
+          },
+          {
+            "bone": "head",
+            "name": "eyes",
+            "relLocCm": [0, -17.384, 15.874],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 15.874, 139.32]
+          },
+          {
+            "bone": "pelvis",
+            "name": "quiver",
+            "relLocCm": [-3.058, -13.081, -19.286],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-3.058, -19.286, 89.322]
+          }
+        ],
+        "triangles": {"outline": 20454, "toon": 20454}
+      },
+      "SK_Hero_Rogue_T3": {
+        "anims": [],
+        "armorTier": 3,
+        "baseHero": "SK_Hero_Rogue",
+        "boundsCm": {
+          "max": [64.067, 21.205, 165.355],
+          "min": [-63.924, -28.713, -1.794]
+        },
+        "category": "Characters",
+        "clipLibrary": "SK_Hero_Rogue",
+        "fbx": "Characters/SK_Hero_Rogue_T3.fbx",
+        "gameIds": [],
+        "heightCm": 162,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Hero_Rogue_T3_LOD1",
+            "fbx": "Characters/SK_Hero_Rogue_T3_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 10079, "toon": 10079}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Hero_Rogue_T3",
+            "palette": "Heroes",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "hero",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Heroes",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 3 Armor Tier 3 (Phantom Reaper Shroud), local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SK_Hero_Rogue SKEL_Human armature (56 bones) sharing SK_Hero_Rogue clip library.",
+        "outline": {"class": "hero", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T3_BC.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T3_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T3_E.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T3_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T3_N.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T3_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Rogue_T3_ORM.png",
+            "name": "T_AF_PBR_SK_Hero_Rogue_T3_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Hero_Rogue_T3/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 16.043, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 89.1]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -15.024, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 136.96]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -65.064, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 187]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -4.474, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [49.203, 3.888, 74.275]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -4.474, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-49.203, 3.888, 74.275]
+          },
+          {
+            "bone": "head",
+            "name": "eyes",
+            "relLocCm": [0, -17.384, 15.874],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 15.874, 139.32]
+          },
+          {
+            "bone": "pelvis",
+            "name": "quiver",
+            "relLocCm": [-3.058, -13.081, -19.286],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-3.058, -19.286, 89.322]
+          }
+        ],
+        "triangles": {"outline": 22402, "toon": 22402}
+      },
       "SK_Hero_Warrior": {
         "anims": [
           {
@@ -1695,6 +2187,250 @@
           }
         ],
         "triangles": {"outline": 8452, "toon": 17796}
+      },
+      "SK_Hero_Warrior_T2": {
+        "anims": [],
+        "armorTier": 2,
+        "baseHero": "SK_Hero_Warrior",
+        "boundsCm": {
+          "max": [66.139, 22.939, 186.947],
+          "min": [-66.139, -45.845, -1.776]
+        },
+        "category": "Characters",
+        "clipLibrary": "SK_Hero_Warrior",
+        "fbx": "Characters/SK_Hero_Warrior_T2.fbx",
+        "gameIds": [],
+        "heightCm": 176,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Hero_Warrior_T2_LOD1",
+            "fbx": "Characters/SK_Hero_Warrior_T2_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 9877, "toon": 9877}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Hero_Warrior_T2",
+            "palette": "Heroes",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "hero",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Heroes",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 3 Armor Tier 2 (Forged Emberplate), local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SK_Hero_Warrior SKEL_Human armature (53 bones) sharing SK_Hero_Warrior clip library.",
+        "outline": {"class": "hero", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T2_BC.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T2_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T2_E.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T2_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T2_N.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T2_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T2_ORM.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T2_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Hero_Warrior_T2/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 21.038, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 96.8]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -12.574, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 155.043]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -58.532, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 201]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -5.504, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [56.976, 4.677, 80.615]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -5.504, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-56.976, 4.677, 80.615]
+          },
+          {
+            "bone": "head",
+            "name": "visor",
+            "relLocCm": [0, -12.846, 19.457],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 19.457, 155.315]
+          }
+        ],
+        "triangles": {"outline": 21956, "toon": 21956}
+      },
+      "SK_Hero_Warrior_T3": {
+        "anims": [],
+        "armorTier": 3,
+        "baseHero": "SK_Hero_Warrior",
+        "boundsCm": {
+          "max": [67.74, 24.009, 202.473],
+          "min": [-67.74, -45.845, -1.776]
+        },
+        "category": "Characters",
+        "clipLibrary": "SK_Hero_Warrior",
+        "fbx": "Characters/SK_Hero_Warrior_T3.fbx",
+        "gameIds": [],
+        "heightCm": 176,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Hero_Warrior_T3_LOD1",
+            "fbx": "Characters/SK_Hero_Warrior_T3_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 10385, "toon": 10385}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Hero_Warrior_T3",
+            "palette": "Heroes",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "hero",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Heroes",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 3 Armor Tier 3 (Abyssal Lord-Marshal Plate), local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SK_Hero_Warrior SKEL_Human armature (53 bones) sharing SK_Hero_Warrior clip library.",
+        "outline": {"class": "hero", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T3_BC.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T3_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T3_E.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T3_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T3_N.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T3_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Hero_Warrior_T3_ORM.png",
+            "name": "T_AF_PBR_SK_Hero_Warrior_T3_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Hero_Warrior_T3/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 21.038, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 96.8]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -12.574, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 155.043]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -58.532, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 201]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -5.504, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [56.976, 4.677, 80.615]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -5.504, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-56.976, 4.677, 80.615]
+          },
+          {
+            "bone": "head",
+            "name": "visor",
+            "relLocCm": [0, -12.846, 19.457],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 19.457, 155.315]
+          }
+        ],
+        "triangles": {"outline": 23080, "toon": 23080}
       },
       "SK_Mon_Bonegorger": {
         "anims": [
@@ -32820,6 +33556,80 @@
         ],
         "triangles": {"outline": 1248, "toon": 1248}
       },
+      "SM_Prop_BreachFissureRift": {
+        "boundsCm": {
+          "max": [102.19, 333.3, 91.317],
+          "min": [-92.721, -10.301, -107.71]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_BreachFissureRift.fbx",
+        "gameIds": [],
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "fbx": "Props/SM_Prop_BreachFissureRift_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.15,
+            "triangles": {"outline": 882, "toon": 882}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_BreachFissureRift",
+            "palette": "Props_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "interactive",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlinePx1080": 2,
+            "palette": "Props_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "interactive", "outlinePx1080": 2, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BreachFissureRift_BC.png",
+            "name": "T_AF_PBR_SM_Prop_BreachFissureRift_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BreachFissureRift_E.png",
+            "name": "T_AF_PBR_SM_Prop_BreachFissureRift_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BreachFissureRift_N.png",
+            "name": "T_AF_PBR_SM_Prop_BreachFissureRift_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BreachFissureRift_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_BreachFissureRift_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_BreachFissureRift/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [0, 0, 148],
+            "name": "fx_core",
+            "rotDeg": [0, 0, 0]
+          },
+          {
+            "locCm": [0, 0, 272],
+            "name": "fx_crown",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 2206, "toon": 2206}
+      },
       "SM_Prop_Camp_AnvilStump": {
         "blocking": false,
         "boundsCm": {
@@ -57699,6 +58509,60 @@
         "srgb": true,
         "tree": "combat_master"
       },
+      "icon_armor_mage_t2": {
+        "alpha": "straight",
+        "artId": "icon_armor_mage_t2",
+        "file": "UI/Icons/icon_armor_mage_t2.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "armor",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_armor_mage_t3": {
+        "alpha": "straight",
+        "artId": "icon_armor_mage_t3",
+        "file": "UI/Icons/icon_armor_mage_t3.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "armor",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_armor_rogue_t2": {
+        "alpha": "straight",
+        "artId": "icon_armor_rogue_t2",
+        "file": "UI/Icons/icon_armor_rogue_t2.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "armor",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_armor_rogue_t3": {
+        "alpha": "straight",
+        "artId": "icon_armor_rogue_t3",
+        "file": "UI/Icons/icon_armor_rogue_t3.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "armor",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_armor_warrior_t2": {
+        "alpha": "straight",
+        "artId": "icon_armor_warrior_t2",
+        "file": "UI/Icons/icon_armor_warrior_t2.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "armor",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_armor_warrior_t3": {
+        "alpha": "straight",
+        "artId": "icon_armor_warrior_t3",
+        "file": "UI/Icons/icon_armor_warrior_t3.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "armor",
+        "px": 256,
+        "srgb": true
+      },
       "icon_boon_breach_chain_lightning": {
         "alpha": "straight",
         "artId": "icon_boon_breach_chain_lightning",
@@ -57846,6 +58710,24 @@
         "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
         "kind": "boon",
         "patron": "frost",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_breach_fissure": {
+        "alpha": "straight",
+        "artId": "icon_breach_fissure",
+        "file": "UI/Icons/icon_breach_fissure.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "breach",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_breach_shard": {
+        "alpha": "straight",
+        "artId": "icon_breach_shard",
+        "file": "UI/Icons/icon_breach_shard.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "breach",
         "px": 256,
         "srgb": true
       },

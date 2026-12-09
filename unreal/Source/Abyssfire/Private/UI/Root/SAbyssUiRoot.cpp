@@ -512,6 +512,12 @@ void SAbyssUiRoot::HandleCoreEvent(const abyss::Event& Event, const abyss::Snaps
 			EmberTowerPanel->MarkDirty();
 		}
 	}
+	if (std::holds_alternative<abyss::EvArmorTierChanged>(Event)
+		|| std::holds_alternative<abyss::EvBreachSealed>(Event)
+		|| std::holds_alternative<abyss::EvBreachCollapsed>(Event))
+	{
+		MarkPanelsDirty();
+	}
 	if (const abyss::EvPanelRequest* Request = std::get_if<abyss::EvPanelRequest>(&Event))
 	{
 		HandlePanelRequest(*Request);
