@@ -738,4 +738,65 @@ namespace AbyssMusicRules
 			}
 		}
 	}
+
+	// =================================================================================================================
+	// Wave 2: Adaptive Abyss Labyrinth 4-stem escalation (Cursed & Warden Boss floors)
+	// =================================================================================================================
+
+	inline constexpr std::string_view LabyrinthCombatTrackKey = "labyrinth_combat";
+
+	struct FLabyrinthMusicContext
+	{
+		bool bInLabyrinth = false;
+		bool bCursed = false;
+		bool bWardenFloor = false;
+	};
+
+	inline constexpr float ClampStemGain(float Value)
+	{
+		return Value < 0.f ? 0.f : (Value > 1.f ? 1.f : Value);
+	}
+
+	/**
+	 * Escalates 4-stem target gains (`Ambient`, `Tension`, `Percussion`, `Choir`) when inside Abyss Labyrinth 2.0:
+	 *   - Normal Labyrinth floor: keeps baseline tension/percussion pulse alive between packs.
+	 *   - Cursed Blood-Moon floor: amplifies `tension`, `percussion`, and `choir` while trimming `ambient`.
+	 *   - Warden Boss floor (every 3rd floor): drives `tension`/`percussion` to 1.0 and swells `choir` (1.0 if Cursed).
+	 * Outside the Labyrinth: returns BaseMix unchanged.
+	 */
+	inline FStemMix ApplyLabyrinthStemEscalation(const FStemMix& BaseMix, const FLabyrinthMusicContext& Ctx)
+	{
+		FStemMix Out = BaseMix;
+		if (!Ctx.bInLabyrinth)
+		{
+			return Out;
+		}
+		// Baseline subterranean dread even when momentarily between packs.
+		if (Out.Gain[1] < 0.45f) Out.Gain[1] = 0.45f;
+		if (Out.Gain[2] < 0.25f) Out.Gain[2] = 0.25f;
+
+		if (Ctx.bCursed)
+		{
+			if (Out.Gain[0] > 0.72f) Out.Gain[0] = 0.72f;
+			const float BoostedTension = Out.Gain[1] + 0.25f;
+			Out.Gain[1] = ClampStemGain(BoostedTension > 0.85f ? BoostedTension : 0.85f);
+			const float BoostedPerc = Out.Gain[2] + 0.25f;
+			Out.Gain[2] = ClampStemGain(BoostedPerc > 0.75f ? BoostedPerc : 0.75f);
+			const float BoostedChoir = Out.Gain[3] + 0.35f;
+			Out.Gain[3] = ClampStemGain(BoostedChoir > 0.55f ? BoostedChoir : 0.55f);
+		}
+		if (Ctx.bWardenFloor)
+		{
+			if (Out.Gain[0] > 0.50f) Out.Gain[0] = 0.50f;
+			Out.Gain[1] = 1.00f;
+			Out.Gain[2] = 1.00f;
+			const float WardenChoir = Ctx.bCursed ? 1.00f : (Out.Gain[3] > 0.90f ? Out.Gain[3] : 0.90f);
+			Out.Gain[3] = ClampStemGain(WardenChoir);
+		}
+		for (int i = 0; i < 4; ++i)
+		{
+			Out.Gain[i] = ClampStemGain(Out.Gain[i]);
+		}
+		return Out;
+	}
 }

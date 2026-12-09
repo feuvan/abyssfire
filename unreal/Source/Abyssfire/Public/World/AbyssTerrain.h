@@ -50,6 +50,11 @@ struct FAbyssTerrainSettings
 	 * the tile centres), which the terrain masters multiply their colour by (black). Off: A = 1 everywhere, as before.
 	 */
 	bool bVoidRock = false;
+	/**
+	 * Wave 2 (Abyss Labyrinth 2.0): sculpted obsidian arena floor - flat walkable floor for fast combat readability,
+	 * crisp perimeter wall berms, compact outer skirt, and subtle central arena dais.
+	 */
+	bool bLabyrinthArena = false;
 };
 
 struct FAbyssTerrainMesh

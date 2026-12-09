@@ -403,6 +403,7 @@ void UAbyssWorldBuilder::BindEvents()
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 	{
 		VfxShakeHandle = Vfx->OnShake.AddUObject(this, &UAbyssWorldBuilder::HandleVfxShake);
+		VfxKickHandle = Vfx->OnDirectionalKick.AddUObject(this, &UAbyssWorldBuilder::HandleVfxDirectionalKick);
 	}
 	BindAudioCues();
 	ApplySettings(GameInstance->GetUserSettings());
@@ -436,6 +437,7 @@ void UAbyssWorldBuilder::UnbindEvents()
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 	{
 		Vfx->OnShake.Remove(VfxShakeHandle);
+		Vfx->OnDirectionalKick.Remove(VfxKickHandle);
 	}
 	if (UAbyssAudioSystem* Audio = CueAudio.Get())
 	{
@@ -443,6 +445,7 @@ void UAbyssWorldBuilder::UnbindEvents()
 	}
 	SettingsHandle.Reset();
 	VfxShakeHandle.Reset();
+	VfxKickHandle.Reset();
 	CueHandle.Reset();
 	CueAudio.Reset();
 	bEventsBound = false;
@@ -737,6 +740,30 @@ void UAbyssWorldBuilder::BuildZone(const abyss::Snapshot& Snap)
 	}
 	ZoneActor->SetUserExposureEv(BrightnessEv);
 	ZoneActor->BuildZone(Snap, *Data, *Assets, Quality);
+	// Wave 2: synchronize Ember Tower wings or Labyrinth visual + adaptive music context on zone build.
+	if (AbyssThemeRules::IsEmberTowerZone(Snap.zone.mapId))
+	{
+		if (CachedEmberTowerWingStages.Num() > 0)
+		{
+			ZoneActor->SyncEmberTowerWingVisuals(CachedEmberTowerWingStages);
+		}
+		bLabyrinthVisualActive = false;
+		bLabyrinthVisualCursed = false;
+		LabyrinthVisualModifier = NAME_None;
+		LabyrinthVisualFloor = 1;
+	}
+	else if (AbyssThemeRules::IsLabyrinthZone(Snap.zone.mapId))
+	{
+		bLabyrinthVisualActive = true;
+		ZoneActor->SetLabyrinthVisualState(true, bLabyrinthVisualCursed, LabyrinthVisualModifier, LabyrinthVisualFloor);
+	}
+	else
+	{
+		bLabyrinthVisualActive = false;
+		bLabyrinthVisualCursed = false;
+		LabyrinthVisualModifier = NAME_None;
+		LabyrinthVisualFloor = 1;
+	}
 	// U4: the set pieces' audio emitter spots (Ashwheat's barred doors knock from their knock sockets). The audio system
 	// cleared the last zone's on EvZone{Exited}; its EvZone{Entered} handler runs after this build.
 	BindAudioCues();
@@ -748,6 +775,8 @@ void UAbyssWorldBuilder::BuildZone(const abyss::Snapshot& Snap)
 		{
 			Audio->SetZoneEmitterSpots(Emitter.Key, Emitter.Value);
 		}
+		const bool bWardenFloor = bLabyrinthVisualActive && LabyrinthVisualFloor > 0 && (LabyrinthVisualFloor % 3) == 0;
+		Audio->SetLabyrinthMusicContext(bLabyrinthVisualActive, bLabyrinthVisualCursed, bWardenFloor);
 	}
 	const FName ZoneTheme = PresentationThemeOf(Snap.zone.mapId);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
@@ -2534,6 +2563,10 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 	}
 	UpdateSubDungeon(Snap);   // U6: the cleanse sequence's swaps and recipes, before the mood reads its progress
 	UpdateZoneMood(Snap);
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->TickAtmosphere(RealDelta);
+	}
 	UpdateGradeCollection(&Snap);
 	// U4: a yielding set piece is hidden while a defend target of the same art stands on it.
 	if (ZoneActor != nullptr)
@@ -2658,6 +2691,14 @@ void UAbyssWorldBuilder::HandleVfxShake(float DurationMs, float Intensity)
 	if (CameraRig != nullptr && bCameraShakeEnabled)
 	{
 		CameraRig->StartShake(DurationMs, Intensity, EAbyssShakeSource::Direct);
+	}
+}
+
+void UAbyssWorldBuilder::HandleVfxDirectionalKick(FVector2D GroundDir, float AmplitudeCm, float DurationSec)
+{
+	if (CameraRig != nullptr && bCameraShakeEnabled)
+	{
+		CameraRig->AddDirectionalKick(GroundDir, AmplitudeCm, DurationSec);
 	}
 }
 
@@ -3396,6 +3437,46 @@ void UAbyssWorldBuilder::HandleSessionEnded()
 	Tracks.Reset();
 	bZoneBuilt = false;
 	bStoryFocusActive = false;
+	bLabyrinthVisualActive = false;
+	bLabyrinthVisualCursed = false;
+	LabyrinthVisualModifier = NAME_None;
+	LabyrinthVisualFloor = 1;
+	CachedEmberTowerWingStages.Reset();
+}
+
+void UAbyssWorldBuilder::SetLabyrinthVisualState(bool bInLabyrinth, bool bCursed, FName CursedModifierId, int32 FloorNumber)
+{
+	const int32 ClampedFloor = FMath::Max(1, FloorNumber);
+	bLabyrinthVisualActive = bInLabyrinth;
+	bLabyrinthVisualCursed = bInLabyrinth && bCursed;
+	LabyrinthVisualModifier = bLabyrinthVisualCursed ? CursedModifierId : NAME_None;
+	LabyrinthVisualFloor = ClampedFloor;
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->SetLabyrinthVisualState(bLabyrinthVisualActive, bLabyrinthVisualCursed, LabyrinthVisualModifier, LabyrinthVisualFloor);
+	}
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		const bool bWardenFloor = bLabyrinthVisualActive && (LabyrinthVisualFloor % 3) == 0;
+		Audio->SetLabyrinthMusicContext(bLabyrinthVisualActive, bLabyrinthVisualCursed, bWardenFloor);
+	}
+}
+
+void UAbyssWorldBuilder::SyncEmberTowerWingVisuals(const TArray<TPair<FName, int32>>& WingStages)
+{
+	CachedEmberTowerWingStages = WingStages;
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->SyncEmberTowerWingVisuals(WingStages);
+	}
+}
+
+void UAbyssWorldBuilder::SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& WorldPos, float YawDeg)
+{
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->SpawnOrUpdateLabyrinthProp(PropId, WorldPos, YawDeg);
+	}
 }
 
 // =====================================================================================================================
