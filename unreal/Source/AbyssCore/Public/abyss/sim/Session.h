@@ -27,6 +27,16 @@ struct AbyssRecord {
   double bestTimeMs = 0;
 };
 
+// Wave 2: Abyss Labyrinth 2.0 persistent meta-progression (Save v6).
+struct LabyrinthMeta {
+  int32_t deepestFloor = 0;
+  int32_t totalRuns = 0;
+  int32_t bestStreak = 0;
+  bool unlocked = false;
+  std::vector<std::string> bossesFirstKilled;  // sorted set of "<bossId>:<legendaryId>" keys
+  bool operator==(const LabyrinthMeta& o) const = default;
+};
+
 // Dark remake K6 (implementation-plan.md 3 K6): the quests' permanent rewards granted so far (save `permanentRewards`,
 // QuestDef rewards.permanent). One claim per (quest, difficulty), in grant order; the running totals: maxLife joins the
 // merged equip stats (a flat MaxHp, SimImpl::RebuildEquipStats), the points went to the hero's free points when granted
@@ -100,6 +110,7 @@ struct ABYSS_API SessionState {
   double nextAutosaveAtMs = 0;            // U1 / FIX Q4: 60 s timer (not while in combat or cinematic)
   int64_t totalKills = 0;
   AbyssRecord abyss;
+  LabyrinthMeta labyrinth;
   PanelState panels;
   bool touchMode = false;                 // U7: HUD panels pause on touch
   bool appBackground = false;
@@ -126,6 +137,9 @@ struct ABYSS_API SessionState {
   // K7 (3B review): slainGuardians, the same sorted-set handling.
   bool GuardianSlain(std::string_view subDungeonId) const;
   bool SetGuardianSlain(std::string_view subDungeonId);
+  // Wave 2: boss unique guaranteed-first-kill tracking (sorted set).
+  bool HasBossFirstKilled(std::string_view key) const;
+  bool MarkBossFirstKilled(std::string_view key);
 };
 
 // Makes `flags` the sorted set HasFlag / SetFlag / the conditions binary-search: sorted, no empty id, no repeat

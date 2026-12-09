@@ -1913,6 +1913,7 @@ TEST_SUITE("pets") {
 
   TEST_CASE("homestead: quest embers + unlock records; milestone 1 hides the unlock lines (OQ8)") {
     PetRig r;
+    r.h.config.milestone1 = true;
     r.quests.Load({QuestProgress{ch1::kQuestM3, QuestStatus::TurnedIn, {}}});
     r.homestead.OnQuestTurnedIn(QuestTurnedInMsg{ch1::kQuestM3});
     const QuestDef* q = PD().FindQuest(ch1::kQuestM3);
@@ -1926,14 +1927,17 @@ TEST_SUITE("pets") {
     const std::vector<EvEmbersGained> ev = PtEvents<EvEmbersGained>(r.h.events);
     REQUIRE(ev.size() == 1);
     CHECK_FALSE(ev[0].fromKill);
-    // The later-milestone build logs the tower and wing lines.
+    // Wave 2 (milestone1 = false): logs the tower and all 5 Ch1-unlocked story wings.
     PetRig t;
     t.h.config.milestone1 = false;
     t.quests.Load({QuestProgress{ch1::kQuestM3, QuestStatus::TurnedIn, {}},
                    QuestProgress{ch1::kQuestM5, QuestStatus::TurnedIn, {}}});
     t.homestead.OnQuestTurnedIn(QuestTurnedInMsg{ch1::kQuestM3});
-    CHECK(PtLogKeys(t.h.events) == std::vector<std::string>{"homestead.log.questEmbers", "homestead.log.wingUnlocked",
-                                                            "homestead.log.towerUnlocked"});
+    const std::vector<std::string> keys = PtLogKeys(t.h.events);
+    REQUIRE(keys.size() >= 3);
+    CHECK(keys.front() == "homestead.log.questEmbers");
+    CHECK(keys.back() == "homestead.log.towerUnlocked");
+    CHECK(std::count(keys.begin(), keys.end(), "homestead.log.wingUnlocked") == 5);
   }
 
   TEST_CASE("homestead: TotalBonuses = building bonuses + blessing; BuildingBonuses = the web's homeBonus") {

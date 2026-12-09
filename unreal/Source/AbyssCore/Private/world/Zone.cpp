@@ -22,6 +22,7 @@
 #include "abyss/sim/Snapshot.h"
 #include "abyss/story/StoryDirector.h"
 #include "abyss/world/CampLayout.h"
+#include "abyss/world/Labyrinth.h"
 #include "abyss/world/Locomotion.h"
 #include "abyss/world/MapGen.h"
 #include "abyss/world/RandomEvents.h"
@@ -76,7 +77,12 @@ ZoneRuntime::~ZoneRuntime() = default;
 
 bool ZoneRuntime::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target) {
   using namespace zone_impl;
-  const MapDef* map = ctx_.data.FindMap(mapId);
+  const MapDef* map = nullptr;
+  if (mapId == ctx_.data.Labyrinth2().zoneId && ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->IsActive()) {
+    map = &ctx_.sys.labyrinth->CurrentMapDef();
+  } else {
+    map = ctx_.data.FindMap(mapId);
+  }
   if (map == nullptr) map = ctx_.data.FindMap(ctx_.data.World().defaultMap);
   if (map == nullptr) return false;
   map_ = map;

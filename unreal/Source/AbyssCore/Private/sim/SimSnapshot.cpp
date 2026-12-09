@@ -110,6 +110,7 @@ void SimImpl::BuildSnapshot() {
   lore->FillSnapshot(s);
   story->FillSnapshot(s);
   homestead->FillSnapshot(s);
+  labyrinth->FillSnapshot(s);
   petCompanion->FillSnapshot(s);
   randomEvents->FillSnapshot(s);
   s.quests = quests.get();

@@ -66,6 +66,8 @@ bool SimImpl::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target) {
   monsters->SpawnDueHunts(false);
   soulEcho->OnZoneEnter();
   randomEvents->OnZoneEnter();
+  if (id == data.Labyrinth2().zoneId) labyrinth->OnZoneEnter();
+  if (id == data.Homestead().towerZoneId) homestead->OnEnterTower();
 
   // Step 8-9: ZONE_ENTERED, log, story start (chapter card or the plain banner), autosave.
   const ZoneEnteredMsg msg{id, firstVisit};
@@ -97,6 +99,7 @@ void SimImpl::ExitZone() {
   questWorld->OnZoneExit();
   lore->OnZoneExit();
   randomEvents->OnZoneExit();
+  labyrinth->OnZoneExit();
   petCompanion->OnZoneExit();
   groundLoot->OnZoneExit();
   projectiles->ClearZone();
@@ -139,7 +142,74 @@ void SimImpl::RebuildEquipStats() {
   // Dark remake K6: the quests' permanent max life (a flat MaxHp; added only when granted, so the merge is unchanged
   // without it).
   if (session.permanentRewards.maxLife > 0) e.Add(Stat::MaxHp, static_cast<double>(session.permanentRewards.maxLife));
+  // Wave 2: Labyrinth Cursed Floor + breach_cursed_greed Magic Find bonus.
+  if (labyrinth != nullptr) {
+    const double labMf = labyrinth->MagicFindBonus();
+    if (labMf > 0.0) e.Add(Stat::MagicFind, labMf);
+  }
   ctx.equip = e;
+}
+
+bool SimImpl::EnterEmberTower() {
+  if (homestead == nullptr || homestead->TowerHidden() || !homestead->Tower().TowerUnlocked()) return false;
+  if (homestead->InTower()) return false;
+  const std::string& towerId = data.Homestead().towerZoneId;
+  if (data.FindMap(towerId) == nullptr) return false;
+  if (zone->HasZone() && session.currentMap != towerId && session.currentMap != data.Labyrinth2().zoneId &&
+      data.World().FindSubDungeon(session.currentMap) == nullptr) {
+    const Vec2 p = hero->Position();
+    homestead->MutableTower().Return() = TowerReturn{session.currentMap, p.x, p.y};
+  }
+  if (labyrinth != nullptr && labyrinth->IsActive()) labyrinth->AbortRun();
+  ExitZone();
+  return EnterZone(towerId, false, Vec2());
+}
+
+bool SimImpl::LeaveEmberTower() {
+  if (homestead == nullptr || !homestead->InTower()) return false;
+  std::string dest = data.World().defaultMap;
+  bool hasPos = false;
+  Vec2 pos;
+  if (const std::optional<TowerReturn>& ret = homestead->Tower().Return();
+      ret.has_value() && data.FindMap(ret->mapId) != nullptr && ret->mapId != data.Homestead().towerZoneId) {
+    dest = ret->mapId;
+    hasPos = true;
+    pos = Vec2(ret->col, ret->row);
+  }
+  ExitZone();
+  return EnterZone(dest, hasPos, pos);
+}
+
+bool SimImpl::EnterLabyrinth(bool cursed) {
+  if (labyrinth == nullptr) return false;
+  if (zone->HasZone() && session.currentMap != data.Homestead().towerZoneId &&
+      session.currentMap != data.Labyrinth2().zoneId && data.World().FindSubDungeon(session.currentMap) == nullptr) {
+    const Vec2 p = hero->Position();
+    homestead->MutableTower().Return() = TowerReturn{session.currentMap, p.x, p.y};
+  }
+  if (!labyrinth->BeginRun(cursed)) return false;
+  ExitZone();
+  return EnterZone(data.Labyrinth2().zoneId, false, Vec2());
+}
+
+bool SimImpl::DescendLabyrinth(bool cursed) {
+  if (labyrinth == nullptr || !labyrinth->PrepareDescent(cursed)) return false;
+  ExitZone();
+  return EnterZone(data.Labyrinth2().zoneId, false, Vec2());
+}
+
+bool SimImpl::ExtractLabyrinth() {
+  if (labyrinth == nullptr || !labyrinth->Extract()) return false;
+  std::string dest = data.World().defaultMap;
+  if (homestead != nullptr && !homestead->TowerHidden() && homestead->Tower().TowerUnlocked() &&
+      data.FindMap(data.Homestead().towerZoneId) != nullptr) {
+    dest = data.Homestead().towerZoneId;
+  } else if (homestead != nullptr && homestead->Tower().Return().has_value() &&
+             data.FindMap(homestead->Tower().Return()->mapId) != nullptr) {
+    dest = homestead->Tower().Return()->mapId;
+  }
+  ExitZone();
+  return EnterZone(dest, false, Vec2());
 }
 
 void SimImpl::RecalcHeroDerived() {

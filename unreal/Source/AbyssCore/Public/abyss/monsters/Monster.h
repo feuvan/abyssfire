@@ -241,6 +241,8 @@ struct ABYSS_API MonsterInstance {
   bool kbHasLeash = false;
   Vec2 kbLeashCentre;
   double kbLeashRange = 0;
+  // Wave 2: true when this monster is the Abyssal Warden Boss of a Labyrinth Floor 3/6/9...
+  bool isLabyrinthWarden = false;
 
   bool IsAlive() const { return state != MonsterState::Dead && hp > 0; }
   bool IsStaggered() const { return state == MonsterState::Staggered; }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "source": ["src/data/items/sets.ts", "src/data/dungeonData.ts"],
+  "source": ["src/data/items/sets.ts", "src/data/dungeonData.ts", "unreal/GameData/bossUniques.ts"],
   "legendaries": [
     {
       "id": "leg_soulreaver",
@@ -15,7 +15,8 @@
       "specialEffect": "killHealPercent",
       "specialEffectValue": 5,
       "specialEffectDescription": "击杀回复5%最大生命",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_frostburn",
@@ -30,7 +31,8 @@
       "specialEffect": "elementalDamagePercent",
       "specialEffectValue": 25,
       "specialEffectDescription": "所有元素伤害 +25%",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_windforce",
@@ -45,7 +47,8 @@
       "specialEffect": "doubleShot",
       "specialEffectValue": 25,
       "specialEffectDescription": "普攻25%概率发射双倍箭矢",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_grief",
@@ -60,7 +63,8 @@
       "specialEffect": "ignoreDefense",
       "specialEffectValue": 20,
       "specialEffectDescription": "攻击忽略目标20%防御",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_shadowstep",
@@ -74,7 +78,8 @@
       "specialEffect": "dodgeCounter",
       "specialEffectValue": 1,
       "specialEffectDescription": "闪避后下次攻击必定暴击",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_aegis",
@@ -89,7 +94,8 @@
       "specialEffect": "deathDefiance",
       "specialEffectValue": 10,
       "specialEffectDescription": "受到致命伤害时10%概率免死并回复30%生命",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_tyrael",
@@ -104,7 +110,8 @@
       "specialEffect": "damageReduction",
       "specialEffectValue": 10,
       "specialEffectDescription": "受到的所有伤害减少10%",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_soj",
@@ -119,7 +126,8 @@
       "specialEffect": "cooldownReduction",
       "specialEffectValue": 10,
       "specialEffectDescription": "所有技能冷却减少10%",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_maras",
@@ -135,7 +143,8 @@
       "specialEffect": "allStatsBonus",
       "specialEffectValue": 2,
       "specialEffectDescription": "每次升级额外获得+2全属性",
-      "dungeonExclusive": false
+      "dungeonExclusive": false,
+      "bossExclusive": false
     },
     {
       "id": "leg_abyss_crown",
@@ -151,7 +160,8 @@
       "specialEffect": "dungeonDamageBonus",
       "specialEffectValue": 15,
       "specialEffectDescription": "在深渊迷宫中所有伤害额外增加15%",
-      "dungeonExclusive": true
+      "dungeonExclusive": true,
+      "bossExclusive": false
     },
     {
       "id": "leg_void_edge",
@@ -167,7 +177,169 @@
       "specialEffect": "voidStrike",
       "specialEffectValue": 20,
       "specialEffectDescription": "每次攻击20%概率触发虚空打击，造成额外50%暗影伤害",
-      "dungeonExclusive": true
+      "dungeonExclusive": true,
+      "bossExclusive": false
+    },
+    {
+      "id": "leg_valdras_emberbrand",
+      "baseId": "w_broad_sword",
+      "name": "瓦德拉斯的余烬烙刃",
+      "nameEn": "Valdras's Emberbrand",
+      "icon": "icon_unique_valdras_emberbrand",
+      "procId": "emberbrand_wave",
+      "sourceBoss": "valdras",
+      "dungeonExclusive": false,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_valdras_eb_dmg", "name": "余烬锋芒", "stat": "damage", "value": 26},
+        {"affixId": "leg_valdras_eb_fire", "name": "灼热烙印", "stat": "fireDamage", "value": 18},
+        {"affixId": "leg_valdras_eb_str", "name": "十字军之力", "stat": "str", "value": 12},
+        {"affixId": "leg_valdras_eb_crit", "name": "烈火斩击", "stat": "critRate", "value": 8}
+      ],
+      "specialEffect": "emberbrand_wave",
+      "specialEffectValue": 135,
+      "specialEffectDescription": "连击第3段与蓄力重击释放烈焰火浪，并留下燃烧地表"
+    },
+    {
+      "id": "leg_valdras_oathshield",
+      "baseId": "w_iron_shield",
+      "name": "瓦德拉斯的誓言之盾",
+      "nameEn": "Valdras's Oathshield",
+      "icon": "icon_unique_valdras_oathshield",
+      "procId": "oath_counter",
+      "sourceBoss": "valdras",
+      "dungeonExclusive": false,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_valdras_os_def", "name": "誓言铁壁", "stat": "defense", "value": 24},
+        {"affixId": "leg_valdras_os_hp", "name": "不灭军旗", "stat": "maxHp", "value": 120},
+        {"affixId": "leg_valdras_os_vit", "name": "铁血体魄", "stat": "vit", "value": 14},
+        {"affixId": "leg_valdras_os_fres", "name": "余烬庇护", "stat": "fireResist", "value": 22}
+      ],
+      "specialEffect": "oath_counter",
+      "specialEffectValue": 180,
+      "specialEffectDescription": "精准弹反与盾牌格挡触发誓言烙印火环，造成180%武器与防御之和的火焰伤害"
+    },
+    {
+      "id": "leg_corpseherd_bell",
+      "baseId": "w_arcane_staff",
+      "name": "尸牧婆的招魂铜铃",
+      "nameEn": "Corpseherd's Tollbell",
+      "icon": "icon_unique_corpseherd_bell",
+      "procId": "bell_toll_echo",
+      "sourceBoss": "miniboss_corpseherd",
+      "dungeonExclusive": false,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_ch_bell_dmg", "name": "裂隙回响", "stat": "damage", "value": 22},
+        {"affixId": "leg_ch_bell_int", "name": "亡语灵智", "stat": "int", "value": 16},
+        {"affixId": "leg_ch_bell_spi", "name": "引魂祷言", "stat": "spi", "value": 12},
+        {"affixId": "leg_ch_bell_cdr", "name": "余音绕梁", "stat": "cooldownReduction", "value": 12}
+      ],
+      "specialEffect": "bell_toll_echo",
+      "specialEffectValue": 120,
+      "specialEffectDescription": "暴击与处决敲响裂隙紫钟波（3.5格减速与奥术回响），并对感电目标触发过载"
+    },
+    {
+      "id": "leg_pitwarden_spade",
+      "baseId": "w_battle_axe",
+      "name": "掘坑官的断刃壕铲",
+      "nameEn": "Pitwarden's Trenchspade",
+      "icon": "icon_unique_pitwarden_spade",
+      "procId": "grave_cleave",
+      "sourceBoss": "sub_pitwarden",
+      "dungeonExclusive": false,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_pw_spade_dmg", "name": "掘墓重劈", "stat": "damage", "value": 30},
+        {"affixId": "leg_pw_spade_str", "name": "铁锹巨力", "stat": "str", "value": 14},
+        {"affixId": "leg_pw_spade_cdmg", "name": "碎骨崩裂", "stat": "critDamage", "value": 35},
+        {"affixId": "leg_pw_spade_kb", "name": "沉重震退", "stat": "knockback", "value": 20}
+      ],
+      "specialEffect": "grave_cleave",
+      "specialEffectValue": 150,
+      "specialEffectDescription": "击杀与处决引发墓穴裂隙爆发，造成范围物理重创并附加+50%破势"
+    },
+    {
+      "id": "leg_warden_abyssbow",
+      "baseId": "w_war_bow",
+      "name": "渊狱典狱官的裂隙长弓",
+      "nameEn": "Warden's Abyssbow",
+      "icon": "icon_unique_warden_abyssbow",
+      "procId": "abyss_volley",
+      "sourceBoss": "labyrinth_warden",
+      "dungeonExclusive": true,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_wd_bow_dmg", "name": "裂隙箭镞", "stat": "damage", "value": 38},
+        {"affixId": "leg_wd_bow_dex", "name": "虚空迅捷", "stat": "dex", "value": 20},
+        {"affixId": "leg_wd_bow_crit", "name": "精准狙杀", "stat": "critRate", "value": 12},
+        {"affixId": "leg_wd_bow_aspd", "name": "连珠箭雨", "stat": "attackSpeed", "value": 14}
+      ],
+      "specialEffect": "abyss_volley",
+      "specialEffectValue": 95,
+      "specialEffectDescription": "渊闪或连击第3段齐射3支穿透裂隙箭矢"
+    },
+    {
+      "id": "leg_warden_ashring",
+      "baseId": "j_gold_ring",
+      "name": "诅咒典狱官的烬凰指环",
+      "nameEn": "Warden's Ash-Phoenix Band",
+      "icon": "icon_unique_warden_ashring",
+      "procId": "ash_phoenix_pulse",
+      "sourceBoss": "labyrinth_cursed_warden",
+      "dungeonExclusive": true,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_wd_ring_all", "name": "烬凰赐福", "stat": "allStats", "value": 10},
+        {"affixId": "leg_wd_ring_hp", "name": "涅槃余火", "stat": "maxHpPercent", "value": 14},
+        {"affixId": "leg_wd_ring_dmg", "name": "烈焰冠冕", "stat": "damagePercent", "value": 15},
+        {"affixId": "leg_wd_ring_mf", "name": "渊火寻珍", "stat": "magicFind", "value": 35}
+      ],
+      "specialEffect": "ash_phoenix_pulse",
+      "specialEffectValue": 25,
+      "specialEffectDescription": "开启觉醒或抵挡致命一击时爆发金烬凤凰冲击，恢复25%最大生命并重置翻滚冷却"
+    }
+  ],
+  "uniqueDrops": [
+    {
+      "bossId": "valdras",
+      "legendaryId": "leg_valdras_emberbrand",
+      "dropChance": 0.35,
+      "guaranteedFirstKill": true
+    },
+    {
+      "bossId": "valdras",
+      "legendaryId": "leg_valdras_oathshield",
+      "dropChance": 0.35,
+      "guaranteedFirstKill": true
+    },
+    {
+      "bossId": "miniboss_corpseherd",
+      "legendaryId": "leg_corpseherd_bell",
+      "dropChance": 0.4,
+      "guaranteedFirstKill": true
+    },
+    {
+      "bossId": "sub_pitwarden",
+      "legendaryId": "leg_pitwarden_spade",
+      "dropChance": 0.4,
+      "guaranteedFirstKill": true
+    },
+    {
+      "bossId": "labyrinth_warden",
+      "legendaryId": "leg_warden_abyssbow",
+      "dropChance": 0.45,
+      "guaranteedFirstKill": false,
+      "minFloor": 3
+    },
+    {
+      "bossId": "labyrinth_cursed_warden",
+      "legendaryId": "leg_warden_ashring",
+      "dropChance": 0.5,
+      "guaranteedFirstKill": false,
+      "requiresCursed": true,
+      "minFloor": 3
     }
   ],
   "lookup": "first legendary (array order, overworld first) whose baseId matches; none → generic legendary (3–5 random affixes)",

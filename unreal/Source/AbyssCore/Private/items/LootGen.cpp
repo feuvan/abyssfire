@@ -45,6 +45,7 @@ void LgMakeLegendary(const LootContext& ctx, ItemInstance& item) {
   const LootRulesDef& l = t.loot;
   const LegendaryDef* def = nullptr;
   for (const LegendaryDef& d : t.legendaries) {
+    if (d.bossExclusive) continue;  // Wave 2: boss uniques drop only from their bespoke boss loot tables
     if (d.baseId != item.baseId) continue;
     if (d.dungeonExclusive && !ctx.dungeon) continue;
     def = &d;
@@ -195,6 +196,31 @@ std::optional<ItemInstance> CreateItem(const LootContext& ctx, std::string_view 
     case ItemQuality::Normal:
       break;
   }
+  FinalizeItem(d, item);
+  return item;
+}
+
+std::optional<ItemInstance> CreateLegendaryItem(const LootContext& ctx, std::string_view legendaryId, int32_t level) {
+  const DataStore& d = *ctx.data;
+  const ItemTables& t = d.Items();
+  const LegendaryDef* def = t.FindLegendary(legendaryId);
+  if (def == nullptr) return std::nullopt;
+  const ItemBaseDef* base = t.FindBase(def->baseId);
+  if (base == nullptr) return std::nullopt;
+  const LootRulesDef& l = t.loot;
+  ItemInstance item = LgNewInstance(ctx, *base, (std::max)(1, level), ItemQuality::Legendary);
+  item.name = def->name;
+  const double scale =
+      (std::max)(l.legendaryScaleMin, (std::min)(l.legendaryScaleMax, item.level / l.legendaryScaleDivisor));
+  item.affixes.clear();
+  for (const FixedAffixDef& f : def->fixedAffixes) {
+    ItemAffix a = LgFromFixed(f);
+    a.value = JsRound(f.value * scale);
+    item.affixes.push_back(std::move(a));
+  }
+  item.legendaryEffect = def->specialEffectDescription;
+  item.legendaryId = def->id;
+  item.identified = true;
   FinalizeItem(d, item);
   return item;
 }

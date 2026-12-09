@@ -207,12 +207,16 @@ void LoadSetsFile(const JNode& r, ItemTables& out) {
 
 void LoadLegendariesFile(const JNode& r, ItemTables& out) {
   out.legendaries.clear();
+  out.uniqueDrops.clear();
   for (const JNode& n : r.Items("legendaries")) {
     LegendaryDef l;
     l.id = n.Str("id");
     l.baseId = n.Str("baseId");
     l.name = n.Str("name");
     l.nameEn = n.Str("nameEn", "");
+    l.icon = n.Str("icon", "");
+    l.procId = n.Str("procId", "");
+    l.sourceBoss = n.Str("sourceBoss", "");
     for (const JNode& a : n.Items("fixedAffixes")) l.fixedAffixes.push_back(ReadFixedAffix(a));
     l.specialEffect = n.Str("specialEffect", "");
     if (n.Has("specialEffectValue")) {
@@ -221,7 +225,18 @@ void LoadLegendariesFile(const JNode& r, ItemTables& out) {
     }
     l.specialEffectDescription = n.Str("specialEffectDescription", "");
     l.dungeonExclusive = n.Bool("dungeonExclusive", false);
+    l.bossExclusive = n.Bool("bossExclusive", false);
     out.legendaries.push_back(std::move(l));
+  }
+  for (const JNode& u : r.Items("uniqueDrops", true)) {
+    BossUniqueDropDef d;
+    d.bossId = u.Str("bossId");
+    d.legendaryId = u.Str("legendaryId");
+    d.dropChance = u.Num("dropChance", 0.35);
+    d.guaranteedFirstKill = u.Bool("guaranteedFirstKill", false);
+    d.requiresCursed = u.Bool("requiresCursed", false);
+    d.minFloor = u.Int("minFloor", 0);
+    out.uniqueDrops.push_back(std::move(d));
   }
   out.appliedSpecialEffects = r.StrList("appliedSpecialEffects", true);
 }

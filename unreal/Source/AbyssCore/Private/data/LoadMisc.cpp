@@ -261,4 +261,78 @@ void LoadAbyssRunFile(const JNode& r, AbyssRunTables& out) {
   out.tierLevelStep = r.Int("tierLevelStep");
 }
 
+void LoadLabyrinth2File(const JNode& r, Labyrinth2Tables& out) {
+  out = Labyrinth2Tables{};
+  out.zoneId = r.Str("zoneId", "abyss_labyrinth");
+  out.nameKey = r.Str("nameKey", "data.labyrinth2.zone.name");
+  out.cols = r.Int("cols", 36);
+  out.rows = r.Int("rows", 36);
+  out.unlockQuest = r.Str("unlockQuest", "");
+  out.wardenEveryFloors = r.Int("wardenEveryFloors", 3);
+  out.boonOfferCount = r.Int("boonOfferCount", 3);
+  out.maxBoonRank = r.Int("maxBoonRank", 3);
+  out.baseFloorEmbers = r.Int("baseFloorEmbers", 6);
+  out.embersPerFloor = r.Int("embersPerFloor", 3);
+  out.wardenBonusEmbers = r.Int("wardenBonusEmbers", 12);
+  out.deathEmberKeepFraction = r.Num("deathEmberKeepFraction", 0.5);
+  out.extractStreakBonusPerFloor = r.Num("extractStreakBonusPerFloor", 0.15);
+  const JNode cb = r.Child("cursedBonuses");
+  out.cursedBonuses.emberMul = cb.Num("emberMul", 1.4);
+  out.cursedBonuses.magicFindBonus = cb.Num("magicFindBonus", 60.0);
+  out.cursedBonuses.guaranteedHeroicSlot = cb.Bool("guaranteedHeroicSlot", true);
+  out.cursedBonuses.uniqueDropBonus = cb.Num("uniqueDropBonus", 0.25);
+  for (const auto& [k, n] : r.Members("rarityWeights")) {
+    LabyrinthBoonRarity rr{};
+    if (!ParseEnum(k, rr)) {
+      n.Error("unknown labyrinth boon rarity");
+      continue;
+    }
+    out.rarityWeights[EnumIndex(rr)] = n.AsNum();
+  }
+  const JNode pp = r.Child("packPools");
+  out.earlyPackPool = pp.StrList("early");
+  out.midPackPool = pp.StrList("mid");
+  out.deepPackPool = pp.StrList("deep");
+  out.wardenBosses = r.StrList("wardenBosses");
+  for (const JNode& b : r.Items("boons")) {
+    Labyrinth2BoonDef d;
+    d.id = b.Str("id");
+    d.patron = b.Enum<LabyrinthPatron>("patron");
+    d.rarity = b.Enum<LabyrinthBoonRarity>("rarity");
+    d.maxRank = b.Int("maxRank", 3);
+    d.icon = b.Str("icon", "");
+    d.nameKey = b.Str("nameKey");
+    d.descKey = b.Str("descKey");
+    const std::vector<double> vals = b.NumList("values");
+    if (vals.size() != 3) {
+      b.Child("values").Error("expected 3 rank values");
+    } else {
+      for (size_t i = 0; i < 3; ++i) d.values[i] = vals[i];
+    }
+    const std::vector<double> secs = b.NumList("secondary");
+    if (secs.size() != 3) {
+      b.Child("secondary").Error("expected 3 secondary rank values");
+    } else {
+      for (size_t i = 0; i < 3; ++i) d.secondary[i] = secs[i];
+    }
+    out.boons.push_back(std::move(d));
+  }
+  for (const JNode& c : r.Items("curses")) {
+    Labyrinth2CurseDef d;
+    d.id = c.Str("id");
+    d.nameKey = c.Str("nameKey");
+    d.descKey = c.Str("descKey");
+    d.damageMul = c.Num("damageMul", 1.0);
+    d.speedMul = c.Num("speedMul", 1.0);
+    d.poiseMul = c.Num("poiseMul", 1.0);
+    d.countMul = c.Num("countMul", 1.0);
+    d.attackSpeedMul = c.Num("attackSpeedMul", 1.0);
+    d.potionHealMul = c.Num("potionHealMul", 1.0);
+    d.emberMul = c.Num("emberMul", 1.0);
+    d.volatileOnDeath = c.Bool("volatileOnDeath", false);
+    d.periodicHazardIntervalMs = c.Num("periodicHazardIntervalMs", 0.0);
+    out.curses.push_back(std::move(d));
+  }
+}
+
 }  // namespace abyss::dataload

@@ -28,7 +28,8 @@ constexpr std::string_view kRequired[] = {
     "combat_input.json",
     "crafting.json",       "dialogue_trees.json", "difficulty.json",      "economy.json",
     "elite_affixes.json",  "hero_formulas.json",  "hit_feedback.json",    "homestead.json",
-    "i18n_en.json",        "i18n_zh-CN.json",     "item_bases.json",      "legendaries.json",
+    "i18n_en.json",        "i18n_zh-CN.json",     "item_bases.json",      "labyrinth_2.json",
+    "legendaries.json",
     "loot_rules.json",     "lore.json",           "map_gen.json",         "maps.json",
     "minibosses.json",     "monster_ai.json",     "monsters.json",        "music.json",
     "npcs.json",           "pets.json",           "projectile_timing.json", "quest_hunts.json",
@@ -174,6 +175,7 @@ bool DataStore::LoadFile(std::string_view fileName, std::string_view bytes, Data
     else if (fileName == "ui_theme.json") LoadUiThemeFile(r, uiTheme_);
     else if (fileName == "render_quality.json") LoadRenderQualityFile(r, renderQuality_);
     else if (fileName == "abyss_run.json") LoadAbyssRunFile(r, abyssRun_);
+    else if (fileName == "labyrinth_2.json") LoadLabyrinth2File(r, labyrinth2_);
     else if (fileName == "autopilot_routes.json") LoadAutoPilotRoutesFile(r, autopilot_);
     else if (fileName == "set_pieces.json") LoadSetPiecesFile(r, setPieces_);
     else if (fileName == "terrain_styles.json" || fileName == "index.json") { /* raw only */ }
@@ -310,6 +312,11 @@ bool DataStore::Finalize(DataLoadReport& report) {
     }
   }
   for (const LegendaryDef& l : items_.legendaries) requireBase("legendaries.json", "legendaries." + l.id, l.baseId);
+  for (const BossUniqueDropDef& u : items_.uniqueDrops) {
+    if (!items_.FindLegendary(u.legendaryId)) {
+      ck.Error("legendaries.json", "uniqueDrops." + u.legendaryId, "unknown legendary '" + u.legendaryId + "'");
+    }
+  }
   for (const std::string& m : items_.materialIds) requireBase("item_bases.json", "materialIds", m);
   for (const std::string& m : items_.crafting.materials) requireBase("crafting.json", "materials", m);
   requireBase("loot_rules.json", "drops.leyFruitChance.itemId", items_.loot.leyFruitItemId);
@@ -1356,6 +1363,24 @@ bool DataStore::Finalize(DataLoadReport& report) {
     if (b.costPerLevel.size() != static_cast<size_t>(b.maxLevel)) ck.Error("homestead.json", "buildings." + b.id, "costPerLevel length != maxLevel");
   }
   if (!quests_.Find(homestead_.towerUnlockQuest)) ck.Error("homestead.json", "towerUnlockQuest", "unknown quest");
+  // ---- Wave 2 Labyrinth 2.0 cross-checks ----
+  if (!labyrinth2_.unlockQuest.empty() && !quests_.Find(labyrinth2_.unlockQuest)) {
+    ck.Error("labyrinth_2.json", "unlockQuest", "unknown quest '" + labyrinth2_.unlockQuest + "'");
+  }
+  for (const std::vector<std::string>* pool :
+       {&labyrinth2_.earlyPackPool, &labyrinth2_.midPackPool, &labyrinth2_.deepPackPool, &labyrinth2_.wardenBosses}) {
+    for (const std::string& id : *pool) {
+      if (!monsters_.Find(id)) ck.Error("labyrinth_2.json", "monsters", "unknown monster '" + id + "'");
+    }
+  }
+  for (const Labyrinth2BoonDef& b : labyrinth2_.boons) {
+    requireKey("labyrinth_2.json", "boons." + b.id + ".nameKey", b.nameKey);
+    requireKey("labyrinth_2.json", "boons." + b.id + ".descKey", b.descKey);
+  }
+  for (const Labyrinth2CurseDef& c : labyrinth2_.curses) {
+    requireKey("labyrinth_2.json", "curses." + c.id + ".nameKey", c.nameKey);
+    requireKey("labyrinth_2.json", "curses." + c.id + ".descKey", c.descKey);
+  }
   for (const StoryPetDef& sp : homestead_.storyPets) {
     if (!quests_.Find(sp.quest)) ck.Error("homestead.json", "storyPets", "unknown quest '" + sp.quest + "'");
     if (!pets_.Find(sp.petId)) ck.Error("homestead.json", "storyPets", "unknown pet '" + sp.petId + "'");

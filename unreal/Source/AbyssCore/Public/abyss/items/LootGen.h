@@ -43,6 +43,9 @@ struct LootContext {
 // identified.
 ABYSS_API std::optional<ItemInstance> CreateItem(const LootContext& ctx, std::string_view baseId, int32_t level,
                                                  ItemQuality quality, int32_t extraAffixes = 0);
+// Wave 2: directly instantiate a named legendary (e.g., bespoke boss unique) by its LegendaryDef::id (0 RNG draws).
+ABYSS_API std::optional<ItemInstance> CreateLegendaryItem(const LootContext& ctx, std::string_view legendaryId,
+                                                          int32_t level);
 // addRandomAffixes (4.2) / crafting rollAffixes: keeps existing affixes, rolls count in [min, max] new ones.
 ABYSS_API void AddRandomAffixes(const LootContext& ctx, ItemInstance& item, int32_t level, int32_t minCount, int32_t maxCount);
 // refreshItem (4.5): normal -> base name; buildItemName (magic / rare); computeStats.
