@@ -2893,7 +2893,7 @@ TEST_SUITE("monsters") {
     char hex[17];
     std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(r.digest));
     INFO("digest " << hex);
-    CHECK(std::string(hex) == "022a6e97d326a70c");
+    CHECK(std::string(hex) == "c62dc2ec0b2d7ca1");
   }
   TEST_CASE("2F review: bursts and rings landing together share one cap: 35 % of the hero's life per second") {
     // Pure: the room left under the cap, from the amounts of the last second.

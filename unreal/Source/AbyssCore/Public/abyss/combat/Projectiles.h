@@ -47,6 +47,18 @@ struct ProjectileSpec {
   int32_t skillIndex = -1;
   int32_t skillLevel = 0;
   int32_t payload = 0;
+  // 3A Action-RPG free-aim basic / reflected projectiles (Wave 1, appended).
+  Vec2 dir;
+  double damageMul = 1.0;
+  double poiseMul = 1.0;
+  double radius = 0.45;
+  bool piercing = false;
+  bool splash = false;
+  double splashRadius = 0.0;
+  int32_t comboStep = 0;
+  bool heavy = false;
+  DamageType damageType = DamageType::Physical;
+  double reflectedDamage = 0.0;
 };
 
 struct ABYSS_API Projectile {
@@ -108,6 +120,11 @@ class ABYSS_API ProjectileSystem {
   EntityId Launch(const ProjectileSpec& spec);
   // Removes a projectile without arrival (fizzle): cancels its timer, emits EvProjectileEnded{hit=false}.
   void Destroy(EntityId projectile);
+  // 3A Action-RPG: reflects an in-flight MonsterBolt back at its caster (or along aimDir) as ReflectedBolt.
+  bool ReflectMonsterBoltsNear(Vec2 heroPos, double radius, double speedMul, double damageMul,
+                               std::vector<EntityId>& outReflectedSources);
+  // 3A Action-RPG: advances spatial collision checks for HeroBasic and ReflectedBolt projectiles.
+  void TickSpatialProjectiles();
   // Spawns the effect (EvGroundEffectStarted). A Periodic effect resolves its first tick synchronously through
   // CombatSystem::OnGroundEffectTick before returning.
   EntityId StartGroundEffect(const GroundEffectSpec& spec);

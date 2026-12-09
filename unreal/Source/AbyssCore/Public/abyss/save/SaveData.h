@@ -33,7 +33,7 @@
 
 namespace abyss {
 
-inline constexpr int32_t kCurrentSaveVersion = 4;
+inline constexpr int32_t kCurrentSaveVersion = 5;
 
 // The content a save was written against (implementation-plan.md 2.7, DECISIONS DR12), next to the format version:
 // 1 = the web port's content (every save without the field), 2 = the dark remake's Chapter 1. A save of an older
@@ -156,6 +156,11 @@ struct SaveData {
   // ---- dark remake K7 (3B review; written last, only when not empty) ----
   // SessionState::slainGuardians: the sub-dungeons whose guardian has paid (a sorted set of sub-dungeon ids).
   std::vector<std::string> slainGuardians;
+  // ---- 3A Action-RPG Save v5 (Wave 1; written when non-default) ----
+  int32_t activeWeaponSet = 0;  // 0 = Set I, 1 = Set II
+  std::optional<ItemInstance> weaponSet2Weapon;
+  std::optional<ItemInstance> weaponSet2Offhand;
+  std::vector<std::pair<std::string, uint8_t>> skillMorphs;  // {skillId, 1=BranchA | 2=BranchB}
 };
 
 }  // namespace abyss

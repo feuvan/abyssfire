@@ -832,7 +832,7 @@ TEST_SUITE("monsters") {
       CHECK(ParseEnum(name, back));
       CHECK(back == a);
     }
-    CHECK(EnumCount<AnimAction>() == 16);
+    CHECK(EnumCount<AnimAction>() == 24);
   }
 
   TEST_CASE("K1 Taunt: the mini-boss taunts while its pre-fight dialogue holds it, and stops when dismissed") {

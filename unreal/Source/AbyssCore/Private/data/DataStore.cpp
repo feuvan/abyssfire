@@ -24,7 +24,8 @@ namespace {
 
 constexpr std::string_view kRequired[] = {
     "abyss_run.json",      "achievements.json",   "affixes.json",         "anim_timing.json",
-    "audio_cues.json",     "buff_caps.json",      "classes.json",         "combat_input.json",
+    "audio_cues.json",     "buff_caps.json",      "classes.json",         "combat_3a.json",
+    "combat_input.json",
     "crafting.json",       "dialogue_trees.json", "difficulty.json",      "economy.json",
     "elite_affixes.json",  "hero_formulas.json",  "hit_feedback.json",    "homestead.json",
     "i18n_en.json",        "i18n_zh-CN.json",     "item_bases.json",      "legendaries.json",
@@ -134,6 +135,7 @@ bool DataStore::LoadFile(std::string_view fileName, std::string_view bytes, Data
     else if (fileName == "spirit_profiles.json") LoadSpiritProfilesFile(r, classes_);
     else if (fileName == "status_effects.json") LoadStatusEffectsFile(r, classes_);
     else if (fileName == "combat_input.json") LoadCombatInputFile(r, combat_);
+    else if (fileName == "combat_3a.json") LoadCombat3AFile(r, combat_);
     else if (fileName == "projectile_timing.json") LoadProjectileTimingFile(r, combat_);
     else if (fileName == "anim_timing.json") LoadAnimTimingFile(r, combat_);
     else if (fileName == "hit_feedback.json") LoadHitFeedbackFile(r, combat_);

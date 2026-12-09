@@ -324,6 +324,10 @@ MonsterAiResult UpdateMonsterAI(MonsterInstance& m, const MonsterAiDef& ai, cons
         }
         break;
       }
+      case MonsterState::Staggered:
+        m.moveSpeed = 0;
+        m.path.clear();
+        break;
       case MonsterState::Dead:
         break;
     }

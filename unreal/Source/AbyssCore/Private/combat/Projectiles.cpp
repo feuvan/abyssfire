@@ -12,6 +12,7 @@
 #include "abyss/pets/PetCompanion.h"
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
+#include "abyss/world/Zone.h"
 
 namespace abyss {
 
@@ -76,6 +77,117 @@ void ProjectileSystem::Destroy(EntityId projectile) {
     projectiles_.erase(projectiles_.begin() + static_cast<std::ptrdiff_t>(i));
     ctx_.events.Emit(EvProjectileEnded{projectile, false});
     return;
+  }
+}
+
+bool ProjectileSystem::ReflectMonsterBoltsNear(Vec2 heroPos, double radius, double speedMul, double damageMul,
+                                               std::vector<EntityId>& outReflectedSources) {
+  const double now = ctx_.Now();
+  const double rSq = radius * radius;
+  std::vector<Projectile> toReflect;
+  for (size_t i = 0; i < projectiles_.size();) {
+    const Projectile& p = projectiles_[i];
+    if (p.spec.kind != ProjectileKind::MonsterBolt) {
+      ++i;
+      continue;
+    }
+    const double t = p.Progress(now);
+    const Vec2 pos(Lerp(p.spec.from.x, p.spec.to.x, t), Lerp(p.spec.from.y, p.spec.to.y, t));
+    if (DistSq(pos, heroPos) > rSq && t < 0.72) {
+      ++i;
+      continue;
+    }
+    ctx_.timers.Cancel(p.timer);
+    toReflect.push_back(p);
+    ctx_.events.Emit(EvProjectileEnded{p.id, false});
+    projectiles_.erase(projectiles_.begin() + static_cast<std::ptrdiff_t>(i));
+  }
+  if (toReflect.empty()) return false;
+  for (const Projectile& orig : toReflect) {
+    outReflectedSources.push_back(orig.spec.source);
+    Vec2 targetPos = orig.spec.from;
+    double baseDmg = 20.0;
+    if (ctx_.sys.monsters != nullptr) {
+      if (const MonsterInstance* m = ctx_.sys.monsters->Find(orig.spec.source); m != nullptr && m->IsAlive()) {
+        targetPos = m->pos;
+        baseDmg = m->def.damage;
+      }
+    }
+    ProjectileSpec ref;
+    ref.kind = ProjectileKind::ReflectedBolt;
+    ref.source = kHeroEntityId;
+    ref.target = orig.spec.source;
+    ref.from = heroPos;
+    ref.to = targetPos;
+    const double origTravel = orig.spec.travelMs > 0.0 ? orig.spec.travelMs : 250.0;
+    ref.travelMs = (std::max)(80.0, origTravel / (std::max)(0.25, speedMul));
+    ref.vfxId = "reflected_bolt";
+    ref.color = 0xffe066;
+    ref.dir = (targetPos - heroPos).Normalized();
+    ref.radius = 0.55;
+    ref.reflectedDamage = baseDmg * damageMul;
+    Launch(ref);
+  }
+  return true;
+}
+
+void ProjectileSystem::TickSpatialProjectiles() {
+  if (projectiles_.empty()) return;
+  const double now = ctx_.Now();
+  const MonsterSystem* ms = ctx_.sys.monsters;
+  const ZoneRuntime* zone = ctx_.sys.zone;
+  std::vector<EntityId> nearby;
+  for (size_t i = 0; i < projectiles_.size();) {
+    const Projectile& p = projectiles_[i];
+    if (p.spec.kind != ProjectileKind::HeroBasic && p.spec.kind != ProjectileKind::ReflectedBolt) {
+      ++i;
+      continue;
+    }
+    const double t = p.Progress(now);
+    const Vec2 pos(Lerp(p.spec.from.x, p.spec.to.x, t), Lerp(p.spec.from.y, p.spec.to.y, t));
+    const double hitR = (std::max)(0.3, p.spec.radius);
+    bool consumed = false;
+    if (ms != nullptr) {
+      nearby.clear();
+      ms->QueryAlive(pos, hitR + 0.5, nearby);
+      for (EntityId mid : nearby) {
+        const MonsterInstance* m = ms->Find(mid);
+        if (m == nullptr || !m->IsAlive()) continue;
+        if (DistSq(pos, m->pos) > (hitR + 0.35) * (hitR + 0.35)) continue;
+        const Projectile copy = p;
+        if (!copy.spec.piercing) {
+          ctx_.timers.Cancel(projectiles_[i].timer);
+          projectiles_.erase(projectiles_.begin() + static_cast<std::ptrdiff_t>(i));
+          ctx_.events.Emit(EvProjectileEnded{copy.id, true});
+          consumed = true;
+        }
+        if (ctx_.sys.combat != nullptr) {
+          if (copy.spec.kind == ProjectileKind::HeroBasic) {
+            ctx_.sys.combat->OnHeroBasicProjectileHit(copy, mid, false);
+          } else {
+            ctx_.sys.combat->OnReflectedBoltHit(copy, mid);
+          }
+        }
+        if (consumed) break;
+      }
+    }
+    if (consumed) continue;
+    if (zone != nullptr && p.spec.kind == ProjectileKind::HeroBasic) {
+      for (const DestructibleProp& prop : zone->Props()) {
+        if (prop.destroyed) continue;
+        if (DistSq(pos, prop.pos) > (hitR + prop.radius) * (hitR + prop.radius)) continue;
+        const Projectile copy = p;
+        if (!copy.spec.piercing) {
+          ctx_.timers.Cancel(projectiles_[i].timer);
+          projectiles_.erase(projectiles_.begin() + static_cast<std::ptrdiff_t>(i));
+          ctx_.events.Emit(EvProjectileEnded{copy.id, true});
+          consumed = true;
+        }
+        if (ctx_.sys.combat != nullptr) ctx_.sys.combat->OnHeroBasicProjectileHit(copy, prop.id, true);
+        if (consumed) break;
+      }
+    }
+    if (!consumed) ++i;
   }
 }
 
@@ -185,6 +297,16 @@ void ProjectileSystem::OnTimer(const Timer& t) {
             break;
           case ProjectileKind::PetBolt:
             if (ctx_.sys.petCompanion != nullptr) ctx_.sys.petCompanion->OnBoltArrived(p);
+            break;
+          case ProjectileKind::HeroBasic:
+            if (p.spec.target != kNoEntity && ctx_.sys.combat != nullptr) {
+              ctx_.sys.combat->OnHeroBasicProjectileHit(p, p.spec.target, false);
+            }
+            break;
+          case ProjectileKind::ReflectedBolt:
+            if (p.spec.target != kNoEntity && ctx_.sys.combat != nullptr) {
+              ctx_.sys.combat->OnReflectedBoltHit(p, p.spec.target);
+            }
             break;
         }
         return;

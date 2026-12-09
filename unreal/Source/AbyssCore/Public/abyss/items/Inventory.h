@@ -130,6 +130,17 @@ class ABYSS_API Inventory {
   InvResult Unequip(EquipSlot slot);
   const ItemInstance* Equipped(EquipSlot slot) const;
   ItemInstance* EquippedMutable(EquipSlot slot);
+  // ---- 3A dual weapon set (Weapon2 / Offhand2, Save v5) ----
+  int32_t ActiveWeaponSet() const { return activeWeaponSet_; }
+  void SetActiveWeaponSet(int32_t set) { activeWeaponSet_ = set == 1 ? 1 : 0; }
+  const ItemInstance* SecondaryWeapon() const { return secondaryWeapon_.has_value() ? &*secondaryWeapon_ : nullptr; }
+  const ItemInstance* SecondaryOffhand() const { return secondaryOffhand_.has_value() ? &*secondaryOffhand_ : nullptr; }
+  std::optional<ItemInstance>& MutableSecondaryWeapon() { return secondaryWeapon_; }
+  std::optional<ItemInstance>& MutableSecondaryOffhand() { return secondaryOffhand_; }
+  // Swaps active Weapon/Offhand with Weapon2/Offhand2 and toggles activeWeaponSet (0 <-> 1).
+  void SwapWeaponSet();
+  InvResult EquipSecondary(std::string_view uid, int32_t heroLevel, bool offhand);
+  InvResult UnequipSecondary(bool offhand);
   // getEquipmentStats (8.2) as a StatBag: weapon base damage (weaponDamageMin/Max), armour baseDefense -> defense,
   // item stats (affixes + gems), C11 legendary special effects, set bonuses; allStats expanded into the 6 primaries.
   StatBag EquipmentStatBag() const;
@@ -176,6 +187,9 @@ class ABYSS_API Inventory {
   const DataStore* data_;
   std::vector<ItemInstance> bag_;
   EquipmentArray equipment_{};
+  int32_t activeWeaponSet_ = 0;
+  std::optional<ItemInstance> secondaryWeapon_;
+  std::optional<ItemInstance> secondaryOffhand_;
   std::vector<ItemInstance> stash_;
   std::vector<BuybackEntry> buyback_;  // session only, not saved
   mutable StatBag gearScratch_;        // GearStats() scratch (RebuildEquipStats runs every step)
@@ -195,6 +209,10 @@ class ABYSS_API InventorySystem {
   // Equip: I3 refusal logs sys.inventory.levelTooLow {level = base levelReq} (port key) + the error SFX.
   InvResult Equip(std::string_view uid);
   InvResult Unequip(EquipSlot slot);
+  // 3A Action-RPG dual weapon set swap & secondary slot equip/unequip (Wave 1).
+  bool SwapWeaponSet();
+  InvResult EquipSecondary(std::string_view uid, bool offhand);
+  InvResult UnequipSecondary(bool offhand);
   // 7.4 + I4: heal / mana potions restore the hero (Hero::Heal / RestoreMana); antidote: StatusEffectSystem::Remove(hero,
   // Poison) (keeps the diminishing-returns records) and, when a poison was removed, EvStatusExpired{hero, Poison}; then
   // the same for Ashnumb (dark remake K6: every stack).

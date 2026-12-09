@@ -140,6 +140,47 @@ bool ZoneRuntime::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target)
   }
   ctx_.session.arrivingFromSubDungeon = false;
   ctx_.sys.hero->SetPosition(start);
+
+  // 3A Action-RPG: spawn deterministic destructible battlefield props near spawn pockets (outside safe zones / exits,
+  // zero RNG draws and dedicated EntityId range so no existing entity IDs or RNG streams shift).
+  props_.clear();
+  nextPropId_ = 0x40000000u;
+  static constexpr std::array<DestructiblePropKind, 6> kPropKinds = {
+      DestructiblePropKind::TarBarrel, DestructiblePropKind::Crate,    DestructiblePropKind::Barrel,
+      DestructiblePropKind::Urn,       DestructiblePropKind::BoneCairn, DestructiblePropKind::Barricade,
+  };
+  static constexpr std::array<TilePos, 4> kPropOffsets = {
+      TilePos{2, 0}, TilePos{-2, 0}, TilePos{0, 2}, TilePos{0, -2},
+  };
+  const int32_t maxProps = 12;
+  for (size_t si = 0; si < map->spawns.size() && static_cast<int32_t>(props_.size()) < maxProps; ++si) {
+    const TilePos anchor = map->spawns[si].pos;
+    const DestructiblePropKind kind = kPropKinds[si % kPropKinds.size()];
+    for (const TilePos off : kPropOffsets) {
+      const TilePos cand{anchor.col + off.col, anchor.row + off.row};
+      if (!grid_.Walkable(cand.col, cand.row)) continue;
+      const Vec2 pos = cand.Center();
+      if (InSafeZone(pos) || DistSq(pos, start) < 9.0) continue;
+      bool nearExit = false;
+      for (const ExitState& ex : exits_) {
+        if (DistSq(pos, ex.def.pos.Center()) < 9.0) {
+          nearExit = true;
+          break;
+        }
+      }
+      if (nearExit) continue;
+      bool overlap = false;
+      for (const DestructibleProp& existing : props_) {
+        if (DistSq(pos, existing.pos) < 4.0) {
+          overlap = true;
+          break;
+        }
+      }
+      if (overlap) continue;
+      SpawnDestructibleProp(kind, pos);
+      break;
+    }
+  }
   return true;
 }
 
@@ -164,6 +205,8 @@ void ZoneRuntime::ExitZone() {
   transitionTimer_ = kNoTimer;
   npcs_.clear();
   exits_.clear();
+  props_.clear();
+  nextPropId_ = 0x40000000u;
   pending_ = PendingInteraction{};
   prompt_ = InteractTarget{};
   pathfinder_.reset();
@@ -853,6 +896,71 @@ void ZoneRuntime::FillSnapshot(Snapshot& out) const {
   out.hero.portalProgress =
       IsPortaling() && channel > 0 ? Clamp((ctx_.Now() - portalStartMs_) / channel, 0.0, 1.0) : 0.0;
   out.hero.portalRefusal = CanUseTownPortal();
+  out.props.reserve(props_.size());
+  for (const DestructibleProp& p : props_) {
+    DestructiblePropView v;
+    v.id = p.id;
+    v.kind = p.kind;
+    v.pos = p.pos;
+    v.hp = p.hp;
+    v.maxHp = p.maxHp;
+    v.radius = p.radius;
+    v.destroyed = p.destroyed;
+    out.props.push_back(v);
+  }
+}
+
+const DestructibleProp* ZoneRuntime::FindProp(EntityId id) const {
+  for (const DestructibleProp& p : props_) {
+    if (p.id == id) return &p;
+  }
+  return nullptr;
+}
+
+EntityId ZoneRuntime::SpawnDestructibleProp(DestructiblePropKind kind, Vec2 pos, double maxHp) {
+  DestructibleProp p;
+  p.id = nextPropId_++;
+  p.kind = kind;
+  p.pos = pos;
+  if (maxHp > 0.0) {
+    p.maxHp = maxHp;
+  } else {
+    switch (kind) {
+      case DestructiblePropKind::TarBarrel: p.maxHp = 20.0; break;
+      case DestructiblePropKind::Urn: p.maxHp = 15.0; break;
+      case DestructiblePropKind::Crate: p.maxHp = 25.0; break;
+      case DestructiblePropKind::Barrel: p.maxHp = 25.0; break;
+      case DestructiblePropKind::BoneCairn: p.maxHp = 35.0; break;
+      case DestructiblePropKind::Barricade: p.maxHp = 50.0; break;
+    }
+  }
+  p.hp = p.maxHp;
+  p.radius = kind == DestructiblePropKind::Barricade ? 0.65 : 0.5;
+  p.destroyed = false;
+  props_.push_back(p);
+  return p.id;
+}
+
+bool ZoneRuntime::DamageProp(EntityId id, double damage, Vec2 impulseDir, bool& outDestroyed, bool& outExploded,
+                             Vec2& outPos) {
+  outDestroyed = false;
+  outExploded = false;
+  if (!(damage > 0.0)) return false;
+  for (DestructibleProp& p : props_) {
+    if (p.id != id || p.destroyed) continue;
+    p.hp = (std::max)(0.0, p.hp - damage);
+    outPos = p.pos;
+    if (p.hp <= 0.0) {
+      p.destroyed = true;
+      outDestroyed = true;
+      outExploded = p.kind == DestructiblePropKind::TarBarrel;
+      const Vec2 dir = impulseDir.LengthSq() > 1e-12 ? impulseDir.Normalized() : Vec2(1.0, 0.0);
+      ctx_.events.Emit(EvPropDestroyed{p.id, p.kind, p.pos, dir, outExploded});
+      ctx_.events.Sfx(SfxId::HitHeavy, true, p.pos, p.id);
+    }
+    return true;
+  }
+  return false;
 }
 
 }  // namespace abyss

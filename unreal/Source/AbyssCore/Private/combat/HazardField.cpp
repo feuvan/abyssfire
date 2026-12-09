@@ -55,4 +55,21 @@ const HazardEntry* HazardField::Find(uint32_t id) const {
   return nullptr;
 }
 
+HazardEntry* HazardField::FindMutable(uint32_t id) {
+  for (HazardEntry& e : entries_) {
+    if (e.id == id) return &e;
+  }
+  return nullptr;
+}
+
+bool HazardField::Remove(uint32_t id) {
+  for (size_t i = 0; i < entries_.size(); ++i) {
+    if (entries_[i].id == id) {
+      entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(i));
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace abyss

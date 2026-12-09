@@ -1,0 +1,1124 @@
+// 3A Action-RPG CombatSystem implementation (Wave 1): spatial sweeps, 3-hit combos, ranged basic projectiles,
+// Timed Parry / Deflect, Charged Heavy / Shield Guard, Velocity Dodge-Roll + Perfect-Dodge Bullet-Time, Poise/Stagger
+// & Visceral Executions, Knockback + Wall-Slam + Soft-Body Separation, Active Class Awakenings, Elemental Surface
+// Chemistry & Tar Barrels, Rank-5 Skill Morphs & Respec.
+#include "abyss/base/Platform.h"
+
+#include "abyss/combat/Combat.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "abyss/audio/Audio.h"
+#include "abyss/base/I18n.h"
+#include "abyss/base/Math.h"
+#include "abyss/base/StrUtil.h"
+#include "abyss/combat/ActionCombat.h"
+#include "abyss/data/DataStore.h"
+#include "abyss/hero/Hero.h"
+#include "abyss/hero/Rewards.h"
+#include "abyss/items/Inventory.h"
+#include "abyss/monsters/MonsterAI.h"
+#include "abyss/monsters/MonsterSystem.h"
+#include "abyss/monsters/Packs.h"
+#include "abyss/sim/SimContext.h"
+#include "abyss/world/Locomotion.h"
+#include "abyss/world/Zone.h"
+
+namespace abyss {
+
+namespace {
+
+constexpr double kCombat3APi = 3.14159265358979323846;
+
+Vec2 SafeNormDir(Vec2 v, Vec2 fallback) {
+  const double len = v.Length();
+  if (len > 1e-9) return v / len;
+  const double flen = fallback.Length();
+  return flen > 1e-9 ? fallback / flen : Vec2(1.0, 0.0);
+}
+
+Vec2 RotateDir(Vec2 dir, double deg) {
+  const double rad = deg * kCombat3APi / 180.0;
+  const double c = std::cos(rad);
+  const double s = std::sin(rad);
+  return Vec2(dir.x * c - dir.y * s, dir.x * s + dir.y * c);
+}
+
+const ItemBaseDef* ActiveWeaponBase(const SimContext& ctx) {
+  if (ctx.sys.inventory == nullptr) return nullptr;
+  const ItemInstance* w = ctx.sys.inventory->Items().Equipped(EquipSlot::Weapon);
+  return w != nullptr ? ctx.data.Items().FindBase(w->baseId) : nullptr;
+}
+
+AnimAction ComboAnimAction(int32_t step) {
+  if (step == 1) return AnimAction::Attack02;
+  if (step >= 2) return AnimAction::Attack03;
+  return AnimAction::Attack;
+}
+
+const char* ComboAnimClip(int32_t step) {
+  if (step == 1) return "Attack02";
+  if (step >= 2) return "Attack03";
+  return "Attack01";
+}
+
+}  // namespace
+
+void CombatSystem::CancelPendingHeroAttack() {
+  if (action_.pendingAttackTimer != kNoTimer) {
+    ctx_.timers.Cancel(action_.pendingAttackTimer);
+    action_.pendingAttackTimer = kNoTimer;
+  }
+  action_.pendingHeavy = false;
+  action_.pendingLockedTarget = kNoEntity;
+}
+
+EntityId CombatSystem::FindExecutableTarget() const {
+  if (!HeroAlive() || ctx_.sys.monsters == nullptr) return kNoEntity;
+  const double range = ctx_.data.Combat().action3a.poise.executionRangeTiles;
+  const Vec2 heroPos = ctx_.sys.hero->Position();
+  std::vector<EntityId> nearby;
+  ctx_.sys.monsters->QueryAlive(heroPos, range + 0.5, nearby);
+  EntityId best = kNoEntity;
+  double bestSq = range * range + 1e-9;
+  for (EntityId id : nearby) {
+    const MonsterInstance* m = ctx_.sys.monsters->Find(id);
+    if (m == nullptr || !m->IsAlive() || m->state != MonsterState::Staggered) continue;
+    const double dSq = DistSq(heroPos, m->pos);
+    if (dSq <= bestSq) {
+      bestSq = dSq;
+      best = id;
+    }
+  }
+  return best;
+}
+
+bool CombatSystem::RequestPrimaryAttack(Vec2 aimDir, bool hasPoint, Vec2 point, EntityId hoverTarget) {
+  if (!HeroAlive() || ctx_.session.transitioning || HeroImmobilized()) return false;
+  HeroLocomotion* loco = ctx_.sys.locomotion;
+  if (loco != nullptr && (loco->IsDashing() || loco->IsRolling())) return false;
+
+  Hero& hero = *ctx_.sys.hero;
+  const double now = ctx_.Now();
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+
+  // Smart visceral execution: if a staggered monster is hovered or within execution range, execute it immediately!
+  if (hoverTarget != kNoEntity && ctx_.sys.monsters != nullptr) {
+    const MonsterInstance* hm = ctx_.sys.monsters->Find(hoverTarget);
+    if (hm != nullptr && hm->IsAlive() && hm->state == MonsterState::Staggered &&
+        Dist(hero.Position(), hm->pos) <= c3a.poise.executionRangeTiles + 1e-6) {
+      return RequestExecute(hoverTarget);
+    }
+  }
+  const EntityId execTarget = FindExecutableTarget();
+  if (execTarget != kNoEntity) {
+    return RequestExecute(execTarget);
+  }
+
+  // Drop guard / heavy charge when starting a primary combo swing.
+  action_.heavyCharging = false;
+  action_.shieldGuarding = false;
+  hero.Buffs().RemoveTag(BuffTag::ShieldGuard);
+
+  const HeroDerived& d = hero.Derived();
+  if (hero.lastAttackMs != 0 && now - hero.lastAttackMs + 1e-6 < d.attackSpeedMs) return false;
+
+  // Resolve free-aim direction: aimDir > (point - hero) > (hoverTarget - hero) > facing.
+  Vec2 dir = aimDir;
+  if (dir.LengthSq() <= 1e-12 && hasPoint) dir = point - hero.Position();
+  if (dir.LengthSq() <= 1e-12 && hoverTarget != kNoEntity && ctx_.sys.monsters != nullptr) {
+    if (const MonsterInstance* hm = ctx_.sys.monsters->Find(hoverTarget); hm != nullptr && hm->IsAlive()) {
+      dir = hm->pos - hero.Position();
+    }
+  }
+  dir = SafeNormDir(dir, hero.Facing());
+  hero.SetFacing(dir);
+
+  // Advance 3-hit combo chain (Attack01 -> Attack02 -> Attack03) within comboChainWindowMs (1650 ms).
+  if (now > action_.comboResetAtMs) action_.comboStep = 0;
+  const int32_t step = action_.comboStep;
+  action_.comboStep = (step + 1) % 3;
+  action_.comboResetAtMs = now + c3a.comboChainWindowMs;
+  hero.lastAttackMs = now;
+
+  const WeaponArchetypeDef& arch = ResolveWeaponArchetype(c3a, ActiveWeaponBase(ctx_));
+  if (!arch.ranged && loco != nullptr) {
+    const double lunge = arch.lungeTiles > 0.0 ? arch.lungeTiles : c3a.meleeLungeTiles;
+    loco->ApplyMicroLunge(dir, lunge);
+  }
+
+  const AnimTimingTable& at = ctx_.data.Combat().anim;
+  const std::string art = HeroArtGameId(ctx_.data.Assets(), hero.Class());
+  const char* clipName = ComboAnimClip(step);
+  const ActionTiming timing = ComputeAttackTiming(at, ctx_.data.Assets(), art, HeroRig(hero.Class()), d.attackSpeedMs,
+                                                  clipName);
+
+  EvPlayAnim anim;
+  anim.entity = kHeroEntityId;
+  anim.action = ComboAnimAction(step);
+  anim.clip = clipName;
+  anim.startMs = now;
+  anim.contactMs = timing.contactMs;
+  anim.windupMs = 0;
+  anim.durationMs = timing.durationMs;
+  anim.playRate = timing.playRate;
+  anim.hasFaceTarget = true;
+  anim.faceTarget = hero.Position() + dir * 2.0;
+  ctx_.events.Emit(anim);
+
+  CancelPendingHeroAttack();
+  action_.pendingAimDir = dir;
+  action_.pendingComboStep = step;
+  action_.pendingHeavy = false;
+  action_.pendingHeavyChargeMs = 0.0;
+  action_.pendingLockedTarget = hoverTarget;
+  action_.pendingAttackTimer = ctx_.timers.Schedule(
+      now + timing.contactMs, TimerOwner::Combat, static_cast<uint16_t>(CombatTimerKind::SpatialAttackContact),
+      kHeroEntityId);
+  return true;
+}
+
+bool CombatSystem::RequestParry(Vec2 aimDir) {
+  if (!HeroAlive() || ctx_.session.transitioning || HeroImmobilized()) return false;
+  const double now = ctx_.Now();
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  if (now < action_.parryCooldownUntilMs) return false;
+
+  Hero& hero = *ctx_.sys.hero;
+  const Vec2 dir = SafeNormDir(aimDir, hero.Facing());
+  hero.SetFacing(dir);
+  CancelPendingHeroAttack();
+  action_.heavyCharging = false;
+  action_.shieldGuarding = false;
+  hero.Buffs().RemoveTag(BuffTag::ShieldGuard);
+
+  action_.parryAimDir = dir;
+  action_.parryActiveUntilMs = now + c3a.parry.windowMs;
+  action_.parryCooldownUntilMs = now + c3a.parry.cooldownMs;
+
+  EvPlayAnim anim;
+  anim.entity = kHeroEntityId;
+  anim.action = AnimAction::Parry;
+  anim.clip = "Parry";
+  anim.startMs = now;
+  anim.durationMs = c3a.parry.windowMs;
+  anim.hasFaceTarget = true;
+  anim.faceTarget = hero.Position() + dir * 2.0;
+  ctx_.events.Emit(anim);
+  EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+
+  // Immediately deflect any incoming enemy projectiles near the hero!
+  if (ctx_.sys.projectiles != nullptr) {
+    std::vector<EntityId> sources;
+    if (ctx_.sys.projectiles->ReflectMonsterBoltsNear(hero.Position(), 2.8, c3a.parry.reflectSpeedMul,
+                                                      c3a.parry.reflectDamageMul, sources)) {
+      const double spGain = c3a.parry.spiritGain;
+      const SpiritGainResult g = hero.GetSpirit().Gain(spGain, false);
+      if (g.gained > 0.0) {
+        ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
+                                         hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Dodge});
+      }
+      ActiveBuff rip;
+      rip.stat = BuffStat::Riposte;
+      rip.value = c3a.parry.riposteDamageBonus;
+      rip.durationMs = c3a.parry.riposteDurationMs;
+      rip.startMs = now;
+      rip.tag = BuffTag::Riposte;
+      rip.source = kHeroEntityId;
+      hero.Buffs().RefreshTagged(rip);
+      for (EntityId src : sources) {
+        ctx_.events.Emit(EvParry{src, hero.Position(), true, 0.0, g.gained});
+      }
+      EvFloatingText ft;
+      ft.kind = FloatingTextKind::Custom;
+      ft.anchor = kHeroEntityId;
+      ft.pos = hero.Position();
+      ft.text = MakeLoc("ui.combat3a.deflect");
+      ctx_.events.Emit(ft);
+      Shake(110, 0.006);
+    }
+  }
+  return true;
+}
+
+bool CombatSystem::RequestHeavyAttack(bool release, double chargeMs, Vec2 aimDir) {
+  if (!HeroAlive() || ctx_.session.transitioning || HeroImmobilized()) return false;
+  Hero& hero = *ctx_.sys.hero;
+  const double now = ctx_.Now();
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  const Vec2 dir = SafeNormDir(aimDir, hero.Facing());
+  hero.SetFacing(dir);
+
+  // When holding a Shield offhand, RMB hold activates Directional Shield Guard (70% front-arc mitigation).
+  if (hero.Derived().hasShield) {
+    if (!release) {
+      action_.shieldGuarding = true;
+      action_.guardAimDir = dir;
+      action_.heavyCharging = false;
+      ActiveBuff guard;
+      guard.stat = BuffStat::ShieldGuard;
+      guard.value = c3a.heavy.shieldGuardMitigation;
+      guard.durationMs = 500.0;
+      guard.startMs = now;
+      guard.tag = BuffTag::ShieldGuard;
+      guard.source = kHeroEntityId;
+      hero.Buffs().RefreshTagged(guard);
+      return true;
+    }
+    action_.shieldGuarding = false;
+    hero.Buffs().RemoveTag(BuffTag::ShieldGuard);
+    return true;
+  }
+
+  if (!release) {
+    if (!action_.heavyCharging) {
+      action_.heavyCharging = true;
+      action_.heavyChargeStartMs = now;
+      action_.heavyAimDir = dir;
+      EvPlayAnim anim;
+      anim.entity = kHeroEntityId;
+      anim.action = AnimAction::HeavyCharge;
+      anim.clip = "HeavyCharge";
+      anim.startMs = now;
+      anim.durationMs = c3a.heavy.maxChargeMs;
+      anim.hasFaceTarget = true;
+      anim.faceTarget = hero.Position() + dir * 2.0;
+      ctx_.events.Emit(anim);
+    } else {
+      action_.heavyAimDir = dir;
+    }
+    return true;
+  }
+
+  // Release Charged Heavy Attack!
+  const double elapsed =
+      chargeMs > 0.0 ? chargeMs : (action_.heavyCharging ? (std::max)(0.0, now - action_.heavyChargeStartMs) : 0.0);
+  const double clampedCharge = Clamp(elapsed, 0.0, c3a.heavy.maxChargeMs);
+  action_.heavyCharging = false;
+
+  const HeroDerived& d = hero.Derived();
+  hero.lastAttackMs = now;
+  const WeaponArchetypeDef& arch = ResolveWeaponArchetype(c3a, ActiveWeaponBase(ctx_));
+  if (!arch.ranged && ctx_.sys.locomotion != nullptr) {
+    ctx_.sys.locomotion->ApplyMicroLunge(dir, (std::max)(arch.lungeTiles, c3a.meleeLungeTiles) * 1.4);
+  }
+
+  const AnimTimingTable& at = ctx_.data.Combat().anim;
+  const std::string art = HeroArtGameId(ctx_.data.Assets(), hero.Class());
+  const ActionTiming timing =
+      ComputeAttackTiming(at, ctx_.data.Assets(), art, HeroRig(hero.Class()), d.attackSpeedMs, "Attack01");
+
+  EvPlayAnim anim;
+  anim.entity = kHeroEntityId;
+  anim.action = AnimAction::HeavyRelease;
+  anim.clip = "HeavyRelease";
+  anim.startMs = now;
+  anim.contactMs = timing.contactMs;
+  anim.durationMs = timing.durationMs;
+  anim.playRate = timing.playRate;
+  anim.hasFaceTarget = true;
+  anim.faceTarget = hero.Position() + dir * 2.0;
+  ctx_.events.Emit(anim);
+
+  CancelPendingHeroAttack();
+  action_.pendingAimDir = dir;
+  action_.pendingComboStep = 2;
+  action_.pendingHeavy = true;
+  action_.pendingHeavyChargeMs = clampedCharge;
+  action_.pendingLockedTarget = kNoEntity;
+  action_.pendingAttackTimer = ctx_.timers.Schedule(
+      now + timing.contactMs, TimerOwner::Combat, static_cast<uint16_t>(CombatTimerKind::SpatialAttackContact),
+      kHeroEntityId);
+  return true;
+}
+
+void CombatSystem::FireHeroBasicProjectile(Vec2 aimDir, int32_t comboStep, bool heavy, double dmgMul, double poiseMul,
+                                           bool piercing, bool splash, double splashRadius, bool splitAwakened) {
+  if (ctx_.sys.projectiles == nullptr) return;
+  Hero& hero = *ctx_.sys.hero;
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  const WeaponArchetypeDef& arch = ResolveWeaponArchetype(c3a, ActiveWeaponBase(ctx_));
+  const Vec2 origin = hero.Position();
+  const double range = (std::max)(arch.rangeTiles, hero.Derived().attackRange) +
+                       (comboStep == 2 ? arch.finisherRangeBonus : 0.0);
+  const double speed = arch.projectileSpeedTilesPerSec > 0.0 ? arch.projectileSpeedTilesPerSec : 15.0;
+  const double travelMs = Clamp(range / speed * 1000.0, 140.0, 900.0);
+  const DamageType dtype = (arch.id == WeaponArchetypeId::Staff || arch.id == WeaponArchetypeId::Wand)
+                               ? DamageType::Arcane
+                               : DamageType::Physical;
+
+  auto launchOne = [&](Vec2 dir, double mulOverride, HitNumberSlot slotHint) {
+    const Vec2 udir = SafeNormDir(dir, hero.Facing());
+    ProjectileSpec p;
+    p.kind = ProjectileKind::HeroBasic;
+    p.source = kHeroEntityId;
+    p.target = kNoEntity;
+    p.from = origin;
+    p.to = origin + udir * range;
+    p.travelMs = travelMs;
+    p.vfxId = dtype == DamageType::Arcane ? "arcane_bolt" : "arrow_basic";
+    p.color = dtype == DamageType::Arcane ? 0x99ccff : 0xffe4a0;
+    p.dir = udir;
+    p.damageMul = mulOverride;
+    p.poiseMul = poiseMul;
+    p.radius = c3a.basicProjectileRadius;
+    p.piercing = piercing;
+    p.splash = splash;
+    p.splashRadius = splashRadius;
+    p.comboStep = comboStep;
+    p.heavy = heavy;
+    p.damageType = dtype;
+    p.payload = static_cast<int32_t>(slotHint);
+    ctx_.sys.projectiles->Launch(p);
+  };
+
+  if (splitAwakened && hero.Class() == ClassId::Mage) {
+    // Astral Archon: 3-star split bolts!
+    const int32_t count = (std::max)(3, c3a.awakening.mageSplitCount);
+    const double spread = c3a.awakening.mageSplitSpreadDeg;
+    const double stepDeg = count > 1 ? spread / static_cast<double>(count - 1) : 0.0;
+    const double startDeg = -spread * 0.5;
+    for (int32_t i = 0; i < count; ++i) {
+      launchOne(RotateDir(aimDir, startDeg + stepDeg * static_cast<double>(i)), dmgMul, HitNumberSlot::Primary);
+    }
+  } else {
+    launchOne(aimDir, dmgMul, HitNumberSlot::Primary);
+  }
+
+  // Stat::DoubleShot active for Bow/Staff/Wand ranged basic attacks!
+  const double doubleShotPct = ctx_.equip.Get(Stat::DoubleShot);
+  if (doubleShotPct > 0.0 && CheckDoubleShot(doubleShotPct, range, ctx_.Rand(RngStream::Combat))) {
+    launchOne(RotateDir(aimDir, 4.0), dmgMul, HitNumberSlot::DoubleShot);
+    ctx_.events.Log(MakeLoc("zone.combat.doubleArrow"), LogType::Combat);
+  }
+}
+
+void CombatSystem::ResolveSpatialAttack() {
+  action_.pendingAttackTimer = kNoTimer;
+  if (!HeroAlive() || ctx_.session.transitioning || HeroImmobilized()) return;
+  Hero& hero = *ctx_.sys.hero;
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  const WeaponArchetypeDef& arch = ResolveWeaponArchetype(c3a, ActiveWeaponBase(ctx_));
+  const Vec2 origin = hero.Position();
+  const Vec2 aimDir = SafeNormDir(action_.pendingAimDir, hero.Facing());
+  const int32_t step = Clamp(action_.pendingComboStep, 0, 2);
+  const bool heavy = action_.pendingHeavy;
+
+  double dmgMul = arch.comboMultipliers[static_cast<size_t>(step)];
+  double poiseMul = 1.0 + (step == 2 ? 0.45 : step * 0.15);
+  if (heavy) {
+    const double ratio = c3a.heavy.maxChargeMs > 0.0 ? Clamp(action_.pendingHeavyChargeMs / c3a.heavy.maxChargeMs, 0.0, 1.0)
+                                                     : 1.0;
+    dmgMul = Lerp(c3a.heavy.minDamageMul, c3a.heavy.maxDamageMul, ratio);
+    poiseMul = Lerp(c3a.heavy.minPoiseMul, c3a.heavy.maxPoiseMul, ratio);
+  }
+
+  // Ranged weapons (Bow, Staff, Wand): fire free-aim spatial basic projectile(s)!
+  if (arch.ranged) {
+    const bool piercing = (step == 2 && arch.finisher == WeaponFinisherKind::Pierce) || heavy;
+    const bool splash = (step == 2 && arch.finisher == WeaponFinisherKind::Splash);
+    const double splashR = splash ? c3a.staffFinisherSplashRadius : 0.0;
+    const bool splitAwakened = action_.awakened && hero.Class() == ClassId::Mage;
+    FireHeroBasicProjectile(aimDir, step, heavy, dmgMul, poiseMul, piercing, splash, splashR, splitAwakened);
+    return;
+  }
+
+  // Melee free-aim spatial sweep (cleaves ALL monsters & destructible props in the arc!).
+  double range = (std::max)(arch.rangeTiles, hero.Derived().attackRange);
+  double arcDeg = arch.arcDeg;
+  if (step == 2 && arch.finisher == WeaponFinisherKind::Cleave) {
+    range += arch.finisherRangeBonus;
+    arcDeg = (std::max)(arcDeg, arch.finisherArcDeg);
+  }
+  if (heavy) {
+    range += 0.35;
+    arcDeg = (std::max)(arcDeg, 165.0);
+  }
+  // Warrior Awakening (Avatar of Ember): shockwave swings extend reach to 4.2 tiles / 140 deg!
+  if (action_.awakened && hero.Class() == ClassId::Warrior) {
+    range = (std::max)(range, c3a.awakening.warriorShockwaveRange);
+    arcDeg = (std::max)(arcDeg, c3a.awakening.warriorShockwaveArcDeg);
+  }
+
+  std::vector<SpatialTarget> monsterCandidates;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, range + 1.0, nearby);
+    for (EntityId id : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(id);
+      if (m != nullptr && m->IsAlive()) monsterCandidates.push_back(SpatialTarget{id, m->pos, 0.38});
+    }
+  }
+  std::vector<EntityId> hitMonsters = SweepArc(origin, aimDir, range, arcDeg, monsterCandidates);
+  // Backward-compatible target-lock courtesy: if a locked target is in range, ensure it's included in the swing.
+  if (hitMonsters.empty() && action_.pendingLockedTarget != kNoEntity && ctx_.sys.monsters != nullptr) {
+    const MonsterInstance* lm = ctx_.sys.monsters->Find(action_.pendingLockedTarget);
+    if (lm != nullptr && lm->IsAlive() && Dist(origin, lm->pos) <= range + 0.5) {
+      hitMonsters.push_back(action_.pendingLockedTarget);
+    }
+  }
+
+  // Consume dodgeCounter once per swing if armed.
+  const bool dodgeCounter = hero.dodgeCounterReady;
+  if (dodgeCounter && !hitMonsters.empty()) {
+    hero.dodgeCounterReady = false;
+    ctx_.events.Log(MakeLoc("zone.combat.dodgeCounterCrit"), LogType::Combat);
+  }
+
+  bool anyLanded = false;
+  for (EntityId mid : hitMonsters) {
+    HeroHitSpec spec;
+    spec.target = mid;
+    spec.forceCrit = dodgeCounter;
+    spec.basicMultiplier = dmgMul;
+    spec.poiseMultiplier = poiseMul;
+    spec.isHeavy = heavy;
+    spec.hasFrom = true;
+    spec.from = origin;
+    const HeroHitOutcome o = HeroHitMonster(spec);
+    if (o.landed) {
+      anyLanded = true;
+      // Rogue Awakening (Phantom Reaper): shadow-echo follow-up hit on combo finisher!
+      if (action_.awakened && hero.Class() == ClassId::Rogue && step == 2) {
+        const MonsterInstance* after = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(mid) : nullptr;
+        if (after != nullptr && after->IsAlive()) {
+          HeroHitSpec echo;
+          echo.target = mid;
+          echo.basicMultiplier = dmgMul * c3a.awakening.rogueEchoDamageMul;
+          echo.poiseMultiplier = 0.5;
+          echo.numberSlot = HitNumberSlot::DoubleStrike;
+          echo.hasFrom = true;
+          echo.from = origin;
+          HeroHitMonster(echo);
+        }
+      }
+      // CritDoubleStrike proc on crit hits
+      const double cds = ctx_.equip.Get(Stat::CritDoubleStrike);
+      const MonsterInstance* after = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(mid) : nullptr;
+      if (o.crit && cds > 0.0 && after != nullptr && after->IsAlive() &&
+          CheckCritDoubleStrike(cds, true, ctx_.Rand(RngStream::Combat))) {
+        HeroHitSpec extra;
+        extra.target = mid;
+        extra.basicMultiplier = dmgMul;
+        extra.numberSlot = HitNumberSlot::DoubleStrike;
+        const HeroHitOutcome eo = HeroHitMonster(extra);
+        if (eo.landed) ctx_.events.Log(MakeLoc("zone.combat.comboTrigger"), LogType::Combat);
+      }
+    }
+  }
+  if (anyLanded) {
+    hero.Buffs().RemoveStat(BuffStat::StealthDamage);
+  }
+
+  // Sweep destructible battlefield props in the exact same spatial arc!
+  if (ctx_.sys.zone != nullptr) {
+    std::vector<SpatialTarget> propCandidates;
+    for (const DestructibleProp& p : ctx_.sys.zone->Props()) {
+      if (!p.destroyed) propCandidates.push_back(SpatialTarget{p.id, p.pos, p.radius});
+    }
+    const std::vector<EntityId> hitProps = SweepArc(origin, aimDir, range, arcDeg, propCandidates);
+    const double propDmg = (std::max)(15.0, hero.Derived().baseDamage * dmgMul);
+    for (EntityId pid : hitProps) {
+      bool destroyed = false;
+      bool exploded = false;
+      Vec2 propPos;
+      if (ctx_.sys.zone->DamageProp(pid, propDmg, aimDir, destroyed, exploded, propPos) && destroyed) {
+        if (exploded) DetonateTarBarrel(propPos, kHeroEntityId);
+      }
+    }
+  }
+}
+
+void CombatSystem::OnHeroBasicProjectileHit(const Projectile& p, EntityId target, bool isProp) {
+  if (!HeroAlive() || ctx_.session.transitioning) return;
+  if (isProp) {
+    if (ctx_.sys.zone == nullptr) return;
+    bool destroyed = false;
+    bool exploded = false;
+    Vec2 propPos;
+    const double propDmg = (std::max)(15.0, ctx_.sys.hero->Derived().baseDamage * p.spec.damageMul);
+    if (ctx_.sys.zone->DamageProp(target, propDmg, p.spec.dir, destroyed, exploded, propPos) && destroyed && exploded) {
+      DetonateTarBarrel(propPos, kHeroEntityId);
+    }
+    return;
+  }
+
+  Hero& hero = *ctx_.sys.hero;
+  const bool dodgeCounter = hero.dodgeCounterReady;
+  if (dodgeCounter) {
+    hero.dodgeCounterReady = false;
+    ctx_.events.Log(MakeLoc("zone.combat.dodgeCounterCrit"), LogType::Combat);
+  }
+  HeroHitSpec spec;
+  spec.target = target;
+  spec.forceCrit = dodgeCounter;
+  spec.basicMultiplier = p.spec.damageMul;
+  spec.poiseMultiplier = p.spec.poiseMul;
+  spec.basicType = p.spec.damageType;
+  spec.isHeavy = p.spec.heavy;
+  spec.hasFrom = true;
+  spec.from = p.spec.from;
+  spec.numberSlot = static_cast<HitNumberSlot>(p.spec.payload);
+  const HeroHitOutcome o = HeroHitMonster(spec);
+  if (o.landed) {
+    hero.Buffs().RemoveStat(BuffStat::StealthDamage);
+  }
+
+  // Staff / Wand combo finisher arcane AoE splash!
+  if (p.spec.splash && p.spec.splashRadius > 0.0 && ctx_.sys.monsters != nullptr) {
+    Vec2 splashCenter = p.spec.to;
+    if (const MonsterInstance* primary = ctx_.sys.monsters->Find(target)) splashCenter = primary->pos;
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(splashCenter, p.spec.splashRadius, nearby);
+    for (EntityId nid : nearby) {
+      if (nid == target) continue;
+      HeroHitSpec sp;
+      sp.target = nid;
+      sp.basicMultiplier = p.spec.damageMul * 0.7;
+      sp.poiseMultiplier = p.spec.poiseMul * 0.6;
+      sp.basicType = p.spec.damageType;
+      sp.hasFrom = true;
+      sp.from = splashCenter;
+      HeroHitMonster(sp);
+    }
+  }
+}
+
+void CombatSystem::OnReflectedBoltHit(const Projectile& p, EntityId target) {
+  if (ctx_.sys.monsters == nullptr) return;
+  const MonsterInstance* m = ctx_.sys.monsters->Find(target);
+  if (m == nullptr || !m->IsAlive()) return;
+  MonsterHitRequest req;
+  req.monster = target;
+  req.amount = (std::max)(1.0, std::floor(p.spec.reflectedDamage));
+  req.isCrit = true;
+  req.hasFrom = true;
+  req.from = p.spec.from;
+  req.attacker = kHeroEntityId;
+  req.source = KillSource::HeroSkill;
+  req.element = DamageType::Arcane;
+  req.impactColor = 0xffe066;
+  req.impactBurst = true;
+  DamageMonster(req);
+  ApplyPoiseDamage(target, ctx_.data.Combat().action3a.parry.poiseDamage);
+}
+
+bool CombatSystem::ApplyPoiseDamage(EntityId monsterId, double poiseDamage, bool interruptTelegraph) {
+  if (!(poiseDamage > 0.0) || ctx_.sys.monsters == nullptr) return false;
+  MonsterInstance* m = ctx_.sys.monsters->Find(monsterId);
+  if (m == nullptr || !m->IsAlive()) return false;
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  if (!(m->maxPoise > 0.0)) {
+    m->maxPoise = ComputeMonsterMaxPoise(c3a, *m);
+    m->poise = m->maxPoise;
+  }
+  if (m->state == MonsterState::Staggered) return false;
+
+  const double now = ctx_.Now();
+  m->lastPoiseDamageMs = now;
+  m->poise = (std::max)(0.0, m->poise - poiseDamage);
+  if (m->poise > 0.0) return false;
+
+  // Poise Broken -> Staggered for 2600 ms, interrupting active telegraphs/swings without breaking boss phases!
+  m->state = MonsterState::Staggered;
+  m->staggerUntilMs = now + c3a.poise.staggerDurationMs;
+  m->moveSpeed = 0.0;
+  m->groundSpeed = 0.0;
+  m->path.clear();
+  if (interruptTelegraph) {
+    CancelMonsterStrike(monsterId);
+  }
+  EvPlayAnim anim;
+  anim.entity = monsterId;
+  anim.action = AnimAction::Staggered;
+  anim.clip = "Staggered";
+  anim.startMs = now;
+  anim.durationMs = c3a.poise.staggerDurationMs;
+  ctx_.events.Emit(anim);
+  ctx_.events.Emit(EvPoiseBroken{monsterId, m->pos, c3a.poise.staggerDurationMs});
+  EvFloatingText ft;
+  ft.kind = FloatingTextKind::Custom;
+  ft.anchor = monsterId;
+  ft.pos = m->pos;
+  ft.text = MakeLoc("ui.combat3a.poiseBreak");
+  ctx_.events.Emit(ft);
+  Shake(120, 0.007);
+  return true;
+}
+
+bool CombatSystem::RequestExecute(EntityId target) {
+  if (!HeroAlive() || ctx_.session.transitioning || HeroImmobilized()) return false;
+  if (ctx_.sys.monsters == nullptr) return false;
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  if (target == kNoEntity) target = FindExecutableTarget();
+  if (target == kNoEntity) return false;
+
+  MonsterInstance* m = ctx_.sys.monsters->Find(target);
+  if (m == nullptr || !m->IsAlive() || m->state != MonsterState::Staggered) return false;
+  Hero& hero = *ctx_.sys.hero;
+  if (Dist(hero.Position(), m->pos) > c3a.poise.executionRangeTiles + 1e-6) return false;
+
+  const double now = ctx_.Now();
+  const Vec2 targetPos = m->pos;
+  const bool isStoryBoss = m->role == MonsterRole::StoryBoss || m->def.isMiniBoss || m->def.isSubDungeonMiniBoss;
+  const double mult = isStoryBoss ? c3a.poise.executionBossDamageMul : c3a.poise.executionDamageMul;
+  hero.SetFacing(SafeNormDir(targetPos - hero.Position(), hero.Facing()));
+  CancelPendingHeroAttack();
+  hero.lastAttackMs = now;
+
+  // End stagger cleanly so the boss/elite cannot be chain-executed twice on the same break.
+  m->state = MonsterState::Chase;
+  m->staggerUntilMs = 0.0;
+  m->poise = m->maxPoise;
+
+  EvPlayAnim anim;
+  anim.entity = kHeroEntityId;
+  anim.action = AnimAction::Execution;
+  anim.clip = "Execution";
+  anim.startMs = now;
+  anim.durationMs = 450.0;
+  anim.hasFaceTarget = true;
+  anim.faceTarget = targetPos;
+  ctx_.events.Emit(anim);
+
+  HeroHitSpec spec;
+  spec.target = target;
+  spec.forceCrit = true;
+  spec.basicMultiplier = mult;
+  spec.allowPoiseDamage = false;
+  spec.hasFrom = true;
+  spec.from = hero.Position();
+  const HeroHitOutcome o = HeroHitMonster(spec);
+
+  const double healAmt = hero.Heal(std::floor(hero.MaxHp() * c3a.poise.executionHealPct));
+  const SpiritGainResult spg = hero.GetSpirit().Gain(c3a.poise.executionSpiritGain, false);
+  if (spg.gained > 0.0) {
+    ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
+                                     hero.GetSpirit().IsResonating(), spg.gained, true, SpiritSource::Hit});
+  }
+  ctx_.events.Emit(EvExecution{target, targetPos, static_cast<double>(o.damage), o.killed, healAmt, spg.gained});
+  EvFloatingText ft;
+  ft.kind = FloatingTextKind::Custom;
+  ft.anchor = target;
+  ft.pos = targetPos;
+  ft.text = MakeLoc("ui.combat3a.execution");
+  ctx_.events.Emit(ft);
+  Shake(180, 0.011);
+  return true;
+}
+
+bool CombatSystem::RequestActivateSpirit() {
+  if (!HeroAlive() || ctx_.session.transitioning) return false;
+  Hero& hero = *ctx_.sys.hero;
+  Spirit& sp = hero.GetSpirit();
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  if (!sp.ActivateAwakening(c3a.awakening.durationMs)) return false;
+
+  const double now = ctx_.Now();
+  action_.awakened = true;
+  action_.awakenedUntilMs = now + c3a.awakening.durationMs;
+
+  ActiveBuff awBuff;
+  awBuff.stat = BuffStat::Awakened;
+  awBuff.value = 1.0;
+  awBuff.durationMs = c3a.awakening.durationMs;
+  awBuff.startMs = now;
+  awBuff.tag = BuffTag::Awakening;
+  awBuff.source = kHeroEntityId;
+  hero.Buffs().RefreshTagged(awBuff);
+
+  // Warrior Awakening cleanses active crowd control immediately (CC-immunity form).
+  if (hero.Class() == ClassId::Warrior && ctx_.sys.status != nullptr) {
+    ctx_.sys.status->Remove(kHeroEntityId, StatusType::Stun);
+    ctx_.sys.status->Remove(kHeroEntityId, StatusType::Freeze);
+    ctx_.sys.status->Remove(kHeroEntityId, StatusType::Slow);
+  }
+
+  const Vec2 pos = hero.Position();
+  const double radius = c3a.awakening.aoeRadius;
+  int32_t hits = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(pos, radius, nearby);
+    const DamageType ultType = hero.Class() == ClassId::Warrior   ? DamageType::Fire
+                               : hero.Class() == ClassId::Mage    ? DamageType::Arcane
+                                                                  : DamageType::Physical;
+    for (EntityId mid : nearby) {
+      HeroHitSpec spec;
+      spec.target = mid;
+      spec.forceCrit = true;
+      spec.basicMultiplier = c3a.awakening.aoeDamageMul;
+      spec.poiseMultiplier = 2.5;
+      spec.basicType = ultType;
+      spec.isHeavy = true;
+      spec.hasFrom = true;
+      spec.from = pos;
+      const HeroHitOutcome o = HeroHitMonster(spec);
+      if (o.landed) ++hits;
+    }
+  }
+
+  EvPlayAnim anim;
+  anim.entity = kHeroEntityId;
+  anim.action = AnimAction::Awaken;
+  anim.clip = "Awaken";
+  anim.startMs = now;
+  anim.durationMs = 500.0;
+  ctx_.events.Emit(anim);
+  ctx_.events.Emit(EvResonance{true, sp.Profile().id, c3a.awakening.durationMs});
+  ctx_.events.Emit(EvSpiritUltimate{hero.Class(), pos, radius, c3a.awakening.durationMs, hits});
+  EmitSfx(ctx_.data.Audio().rules.resonanceStarted, pos, kHeroEntityId);
+
+  const char* calloutKey = hero.Class() == ClassId::Warrior   ? "ui.combat3a.awaken.warrior"
+                           : hero.Class() == ClassId::Mage    ? "ui.combat3a.awaken.mage"
+                                                              : "ui.combat3a.awaken.rogue";
+  EvFloatingText ft;
+  ft.kind = FloatingTextKind::Custom;
+  ft.anchor = kHeroEntityId;
+  ft.pos = pos;
+  ft.text = MakeLoc(calloutKey);
+  ctx_.events.Emit(ft);
+  Shake(220, 0.012);
+  return true;
+}
+
+void CombatSystem::TickAwakening(double dtMs) {
+  if (!action_.awakened) return;
+  Hero& hero = *ctx_.sys.hero;
+  const double now = ctx_.Now();
+  if (!hero.GetSpirit().IsAwakened() || now >= action_.awakenedUntilMs) {
+    action_.awakened = false;
+    action_.awakenedUntilMs = 0.0;
+    hero.Buffs().RemoveTag(BuffTag::Awakening);
+    return;
+  }
+  // Mage Awakening (Astral Archon): 2x cooldown tick rate (add 1x extra tick per step).
+  if (hero.Class() == ClassId::Mage) {
+    const double extraRate = (std::max)(0.0, ctx_.data.Combat().action3a.awakening.mageCooldownRateMul - 1.0);
+    if (extraRate > 0.0) {
+      hero.Skills().ReduceAllCooldowns(dtMs * extraRate, now);
+    }
+  }
+}
+
+void CombatSystem::TickPoiseAndStagger(double dtMs) {
+  if (ctx_.sys.monsters == nullptr) return;
+  const double now = ctx_.Now();
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  const double dtSec = dtMs / 1000.0;
+  for (const MonsterInstance& mc : ctx_.sys.monsters->All()) {
+    if (!mc.IsAlive()) continue;
+    MonsterInstance* m = ctx_.sys.monsters->Find(mc.id);
+    if (m == nullptr) continue;
+    if (!(m->maxPoise > 0.0)) {
+      m->maxPoise = ComputeMonsterMaxPoise(c3a, *m);
+      m->poise = m->maxPoise;
+    }
+    if (m->state == MonsterState::Staggered) {
+      if (now >= m->staggerUntilMs) {
+        m->state = MonsterState::Chase;
+        m->staggerUntilMs = 0.0;
+        m->poise = m->maxPoise;
+      }
+      continue;
+    }
+    if (m->poise < m->maxPoise && now - m->lastPoiseDamageMs >= c3a.poise.regenDelayMs) {
+      m->poise = (std::min)(m->maxPoise, m->poise + m->maxPoise * c3a.poise.regenPerSecPct * dtSec);
+    }
+  }
+}
+
+void CombatSystem::ApplyHeroKnockback(EntityId monsterId, Vec2 fromPos, double distanceTiles, double baseDamage,
+                                      double basePoise) {
+  if (!(distanceTiles > 0.0) || ctx_.sys.monsters == nullptr || ctx_.sys.zone == nullptr || !ctx_.sys.zone->HasZone()) {
+    return;
+  }
+  MonsterInstance* m = ctx_.sys.monsters->Find(monsterId);
+  if (m == nullptr || !m->IsAlive()) return;
+  const Vec2 dir = SafeNormDir(m->pos - fromPos, ctx_.sys.hero->Facing());
+  const ZoneRuntime* zone = ctx_.sys.zone;
+  const auto walkable = [zone](int32_t c, int32_t r) { return zone->Walkable(c, r); };
+  const Vec2 leashCentre = m->hasTether ? m->tetherCentre : MonsterLeashCentre(*m);
+  const double leashRange = m->hasTether ? m->tetherRadius : MonsterLeashRange(*m, ctx_.data.Monsters().ai);
+  const KnockbackResult kb =
+      ComputeKnockbackDestination(m->pos, dir, distanceTiles, walkable, leashRange > 0.0, leashCentre, leashRange);
+  if (kb.moved) {
+    ctx_.sys.monsters->Teleport(monsterId, kb.destination, TeleportReason::Skill);
+  }
+  if (kb.wallSlam) {
+    const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+    const double bonusDmg = (std::max)(1.0, std::floor(baseDamage * c3a.physics.wallSlamDamageBonus));
+    const double bonusPoise = (std::max)(5.0, basePoise * c3a.physics.wallSlamPoiseBonus);
+    const MonsterInstance* still = ctx_.sys.monsters->Find(monsterId);
+    const Vec2 slamPos = still != nullptr ? still->pos : kb.destination;
+    ctx_.events.Emit(EvWallSlam{monsterId, slamPos, bonusDmg, bonusPoise});
+    EvFloatingText ft;
+    ft.kind = FloatingTextKind::Custom;
+    ft.anchor = monsterId;
+    ft.pos = slamPos;
+    ft.text = MakeLoc("ui.combat3a.wallSlam");
+    ctx_.events.Emit(ft);
+    if (still != nullptr && still->IsAlive()) {
+      MonsterHitRequest req;
+      req.monster = monsterId;
+      req.amount = bonusDmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = fromPos;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::Environment;
+      req.element = DamageType::Physical;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(monsterId, bonusPoise);
+    }
+  }
+}
+
+void CombatSystem::ApplySoftBodySeparation() {
+  if (!HeroAlive() || ctx_.sys.locomotion == nullptr || ctx_.sys.monsters == nullptr) return;
+  if (ctx_.sys.locomotion->IsDashing() || ctx_.sys.locomotion->IsRolling()) return;
+  const double minDist = ctx_.data.Combat().action3a.physics.separationRadiusTiles;
+  if (!(minDist > 0.0)) return;
+  const Vec2 heroPos = ctx_.sys.hero->Position();
+  std::vector<EntityId> nearby;
+  ctx_.sys.monsters->QueryAlive(heroPos, minDist + 0.25, nearby);
+  Vec2 totalPush;
+  for (EntityId id : nearby) {
+    const MonsterInstance* m = ctx_.sys.monsters->Find(id);
+    if (m == nullptr || !m->IsAlive()) continue;
+    totalPush = totalPush + CircleSeparationDelta(heroPos, m->pos, minDist);
+  }
+  if (totalPush.LengthSq() > 1e-12) {
+    const double len = totalPush.Length();
+    if (len > minDist * 0.5) totalPush = totalPush * (minDist * 0.5 / len);
+    ctx_.sys.locomotion->ApplySoftSeparation(totalPush);
+  }
+}
+
+void CombatSystem::PlaceElementalSurface(SurfaceKind surface, Vec2 origin, double radius, double durationMs, double dps,
+                                         EntityId source, std::string_view abilityId) {
+  if (surface == SurfaceKind::None || !(radius > 0.0) || !(durationMs > 0.0)) return;
+  const double now = ctx_.Now();
+  HazardEntry h;
+  h.source = source;
+  h.abilityId = std::string(abilityId);
+  h.shape.kind = AbilityShapeKind::Circle;
+  h.shape.radius = radius;
+  h.origin = origin;
+  h.dir = Vec2(1.0, 0.0);
+  h.startMs = now;
+  h.tickMs = 1000.0;
+  h.pulseAtStart = false;
+  h.heroTickDamage = 0.0;
+  h.hitsMonsters = dps > 0.0;
+  h.monsterTickDamage = dps;
+  h.damageType = surface == SurfaceKind::Fire          ? DamageType::Fire
+                 : surface == SurfaceKind::Ice         ? DamageType::Ice
+                 : surface == SurfaceKind::PoisonMiasma ? DamageType::Poison
+                 : surface == SurfaceKind::Electrified ? DamageType::Lightning
+                                                       : DamageType::Physical;
+  h.surface = surface;
+  const uint32_t id = hazards_.Add(h, durationMs);
+  ctx_.events.Emit(EvHazard{id, h.source, h.abilityId, h.shape, h.origin, h.dir, h.damageType, now, now + durationMs,
+                            h.tickMs});
+}
+
+bool CombatSystem::TriggerSurfaceChemistry(Vec2 center, double radius, DamageType hitType, double baseDamage,
+                                           EntityId source) {
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  uint32_t matchedHazardId = 0;
+  ElementalReactionKind reaction = ElementalReactionKind::Detonate;
+  Vec2 reactionPos = center;
+  bool found = false;
+
+  // Check overlapping elemental surfaces in HazardField first.
+  for (const HazardEntry& h : hazards_.Entries()) {
+    if (h.surface == SurfaceKind::None) continue;
+    const double hr = h.shape.radius > 0.0 ? h.shape.radius : 1.5;
+    if (Dist(center, h.origin) > hr + radius) continue;
+    if (EvaluateSurfaceReaction(h.surface, hitType, reaction)) {
+      matchedHazardId = h.id;
+      reactionPos = h.origin;
+      found = true;
+      break;
+    }
+  }
+
+  // Also check Frozen status on nearby monsters for Shatter (Physical/Fire hit vs Frozen target)!
+  if (!found && (hitType == DamageType::Physical || hitType == DamageType::Fire) && ctx_.sys.monsters != nullptr &&
+      ctx_.sys.status != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(center, (std::max)(1.0, radius), nearby);
+    for (EntityId id : nearby) {
+      if (ctx_.sys.status->Has(id, StatusType::Freeze)) {
+        reaction = ElementalReactionKind::Shatter;
+        if (const MonsterInstance* m = ctx_.sys.monsters->Find(id)) reactionPos = m->pos;
+        found = true;
+        break;
+      }
+    }
+  }
+
+  if (!found) return false;
+  if (matchedHazardId != 0) hazards_.Remove(matchedHazardId);
+
+  double blastRadius = c3a.chemistry.detonateRadius;
+  double dmgMul = c3a.chemistry.detonateDamageMul;
+  DamageType blastType = DamageType::Fire;
+  const char* labelKey = "ui.combat3a.reaction.detonate";
+  if (reaction == ElementalReactionKind::Shatter) {
+    blastRadius = c3a.chemistry.shatterRadius;
+    dmgMul = c3a.chemistry.shatterDamageMul;
+    blastType = DamageType::Ice;
+    labelKey = "ui.combat3a.reaction.shatter";
+  } else if (reaction == ElementalReactionKind::Overload) {
+    blastRadius = c3a.chemistry.overloadRadius;
+    dmgMul = c3a.chemistry.overloadDamageMul;
+    blastType = DamageType::Lightning;
+    labelKey = "ui.combat3a.reaction.overload";
+  }
+
+  const double reactionDmg = (std::max)(15.0, std::floor((std::max)(baseDamage, 20.0) * dmgMul));
+  int32_t targetsHit = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> blastTargets;
+    ctx_.sys.monsters->QueryAlive(reactionPos, blastRadius, blastTargets);
+    for (EntityId mid : blastTargets) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = reactionDmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = reactionPos;
+      req.attacker = source;
+      req.source = KillSource::Environment;
+      req.element = blastType;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ++targetsHit;
+      if (reaction == ElementalReactionKind::Overload) {
+        ApplyStatus(mid, StatusType::Stun, 1.0, c3a.chemistry.overloadStunMs, source);
+      } else if (reaction == ElementalReactionKind::Shatter && ctx_.sys.status != nullptr) {
+        ctx_.sys.status->Remove(mid, StatusType::Freeze);
+      }
+      ApplyPoiseDamage(mid, 22.0);
+    }
+  }
+
+  ctx_.events.Emit(EvElementalReaction{reaction, reactionPos, blastRadius, reactionDmg, targetsHit});
+  EvFloatingText ft;
+  ft.kind = FloatingTextKind::Custom;
+  ft.anchor = kNoEntity;
+  ft.pos = reactionPos;
+  ft.text = MakeLoc(labelKey);
+  ctx_.events.Emit(ft);
+  Shake(140, 0.009);
+  return true;
+}
+
+void CombatSystem::DetonateTarBarrel(Vec2 pos, EntityId source) {
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  const int32_t level = ctx_.sys.hero != nullptr ? ctx_.sys.hero->Level() : 1;
+  const double dmg = c3a.chemistry.barrelDamageBase + static_cast<double>(level) * c3a.chemistry.barrelDamagePerLevel;
+  const double radius = c3a.chemistry.barrelExplosionRadius;
+
+  // Leave an Oil/Fire surface and blast all nearby monsters and chain-detonate adjacent tar barrels.
+  PlaceElementalSurface(SurfaceKind::Oil, pos, radius * 0.85, 6000.0, 0.0, source, "tar_barrel_oil");
+  TriggerSurfaceChemistry(pos, radius, DamageType::Fire, dmg, source);
+
+  if (ctx_.sys.zone != nullptr) {
+    std::vector<EntityId> adjacentBarrels;
+    for (const DestructibleProp& p : ctx_.sys.zone->Props()) {
+      if (!p.destroyed && Dist(pos, p.pos) <= radius) adjacentBarrels.push_back(p.id);
+    }
+    for (EntityId pid : adjacentBarrels) {
+      bool destroyed = false;
+      bool exploded = false;
+      Vec2 propPos;
+      if (ctx_.sys.zone->DamageProp(pid, dmg, Vec2(1.0, 0.0), destroyed, exploded, propPos) && destroyed && exploded) {
+        DetonateTarBarrel(propPos, source);
+      }
+    }
+  }
+
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(pos, radius, nearby);
+    for (EntityId mid : nearby) {
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = pos;
+      req.attacker = source;
+      req.source = KillSource::Environment;
+      req.element = DamageType::Fire;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(mid, 35.0);
+    }
+  }
+  EvFloatingText ft;
+  ft.kind = FloatingTextKind::Custom;
+  ft.anchor = kNoEntity;
+  ft.pos = pos;
+  ft.text = MakeLoc("ui.combat3a.barrelExplode");
+  ctx_.events.Emit(ft);
+}
+
+bool CombatSystem::SetSkillMorph(int32_t skillIndex, uint8_t morph) {
+  Hero& hero = *ctx_.sys.hero;
+  if (hero.Life() != HeroLife::Alive) return false;
+  const int32_t unlockRank = ctx_.data.Combat().action3a.morph.unlockRank;
+  SkillBook& book = hero.Skills();
+  if (!book.SetMorph(skillIndex, morph, unlockRank)) return false;
+  ctx_.events.Emit(EvSkillMorphChanged{book.Skill(skillIndex).id, skillIndex, morph});
+  return true;
+}
+
+bool CombatSystem::Respec(bool stats, bool skills) {
+  if (!HeroAlive() || (!stats && !skills)) return false;
+  Hero& hero = *ctx_.sys.hero;
+  const Combat3ADef& c3a = ctx_.data.Combat().action3a;
+  const int64_t goldCost = static_cast<int64_t>(c3a.respec.baseGoldCost) +
+                           static_cast<int64_t>(hero.Level()) * static_cast<int64_t>(c3a.respec.goldPerLevel);
+
+  // Spend 1 respec token if available from K6 permanent rewards, otherwise gold.
+  if (ctx_.session.permanentRewards.respecTokens > 0) {
+    --ctx_.session.permanentRewards.respecTokens;
+    ctx_.events.Log(MakeLoc("ui.combat3a.respec.usedToken"), LogType::Info);
+  } else {
+    if (ctx_.sys.rewards == nullptr || !ctx_.sys.rewards->SpendGold(goldCost, GoldReason::Respec)) {
+      ctx_.events.Log(MakeLoc("ui.combat3a.respec.noGold", {{"cost", ToStr(goldCost)}}), LogType::System);
+      ctx_.events.Sfx(SfxId::Error);
+      return false;
+    }
+  }
+
+  if (stats) {
+    hero.ResetAllocatedStats();
+  }
+  if (skills) {
+    const int32_t refunded = hero.Skills().ResetForRespec();
+    hero.GrantFreePoints(0, refunded);
+    ctx_.events.Emit(EvHotbarChanged{});
+  }
+  const ItemBaseDef* wb = ActiveWeaponBase(ctx_);
+  const ItemBaseDef* ob = nullptr;
+  if (ctx_.sys.inventory != nullptr) {
+    if (const ItemInstance* off = ctx_.sys.inventory->Items().Equipped(EquipSlot::Offhand)) {
+      ob = ctx_.data.Items().FindBase(off->baseId);
+    }
+  }
+  hero.RecalcDerived(ctx_.equip, wb, ob);
+  ctx_.events.Log(MakeLoc("ui.combat3a.respec.done"), LogType::Info);
+  return true;
+}
+
+}  // namespace abyss

@@ -18,6 +18,7 @@ import * as Crafting from '../../../../../src/systems/CraftingSystem';
 import * as QuestRewards from '../../../../../src/systems/QuestRewards';
 import { leyFruitDropChance } from '../../../../../src/systems/PetSystem';
 import { BUILDINGS } from '../../../../../src/data/homestead';
+import { SHIELD_BASE_DEFENSE } from '../../../../GameData/combat3a';
 import type { ItemInstance, ItemQuality, QuestDefinition } from '../../../../../src/data/types';
 import { assert, assertSource, plain, withRandom, type TableResult } from '../util';
 
@@ -53,8 +54,12 @@ function itemBases(): TableResult {
     c_mp_potion_m: { type: 'mp', amount: 80 },
   };
   assertSource('src/systems/InventorySystem.ts', "for (const s of ['str', 'dex', 'int', 'vit', 'spi', 'lck']) {");
+  const weapons = plain(Weapons).map(w => {
+    const def = SHIELD_BASE_DEFENSE[w.id];
+    return def !== undefined ? { ...w, baseDefense: def } : w;
+  });
   const groups = {
-    weapons: plain(Weapons), armors: plain(Armors), accessories: plain(Accessories),
+    weapons, armors: plain(Armors), accessories: plain(Accessories),
     consumables: plain(Consumables), gems: plain(Gems), materials: plain(Materials),
   };
   const ids = AllItemBases.map(b => b.id);

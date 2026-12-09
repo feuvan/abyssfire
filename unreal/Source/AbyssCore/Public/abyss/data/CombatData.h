@@ -11,6 +11,7 @@
 
 #include "abyss/base/Enums.h"
 #include "abyss/base/Platform.h"
+#include "abyss/base/Stats.h"
 #include "abyss/data/MonsterData.h"
 
 namespace abyss {
@@ -235,6 +236,162 @@ struct SoulEchoDef {
   double claimRangeTiles = 1.5;
 };
 
+// combat_3a.json (Wave 1 3A Action-RPG Combat & Buildcraft).
+enum class WeaponArchetypeId : uint8_t { Unarmed, Sword, Axe, Mace, Dagger, Bow, Staff, Wand, Shield };
+ABYSS_ENUM_STRINGS(WeaponArchetypeId, "unarmed", "sword", "axe", "mace", "dagger", "bow", "staff", "wand", "shield")
+
+enum class WeaponFinisherKind : uint8_t { Cleave, Pierce, Splash };
+ABYSS_ENUM_STRINGS(WeaponFinisherKind, "cleave", "pierce", "splash")
+
+struct WeaponArchetypeDef {
+  WeaponArchetypeId id = WeaponArchetypeId::Unarmed;
+  bool ranged = false;
+  bool offhand = false;
+  double rangeTiles = 1.65;
+  double arcDeg = 110.0;
+  double attackSpeedMs = 760.0;
+  PrimaryStat primaryStat = PrimaryStat::Str;
+  double poiseRating = 1.0;
+  std::array<double, 3> comboMultipliers{1.0, 1.15, 1.45};
+  WeaponFinisherKind finisher = WeaponFinisherKind::Cleave;
+  double finisherArcDeg = 160.0;
+  double finisherRangeBonus = 0.35;
+  double lungeTiles = 0.25;
+  double projectileSpeedTilesPerSec = 0.0;
+  double blockMitigation = 0.0;
+  double blockArcDeg = 0.0;
+};
+
+struct Combat3AParryDef {
+  double windowMs = 180.0;
+  double cooldownMs = 750.0;
+  double poiseDamage = 75.0;
+  double spiritGain = 30.0;
+  double riposteDurationMs = 2500.0;
+  double riposteDamageBonus = 0.35;
+  double reflectSpeedMul = 1.6;
+  double reflectDamageMul = 2.5;
+};
+
+struct Combat3AHeavyDef {
+  double maxChargeMs = 650.0;
+  double minDamageMul = 1.25;
+  double maxDamageMul = 2.40;
+  double minPoiseMul = 2.0;
+  double maxPoiseMul = 3.8;
+  double shieldGuardMitigation = 0.70;
+  double shieldGuardArcDeg = 120.0;
+  double passiveShieldBlockChance = 0.25;
+  double passiveShieldBlockMitigation = 0.40;
+};
+
+struct Combat3ADodgeRollDef {
+  double durationMs = 280.0;
+  double perfectWindowMs = 160.0;
+  double slowMoDurationMs = 140.0;
+  double slowMoTimeScale = 0.35;
+  double perfectSpiritGain = 25.0;
+  double perfectCdrMs = 1500.0;
+};
+
+struct Combat3APhysicsDef {
+  double separationRadiusTiles = 0.38;
+  double knockbackBaseTiles = 0.65;
+  double heavyKnockbackTiles = 1.35;
+  double wallSlamDamageBonus = 0.35;
+  double wallSlamPoiseBonus = 0.40;
+};
+
+struct Combat3APoiseDef {
+  double baseMonsterPoise = 45.0;
+  double elitePoiseMul = 2.2;
+  double bossPoiseMul = 4.5;
+  double staggerDurationMs = 2600.0;
+  double regenDelayMs = 3500.0;
+  double regenPerSecPct = 0.20;
+  double executionRangeTiles = 2.2;
+  double executionDamageMul = 4.0;
+  double executionBossDamageMul = 2.2;
+  double executionHealPct = 0.15;
+  double executionSpiritGain = 25.0;
+};
+
+struct Combat3AAwakeningDef {
+  double durationMs = 7000.0;
+  double aoeRadius = 3.6;
+  double aoeDamageMul = 2.6;
+  double warriorShockwaveRange = 4.2;
+  double warriorShockwaveArcDeg = 140.0;
+  double warriorLeechPct = 0.12;
+  double mageCooldownRateMul = 2.0;
+  int32_t mageSplitCount = 3;
+  double mageSplitSpreadDeg = 26.0;
+  double rogueSpeedBonus = 0.35;
+  double rogueEchoDamageMul = 0.55;
+};
+
+struct Combat3AChemistryDef {
+  double shatterDamageMul = 1.8;
+  double shatterRadius = 2.2;
+  double detonateDamageMul = 2.1;
+  double detonateRadius = 2.8;
+  double overloadDamageMul = 1.75;
+  double overloadRadius = 2.5;
+  double overloadStunMs = 1200.0;
+  double barrelExplosionRadius = 3.0;
+  double barrelDamageBase = 45.0;
+  double barrelDamagePerLevel = 12.0;
+};
+
+struct Combat3AMorphDef {
+  int32_t unlockRank = 5;
+  double branchADamageMul = 1.25;
+  double branchARadiusMul = 1.25;
+  double branchAPoiseMul = 1.20;
+  double branchBCooldownMul = 0.78;
+  double branchBManaMul = 0.80;
+  double branchBPoiseMul = 1.35;
+};
+
+struct Combat3ARespecDef {
+  int32_t baseGoldCost = 100;
+  int32_t goldPerLevel = 25;
+};
+
+struct Combat3ADef {
+  bool loaded = false;
+  double comboChainWindowMs = 1650.0;
+  double meleeLungeTiles = 0.25;
+  double bowFinisherHalfWidth = 0.45;
+  double staffFinisherSplashRadius = 1.65;
+  double basicProjectileRadius = 0.45;
+  Combat3AParryDef parry;
+  Combat3AHeavyDef heavy;
+  Combat3ADodgeRollDef dodgeRoll;
+  Combat3APhysicsDef physics;
+  Combat3APoiseDef poise;
+  Combat3AAwakeningDef awakening;
+  Combat3AChemistryDef chemistry;
+  Combat3AMorphDef morph;
+  Combat3ARespecDef respec;
+  std::array<WeaponArchetypeDef, EnumCount<WeaponArchetypeId>()> archetypes{};
+
+  const WeaponArchetypeDef& Archetype(WeaponArchetypeId id) const { return archetypes[EnumIndex(id)]; }
+  static WeaponArchetypeId ArchetypeForWeaponType(WeaponType wt) {
+    switch (wt) {
+      case WeaponType::Sword: return WeaponArchetypeId::Sword;
+      case WeaponType::Axe: return WeaponArchetypeId::Axe;
+      case WeaponType::Mace: return WeaponArchetypeId::Mace;
+      case WeaponType::Dagger: return WeaponArchetypeId::Dagger;
+      case WeaponType::Bow: return WeaponArchetypeId::Bow;
+      case WeaponType::Staff: return WeaponArchetypeId::Staff;
+      case WeaponType::Wand: return WeaponArchetypeId::Wand;
+      case WeaponType::Shield: return WeaponArchetypeId::Shield;
+    }
+    return WeaponArchetypeId::Unarmed;
+  }
+};
+
 struct CombatTables {
   CombatInputDef input;
   ProjectileTimingTable projectiles;
@@ -243,6 +400,7 @@ struct CombatTables {
   EliteAffixTable eliteAffixes;
   DifficultyTable difficulty;
   SoulEchoDef soulEcho;
+  Combat3ADef action3a;
 };
 
 }  // namespace abyss

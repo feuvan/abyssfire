@@ -16,6 +16,7 @@ void Snapshot::ClearDynamic() {
   corpses.clear();
   arenas.clear();
   markers.clear();
+  props.clear();
   bossBar = BossBarView{};
   prompt = InteractPromptView{};
   pet = PetView{};

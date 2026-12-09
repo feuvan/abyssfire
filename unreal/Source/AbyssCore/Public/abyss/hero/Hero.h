@@ -15,6 +15,8 @@
 #include "abyss/base/Types.h"
 #include "abyss/combat/Damage.h"
 #include "abyss/data/ClassData.h"
+#include "abyss/data/CombatData.h"
+#include "abyss/data/ItemData.h"
 #include "abyss/hero/Buffs.h"
 #include "abyss/hero/Skills.h"
 #include "abyss/hero/Spirit.h"
@@ -36,6 +38,11 @@ struct HeroDerived {
   double moveSpeed = 120;  // web units (iso px/s); ground speed = moveSpeed / 36 tiles/s (S5)
   double attackSpeedMs = 1000;
   double attackRange = 1.5;
+  // 3A Action-RPG active weapon stats (Wave 1, appended).
+  double weaponDamageMin = 0;
+  double weaponDamageMax = 0;
+  WeaponArchetypeId weaponArchetype = WeaponArchetypeId::Unarmed;
+  bool hasShield = false;
 };
 
 struct LevelUpResult {
@@ -85,10 +92,14 @@ class ABYSS_API Hero {
   // Dark remake K6: a quest's permanent reward adds free stat / skill points (negative amounts are ignored; the pools
   // saturate at int32 max).
   void GrantFreePoints(int32_t statPoints, int32_t skillPoints);
+  // 3A Action-RPG respec: restores base primary stats to class defaults and returns allocated points to freeStatPoints.
+  int32_t ResetAllocatedStats();
 
   // ---- derived ----
   // recalcDerived (3) with the merged equip stats and the current spirit move multiplier. Does not clamp hp/mana.
   void RecalcDerived(const EquipStats& eq);
+  // 3A overload with active equipped weapon & offhand bases (weapon damage range, attack speed, reach, shield guard).
+  void RecalcDerived(const EquipStats& eq, const ItemBaseDef* weaponBase, const ItemBaseDef* offhandBase);
   const HeroDerived& Derived() const { return derived_; }
   const EquipStats& EquipStatsUsed() const { return eq_; }  // the bag of the last RecalcDerived
   // Ground speed in tiles/s (S5): moveSpeed / 36 (spirit Resonance and gear included); the caller multiplies the status
@@ -184,6 +195,8 @@ class ABYSS_API Hero {
   int32_t freeSkillPoints_ = 0;
   HeroDerived derived_;
   EquipStats eq_;
+  const ItemBaseDef* lastWeaponBase_ = nullptr;
+  const ItemBaseDef* lastOffhandBase_ = nullptr;
   double hp_ = 0;
   double mana_ = 0;
   HeroLife life_ = HeroLife::Alive;

@@ -129,6 +129,7 @@
 #include "abyss/base/Platform.h"
 #include "abyss/base/Timers.h"
 #include "abyss/base/Types.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/combat/CombatInput.h"
 #include "abyss/combat/Damage.h"
 #include "abyss/combat/HazardField.h"
@@ -164,6 +165,7 @@ enum class CombatTimerKind : uint16_t {
   ChargeDashEnd,
   DeathSaveRearm,         // T11 bookkeeping (the ready time itself lives in Hero::deathSaveReadyAtMs)
   SkillShake,             // 11.5: a delayed skill-authored shake (param = hit_feedback skillShakes index)
+  SpatialAttackContact,   // 3A Action-RPG spatial primary / heavy attack contact beat
 };
 
 // How a skill is aimed by the input layer (pointer / stick / locked target). C14 resolves the cast target from it.
@@ -252,6 +254,27 @@ class ABYSS_API CombatSystem {
   bool LearnSkill(int32_t skillIndex);
   bool AllocateStat(PrimaryStat stat, int32_t points);
   bool SetHotbar(int32_t slot, int32_t skillIndex);
+  // ---- 3A Action-RPG spatial combat & buildcraft commands (Wave 1) ----
+  bool RequestPrimaryAttack(Vec2 aimDir, bool hasPoint, Vec2 point, EntityId hoverTarget);
+  bool RequestParry(Vec2 aimDir);
+  bool RequestHeavyAttack(bool release, double chargeMs, Vec2 aimDir);
+  bool RequestExecute(EntityId target = kNoEntity);
+  bool RequestActivateSpirit();
+  bool SetSkillMorph(int32_t skillIndex, uint8_t morph);
+  bool Respec(bool stats, bool skills);
+  // 3A Action-RPG callbacks / queries
+  void OnHeroBasicProjectileHit(const Projectile& p, EntityId target, bool prop);
+  void OnReflectedBoltHit(const Projectile& p, EntityId target);
+  bool ApplyPoiseDamage(EntityId monster, double poiseDamage, bool interruptTelegraph = true);
+  bool TriggerSurfaceChemistry(Vec2 center, double radius, DamageType hitType, double baseDamage, EntityId source);
+  void PlaceElementalSurface(SurfaceKind surface, Vec2 origin, double radius, double durationMs, double dps,
+                             EntityId source, std::string_view abilityId);
+  void DetonateTarBarrel(Vec2 pos, EntityId source);
+  void ApplySoftBodySeparation();
+  void TickPoiseAndStagger(double dtMs);
+  void TickAwakening(double dtMs);
+  EntityId FindExecutableTarget() const;
+  const ActionCombatState& ActionState() const { return action_; }
 
   // ---- per-step hooks, called by GameSim in classes 16 order ----
   void TickPassives(double dtMs);   // step 6: Life Regen, Unyielding proc (60 s), Dual Wield buff
@@ -455,6 +478,13 @@ class ABYSS_API CombatSystem {
     Vec2 from;
     HitNumberSlot numberSlot = HitNumberSlot::Primary;
     bool scorch = false;  // single-target skill hit: EvHit carries the skill's ground scorch (6.4 #7)
+    // 3A Action-RPG multipliers (defaults reproduce legacy basic attacks identically).
+    double basicMultiplier = 1.0;
+    double poiseMultiplier = 1.0;
+    DamageType basicType = DamageType::Physical;
+    bool isHeavy = false;
+    bool allowPoiseDamage = true;
+    bool allowChemistry = true;
   };
   struct HeroHitOutcome {
     bool attempted = false;  // the target was alive
@@ -527,6 +557,11 @@ class ABYSS_API CombatSystem {
   // ---- hits ----
   HeroHitOutcome HeroHitMonster(const HeroHitSpec& h);
   void ResolveHeroStrike(EntityId target);
+  void ResolveSpatialAttack();
+  void CancelPendingHeroAttack();
+  void FireHeroBasicProjectile(Vec2 aimDir, int32_t comboStep, bool heavy, double dmgMul, double poiseMul,
+                               bool piercing, bool splash, double splashRadius, bool splitAwakened);
+  void ApplyHeroKnockback(EntityId monster, Vec2 fromPos, double distanceTiles, double baseDamage, double basePoise);
   void ResolveMonsterStrike(EntityId monster);
   // `ranged`: not a melee swing (bolts, K2 ground strikes: EvHit::melee false). `mods`: a K2 ability's hit.
   void ApplyMonsterHit(EntityId monster, bool ranged, const MonsterHitMods* mods = nullptr);
@@ -625,6 +660,7 @@ class ABYSS_API CombatSystem {
   EntityId indicator_ = kNoEntity;
   EntityId playerLock_ = kNoEntity;  // the lock the player chose (PlayerLock: only while it is still the lock)
   KillRewardInfo lastKill_;
+  ActionCombatState action_;
 };
 
 }  // namespace abyss

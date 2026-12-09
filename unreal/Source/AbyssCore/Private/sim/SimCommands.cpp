@@ -59,6 +59,12 @@ bool IsHeroGameplayCommand(const Command& c) {
                         [](const CmdCycleTarget&) { return true; },
                         [](const CmdCastSkill&) { return true; },
                         [](const CmdDodge&) { return true; },
+                        [](const CmdPrimaryAttack&) { return true; },
+                        [](const CmdParry&) { return true; },
+                        [](const CmdHeavyAttack&) { return true; },
+                        [](const CmdExecute&) { return true; },
+                        [](const CmdSwapWeaponSet&) { return true; },
+                        [](const CmdActivateSpirit&) { return true; },
                         [](const CmdUsePotion&) { return true; },
                         [](const CmdInteract&) { return true; },
                         [](const CmdPickUp&) { return true; },
@@ -111,6 +117,23 @@ void SimImpl::ApplyCommand(const Command& cmd) {
             combat->RequestSkillSlot(c.slot, aim);
           },
           [this](const CmdDodge& c) { combat->RequestDodge(ScreenDirToTile(c.dir)); },
+          [this](const CmdPrimaryAttack& c) {
+            combat->RequestPrimaryAttack(c.aimDir, c.hasPoint, c.point, c.hoverTarget);
+          },
+          [this](const CmdParry& c) { combat->RequestParry(c.aimDir); },
+          [this](const CmdHeavyAttack& c) { combat->RequestHeavyAttack(c.release, c.chargeMs, c.aimDir); },
+          [this](const CmdExecute& c) { combat->RequestExecute(c.target); },
+          [this](const CmdSwapWeaponSet&) {
+            if (inventory->SwapWeaponSet()) {
+              RebuildEquipStats();
+              RecalcHeroDerived();
+            }
+          },
+          [this](const CmdEquipSecondary& c) { inventory->EquipSecondary(c.uid, c.offhand); },
+          [this](const CmdUnequipSecondary& c) { inventory->UnequipSecondary(c.offhand); },
+          [this](const CmdActivateSpirit&) { combat->RequestActivateSpirit(); },
+          [this](const CmdSetSkillMorph& c) { combat->SetSkillMorph(c.skillIndex, c.morph); },
+          [this](const CmdRespec& c) { combat->Respec(c.stats, c.skills); },
           [this](const CmdToggleAutoCombat&) { combat->SetAutoCombat(!hero->autoCombat); },
           [this](const CmdCycleAutoLoot&) { hero->autoLoot = NextAutoLoot(hero->autoLoot); },
           [this](const CmdUsePotion& c) { inventory->UsePotionSlot(c.slot); },

@@ -172,7 +172,7 @@ TEST_SUITE("save") {
   TEST_CASE("SaveData defaults are the v4 new-game shape") {
     SaveData s;
     CHECK(s.version == kCurrentSaveVersion);
-    CHECK(s.version == 4);  // web CURRENT_SAVE_VERSION 3; the port is v4 (U2)
+    CHECK(s.version == 5);  // web CURRENT_SAVE_VERSION 3; the port is v4 (U2)
     CHECK(s.exploration.IsObject());
     CHECK(s.abyss.unlockedTier == 1);
     CHECK(s.abyss.bestTier == 0);
@@ -325,7 +325,7 @@ TEST_SUITE("save") {
     // A missing version counts as the oldest format; v4 fields are added once.
     JsonValue noVersion = SaveTestTree(R"({"player":{"level":1}})");
     REQUIRE(MigrateRaw(noVersion));
-    CHECK(noVersion.Get("version").AsInt() == 4);
+    CHECK(noVersion.Get("version").AsInt() == 5);
     CHECK(SaveTestIsEmptyArray(noVersion.Get("inventory")));
     CHECK(noVersion.Get("player").Get("spirit") == SaveTestTree(R"({"value":0,"resonanceRemainingMs":0})"));
     CHECK(noVersion.Get("itemUidCounter").AsInt() == 1);
@@ -382,8 +382,8 @@ TEST_SUITE("save") {
     CHECK(ParseSave("{not json", s, &err) == SaveError::ParseFailed);
     CHECK_FALSE(err.empty());
     CHECK(ParseSave("[1,2,3]", s, &err) == SaveError::NotAnObject);
-    CHECK(ParseSave(R"({"version":5,"player":{}})", s, &err) == SaveError::VersionTooNew);
-    CHECK(ParseSave(R"({"version":4.5,"player":{}})", s, &err) == SaveError::VersionTooNew);
+    CHECK(ParseSave(R"({"version":6,"player":{}})", s, &err) == SaveError::VersionTooNew);
+    CHECK(ParseSave(R"({"version":5.5,"player":{}})", s, &err) == SaveError::VersionTooNew);
     CHECK(ParseSave(R"({"version":3,"player":7})", s, &err) == SaveError::Invalid);
     CHECK(s.id == "keep");
     // Too deep: refused by the parser (kMaxJsonDepth), not a stack overflow.
@@ -503,7 +503,7 @@ TEST_SUITE("save") {
         "hotbar", "potionSlots", "playTimeMs", "rng", "dialogueOnce", "hiddenRewardsClaimed", "itemUidCounter",
         "visitedZones", "contentVersion"};
     CHECK(SaveTestKeys(tree) == expected);
-    CHECK(tree.Get("version").AsInt() == 4);
+    CHECK(tree.Get("version").AsInt() == 5);
     CHECK(tree.Get("contentVersion").AsInt() == 1);  // a save without the field is the web port's content
     CHECK(tree.Get("hotbar") == SaveTestTree(R"(["slash",null,"whirlwind",null,null,null])"));
     CHECK(tree.Get("rng").Get("combat") == SaveTestTree("[1,4294967295,0,0]"));
@@ -656,7 +656,7 @@ TEST_SUITE("save") {
     CHECK(withoutAiStream(reloaded) == withoutAiStream(text));
     // A save from a newer build is refused and leaves the session alone.
     std::string newer = text;
-    newer.replace(newer.find(R"("version":4)"), 11, R"("version":9)");
+    newer.replace(newer.find(R"("version":5)"), 11, R"("version":9)");
     CHECK(sim2->LoadGame(newer, &err) == SaveError::VersionTooNew);
     CHECK(sim2->SaveGame(1760000000000) == reloaded);
   }

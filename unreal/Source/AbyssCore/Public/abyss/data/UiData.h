@@ -28,8 +28,8 @@ struct UiThemeDef {
   double minTouchTargetPt = 44;
 };
 
-enum class RenderQuality : uint8_t { Low, Balanced, High };
-ABYSS_ENUM_STRINGS(RenderQuality, "low", "balanced", "high")
+enum class RenderQuality : uint8_t { Low, Balanced, High, Epic };
+ABYSS_ENUM_STRINGS(RenderQuality, "low", "balanced", "high", "epic")
 
 struct RenderQualityProfileDef {
   RenderQuality quality = RenderQuality::Balanced;

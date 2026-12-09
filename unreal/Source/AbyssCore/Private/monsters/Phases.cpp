@@ -139,6 +139,14 @@ std::string_view PhaseActionClip(AnimAction action) {
     case AnimAction::Attack02: return "Attack02";
     case AnimAction::Cast02: return "Cast02";
     case AnimAction::Rise: return "Rise";
+    case AnimAction::Attack03: return "Attack03";
+    case AnimAction::Parry: return "Parry";
+    case AnimAction::Riposte: return "Riposte";
+    case AnimAction::HeavyCharge: return "HeavyCharge";
+    case AnimAction::HeavyRelease: return "HeavyRelease";
+    case AnimAction::Staggered: return "Staggered";
+    case AnimAction::Execution: return "Execution";
+    case AnimAction::Awaken: return "Awaken";
   }
   return "Roar";
 }

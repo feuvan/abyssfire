@@ -285,9 +285,9 @@ void SimImpl::Update(double dtMs) {
   if (!zone->HasZone()) return;
   // 3. input: buffered skill (keyboard / hold-move are applied inside the locomotion tick)
   combat->ConsumeBufferedSkill();
-  // 4. merged equip stats + derived
+  // 4. merged equip stats + derived (with active equipped weapon & offhand bases)
   RebuildEquipStats();
-  hero->RecalcDerived(ctx.equip);
+  RecalcHeroDerived();
   // 6. passives
   combat->TickPassives(dtMs);
   // 7. hero update: movement, spirit drain, regen
@@ -388,7 +388,7 @@ bool GameSim::NewGame(ClassId cls, Difficulty difficulty, uint64_t seed, int32_t
   s.session.nextAutosaveAtMs = s.config.autosaveIntervalMs;
   s.hero->Skills().InitStarterLevels();
   s.RebuildEquipStats();
-  s.hero->RecalcDerived(s.ctx.equip);
+  s.RecalcHeroDerived();
   s.hero->FillHpMana();
   s.hasSession = true;
   const bool ok = s.EnterZone(s.data.World().defaultMap, false, Vec2());

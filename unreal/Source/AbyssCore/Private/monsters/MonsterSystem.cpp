@@ -17,6 +17,7 @@
 #include "abyss/base/I18n.h"
 #include "abyss/base/Math.h"
 #include "abyss/base/StrUtil.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/combat/Combat.h"
 #include "abyss/combat/HitFeedback.h"
 #include "abyss/combat/StatusEffects.h"
@@ -474,6 +475,8 @@ MonsterInstance MonsterSystem::MakeInstance(const MonsterDef& def, TilePos tile,
   m.role = role;
   m.noRespawn = RoleNeverRespawns(role);
   m.hp = m.maxHp = def.hp;
+  m.maxPoise = ComputeMonsterMaxPoise(ctx_.data.Combat().action3a, m);
+  m.poise = m.maxPoise;
   m.stats = MonsterBaseStats(def, ai);
   m.pos = tile.Center();
   m.prevPos = m.pos;
@@ -999,6 +1002,16 @@ void MonsterSystem::TickAI(double dtMs) {
     // K7: a dormant monster a hit or its pack's alarm took out of Idle since its last step wakes now (rooted below
     // while its Rise clip plays).
     if (m->dormant && m->state != MonsterState::Idle) WakeDormant(*m);
+    if (m->state == MonsterState::Staggered) {
+      if (now >= m->staggerUntilMs) {
+        m->state = MonsterState::Chase;
+        m->poise = m->maxPoise;
+      } else {
+        m->groundSpeed = 0.0;
+        m->moveSpeed = 0.0;
+        continue;
+      }
+    }
     if (status != nullptr && status->IsImmobilized(id)) continue;           // no AI, safe-zone check or grid update
     if (now < m->abilityRootedUntilMs) continue;                            // K2: rooted while an ability winds up
                                                                             // (K3: a consume channel, a Rise clip)
@@ -2044,6 +2057,10 @@ void MonsterSystem::FillSnapshot(Snapshot& out) const {
     v.tetherCentre = m.tetherCentre;
     v.tetherRadius = m.tetherRadius;
     v.dormantEntry = m.dormantEntry;  // Phase 4 [R4]
+    v.poise = m.poise;
+    v.maxPoise = m.maxPoise;
+    v.staggered = m.state == MonsterState::Staggered;
+    v.staggerRemainingMs = v.staggered && m.staggerUntilMs > ctx_.Now() ? (m.staggerUntilMs - ctx_.Now()) : 0.0;
   }
   // K4: the arenas the monsters' phases lit (list order).
   for (const MonsterInstance& m : monsters_) {

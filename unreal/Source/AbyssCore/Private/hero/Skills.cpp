@@ -84,6 +84,7 @@ SkillBook::SkillBook(const DataStore& data, ClassId cls) : data_(&data), class_(
   const size_t n = class_ ? class_->skills.size() : 0;
   levels_.assign(n, 0);
   readyAt_.assign(n, 0.0);
+  morphs_.assign(n, 0);
   hotbar_.fill(-1);
 }
 
@@ -254,6 +255,61 @@ void SkillBook::StartCooldown(int32_t index, double readyAtMs) {
 }
 
 void SkillBook::ResetCooldowns() { readyAt_.assign(readyAt_.size(), 0.0); }
+
+void SkillBook::ReduceAllCooldowns(double deltaMs, double nowMs) {
+  if (!(deltaMs > 0.0)) return;
+  for (double& ready : readyAt_) {
+    if (ready > nowMs) {
+      ready = (std::max)(nowMs, ready - deltaMs);
+    }
+  }
+}
+
+uint8_t SkillBook::Morph(int32_t index) const {
+  if (index < 0 || static_cast<size_t>(index) >= morphs_.size()) return 0;
+  return morphs_[static_cast<size_t>(index)];
+}
+
+uint8_t SkillBook::Morph(std::string_view skillId) const { return Morph(IndexOf(skillId)); }
+
+bool SkillBook::SetMorph(int32_t index, uint8_t morph, int32_t unlockRank) {
+  if (index < 0 || static_cast<size_t>(index) >= morphs_.size()) return false;
+  if (morph > 2) return false;
+  if (morph != 0 && Level(index) < unlockRank) return false;
+  morphs_[static_cast<size_t>(index)] = morph;
+  return true;
+}
+
+int32_t SkillBook::ResetForRespec() {
+  const SkillRules& rules = data_->Classes().skillRules;
+  int32_t refunded = 0;
+  for (size_t i = 0; i < levels_.size(); ++i) {
+    const int32_t starter = Skill(static_cast<int32_t>(i)).tier == 1 ? rules.starterLevelTier1 : rules.starterLevelOther;
+    if (levels_[i] > starter) refunded += levels_[i] - starter;
+    levels_[i] = starter;
+  }
+  morphs_.assign(morphs_.size(), 0);
+  ResetCooldowns();
+  FillHotbarDefault();
+  return refunded;
+}
+
+std::vector<std::pair<std::string, uint8_t>> SkillBook::MorphsForSave() const {
+  std::vector<std::pair<std::string, uint8_t>> out;
+  for (size_t i = 0; i < morphs_.size(); ++i) {
+    if (morphs_[i] != 0) out.emplace_back(Skill(static_cast<int32_t>(i)).id, morphs_[i]);
+  }
+  return out;
+}
+
+void SkillBook::LoadMorphs(const std::vector<std::pair<std::string, uint8_t>>& morphs, int32_t unlockRank) {
+  morphs_.assign(morphs_.size(), 0);
+  for (const auto& [id, branch] : morphs) {
+    const int32_t idx = IndexOf(id);
+    if (idx < 0 || branch == 0 || branch > 2) continue;
+    if (Level(idx) >= unlockRank) morphs_[static_cast<size_t>(idx)] = branch;
+  }
+}
 
 std::vector<std::pair<std::string, int32_t>> SkillBook::LevelsForSave() const {
   std::vector<std::pair<std::string, int32_t>> out;

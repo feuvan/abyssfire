@@ -8,6 +8,7 @@
 
 #include "abyss/base/Assert.h"
 #include "abyss/base/Math.h"
+#include "abyss/combat/ActionCombat.h"
 #include "abyss/hero/Skills.h"
 
 namespace abyss {
@@ -73,19 +74,34 @@ DamageResult CalculateDamage(const DamageRules& rules, const Combatant& attacker
       isCrit ? f.critMultiplierBase + atkLck * f.critMultiplierPerLck + DamageEq(attacker, Stat::CritDamage) / 100.0
              : 1.0;
 
-  // 4-5. Type, base and multiplier (raw allocated stats, not gear).
+  // 4-5. Type, base and multiplier (raw allocated stats, not gear; 3A active weapon roll & STR/DEX/INT scaling).
   const DamageType type = skill.skill != nullptr ? skill.skill->damageType : skill.basicType;
   double base = 0;
   double mult = 1;
+  double weaponRoll = 0.0;
+  if (attacker.weaponDamageMax > 0.0) {
+    const double lo = (std::max)(0.0, attacker.weaponDamageMin);
+    const double hi = (std::max)(lo, attacker.weaponDamageMax);
+    weaponRoll = hi > lo ? (lo + std::floor(rng.Float01() * (hi - lo + 1.0))) : lo;
+    if (weaponRoll > hi) weaponRoll = hi;
+  }
   if (skill.skill != nullptr) {
-    const double statBonus = type == DamageType::Physical ? attacker.stats.str : attacker.stats.int_;
-    base = attacker.baseDamage + statBonus * f.statToDamage;
+    double statBonus = 0.0;
+    if (attacker.hasClassId) {
+      statBonus = PrimaryStatValue(attacker.stats, SkillScalingStat(attacker.classId, type));
+    } else {
+      statBonus = type == DamageType::Physical ? attacker.stats.str : attacker.stats.int_;
+    }
+    base = attacker.baseDamage + weaponRoll + statBonus * f.statToDamage;
     mult = rules.skillRules != nullptr ? SkillDamageMultiplier(*rules.skillRules, *skill.skill, skill.level)
                                        : skill.skill->damageMultiplier;
-    mult *= skill.synergyFactor;
+    mult *= skill.synergyFactor * skill.morphDamageMul;
   } else {
-    base = attacker.baseDamage + attacker.stats.str * f.statToDamage;
-    mult = skill.basicMultiplier;  // 1 for every basic attack (x1 is exact: the web's pipeline is unchanged)
+    const double statBonus = attacker.hasPrimaryStatOverride
+                                 ? PrimaryStatValue(attacker.stats, attacker.basicPrimaryStat)
+                                 : static_cast<double>(attacker.stats.str);
+    base = attacker.baseDamage + weaponRoll + statBonus * f.statToDamage;
+    mult = skill.basicMultiplier;
   }
 
   // 6-7. Flat and percent gear damage.
@@ -101,9 +117,10 @@ DamageResult CalculateDamage(const DamageRules& rules, const Combatant& attacker
   const double poisonBuff = DamageBuff(rules, attacker, BuffStat::PoisonDamage);
   if (poisonBuff > 0) elem += attacker.baseDamage * poisonBuff;
 
-  // 9. Attacker multipliers.
+  // 9. Attacker multipliers (including 3A Riposte +35% damage bonus).
   const double stealth = DamageBuff(rules, attacker, BuffStat::StealthDamage);
   const double dmgBonus = DamageBuff(rules, attacker, BuffStat::DamageBonus);
+  const double riposteBonus = DamageBuff(rules, attacker, BuffStat::Riposte);
 
   // 10. Damage reduction (buffs + gear, capped).
   double dr = DamageBuff(rules, defender, BuffStat::DamageReduction);
@@ -128,6 +145,7 @@ DamageResult CalculateDamage(const DamageRules& rules, const Combatant& attacker
   double fin = (std::max)(f.minDamage, raw - def * f.defenseFactor) * (1 - dr);
   if (dmgBonus > 0) fin *= 1 + dmgBonus;
   if (stealth > 0) fin *= 1 + stealth;
+  if (riposteBonus > 0) fin *= 1 + riposteBonus;
   const double amplify = DamageBuff(rules, defender, BuffStat::DamageAmplify);
   if (amplify > 0) fin *= 1 + amplify;
 
@@ -198,16 +216,22 @@ CombatSummary SummarizeCombatant(const DamageRules& rules, const Combatant& c, c
   out.dodgeChancePercent = Clamp(dex * f.dodgePerDex, 0.0, f.dodgeCapPercent);
 
   // classes 12, defender-free: def 0, DR 0, no amplify, no resistance.
-  const DamageType type = skill.skill != nullptr ? skill.skill->damageType : DamageType::Physical;
+  const DamageType type = skill.skill != nullptr ? skill.skill->damageType : skill.basicType;
   double base = 0;
   double mult = 1;
+  const double avgWeapon = c.weaponDamageMax > 0.0 ? (c.weaponDamageMin + c.weaponDamageMax) * 0.5 : 0.0;
   if (skill.skill != nullptr) {
-    base = c.baseDamage + (type == DamageType::Physical ? c.stats.str : c.stats.int_) * f.statToDamage;
+    const double statBonus = c.hasClassId ? PrimaryStatValue(c.stats, SkillScalingStat(c.classId, type))
+                                          : (type == DamageType::Physical ? c.stats.str : c.stats.int_);
+    base = c.baseDamage + avgWeapon + statBonus * f.statToDamage;
     mult = rules.skillRules != nullptr ? SkillDamageMultiplier(*rules.skillRules, *skill.skill, skill.level) *
-                                             skill.synergyFactor
-                                       : skill.skill->damageMultiplier;
+                                             skill.synergyFactor * skill.morphDamageMul
+                                       : skill.skill->damageMultiplier * skill.morphDamageMul;
   } else {
-    base = c.baseDamage + c.stats.str * f.statToDamage;
+    const double statBonus =
+        c.hasPrimaryStatOverride ? PrimaryStatValue(c.stats, c.basicPrimaryStat) : static_cast<double>(c.stats.str);
+    base = c.baseDamage + avgWeapon + statBonus * f.statToDamage;
+    mult = skill.basicMultiplier;
   }
   base += eqv(Stat::Damage);
   if (eqv(Stat::DamagePercent) > 0) base *= 1 + eqv(Stat::DamagePercent) / 100.0;

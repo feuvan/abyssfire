@@ -29,6 +29,7 @@ import { TILE_WIDTH, TILE_HEIGHT } from '../../../../../src/config';
 import { assert, assertSource, plain, readSource, type TableResult } from '../util';
 import { noteRequiredKey, overrideEntries, requireTableFeature } from '../remake';
 import { REMAKE_OVERRIDES, type RemakeStatusEffectRow } from '../../../../GameData/world';
+import { COMBAT_3A_CONFIG } from '../../../../GameData/combat3a';
 import { checkOnDeath, checkRiseAgain } from './monsters';
 import { MonstersByZone, getMonsterDef } from '../../../../../src/data/monsters';
 import { MiniBossByZone } from '../../../../../src/data/miniBosses';
@@ -608,8 +609,18 @@ function soulEcho(): TableResult {
   };
 }
 
+function combat3a(): TableResult {
+  const archetypes = Object.keys(COMBAT_3A_CONFIG.weaponArchetypes);
+  return {
+    file: 'combat_3a.json',
+    source: ['unreal/GameData/combat3a.ts'],
+    data: plain(COMBAT_3A_CONFIG) as Record<string, unknown>,
+    counts: { archetypes: archetypes.length },
+  };
+}
+
 export function exportCombat(): TableResult[] {
-  return [heroFormulas(), buffCaps(), spiritProfiles(), combatInput(), hitFeedback(), eliteAffixes(), difficulty(), soulEcho()];
+  return [heroFormulas(), buffCaps(), spiritProfiles(), combatInput(), hitFeedback(), eliteAffixes(), difficulty(), soulEcho(), combat3a()];
 }
 
 /** Tables that reuse the per-skill derived data (classes.json is built first in skills.ts). */

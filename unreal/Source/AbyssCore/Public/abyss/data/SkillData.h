@@ -27,9 +27,14 @@ enum class BuffStat : uint8_t {
   CritBonus,
   SlowEffect,
   Taunted,
+  // 3A Action-RPG buffs (Wave 1, appended).
+  Riposte,
+  Awakened,
+  ShieldGuard,
 };
 ABYSS_ENUM_STRINGS(BuffStat, "damageReduction", "defenseBonus", "damageBonus", "attackSpeed", "poisonDamage",
-                   "stealthDamage", "manaShield", "damageAmplify", "critBonus", "slowEffect", "taunted")
+                   "stealthDamage", "manaShield", "damageAmplify", "critBonus", "slowEffect", "taunted", "riposte",
+                   "awakened", "shieldGuard")
 
 // releaseSkill branch (classes 9.5) - exporter field derived.execKind.
 enum class SkillExecKind : uint8_t { Teleport, ShadowStep, DeathMark, SlowTrap, Buff, Aoe, Single };

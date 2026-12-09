@@ -220,6 +220,53 @@ struct CmdDebug {
   Vec2 pos;
 };
 
+// ---- 3A Action-RPG spatial combat & buildcraft (Wave 1, appended) ----
+// Free-aim primary attack (LMB): 3-hit spatial combo (melee sweep / ranged basic projectile), or visceral execution
+// when within execution range of a Staggered target.
+struct CmdPrimaryAttack {
+  Vec2 aimDir;                      // tile-space aim direction; zero falls back to point - hero or facing
+  bool hasPoint = false;            // cursor ground point in tile space
+  Vec2 point;
+  EntityId hoverTarget = kNoEntity;  // optional hovered monster for smart aim assist / execution
+};
+// RMB tap: 180 ms Timed Parry / Deflect window.
+struct CmdParry {
+  Vec2 aimDir;                      // tile-space parry facing; zero = current facing
+};
+// RMB hold / release: Charged Heavy Attack (or Directional Shield Guard when holding a Shield offhand).
+// release=false starts or maintains charging / shield guard; release=true unleashes the heavy strike (or drops guard).
+struct CmdHeavyAttack {
+  bool release = false;
+  double chargeMs = 0;              // explicit charge override (>= 0); 0 when starting or using tracked hold time
+  Vec2 aimDir;                      // tile-space aim direction
+};
+// Explicit visceral execution on a Staggered monster within execution range (target == kNoEntity picks nearest).
+struct CmdExecute {
+  EntityId target = kNoEntity;
+};
+// Instant dual weapon-set swap (Set I <-> Set II).
+struct CmdSwapWeaponSet {};
+// Equip / unequip directly into the inactive secondary weapon set (Weapon2 / Offhand2).
+struct CmdEquipSecondary {
+  std::string uid;
+  bool offhand = false;
+};
+struct CmdUnequipSecondary {
+  bool offhand = false;
+};
+// Activate Class Awakening Ultimate when Spirit reaches max (100).
+struct CmdActivateSpirit {};
+// Select a Rank-5 skill morph branch (0 = None, 1 = BranchA, 2 = BranchB).
+struct CmdSetSkillMorph {
+  int32_t skillIndex = 0;
+  uint8_t morph = 0;
+};
+// Reset allocated primary stats and/or skill points (spends 1 respec token if available, else gold).
+struct CmdRespec {
+  bool stats = true;
+  bool skills = true;
+};
+
 using Command =
     std::variant<CmdMoveTo, CmdSetMoveInput, CmdStop, CmdPointerPress, CmdPointerHold, CmdAttackTarget, CmdClearTarget,
                  CmdCycleTarget, CmdCastSkill, CmdDodge, CmdToggleAutoCombat, CmdCycleAutoLoot, CmdUsePotion,
@@ -229,7 +276,9 @@ using Command =
                  CmdAllocStat, CmdSetHotbar, CmdSetActivePet, CmdFeedPet, CmdQuestAccept, CmdQuestTurnIn,
                  CmdQuestTrack, CmdQuestCardClose, CmdQuestCardOpen, CmdDialogueChoose, CmdDialogueClose,
                  CmdDialogueOpenTree, CmdMiniBossDialogueDismiss, CmdStoryAdvance, CmdStorySkip, CmdOpenPanel,
-                 CmdClosePanel, CmdSetTouchMode, CmdAppBackground, CmdResolvePendingDeath, CmdDebug>;
+                 CmdClosePanel, CmdSetTouchMode, CmdAppBackground, CmdResolvePendingDeath, CmdDebug,
+                 CmdPrimaryAttack, CmdParry, CmdHeavyAttack, CmdExecute, CmdSwapWeaponSet, CmdEquipSecondary,
+                 CmdUnequipSecondary, CmdActivateSpirit, CmdSetSkillMorph, CmdRespec>;
 
 // True for commands that drive the hero in the world (rejected while frozen, D13, or under a modal, U7).
 ABYSS_API bool IsHeroGameplayCommand(const Command& c);

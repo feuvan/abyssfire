@@ -27,9 +27,15 @@ class ABYSS_API Spirit {
   Spirit(const SpiritTable& table, ClassId cls);
 
   // gainFromCombat (14.2): (base[source] + (crit ? critBonusGain : 0)) * (1 + clamp(spi, 0, 200) * 0.015).
-  SpiritGainResult GainFromCombat(SpiritSource source, double rawSpi, bool isCrit);
-  // gain(amount): ignored when not finite, <= 0 or resonating; starts resonance on reaching max.
-  SpiritGainResult Gain(double amount);
+  // autoStartResonance=false holds Spirit at maxValue until CmdActivateSpirit triggers Class Awakening.
+  SpiritGainResult GainFromCombat(SpiritSource source, double rawSpi, bool isCrit, bool autoStartResonance = true);
+  // gain(amount): ignored when not finite, <= 0 or resonating; starts resonance on reaching max when autoStartResonance.
+  SpiritGainResult Gain(double amount, bool autoStartResonance = true);
+  // 3A Action-RPG Active Class Awakening: activates resonance for `durationMs` when Spirit is full and not resonating.
+  bool CanActivateAwakening() const { return !IsResonating() && value_ >= profile_->maxValue; }
+  bool ActivateAwakening(double durationMs);
+  bool IsAwakened() const { return IsResonating() && awakened_; }
+  double ActiveDurationMs() const { return activeDurationMs_; }
   // Drains while resonating (only called while the hero is alive). Returns true when resonance ended this call.
   bool Update(double dtMs);
   // Death: value 0, resonance off.
@@ -55,6 +61,8 @@ class ABYSS_API Spirit {
   const SpiritProfileDef* profile_;
   double value_ = 0;
   double remainingMs_ = 0;
+  double activeDurationMs_ = 0;
+  bool awakened_ = false;
 };
 
 }  // namespace abyss

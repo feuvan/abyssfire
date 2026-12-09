@@ -25,9 +25,17 @@
       "particleFrequencyMultiplier": 1,
       "bloom": true,
       "colorGrading": true
+    },
+    "epic": {
+      "quality": "epic",
+      "maxDynamicLights": 32,
+      "lightingUpdateIntervalMs": 16,
+      "particleFrequencyMultiplier": 1.5,
+      "bloom": true,
+      "colorGrading": true
     }
   },
-  "resolutionScale": {"low": 1, "balanced": 1.5, "high": 2},
+  "resolutionScale": {"low": 1, "balanced": 1.5, "high": 2, "epic": 1},
   "selection": {
     "lowPixelBudget": 5000000,
     "highMaxPixelBudget": 3700000,

@@ -19,6 +19,7 @@
 #include "abyss/base/Platform.h"
 #include "abyss/base/Types.h"
 #include "abyss/combat/CombatInput.h"
+#include "abyss/data/CombatData.h"
 #include "abyss/data/ItemData.h"
 #include "abyss/data/MapData.h"
 #include "abyss/hero/Hero.h"
@@ -96,6 +97,19 @@ struct HeroView {
   // of healing the hero receives now (StatusEffectSystem::HealingReceivedMul; 1 = none taken).
   int32_t ashnumbStacks = 0;
   double healingReceivedMul = 1;
+  // 3A Action-RPG combat & buildcraft state (Wave 1, appended).
+  int32_t comboStep = 0;
+  int32_t activeWeaponSet = 0;
+  WeaponArchetypeId weaponArchetype = WeaponArchetypeId::Unarmed;
+  bool parrying = false;
+  bool shieldGuarding = false;
+  bool heavyCharging = false;
+  double heavyChargeRatio = 0;
+  bool riposteReady = false;
+  bool awakened = false;
+  double awakenedRemainingMs = 0;
+  bool dodgeRolling = false;
+  EntityId executableTarget = kNoEntity;
 };
 
 struct MonsterView {
@@ -155,6 +169,11 @@ struct MonsterView {
   // Phase 4 [R4] (DECISIONS DR18; appended): it belongs to a dormant spawn entry (MapSpawnDormantDef without an active
   // variant) - its kill does not respawn it alone: the whole entry comes back dormant out of the hero's sight.
   bool dormantEntry = false;
+  // 3A Action-RPG poise / stagger state (Wave 1, appended).
+  double poise = 0;
+  double maxPoise = 0;
+  bool staggered = false;
+  double staggerRemainingMs = 0;
 };
 
 struct NpcView {
@@ -264,6 +283,18 @@ struct HazardView {
   Vec2 dir{1, 0};
   DamageType damageType = DamageType::Physical;
   double startMs = 0, untilMs = 0;  // absolute sim ms
+  // 3A Action-RPG elemental surface chemistry (Wave 1, appended).
+  SurfaceKind surface = SurfaceKind::None;
+};
+
+// 3A Action-RPG destructible battlefield prop (barrels, tar barrels, crates, urns, bone cairns, barricades).
+struct DestructiblePropView {
+  EntityId id = kNoEntity;
+  DestructiblePropKind kind = DestructiblePropKind::Crate;
+  Vec2 pos;
+  double hp = 0, maxHp = 0;
+  double radius = 0.5;
+  bool destroyed = false;
 };
 
 // A soft-enrage arena a monster's phase lit (dark remake K4; EvArena is its start): `radius` now (Phases.h ArenaRadiusAt),
@@ -426,6 +457,8 @@ struct ABYSS_API Snapshot {
   // quests' permanent rewards granted (claims and totals).
   const std::vector<std::string>* worldFlags = nullptr;
   const PermanentRewardsState* permanentRewards = nullptr;
+  // 3A Action-RPG destructible battlefield props in the current zone (Wave 1, appended).
+  std::vector<DestructiblePropView> props;
 
   // Clears the per-step vectors (keeps capacity). `monsters` / `npcs` are not cleared: MonsterSystem / ZoneRuntime
   // FillSnapshot resize them and assign EVERY field of each reused view (a new MonsterView / NpcView field must be set
