@@ -182,6 +182,15 @@ TEST_CASE("item tables") {
   CHECK(it.FindLegendaryForBase("w_broad_sword")->id == "leg_grief");  // boss-exclusive uniques excluded from generic base lookup
   CHECK(test::RealData().Labyrinth2().boons.size() == 15);
   CHECK(test::RealData().Labyrinth2().curses.size() == 6);
+  CHECK(test::RealData().BreachIncursions().zones.size() == 5);
+  CHECK(test::RealData().BreachIncursions().durationMs == 60000.0);
+  CHECK(test::RealData().BreachIncursions().radiusTiles == 9.0);
+  CHECK(test::RealData().BreachIncursions().armorTiers.tier2ShardCost == 5);
+  CHECK(test::RealData().BreachIncursions().armorTiers.tier3ShardCost == 12);
+  CHECK(test::RealData().Strings().Lookup(LocaleId::ZhCN, "breach.title") != nullptr);
+  CHECK(test::RealData().Strings().Lookup(LocaleId::En, "breach.title") != nullptr);
+  CHECK(test::RealData().Strings().Lookup(LocaleId::ZhCN, "armorTier.title") != nullptr);
+  CHECK(test::RealData().Strings().Lookup(LocaleId::En, "armorTier.title") != nullptr);
   CHECK(it.economy.buyPriceMultiplier == 3);
   CHECK(it.economy.sellQualityMultiplier[EnumIndex(ItemQuality::Rare)] == 2.5);
   CHECK(it.economy.bagCapacity == 100);

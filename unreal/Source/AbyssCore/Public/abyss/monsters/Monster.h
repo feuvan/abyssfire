@@ -42,9 +42,10 @@ enum class MonsterRole : uint8_t {
   SealKeeper,
   StoryBoss,
   Raised,
+  BreachWave,
 };
 ABYSS_ENUM_STRINGS(MonsterRole, "regular", "miniBoss", "subDungeonMiniBoss", "hunt", "huntMinion", "ambush", "rescue",
-                   "defendWave", "labyrinth", "sealKeeper", "storyBoss", "raised")
+                   "defendWave", "labyrinth", "sealKeeper", "storyBoss", "raised", "breachWave")
 
 // The ability a monster is winding up (K2, implementation-plan.md 3): resolved once, at windup start, and resolved at
 // contact through the pending-strike path (CombatSystem). `origin` / `dir` place the ground shape (the telegraph);

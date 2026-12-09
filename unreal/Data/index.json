@@ -46,6 +46,12 @@
       "sha256": "e579d945b9e9e8f970b8523b7ed9d7d990f611d25c1f2c4bb921810b32fc37b3"
     },
     {
+      "file": "breach_incursions.json",
+      "counts": {"zones": 5, "fissures": 15},
+      "bytes": 3328,
+      "sha256": "5b50e15e3c0b433f8e39dfdc9bf26ee12b1c3c1dc667462c8c2a1acb12f6d472"
+    },
+    {
       "file": "buff_caps.json",
       "counts": {"caps": 7},
       "bytes": 322,
@@ -119,21 +125,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 3005},
-      "bytes": 248375,
-      "sha256": "c4651ae7d61ac2ec065802f87ee674d1e25e2d7577b9672ccde625c60519a461"
+      "counts": {"keys": 3054},
+      "bytes": 252023,
+      "sha256": "ffe4db8d7cae18b7c50e7d13dfd135f6dc74c3332e3d975f5951deeb8024eb91"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 3004},
-      "bytes": 240179,
-      "sha256": "b310d779754445c1f7a04eeafe4473ccda19136de022afe84152d1d4b86dbf46"
+      "counts": {"keys": 3053},
+      "bytes": 243797,
+      "sha256": "81291730608b24fe5006973dc5e32ddf07f8030ef176806dbc00a8a1812a20f7"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 3004},
-      "bytes": 240346,
-      "sha256": "d553436fb31ce2e76565bbc847a614ab8e61977d1ca28f6efc91a02e31b1283a"
+      "counts": {"keys": 3053},
+      "bytes": 243964,
+      "sha256": "a517ac89ba15bee19416a616d3defe8dfe3a7e3088ca7c8ab0cbbec289ab969e"
     },
     {
       "file": "item_bases.json",

@@ -77,6 +77,10 @@ void SimImpl::BuildSnapshot() {
   h.healingReceivedMul = status->HealingReceivedMul(kHeroEntityId);
   h.autoCombat = hero->autoCombat;
   h.autoLoot = hero->autoLoot;
+  h.armorVisualTier = hero->ArmorVisualTier();
+  h.armorUnlockedTier = hero->ArmorUnlockedTier();
+  h.armorCosmeticTier = hero->ArmorCosmeticTier();
+  h.breachShards = session.breachShards;
   h.lowHp = h.maxHp > 0 && h.hp > 0 && h.hp / h.maxHp < data.Combat().hitFeedback.lowHpBelowRatio;
   const SkillBook& book = hero->Skills();
   for (int32_t i = 0; i < SkillBook::kHotbarSlots; ++i) {
@@ -111,6 +115,7 @@ void SimImpl::BuildSnapshot() {
   story->FillSnapshot(s);
   homestead->FillSnapshot(s);
   labyrinth->FillSnapshot(s);
+  breach->FillSnapshot(s);
   petCompanion->FillSnapshot(s);
   randomEvents->FillSnapshot(s);
   s.quests = quests.get();
