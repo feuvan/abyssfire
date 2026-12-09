@@ -633,19 +633,19 @@ TEST_SUITE("combat") {
       const Vec2 hp = sim->View().hero.pos;
       const EntityId m1 = W4SpawnDummy(*sim, hp + Vec2(2.8, 0.0), 5000.0);
       sim->ClearEvents();
-      bool fired = false;
-      for (int swing = 0; swing < 3 && !fired; ++swing) {
+      int32_t procCount = 0;
+      for (int swing = 0; swing < 3; ++swing) {
         sim->Submit(CmdPrimaryAttack{Vec2(1.0, 0.0), false, Vec2{}, kNoEntity});
-        for (int i = 0; i < 80 && !fired; ++i) {
+        for (int i = 0; i < 80; ++i) {
           sim->Step();
           for (const EvUniqueProc& ev : W4Collect<EvUniqueProc>(sim->Events())) {
             if (ev.legendaryId == "leg_cantor_lantern" && ev.procId == "cantor_choir_ring" && ev.hitCount >= 1) {
-              fired = true;
+              ++procCount;
             }
           }
         }
       }
-      CHECK(fired);
+      CHECK(procCount == 1);
       CHECK(sim->Context().sys.monsters->Find(m1)->hp < 5000.0);
       CHECK(sim->Context().sys.status->Has(m1, StatusType::Slow));
     }
