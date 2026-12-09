@@ -63,8 +63,9 @@ def load_manifest(path: Path = MANIFEST_PATH) -> dict[str, Any]:
 
 
 def save_manifest(data: dict[str, Any], path: Path = MANIFEST_PATH) -> None:
+    """Writes manifest.json matching kit/export.py:231 (indent=1, sort_keys=True, ensure_ascii=True)."""
     tmp = path.with_suffix(".json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, sort_keys=True, ensure_ascii=False)
+        json.dump(data, f, indent=1, sort_keys=True, ensure_ascii=True)
         f.write("\n")
     os.replace(tmp, path)

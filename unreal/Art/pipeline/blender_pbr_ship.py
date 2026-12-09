@@ -42,6 +42,9 @@ BLENDER_KIT = ART_DIR / "blender"
 if str(BLENDER_KIT) not in sys.path:
     sys.path.insert(0, str(BLENDER_KIT))
 
+from kit import outline as kit_outline  # noqa: E402
+from kit import shading as kit_shading  # noqa: E402
+
 FLAGSHIP_SPECS: dict[str, dict[str, Any]] = {
     "SM_Weapon_EmberbrandGreatsword": {
         "kind": "StaticMesh",
@@ -189,44 +192,121 @@ def build_pbr_source_material(name: str, vcol_name: str | None) -> bpy.types.Mat
     nt.links.new(noise.outputs["Fac"], mix_bc.inputs[7])
     nt.links.new(mix_bc.outputs[2], bsdf.inputs["Base Color"])
 
-    # Split RGB to detect emissive ember regions (high R > 0.85, G > 0.35, low B < 0.25) and metals
+    # Split linear RGB to classify metals, crimson enamel, dark ash/leather, and molten embers.
+    # Remember glTF 2.0 COLOR_0 is imported as linear float:
+    # - Molten ember sRGB(255,114,18) -> linear(1.00, 0.17, 0.006): R > 0.72 and B < 0.04
+    # - Tarnished gold sRGB(198,152,68) -> linear(0.56, 0.31, 0.058): G > 0.15 -> Metallic ~0.90
+    # - Steel / dark iron sRGB(46..148, 52..160, 64..178) -> linear B >= R (cool steel/iron) -> Metallic ~0.86
+    # - Crimson enamel sRGB(118,20,28) -> linear(0.18, 0.007, 0.012): R > 0.08, G < 0.03 -> dielectric enamel (M=0.12, R=0.34)
+    # - Dark leather / ash sRGB(32..64, 28..34, 28..30) -> linear G < 0.025, B < 0.025 -> matte dielectric (M=0.05, R=0.76)
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(col_out, sep.inputs["Color"])
 
-    # Roughness: 0.26 base + micro noise variation
-    rough_map = nt.nodes.new("ShaderNodeMapRange")
-    rough_map.inputs["From Min"].default_value = 0.2
-    rough_map.inputs["From Max"].default_value = 0.8
-    rough_map.inputs["To Min"].default_value = 0.22
-    rough_map.inputs["To Max"].default_value = 0.44
-    nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
-    nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+    # Cool metal indicator: B >= 0.024 and B >= R * 0.85 (captures blackened iron & forged steel)
+    r_scaled = nt.nodes.new("ShaderNodeMath")
+    r_scaled.operation = "MULTIPLY"
+    r_scaled.inputs[1].default_value = 0.85
+    nt.links.new(sep.outputs["Red"], r_scaled.inputs[0])
 
-    # Metallic: high for steel/gold/iron (B+G bright or gold R>0.65 & G>0.45)
-    metal_ramp = nt.nodes.new("ShaderNodeValToRGB")
-    metal_ramp.color_ramp.elements[0].position = 0.18
-    metal_ramp.color_ramp.elements[0].color = (0.15, 0.15, 0.15, 1.0)
-    metal_ramp.color_ramp.elements[1].position = 0.55
-    metal_ramp.color_ramp.elements[1].color = (0.90, 0.90, 0.90, 1.0)
-    nt.links.new(sep.outputs["Green"], metal_ramp.inputs["Fac"])
-    nt.links.new(metal_ramp.outputs["Color"], bsdf.inputs["Metallic"])
+    cool_cmp = nt.nodes.new("ShaderNodeMath")
+    cool_cmp.operation = "GREATER_THAN"
+    nt.links.new(sep.outputs["Blue"], cool_cmp.inputs[0])
+    nt.links.new(r_scaled.outputs["Value"], cool_cmp.inputs[1])
 
-    # Emissive detection: R - B > 0.55 -> bright ember glow
-    sub = nt.nodes.new("ShaderNodeMath")
-    sub.operation = "SUBTRACT"
-    nt.links.new(sep.outputs["Red"], sub.inputs[0])
-    nt.links.new(sep.outputs["Blue"], sub.inputs[1])
+    b_min = nt.nodes.new("ShaderNodeMath")
+    b_min.operation = "GREATER_THAN"
+    b_min.inputs[1].default_value = 0.022
+    nt.links.new(sep.outputs["Blue"], b_min.inputs[0])
 
-    em_thresh = nt.nodes.new("ShaderNodeMapRange")
-    em_thresh.clamp = True
-    em_thresh.inputs["From Min"].default_value = 0.58
-    em_thresh.inputs["From Max"].default_value = 0.72
-    em_thresh.inputs["To Min"].default_value = 0.0
-    em_thresh.inputs["To Max"].default_value = 2.8
-    nt.links.new(sub.outputs["Value"], em_thresh.inputs["Value"])
+    is_steel = nt.nodes.new("ShaderNodeMath")
+    is_steel.operation = "MULTIPLY"
+    nt.links.new(cool_cmp.outputs["Value"], is_steel.inputs[0])
+    nt.links.new(b_min.outputs["Value"], is_steel.inputs[1])
+
+    # Gold indicator: G > 0.16 and R < 0.72
+    g_gold = nt.nodes.new("ShaderNodeMath")
+    g_gold.operation = "GREATER_THAN"
+    g_gold.inputs[1].default_value = 0.16
+    nt.links.new(sep.outputs["Green"], g_gold.inputs[0])
+
+    r_not_ember = nt.nodes.new("ShaderNodeMath")
+    r_not_ember.operation = "LESS_THAN"
+    r_not_ember.inputs[1].default_value = 0.72
+    nt.links.new(sep.outputs["Red"], r_not_ember.inputs[0])
+
+    is_gold = nt.nodes.new("ShaderNodeMath")
+    is_gold.operation = "MULTIPLY"
+    nt.links.new(g_gold.outputs["Value"], is_gold.inputs[0])
+    nt.links.new(r_not_ember.outputs["Value"], is_gold.inputs[1])
+
+    is_metal = nt.nodes.new("ShaderNodeMath")
+    is_metal.operation = "MAXIMUM"
+    nt.links.new(is_steel.outputs["Value"], is_metal.inputs[0])
+    nt.links.new(is_gold.outputs["Value"], is_metal.inputs[1])
+
+    # Metallic: 0.08 (dielectric enamel/leather/ash) .. 0.88 (steel/iron/gold)
+    metal_map = nt.nodes.new("ShaderNodeMapRange")
+    metal_map.clamp = True
+    metal_map.inputs["From Min"].default_value = 0.0
+    metal_map.inputs["From Max"].default_value = 1.0
+    metal_map.inputs["To Min"].default_value = 0.08
+    metal_map.inputs["To Max"].default_value = 0.88
+    nt.links.new(is_metal.outputs["Value"], metal_map.inputs["Value"])
+    nt.links.new(metal_map.outputs["Result"], bsdf.inputs["Metallic"])
+
+    # Roughness: metals 0.24..0.38, dielectrics 0.42..0.68 modulated by micro-noise
+    rough_base = nt.nodes.new("ShaderNodeMapRange")
+    rough_base.clamp = True
+    rough_base.inputs["From Min"].default_value = 0.0
+    rough_base.inputs["From Max"].default_value = 1.0
+    rough_base.inputs["To Min"].default_value = 0.50
+    rough_base.inputs["To Max"].default_value = 0.26
+    nt.links.new(is_metal.outputs["Value"], rough_base.inputs["Value"])
+
+    rough_var = nt.nodes.new("ShaderNodeMapRange")
+    rough_var.clamp = True
+    rough_var.inputs["From Min"].default_value = 0.0
+    rough_var.inputs["From Max"].default_value = 1.0
+    rough_var.inputs["To Min"].default_value = -0.07
+    rough_var.inputs["To Max"].default_value = 0.14
+    nt.links.new(noise.outputs["Fac"], rough_var.inputs["Value"])
+
+    rough_add = nt.nodes.new("ShaderNodeMath")
+    rough_add.operation = "ADD"
+    rough_add.use_clamp = True
+    nt.links.new(rough_base.outputs["Result"], rough_add.inputs[0])
+    nt.links.new(rough_var.outputs["Result"], rough_add.inputs[1])
+    nt.links.new(rough_add.outputs["Value"], bsdf.inputs["Roughness"])
+
+    # Emissive detection: linear R > 0.72 and B < 0.04 -> vivid molten ember glow
+    em_r = nt.nodes.new("ShaderNodeMapRange")
+    em_r.clamp = True
+    em_r.inputs["From Min"].default_value = 0.70
+    em_r.inputs["From Max"].default_value = 0.86
+    em_r.inputs["To Min"].default_value = 0.0
+    em_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep.outputs["Red"], em_r.inputs["Value"])
+
+    em_b = nt.nodes.new("ShaderNodeMapRange")
+    em_b.clamp = True
+    em_b.inputs["From Min"].default_value = 0.015
+    em_b.inputs["From Max"].default_value = 0.045
+    em_b.inputs["To Min"].default_value = 1.0
+    em_b.inputs["To Max"].default_value = 0.0
+    nt.links.new(sep.outputs["Blue"], em_b.inputs["Value"])
+
+    em_mask = nt.nodes.new("ShaderNodeMath")
+    em_mask.operation = "MULTIPLY"
+    nt.links.new(em_r.outputs["Result"], em_mask.inputs[0])
+    nt.links.new(em_b.outputs["Result"], em_mask.inputs[1])
+
+    em_strength = nt.nodes.new("ShaderNodeMath")
+    em_strength.operation = "MULTIPLY"
+    em_strength.inputs[1].default_value = 2.6
+    nt.links.new(em_mask.outputs["Value"], em_strength.inputs[0])
 
     nt.links.new(col_out, bsdf.inputs["Emission Color"])
-    nt.links.new(em_thresh.outputs["Result"], bsdf.inputs["Emission Strength"])
+    nt.links.new(em_strength.outputs["Value"], bsdf.inputs["Emission Strength"])
 
     # Micro-normal bump
     bump = nt.nodes.new("ShaderNodeBump")
@@ -246,16 +326,20 @@ def _image_to_numpy(img: bpy.types.Image) -> np.ndarray:
 
 
 def _save_png_from_blender_image(img: bpy.types.Image, out_path: Path, is_srgb: bool) -> None:
-    """Writes baked Blender image pixels directly to 8-bit RGB PNG (avoids Blender colorspace-reload zeroing)."""
+    """Writes baked Blender image pixels directly to 8-bit RGB PNG.
+
+    Note: for 8-bit images (`float_buffer=False`) created with `colorspace_settings.name = 'sRGB'`,
+    Cycles bakes directly into the sRGB byte buffer and `img.pixels` already yields sRGB-encoded values.
+    Only linear float buffers (`is_float=True`) require manual linear->sRGB encoding when `is_srgb=True`.
+    """
     import struct
     import zlib
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     w, h = img.size
     arr = _image_to_numpy(img)[..., :3]
-    # Blender internal images are linear float32; apply sRGB curve when saving sRGB maps (BC, E)
     arr = np.clip(arr, 0.0, 1.0)
-    if is_srgb:
+    if is_srgb and img.is_float:
         arr = np.where(arr <= 0.0031308, arr * 12.92, 1.055 * (np.maximum(arr, 1e-6) ** (1.0 / 2.4)) - 0.055)
         arr = np.clip(arr, 0.0, 1.0)
     # Flip vertically (Blender origin bottom-left -> PNG top-left)
@@ -446,16 +530,36 @@ def ship_flagship_asset(asset_id: str, spec: dict[str, Any], size: int, samples:
 
     _smart_uv_unwrap(obj)
 
-    # Assign PBR material named after the manifest palette instance so UE slot assignment matches cleanly
+    # Assign dedicated per-asset 2K PBR material instance so UE wires its baked BC/N/ORM/E maps directly
     pal = spec["palette"]
-    mat_name = f"MI_AF_Toon_{pal}"
+    mat_name = f"MI_AF_PBR_{asset_id}"
     src_mat = build_pbr_source_material(mat_name, vcol_name)
     obj.data.materials.clear()
     obj.data.materials.append(src_mat)
 
-    # Bake 2K PBR maps on Metal Cycles
+    # Bake 2K PBR maps on Cycles BEFORE adding the inverted-hull outline
     baked = bake_pbr_maps(obj, asset_id, size=size)
-    lod0_tris = _tri_count(obj)
+    lod0_body_tris = _tri_count(obj)
+
+    # Create LOD1 copy from clean body mesh BEFORE baking LOD0 hull
+    lod1_obj = obj.copy()
+    lod1_obj.data = obj.data.copy()
+    lod1_obj.name = f"{asset_id}_LOD1"
+    bpy.context.scene.collection.objects.link(lod1_obj)
+
+    # Bake inverted-hull ink outline (slot 1 = M_AF_Outline) matching kit.outline contract
+    outline_cls = str(spec.get("outlineClass", "weapon"))
+    width_cm = float(kit_outline.WIDTH_CM.get(outline_cls, 1.3))
+    outline_px = float(kit_outline.SCREEN_PX_1080.get(outline_cls, 3.5))
+    outline_mat = bpy.data.materials.get("M_AF_Outline") or bpy.data.materials.new("M_AF_Outline")
+    outline_mat.use_nodes = True
+    bsdf_out = outline_mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf_out:
+        bsdf_out.inputs["Base Color"].default_value = (0.006, 0.003, 0.009, 1.0)
+        bsdf_out.inputs["Roughness"].default_value = 1.0
+    kit_outline.bake_hull(obj, width_cm / 100.0, toon_material=src_mat, outline_material=outline_mat)
+    lod0_total_tris = _tri_count(obj)
+    lod0_outline_tris = max(0, lod0_total_tris - lod0_body_tris)
     bounds_cm = _world_bounds_ue_cm(obj)
 
     # Add sockets as empties (UE static mesh socket convention: SOCKET_<name>)
@@ -481,22 +585,23 @@ def ship_flagship_asset(asset_id: str, spec: dict[str, Any], size: int, samples:
     bpy.context.view_layer.objects.active = obj
     bpy.ops.export_scene.fbx(filepath=str(fbx_path), object_types={"MESH", "EMPTY"}, bake_anim=False, **FBX_SETTINGS)
 
-    # Build & export LOD1 (40% reduction)
-    lod1_obj = obj.copy()
-    lod1_obj.data = obj.data.copy()
-    lod1_obj.name = f"{asset_id}_LOD1"
-    bpy.context.scene.collection.objects.link(lod1_obj)
+    # Build & export LOD1 (40% body reduction + inverted-hull outline)
     bpy.ops.object.select_all(action="DESELECT")
     lod1_obj.select_set(True)
     bpy.context.view_layer.objects.active = lod1_obj
     dec1 = lod1_obj.modifiers.new("DecimateLOD1", "DECIMATE")
     dec1.ratio = 0.40
     bpy.ops.object.modifier_apply(modifier=dec1.name)
-    lod1_tris = _tri_count(lod1_obj)
+    lod1_body_tris = _tri_count(lod1_obj)
+    kit_outline.bake_hull(lod1_obj, width_cm / 100.0, toon_material=src_mat, outline_material=outline_mat)
+    lod1_outline_tris = max(0, _tri_count(lod1_obj) - lod1_body_tris)
     fbx_lod1 = out_dir / f"{asset_id}_LOD1.fbx"
     bpy.ops.export_scene.fbx(filepath=str(fbx_lod1), object_types={"MESH"}, bake_anim=False, **FBX_SETTINGS)
 
-    print(f"[blender_pbr_ship] Shipped {asset_id}: LOD0={lod0_tris} tris, LOD1={lod1_tris} tris, 2K PBR baked -> {fbx_path.name}")
+    print(
+        f"[blender_pbr_ship] Shipped {asset_id}: LOD0={lod0_body_tris}+{lod0_outline_tris}h tris, "
+        f"LOD1={lod1_body_tris}+{lod1_outline_tris}h tris, 2K PBR baked -> {fbx_path.name}"
+    )
 
     prefix = f"T_AF_PBR_{asset_id}"
     entry: dict[str, Any] = {
@@ -506,12 +611,29 @@ def ship_flagship_asset(asset_id: str, spec: dict[str, Any], size: int, samples:
         "gameIds": [],
         "scale": 1.0,
         "boundsCm": bounds_cm,
-        "triangles": {"toon": lod0_tris, "outline": 0},
+        "outline": {"class": outline_cls, "widthCm": width_cm, "outlinePx1080": outline_px},
+        "triangles": {"toon": lod0_body_tris, "outline": lod0_outline_tris},
         "materialSlots": [
-            {"index": 0, "name": mat_name, "palette": pal, "parent": "M_AF_Toon"},
+            {"index": 0, "name": mat_name, "palette": pal, "parent": "M_AF_StylizedPBR"},
+            {
+                "index": 1,
+                "name": "M_AF_Outline",
+                "parent": "M_AF_Outline",
+                "palette": pal,
+                "class": outline_cls,
+                "widthCm": width_cm,
+                "outlinePx1080": outline_px,
+            },
         ],
         "sockets": spec.get("sockets", []),
-        "lods": [{"index": 1, "fbx": f"{cat}/{asset_id}_LOD1.fbx", "triangles": {"toon": lod1_tris, "outline": 0}, "screenSize": 0.15}],
+        "lods": [
+            {
+                "index": 1,
+                "fbx": f"{cat}/{asset_id}_LOD1.fbx",
+                "triangles": {"toon": lod1_body_tris, "outline": lod1_outline_tris},
+                "screenSize": 0.15,
+            }
+        ],
         "pbrTextures": {
             "size": size,
             "baseColor": {"name": f"{prefix}_BC", "file": f"Textures/{prefix}_BC.png", "srgb": True},
@@ -519,7 +641,7 @@ def ship_flagship_asset(asset_id: str, spec: dict[str, Any], size: int, samples:
             "orm": {"name": f"{prefix}_ORM", "file": f"Textures/{prefix}_ORM.png", "srgb": False},
             "emissive": {"name": f"{prefix}_E", "file": f"Textures/{prefix}_E.png", "srgb": True},
         },
-        "previews": [],
+        "previews": [f"../Previews/{asset_id}/preview.png"],
     }
     if "attachSocket" in spec:
         entry["attachSocket"] = spec["attachSocket"]
@@ -554,7 +676,7 @@ def main() -> int:
         manifest.setdefault("assets", {}).update(shipped)
         tmp = MANIFEST_PATH.with_suffix(".json.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(manifest, f, indent=2, sort_keys=True, ensure_ascii=False)
+            json.dump(manifest, f, indent=1, sort_keys=True, ensure_ascii=True)
             f.write("\n")
         os.replace(tmp, MANIFEST_PATH)
         print(f"[blender_pbr_ship] Updated manifest.json with {len(shipped)} flagship 2K PBR assets")

@@ -1646,6 +1646,8 @@ def ashnumb_band_node(sh: Shading) -> CustomNode:
 STYLIZED_PBR_INPUTS = TOON_SPLIT_INPUTS + (
     NodeInput("ORM", "float4", "float4(1.f, 0.82f, 0.f, 1.f)"),      # T_*_ORM linear: R=AO, G=Roughness, B=Metallic
     NodeInput("EmissiveFloor", "float", "0.25f"),                     # 25% stylized dark-fantasy ramp floor in Emissive
+    NodeInput("EmissiveMap", "float3", "float3(0.f, 0.f, 0.f)"),      # Optional baked 2K _E map (black default)
+    NodeInput("MetalEnvFallback", "float", "0.38f"),                  # Non-Lumen stylized sky/key reflection for metals
 )
 STYLIZED_PBR_OUTPUTS = (
     NodeInput("Lit", "float3"),         # 75% physically lit BaseColor (responds to Lumen GI, VSM, dynamic spell lights)
@@ -1717,6 +1719,14 @@ float maskPhys = (1.0 - eAmt) * (1.0 - hf) * (1.0 - gh);
 Metallic = saturate(ORM.b) * maskPhys;
 Roughness = clamp(ORM.g, 0.08, 0.98);
 AO = saturate(ORM.r * (1.0 - 0.35 * saturate(Ground) * saturate(GroundEnable)));
+float3 rDir = n * (2.0 * dot(n, v)) - v;
+float skyH = saturate(rDir.z * 0.5 + 0.5);
+float3 envCol = lerp(float3(0.11, 0.12, 0.17), float3(0.86, 0.78, 0.66), skyH * skyH);
+float specExp = lerp(24.0, 5.0, Roughness);
+float keyGlint = pow(saturate(dot(rDir, lk)), specExp) * 1.15;
+float3 metalEnv = linBase * Metallic * (1.0 - 0.55 * Roughness) * (envCol + sunC * keyGlint) * saturate(MetalEnvFallback) * gk;
+float3 emTex = float3(EmissiveMap.r, EmissiveMap.g, EmissiveMap.b) * (1.0 + @EM_BOOST@) * (1.0 - hf) * (1.0 - gh);
+Emit = Emit + metalEnv + emTex;
 return Emit;
 """
 
@@ -1736,18 +1746,31 @@ def stylized_pbr_node(sh: Shading) -> CustomNode:
 NORMAL_STRENGTH_INPUTS = (
     NodeInput("N", "float3"),          # Tangent-space normal sampled from SAMPLERTYPE_NORMAL
     NodeInput("Strength", "float"),    # Normal intensity multiplier
+    NodeInput("LP", "float3", "float3(0.f, 0.f, 0.f)"),               # PreSkinnedPosition (cm, bind-pose object space)
+    NodeInput("ORM", "float4", "float4(1.f, 0.82f, 0.f, 1.f)"),       # ORM for metal vs cloth/stone micro-grain class
+    NodeInput("UseUnwrappedPBR", "float", "1.f"),                     # 1=unwrapped 2K normal, 0=palette triplanar detail
+    NodeInput("DetailStrength", "float", "0.28f"),                    # Micro-normal relief on collapsed-UV palette meshes
 )
 _NORMAL_STRENGTH = """
 float s = max(Strength, 0.0);
-float3 tn = float3(N.r * s, N.g * s, max(N.b, 0.001));
+float isMet = step(0.5, ORM.b);
+float f1 = lerp(0.42, 0.24, isMet);
+float f2 = lerp(1.15, 0.78, isMet);
+float3 p1 = float3(LP.x, LP.y, LP.z) * f1;
+float3 p2 = float3(LP.x, LP.y, LP.z) * f2;
+float gx = cos(p1.x + p1.z * 0.7) * sin(p1.y * 0.9) * 0.55 + cos(p2.x * 1.3 - p2.y) * 0.30;
+float gy = sin(p1.y + p1.x * 0.6) * cos(p1.z * 0.8) * 0.55 + sin(p2.y * 1.1 + p2.z) * 0.30;
+float dAmp = (1.0 - saturate(UseUnwrappedPBR)) * saturate(DetailStrength) * lerp(0.18, 0.26, isMet);
+float3 tn = float3(N.r * s + gx * dAmp, N.g * s + gy * dAmp, max(N.b, 0.001));
 float3 res = normalize(tn);
 return res;
 """
 
 
 def normal_strength_node() -> CustomNode:
-    """AF_NormalStrength: scales XY perturbation of a tangent-space normal map and re-normalizes."""
-    return CustomNode("AF_NormalStrength", "Tangent normal strength scale and normalize",
+    """AF_NormalStrength: scales unwrapped tangent normal maps and synthesizes bind-pose 3D micro-normals for
+    collapsed-UV palette meshes (zero UV-swimming on skinned characters)."""
+    return CustomNode("AF_NormalStrength", "Tangent normal strength + object-space micro-detail for palette meshes",
                       "float3", NORMAL_STRENGTH_INPUTS, _NORMAL_STRENGTH.strip() + "\n")
 
 
@@ -1758,7 +1781,11 @@ TERRAIN_PBR_INPUTS = (
     NodeInput("ORM1", "float3"),               # Secondary splat ORM
     NodeInput("H0", "float"),                  # Primary heightmap [0..1]
     NodeInput("H1", "float"),                  # Secondary heightmap [0..1]
-    NodeInput("BlendWeight", "float"),         # Base spatial splat blend [0..1]
+    NodeInput("UV", "float2"),                 # Terrain tile UV (same space as AF_Terrain)
+    NodeInput("TileIds", "Texture2D"),         # Tile paint ID map (R = tile index 0..5)
+    NodeInput("MapCols", "float"),             # Map width in tiles
+    NodeInput("MapRows", "float"),             # Map height in tiles
+    NodeInput("PrimaryTileId", "float", "0.f"),# Tile paint index mapped to TerrainPBR0 (0=March ash, 2=Pit stone)
     NodeInput("HeightContrast", "float"),      # Height-lerp sharpness (e.g. 0.15)
     NodeInput("NormalStrength", "float"),      # Normal perturbation scale
 )
@@ -1768,7 +1795,36 @@ TERRAIN_PBR_OUTPUTS = (
     NodeInput("AO", "float"),
 )
 _TERRAIN_PBR = """
-float bw = saturate(BlendWeight);
+int cols = max((int)(MapCols + 0.5), 1);
+int rows = max((int)(MapRows + 0.5), 1);
+float2 b0 = floor(UV);
+float2 fr = float2(UV.x - b0.x, UV.y - b0.y);
+int bx = (int)b0.x;
+int by = (int)b0.y;
+int pid = (int)(PrimaryTileId + 0.5);
+float secW = 0.0;
+float sumW = 0.0;
+int cx0 = clamp(bx, 0, cols - 1); int cy0 = clamp(by, 0, rows - 1);
+int m0 = (int)(TileIds.Load(int3(cx0, cy0, 0)).r * 255.0 + 0.5);
+float d0 = fr.x * fr.x + fr.y * fr.y;
+float w0 = d0 < 1.0 ? (1.0 - d0) * (1.0 - d0) : 0.0;
+sumW = sumW + w0; if (m0 != pid) { secW = secW + w0; }
+int cx1 = clamp(bx + 1, 0, cols - 1); int cy1 = clamp(by, 0, rows - 1);
+int m1 = (int)(TileIds.Load(int3(cx1, cy1, 0)).r * 255.0 + 0.5);
+float dx1 = 1.0 - fr.x; float d1 = dx1 * dx1 + fr.y * fr.y;
+float w1 = d1 < 1.0 ? (1.0 - d1) * (1.0 - d1) : 0.0;
+sumW = sumW + w1; if (m1 != pid) { secW = secW + w1; }
+int cx2 = clamp(bx, 0, cols - 1); int cy2 = clamp(by + 1, 0, rows - 1);
+int m2 = (int)(TileIds.Load(int3(cx2, cy2, 0)).r * 255.0 + 0.5);
+float dy2 = 1.0 - fr.y; float d2 = fr.x * fr.x + dy2 * dy2;
+float w2 = d2 < 1.0 ? (1.0 - d2) * (1.0 - d2) : 0.0;
+sumW = sumW + w2; if (m2 != pid) { secW = secW + w2; }
+int cx3 = clamp(bx + 1, 0, cols - 1); int cy3 = clamp(by + 1, 0, rows - 1);
+int m3 = (int)(TileIds.Load(int3(cx3, cy3, 0)).r * 255.0 + 0.5);
+float d3 = dx1 * dx1 + dy2 * dy2;
+float w3 = d3 < 1.0 ? (1.0 - d3) * (1.0 - d3) : 0.0;
+sumW = sumW + w3; if (m3 != pid) { secW = secW + w3; }
+float bw = saturate(secW / max(sumW, 1e-5));
 float hc = max(HeightContrast, 0.02);
 float hA = H0 + (1.0 - bw);
 float hB = H1 + bw;

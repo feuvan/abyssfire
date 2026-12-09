@@ -1927,29 +1927,48 @@ class StylizedPbrTests(unittest.TestCase):
         pbr = hlsl.stylized_pbr_node(sh)
         nrm_node = hlsl.normal_strength_node()
         tpbr = hlsl.terrain_pbr_blend_node()
-        pbr_defaults = dict(TOON_DEFAULTS, ORM="float4(0.9f, 0.28f, 0.85f, 1.f)", EmissiveFloor="0.25f")
+        pbr_defaults = dict(
+            TOON_DEFAULTS,
+            ORM="float4(0.9f, 0.28f, 0.85f, 1.f)",
+            EmissiveFloor="0.25f",
+            EmissiveMap="float3(0.f, 0.f, 0.f)",
+            MetalEnvFallback="0.38f",
+        )
         body = f"""
         float3 lit; float met, rough, ao;
         float3 emit = {cpp_call(pbr, {"Base": "float3(0.4f, 0.45f, 0.52f)", "P": "float4(0.42f, 0.32f, 0.f, 0.4f)",
                                       "Lit": "lit", "Metallic": "met", "Roughness": "rough", "AO": "ao"}, pbr_defaults)};
+        float3 litNoEnv; float metN, roughN, aoN;
+        float3 emitNoEnv = {cpp_call(pbr, {"Base": "float3(0.4f, 0.45f, 0.52f)", "P": "float4(0.42f, 0.32f, 0.f, 0.4f)",
+                                           "MetalEnvFallback": "0.f",
+                                           "Lit": "litNoEnv", "Metallic": "metN", "Roughness": "roughN", "AO": "aoN"}, pbr_defaults)};
         float3 litE; float metE, roughE, aoE;
         float3 emitE = {cpp_call(pbr, {"Base": "float3(1.f, 0.4f, 0.1f)", "P": "float4(0.f, 0.f, 1.f, 0.4f)",
                                        "Lit": "litE", "Metallic": "metE", "Roughness": "roughE", "AO": "aoE"}, pbr_defaults)};
         float3 nFlat = AF_NormalStrength(float3(0.f, 0.f, 1.f), 1.5f);
         float3 nPert = AF_NormalStrength(float3(0.3f, -0.2f, 0.9f), 1.5f);
+        float3 nTri = AF_NormalStrength(float3(0.f, 0.f, 1.f), 1.0f, float3(12.f, 7.f, 35.f),
+                                        float4(1.f, 0.28f, 0.85f, 1.f), 0.f, 0.28f);
+        Texture2D tiles;
+        tiles.Width = 2; tiles.Height = 2;
+        tiles.Texels = {{float4(0.f, 0.f, 1.f, 0.f), float4(1.f/255.f, 0.f, 1.f, 0.f),
+                         float4(0.f, 0.f, 1.f, 0.f), float4(1.f/255.f, 0.f, 1.f, 0.f)}};
         float tR, tM, tA;
         float3 tN = AF_TerrainPBR(float3(0.f, 0.f, 1.f), float3(0.3f, 0.f, 0.95f),
                                   float3(0.9f, 0.85f, 0.02f), float3(0.7f, 0.15f, 0.10f),
-                                  0.2f, 0.9f, 0.5f, 0.15f, 1.0f, tR, tM, tA);
-        std::printf("%.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f\\n",
-                    lit.x, emit.x, met, rough, ao, metE, litE.x, length(nFlat), length(nPert), tR, tM);
+                                  0.2f, 0.9f, float2(0.5f, 0.f), tiles, SamplerState{{}},
+                                  2.f, 2.f, 0.f, 0.15f, 1.0f, tR, tM, tA);
+        std::printf("%.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f\\n",
+                    lit.x, emit.x, emitNoEnv.x, met, rough, ao, metE, litE.x, length(nFlat), length(nPert),
+                    length(nTri), tR, tM);
         """
         out = [float(x) for x in compile_and_run(
             cpp_unit([pbr, nrm_node, tpbr], "int main() {\n" + body + "\nreturn 0; }"), run=True).split()]
-        lit_x, emit_x, met, rough, ao, met_e, lit_e, len_flat, len_pert, t_rough, t_metal = out
-        # 75% physically lit BaseColor (0.4 * 0.75 = 0.30) + non-zero 25% stylized Emissive floor
+        lit_x, emit_x, emit_no_env, met, rough, ao, met_e, lit_e, len_flat, len_pert, len_tri, t_rough, t_metal = out
+        # 75% physically lit BaseColor (0.4 * 0.75 = 0.30) + non-zero 25% stylized Emissive floor + metal env fallback
         self.assertAlmostEqual(lit_x, 0.30, places=4)
-        self.assertGreater(emit_x, 0.05)
+        self.assertGreater(emit_x, emit_no_env)
+        self.assertGreater(emit_no_env, 0.05)
         self.assertAlmostEqual(met, 0.85, places=4)
         self.assertAlmostEqual(rough, 0.28, places=4)
         self.assertAlmostEqual(ao, 0.90, places=4)
@@ -1958,7 +1977,8 @@ class StylizedPbrTests(unittest.TestCase):
         self.assertAlmostEqual(lit_e, 0.0, places=4)
         self.assertAlmostEqual(len_flat, 1.0, places=4)
         self.assertAlmostEqual(len_pert, 1.0, places=4)
-        # Terrain height-lerp selects the much higher H1=0.9 wet surface (Roughness 0.15, Metallic 0.10)
+        self.assertAlmostEqual(len_tri, 1.0, places=4)
+        # TileIds-driven terrain height-lerp selects the much higher H1=0.9 wet surface (Roughness 0.15, Metallic 0.10)
         self.assertLess(t_rough, 0.20)
         self.assertGreater(t_metal, 0.08)
 

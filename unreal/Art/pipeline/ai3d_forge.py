@@ -138,8 +138,21 @@ def ensure_concept_sheet(asset_id: str, spec: dict[str, Any]) -> Path:
     return out
 
 
+def _srgb_u8_to_linear_u8(rgba: tuple[int, int, int, int]) -> np.ndarray:
+    """Converts sRGB 0..255 vertex color to linear 0..255 for glTF 2.0 COLOR_0 export.
+
+    Per glTF 2.0 §3.7.2, COLOR_0 attributes are linear; passing raw sRGB bytes to
+    trimesh causes Blender's glTF importer to double-gamma-encode albedos.
+    """
+    srgb = np.array(rgba[:3], dtype=np.float64) / 255.0
+    lin = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
+    lin_u8 = np.clip(np.round(lin * 255.0), 0, 255).astype(np.uint8)
+    return np.array([lin_u8[0], lin_u8[1], lin_u8[2], int(rgba[3])], dtype=np.uint8)
+
+
 def _color_mesh(mesh: trimesh.Trimesh, rgba: tuple[int, int, int, int]) -> trimesh.Trimesh:
-    colors = np.tile(np.array(rgba, dtype=np.uint8), (len(mesh.vertices), 1))
+    lin = _srgb_u8_to_linear_u8(rgba)
+    colors = np.tile(lin, (len(mesh.vertices), 1))
     mesh.visual = trimesh.visual.ColorVisuals(mesh=mesh, vertex_colors=colors)
     return mesh
 
@@ -204,12 +217,17 @@ def _build_greatsword_sculpt() -> trimesh.Trimesh:
         faces.append([last_ring + k, tip_idx, last_ring + kn])
         faces.append([base_idx, k, kn])
     blade = trimesh.Trimesh(vertices=np.array(verts), faces=np.array(faces), process=True)
-    parts.append(_color_mesh(blade, (162, 174, 194, 255)))  # polished steel
+    parts.append(_color_mesh(blade, (132, 144, 162, 255)))  # dark forged steel
 
-    # 2. Glowing ember fuller core strip (emissive tag via bright orange vertex color)
-    core = trimesh.creation.box(extents=(0.018, 0.58, 0.022))
-    core.apply_translation((0.0, 0.48, 0.0))
-    parts.append(_color_mesh(core, (255, 138, 42, 255)))
+    # 2. Glowing ember fuller core strip (emissive tag via bright molten orange vertex color)
+    core = trimesh.creation.box(extents=(0.020, 0.62, 0.024))
+    core.apply_translation((0.0, 0.50, 0.0))
+    parts.append(_color_mesh(core, (255, 118, 20, 255)))
+    # Gothic rune chevrons along fuller
+    for ry in (0.28, 0.44, 0.60, 0.74):
+        chev = trimesh.creation.box(extents=(0.046, 0.018, 0.026))
+        chev.apply_translation((0.0, ry, 0.0))
+        parts.append(_color_mesh(chev, (204, 158, 70, 255)))
 
     # 3. Sculpted gothic crossguard with drooping wings & central medallion
     for side in (-1.0, 1.0):
@@ -217,17 +235,17 @@ def _build_greatsword_sculpt() -> trimesh.Trimesh:
         wing.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [0, 1, 0]))
         wing.apply_transform(trimesh.transformations.rotation_matrix(math.radians(side * 16), [0, 0, 1]))
         wing.apply_translation((side * 0.095, 0.145, 0.0))
-        parts.append(_color_mesh(wing, (198, 156, 76, 255)))  # tarnished gold
+        parts.append(_color_mesh(wing, (198, 152, 68, 255)))  # tarnished gold
         finial = trimesh.creation.icosphere(subdivisions=2, radius=0.028)
         finial.apply_translation((side * 0.185, 0.172, 0.0))
-        parts.append(_color_mesh(finial, (224, 184, 102, 255)))
+        parts.append(_color_mesh(finial, (224, 180, 92, 255)))
 
     medallion = trimesh.creation.cylinder(radius=0.044, height=0.042, sections=16)
     medallion.apply_translation((0.0, 0.14, 0.0))
-    parts.append(_color_mesh(medallion, (206, 162, 78, 255)))
+    parts.append(_color_mesh(medallion, (206, 158, 72, 255)))
     gem = trimesh.creation.icosphere(subdivisions=2, radius=0.026)
     gem.apply_translation((0.0, 0.14, 0.0))
-    parts.append(_color_mesh(gem, (255, 152, 52, 255)))
+    parts.append(_color_mesh(gem, (255, 124, 22, 255)))
 
     # 4. Leather-wrapped grip with iron rings
     grip = trimesh.creation.cylinder(radius=0.019, height=0.28, sections=18)
@@ -251,51 +269,59 @@ def _build_greatsword_sculpt() -> trimesh.Trimesh:
 def _build_brazier_sculpt() -> trimesh.Trimesh:
     """Gothic cathedral iron & obsidian war brazier (Z=0 ground footprint, height ~1.35m)."""
     parts: list[trimesh.Trimesh] = []
-    # Stepped octagonal plinth base
+    # Stepped octagonal plinth base (dark cathedral basalt & blackened iron)
     for r, h, z, col in (
-        (0.46, 0.10, 0.05, (64, 60, 56, 255)),
-        (0.38, 0.12, 0.16, (54, 52, 52, 255)),
-        (0.24, 0.62, 0.52, (48, 52, 64, 255)),
+        (0.46, 0.10, 0.05, (48, 46, 52, 255)),
+        (0.38, 0.12, 0.16, (40, 42, 48, 255)),
+        (0.24, 0.62, 0.52, (46, 52, 64, 255)),
     ):
         c = trimesh.creation.cylinder(radius=r, height=h, sections=8)
         c.apply_translation((0.0, 0.0, z))
         parts.append(_color_mesh(c, col))
 
-    # 4 Gothic iron buttress legs + gold band collars
+    # Gold waist collar ring
+    waist = trimesh.creation.annulus(r_min=0.22, r_max=0.28, height=0.06, sections=16)
+    waist.apply_translation((0.0, 0.0, 0.54))
+    parts.append(_color_mesh(waist, (196, 150, 68, 255)))
+
+    # 4 Gothic iron buttress legs + gold collar rivets
     for k in range(4):
         ang = math.radians(k * 90 + 45)
         leg = trimesh.creation.box(extents=(0.07, 0.16, 0.82))
         leg.apply_transform(trimesh.transformations.rotation_matrix(math.radians(14), [1, 0, 0]))
         leg.apply_translation((0.0, 0.28, 0.46))
         leg.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
-        parts.append(_color_mesh(leg, (56, 62, 76, 255)))
+        parts.append(_color_mesh(leg, (52, 58, 72, 255)))
 
     # Flared fire bowl with spiked gothic crown
     bowl = trimesh.creation.cone(radius=0.46, height=0.38, sections=16)
     bowl.apply_transform(trimesh.transformations.rotation_matrix(math.radians(180), [1, 0, 0]))
     bowl.apply_translation((0.0, 0.0, 1.08))
-    parts.append(_color_mesh(bowl, (52, 56, 68, 255)))
+    parts.append(_color_mesh(bowl, (46, 52, 64, 255)))
 
     rim = trimesh.creation.annulus(r_min=0.38, r_max=0.49, height=0.07, sections=24)
     rim.apply_translation((0.0, 0.0, 1.09))
-    parts.append(_color_mesh(rim, (194, 152, 72, 255)))  # tarnished gold trim
+    parts.append(_color_mesh(rim, (196, 150, 66, 255)))  # tarnished gold trim
 
     for k in range(8):
         ang = math.radians(k * 45)
         spike = trimesh.creation.cone(radius=0.036, height=0.19, sections=8)
         spike.apply_translation((0.44 * math.cos(ang), 0.44 * math.sin(ang), 1.13))
-        parts.append(_color_mesh(spike, (68, 74, 88, 255)))
+        parts.append(_color_mesh(spike, (62, 68, 82, 255)))
 
-    # Glowing ember coal mound inside the bowl
+    # Charred ash collar + glowing molten ember coal mound inside the bowl
+    ash_ring = trimesh.creation.annulus(r_min=0.26, r_max=0.40, height=0.08, sections=20)
+    ash_ring.apply_translation((0.0, 0.0, 1.07))
+    parts.append(_color_mesh(ash_ring, (32, 28, 30, 255)))
+
     rng = np.random.default_rng(seed_int("brazier", "coals"))
-    mound = trimesh.creation.icosphere(subdivisions=3, radius=0.36)
-    mound.apply_scale((1.0, 1.0, 0.42))
-    # Displace coal vertices slightly for craggy embers
+    mound = trimesh.creation.icosphere(subdivisions=3, radius=0.34)
+    mound.apply_scale((1.0, 1.0, 0.44))
     v = mound.vertices.copy()
-    disp = rng.uniform(-0.025, 0.035, size=(len(v), 1))
+    disp = rng.uniform(-0.025, 0.038, size=(len(v), 1))
     mound.vertices = v + mound.vertex_normals * disp
-    mound.apply_translation((0.0, 0.0, 1.08))
-    parts.append(_color_mesh(mound, (255, 132, 38, 255)))
+    mound.apply_translation((0.0, 0.0, 1.09))
+    parts.append(_color_mesh(mound, (255, 114, 18, 255)))
     return trimesh.util.concatenate(parts)
 
 
@@ -362,28 +388,34 @@ def _build_valdras_shield_pure() -> trimesh.Trimesh:
             faces.append([a, d + back_offset, a + back_offset])
 
     body = trimesh.Trimesh(vertices=np.array(verts), faces=np.array(faces), process=True)
-    parts.append(_color_mesh(body, (124, 24, 34, 255)))  # crimson enamel plate
+    parts.append(_color_mesh(body, (118, 20, 28, 255)))  # deep Abyssfire crimson enamel plate
+
+    # Blackened steel outer border frame + forged iron backing lip
+    rim_body = body.copy()
+    rim_body.apply_scale((1.06, 0.88, 1.04))
+    rim_body.apply_translation((0.0, -0.012, 0.0))
+    parts.append(_color_mesh(rim_body, (54, 60, 74, 255)))
 
     # Embossed tarnished-gold gothic cross & central boss
-    vbar = trimesh.creation.box(extents=(0.055, 0.032, 0.68))
+    vbar = trimesh.creation.box(extents=(0.056, 0.032, 0.68))
     vbar.apply_translation((0.0, 0.105, -0.02))
-    parts.append(_color_mesh(vbar, (204, 162, 78, 255)))
-    hbar = trimesh.creation.box(extents=(0.36, 0.032, 0.055))
+    parts.append(_color_mesh(vbar, (202, 156, 70, 255)))
+    hbar = trimesh.creation.box(extents=(0.36, 0.032, 0.056))
     hbar.apply_translation((0.0, 0.098, 0.12))
-    parts.append(_color_mesh(hbar, (204, 162, 78, 255)))
-    boss = trimesh.creation.icosphere(subdivisions=2, radius=0.068)
+    parts.append(_color_mesh(hbar, (202, 156, 70, 255)))
+    boss = trimesh.creation.icosphere(subdivisions=2, radius=0.070)
     boss.apply_scale((1.0, 0.55, 1.0))
-    boss.apply_translation((0.0, 0.118, 0.12))
-    parts.append(_color_mesh(boss, (168, 178, 196, 255)))
+    boss.apply_translation((0.0, 0.120, 0.12))
+    parts.append(_color_mesh(boss, (148, 160, 178, 255)))
 
     # Rivet studs along the shield border
     for v in np.linspace(0.14, 0.94, 7):
         z = -0.44 + 0.82 * v
         hw = 0.22 * (math.sin(v * math.pi * 0.72) ** 0.78 + 0.06)
         for side in (-1.0, 1.0):
-            riv = trimesh.creation.icosphere(subdivisions=1, radius=0.014)
-            riv.apply_translation((side * hw, 0.055, z))
-            parts.append(_color_mesh(riv, (216, 176, 94, 255)))
+            riv = trimesh.creation.icosphere(subdivisions=1, radius=0.015)
+            riv.apply_translation((side * hw, 0.058, z))
+            parts.append(_color_mesh(riv, (214, 170, 82, 255)))
     return trimesh.util.concatenate(parts)
 
 

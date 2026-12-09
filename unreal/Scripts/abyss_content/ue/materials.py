@@ -60,6 +60,7 @@ class Ctx:
     tex_normal: str = ""
     tex_orm: str = ""
     tex_height: str = ""
+    tex_black: str = ""
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -385,12 +386,20 @@ def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool =
         wires[f"C{i}"] = g.mpc(ctx.mpc, light_slot_color(i))
     pn = g.texture("PaletteN", ctx.tex_normal or ctx.tex_white, "SAMPLERTYPE_NORMAL")
     porm = g.texture("PaletteORM", ctx.tex_orm or ctx.tex_white, "SAMPLERTYPE_LINEAR_COLOR")
+    pem = g.texture("EmissiveTex", ctx.tex_black or ctx.tex_white, "SAMPLERTYPE_COLOR")
+    use_unwrapped = g.scalar("UseUnwrappedPBR", 0.0, group="Stylized PBR")
     wires["ORM"] = porm["RGBA"]
     wires["EmissiveFloor"] = g.scalar("StylizedEmissiveFloor", 0.25, group="Stylized PBR")
+    wires["EmissiveMap"] = pem["RGB"]
+    wires["MetalEnvFallback"] = g.scalar("MetalEnvFallback", 0.38, group="Stylized PBR")
     toon = g.custom(hlsl.stylized_pbr_node(sh), wires)
     normal_out = g.custom(hlsl.normal_strength_node(), {
         "N": pn["RGB"],
         "Strength": g.scalar("NormalStrength", 1.0, group="Stylized PBR"),
+        "LP": _pre_skinned_position_ps(g),
+        "ORM": porm["RGBA"],
+        "UseUnwrappedPBR": use_unwrapped,
+        "DetailStrength": g.scalar("DetailNormalStrength", 0.28, group="Stylized PBR"),
     })
     body = g.scalar("BodyOpacity", 1.0, group="Look")
     mask = g.custom(hlsl.dither_node(), {"Fade": fb["Fade"], "Inst": inst, "BodyOpacity": body})
@@ -533,7 +542,8 @@ def build_terrain(g: Graph, ctx: Ctx) -> None:
     _ground_grade(g, wires)
     detailed = g.custom(hlsl.terrain_node(True), wires)
     simple = g.custom(hlsl.terrain_node(False), wires)
-    _terrain_outputs(g, ctx, g.quality(detailed, simple))
+    _terrain_outputs(g, ctx, g.quality(detailed, simple),
+                     wires["UV"], wires["TileIds"], wires["MapCols"], wires["MapRows"])
 
 
 def _ground_grade(g: Graph, wires: dict[str, Any]) -> None:
@@ -542,9 +552,10 @@ def _ground_grade(g: Graph, wires: dict[str, Any]) -> None:
         wires[name] = g.scalar(name, 1.0, group="Ground grade")
 
 
-def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any) -> None:
+def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any,
+                     uv: Any, tile_ids: Any, map_cols: Any, map_rows: Any) -> None:
     """Lit 2K PBR height-lerp ground: BaseColor under the sun/Lumen, 2K height-lerped Tangent Normal + ORM
-    (Roughness, Metallic, AO) from TerrainPBR splat maps (with clean procedural fallback defaults), Specular 0.5,
+    (Roughness, Metallic, AO) driven by TileIds splat weights (matching painted albedo tile-for-tile), Specular 0.5,
     plus subtle ambient fill in Emissive."""
     # dark remake Wave 3: the zone grade on the albedo (sun term and ambient fill both follow), and the void rock of a
     # sub-dungeon (vertex colour A; 1 everywhere else).
@@ -569,7 +580,11 @@ def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any) -> None:
         "N0": n0["RGB"], "N1": n1["RGB"],
         "ORM0": orm0["RGB"], "ORM1": orm1["RGB"],
         "H0": h0["R"], "H1": h1["R"],
-        "BlendWeight": vc["R"],
+        "UV": uv,
+        "TileIds": tile_ids,
+        "MapCols": map_cols,
+        "MapRows": map_rows,
+        "PrimaryTileId": g.scalar("PrimaryTileId", 0.0, group="Terrain PBR"),
         "HeightContrast": g.scalar("HeightBlendContrast", 0.15, group="Terrain PBR"),
         "NormalStrength": g.scalar("TerrainNormalStrength", 1.0, group="Terrain PBR"),
     })
@@ -609,7 +624,8 @@ def build_terrain_painted(g: Graph, ctx: Ctx) -> None:
     _ground_grade(g, wires)
     detailed = g.custom(hlsl.terrain_painted_node(True), wires)
     simple = g.custom(hlsl.terrain_painted_node(False), wires)
-    _terrain_outputs(g, ctx, g.quality(detailed, simple))
+    _terrain_outputs(g, ctx, g.quality(detailed, simple),
+                     wires["UV"], wires["TileIds"], wires["MapCols"], wires["MapRows"])
 
 
 def build_water(g: Graph, ctx: Ctx) -> None:
@@ -907,6 +923,7 @@ def make_context(plan: Plan, report: BuildReport) -> Ctx:
         tex_normal=_tex(paths.T_DEFAULT_NORMAL),
         tex_orm=_tex(paths.T_DEFAULT_ORM),
         tex_height=_tex(paths.T_DEFAULT_HEIGHT),
+        tex_black=_tex(paths.T_DEFAULT_BLACK),
     )
 
 

@@ -421,28 +421,30 @@ def _render_prop_smash(v: int, samples: dict[str, np.ndarray], seed: int) -> np.
 
 
 # cue_id -> (asset_prefix, variants, render_fn, rel_to_hit_lu, spatial, concurrency, use)
+# Calibrated so combat impacts (parry_clang, poise_break, execution_hit, awaken, reactions) sit at or above
+# SW_SFX_HitHeavy_01 (-3.19 dBFS peak / -23.58 dBFS RMS) while staying safely below -1.0 dBTP with zero limiting.
 FOLEY_3A_CUES: dict[str, tuple[str, int, Callable, float, str, dict, str]] = {
-    "parry_clang": ("SW_SFX_ParryClang", 4, _render_parry_clang, 0.0, "3d", {"max": 4, "rule": "oldest", "minRetriggerMs": 30},
+    "parry_clang": ("SW_SFX_ParryClang", 4, _render_parry_clang, 17.5, "3d", {"max": 4, "rule": "oldest", "minRetriggerMs": 30},
                     "Timed RMB parry steel/anvil deflect clash"),
-    "poise_break": ("SW_SFX_PoiseBreak", 1, _render_poise_break, 0.5, "3d", {"max": 2, "rule": "oldest", "minRetriggerMs": 80},
+    "poise_break": ("SW_SFX_PoiseBreak", 1, _render_poise_break, 15.0, "3d", {"max": 2, "rule": "oldest", "minRetriggerMs": 80},
                     "Enemy poise gauge shattered into Staggered state"),
-    "execution_hit": ("SW_SFX_ExecutionHit", 1, _render_execution_hit, 1.0, "3d", {"max": 2, "rule": "oldest", "minRetriggerMs": 120},
+    "execution_hit": ("SW_SFX_ExecutionHit", 1, _render_execution_hit, 15.0, "3d", {"max": 2, "rule": "oldest", "minRetriggerMs": 120},
                       "Visceral close-up 400% Execution finisher impact"),
-    "awaken_warrior": ("SW_SFX_Awaken_Warrior", 1, _render_awaken_warrior, 0.0, "2d", {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
+    "awaken_warrior": ("SW_SFX_Awaken_Warrior", 1, _render_awaken_warrior, 13.0, "2d", {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
                        "Warrior Avatar of Ember Class Awakening activation"),
-    "awaken_mage": ("SW_SFX_Awaken_Mage", 1, _render_awaken_mage, 0.0, "2d", {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
+    "awaken_mage": ("SW_SFX_Awaken_Mage", 1, _render_awaken_mage, 15.0, "2d", {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
                     "Mage Astral Archon Class Awakening activation"),
-    "awaken_rogue": ("SW_SFX_Awaken_Rogue", 1, _render_awaken_rogue, 0.0, "2d", {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
+    "awaken_rogue": ("SW_SFX_Awaken_Rogue", 1, _render_awaken_rogue, 14.0, "2d", {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
                      "Rogue Phantom Reaper Class Awakening activation"),
-    "reaction_shatter": ("SW_SFX_Reaction_Shatter", 1, _render_reaction_shatter, 0.0, "3d", {"max": 3, "rule": "oldest", "minRetriggerMs": 50},
+    "reaction_shatter": ("SW_SFX_Reaction_Shatter", 1, _render_reaction_shatter, 15.5, "3d", {"max": 3, "rule": "oldest", "minRetriggerMs": 50},
                          "Elemental Shatter reaction on frozen targets"),
-    "reaction_detonate": ("SW_SFX_Reaction_Detonate", 1, _render_reaction_detonate, 0.5, "3d", {"max": 3, "rule": "oldest", "minRetriggerMs": 50},
+    "reaction_detonate": ("SW_SFX_Reaction_Detonate", 1, _render_reaction_detonate, 13.5, "3d", {"max": 3, "rule": "oldest", "minRetriggerMs": 50},
                           "Elemental Detonate thermobaric fire/oil explosion"),
-    "reaction_overload": ("SW_SFX_Reaction_Overload", 1, _render_reaction_overload, 0.0, "3d", {"max": 3, "rule": "oldest", "minRetriggerMs": 50},
+    "reaction_overload": ("SW_SFX_Reaction_Overload", 1, _render_reaction_overload, 14.5, "3d", {"max": 3, "rule": "oldest", "minRetriggerMs": 50},
                           "Elemental Overload lightning arc discharge"),
-    "weapon_swap": ("SW_SFX_WeaponSwap", 1, _render_weapon_swap, -6.0, "2d", {"max": 2, "rule": "oldest", "minRetriggerMs": 80},
+    "weapon_swap": ("SW_SFX_WeaponSwap", 1, _render_weapon_swap, 8.5, "2d", {"max": 2, "rule": "oldest", "minRetriggerMs": 80},
                     "Instant Dual Weapon-Set swap (Key X)"),
-    "prop_smash": ("SW_SFX_PropSmash", 3, _render_prop_smash, -1.5, "3d", {"max": 4, "rule": "oldest", "minRetriggerMs": 40},
+    "prop_smash": ("SW_SFX_PropSmash", 3, _render_prop_smash, 12.5, "3d", {"max": 4, "rule": "oldest", "minRetriggerMs": 40},
                    "Destructible barrel, crate, urn, or barricade shatter"),
 }
 

@@ -48,34 +48,55 @@ VFX_DIR = EXPORT_DIR / "VFX"
 # Seamless Periodic Math & Frequency-Split Normal / Cavity AO Synthesis
 # ---------------------------------------------------------------------------------------------------------------------
 def periodic_fbm(size: int, octaves: list[tuple[int, float]], seed: int) -> np.ndarray:
-    """Strictly seamless toroidal multi-octave value noise via wrap-padded bicubic upsampling."""
+    """Strictly seamless toroidal multi-octave noise via periodic 2D FFT spectral synthesis.
+
+    Guaranteed mathematically periodic across all 4 borders (edge diff == interior diff to machine precision).
+    """
     rng = np.random.default_rng(seed)
-    acc = np.zeros((size, size), dtype=np.float32)
-    weight_sum = 0.0
+    fy = np.fft.fftfreq(size, d=1.0 / size)[:, None]
+    fx = np.fft.rfftfreq(size, d=1.0 / size)[None, :]
+    r = np.sqrt(fx * fx + fy * fy)
+
+    # Accumulate radial frequency bands matching requested octave center frequencies
+    spectrum = np.zeros((size, size // 2 + 1), dtype=np.complex64)
     for freq, amp in octaves:
-        grid = rng.uniform(0.0, 1.0, size=(freq, freq)).astype(np.float32)
-        pad = 2
-        padded = np.pad(grid, pad, mode="wrap")
-        # Fast C-accelerated PIL bicubic resize on padded periodic tile -> exact wrap continuity
-        p_size = int(round(size * (freq + 2 * pad) / float(freq)))
-        img = Image.fromarray(padded, mode="F").resize((p_size, p_size), Image.BICUBIC)
-        off = int(round(size * pad / float(freq)))
-        layer = np.asarray(img, dtype=np.float32)[off : off + size, off : off + size]
-        acc += layer * amp
-        weight_sum += amp
-    acc /= max(weight_sum, 1e-6)
-    lo, hi = float(acc.min()), float(acc.max())
-    return (acc - lo) / max(hi - lo, 1e-6)
+        sigma = max(1.0, freq * 0.48)
+        band = np.exp(-0.5 * ((r - freq) / sigma) ** 2).astype(np.float32)
+        band[0, 0] = 0.0
+        phase = rng.uniform(0.0, 2.0 * math.pi, size=spectrum.shape).astype(np.float32)
+        mag = rng.rayleigh(scale=1.0, size=spectrum.shape).astype(np.float32)
+        spectrum += (mag * np.exp(1j * phase)) * (band * amp)
+
+    field = np.fft.irfft2(spectrum, s=(size, size)).astype(np.float32)
+    lo, hi = float(np.percentile(field, 0.5)), float(np.percentile(field, 99.5))
+    return np.clip((field - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+
+
+def _periodic_bilinear_upsample(arr: np.ndarray, size: int) -> np.ndarray:
+    """Exact wrap-consistent periodic bilinear upsample (zero border seam discontinuity)."""
+    h, w = arr.shape
+    ys = (np.arange(size, dtype=np.float32) * (h / float(size))) % h
+    xs = (np.arange(size, dtype=np.float32) * (w / float(size))) % w
+    y0 = np.floor(ys).astype(np.int32)
+    x0 = np.floor(xs).astype(np.int32)
+    y1 = (y0 + 1) % h
+    x1 = (x0 + 1) % w
+    wy = (ys - y0)[:, None]
+    wx = (xs - x0)[None, :]
+    v00 = arr[y0[:, None], x0[None, :]]
+    v01 = arr[y0[:, None], x1[None, :]]
+    v10 = arr[y1[:, None], x0[None, :]]
+    v11 = arr[y1[:, None], x1[None, :]]
+    return (v00 * (1.0 - wx) + v01 * wx) * (1.0 - wy) + (v10 * (1.0 - wx) + v11 * wx) * wy
 
 
 def periodic_voronoi(size: int, cells: int, jitter: float, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Toroidal Voronoi returning (f1_dist, edge_dist = f2 - f1, cell_id_norm) in [0, 1]."""
+    """Toroidal Voronoi returning (f1_dist, edge_dist = f2 - f1, cell_id_norm) in [0, 1] with exact wrap."""
     rng = np.random.default_rng(seed)
     pts_x = (np.arange(cells)[:, None] + 0.5 + rng.uniform(-jitter, jitter, (cells, cells))) / cells
     pts_y = (np.arange(cells)[None, :] + 0.5 + rng.uniform(-jitter, jitter, (cells, cells))) / cells
     cell_val = rng.uniform(0.0, 1.0, (cells, cells)).astype(np.float32)
 
-    # Evaluate on a 512 grid and smoothly upsample if size > 512 to stay blazing fast while crisp
     work = min(size, 512)
     ys, xs = np.mgrid[0:work, 0:work].astype(np.float32) / work
     gx = np.floor(xs * cells).astype(np.int32) % cells
@@ -104,30 +125,32 @@ def periodic_voronoi(size: int, cells: int, jitter: float, seed: int) -> tuple[n
     edge = np.clip(d2 - d1, 0.0, 1.0)
     f1 = np.clip(d1, 0.0, 1.0)
     if work != size:
-        zoom = size / float(work)
-        f1 = ndimage.zoom(np.pad(f1, 2, mode="wrap"), zoom, order=1)[int(2 * zoom) : int(2 * zoom) + size, int(2 * zoom) : int(2 * zoom) + size]
-        edge = ndimage.zoom(np.pad(edge, 2, mode="wrap"), zoom, order=1)[int(2 * zoom) : int(2 * zoom) + size, int(2 * zoom) : int(2 * zoom) + size]
-        cid = ndimage.zoom(np.pad(cid, 2, mode="wrap"), zoom, order=0)[int(2 * zoom) : int(2 * zoom) + size, int(2 * zoom) : int(2 * zoom) + size]
+        f1 = _periodic_bilinear_upsample(f1, size)
+        edge = _periodic_bilinear_upsample(edge, size)
+        cid = _periodic_bilinear_upsample(cid, size)
     return np.clip(f1, 0.0, 1.0), np.clip(edge, 0.0, 1.0), np.clip(cid, 0.0, 1.0)
 
 
 def frequency_split_normal_and_ao(height: np.ndarray, strength: float = 3.2) -> tuple[np.ndarray, np.ndarray]:
-    """Sobel-Scharr + multi-scale Gaussian/Laplacian frequency-split tangent normal (UE Y-down) and cavity AO."""
-    # Multi-scale frequency decomposition (macro + meso + micro) with wrap boundary for seamlessness
-    h_macro = ndimage.gaussian_filter(height, sigma=8.0, mode="wrap")
-    h_meso = ndimage.gaussian_filter(height, sigma=2.2, mode="wrap") - h_macro
-    h_micro = height - ndimage.gaussian_filter(height, sigma=2.2, mode="wrap")
+    """Sobel + multi-scale Gaussian/Laplacian frequency-split tangent normal (UE/DirectX Y-down) and cavity AO.
 
-    # Weighted frequency-recombined height for crisp normal gradients without aliasing
+    Convention (Unreal Engine / DirectX tangent space):
+      +U (col/axis 1) = +X right  -> nx = -dH/dcol  (corr(R, dH/dcol) < 0)
+      +V (row/axis 0) = +Y down   -> ny = -dH/drow  (corr(G, dH/drow) < 0; downward slope tilts normal upward = -Y)
+      +Z              = out       -> nz > 0
+    """
+    h_macro = ndimage.gaussian_filter(height, sigma=6.0, mode="wrap")
+    h_meso = ndimage.gaussian_filter(height, sigma=2.0, mode="wrap") - h_macro
+    h_micro = height - ndimage.gaussian_filter(height, sigma=2.0, mode="wrap")
+
     h_grad = h_macro * 1.15 + h_meso * 1.35 + h_micro * 0.95
 
-    # Periodic Sobel derivatives
+    # Exact periodic Sobel derivatives (axis 1 = d/dcol, axis 0 = d/drow)
     gx = ndimage.sobel(h_grad, axis=1, mode="wrap") * (strength * 0.25)
     gy = ndimage.sobel(h_grad, axis=0, mode="wrap") * (strength * 0.25)
 
-    # Unreal Engine tangent-space normal: +X right, +Y down (DirectX), +Z out
     nx = -gx
-    ny = gy
+    ny = -gy
     nz = np.ones_like(height)
     inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
     nx *= inv_len
@@ -137,7 +160,6 @@ def frequency_split_normal_and_ao(height: np.ndarray, strength: float = 3.2) -> 
     normal_rgb = np.stack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5], axis=-1)
     normal_u8 = np.clip(normal_rgb * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
-    # Poisson/Laplacian cavity AO: valleys darker than local neighborhood
     local_mean = ndimage.gaussian_filter(height, sigma=14.0, mode="wrap")
     cavity = np.clip((height - local_mean) * 2.4 + 0.82, 0.25, 1.0)
     micro_ao = np.clip(0.88 + h_micro * 0.9, 0.5, 1.0)
@@ -213,40 +235,40 @@ def synthesize_terrain_surface(spec_id: str, size: int) -> tuple[np.ndarray, np.
     n_micro = periodic_fbm(size, [(64, 0.5), (128, 0.32), (256, 0.18)], s + 3)
 
     if spec_id == "ScorchedAshEarth":
-        _, crack_e, _ = periodic_voronoi(size, 14, 0.42, s + 10)
-        cracks = np.clip((crack_e - 0.04) / 0.10, 0.0, 1.0)
-        height = np.clip(0.55 * n_macro + 0.28 * n_meso + 0.17 * n_micro, 0.0, 1.0)
-        height = height * (0.45 + 0.55 * cracks)
-        bc = _mix_rgb((42, 38, 35), (86, 82, 72), n_macro)
-        bc = _mix_rgb((0, 0, 0), (1, 1, 1), np.zeros_like(n_macro)) + bc  # float32
-        ash_pockets = np.clip((n_meso - 0.52) * 2.4, 0.0, 1.0)
-        bc = bc * (1.0 - ash_pockets[..., None] * 0.45) + np.array([124, 118, 108], dtype=np.float32) * (ash_pockets[..., None] * 0.45)
-        # Subtle scorched crimson-rust mineral flecks
-        fleck = np.clip((n_micro - 0.78) * 4.5, 0.0, 1.0) * (1.0 - ash_pockets)
-        bc = bc * (1.0 - fleck[..., None] * 0.35) + np.array([116, 44, 34], dtype=np.float32) * (fleck[..., None] * 0.35)
-        bc *= (0.45 + 0.55 * cracks)[..., None]
-        rough = np.clip(0.84 + 0.12 * (1.0 - n_micro) - 0.08 * cracks, 0.68, 0.96)
+        # Surface-true scorched ash-earth: wind-drifted ash mounds, baked mud hairline cracks, charred cinders (no cobbles)
+        ridge = 1.0 - np.abs(n_meso * 2.0 - 1.0)
+        hairline = np.clip((ridge - 0.86) / 0.14, 0.0, 1.0)
+        cinders = np.clip((n_micro - 0.72) / 0.28, 0.0, 1.0) ** 1.4
+        height = np.clip(0.48 * n_macro + 0.24 * n_meso + 0.20 * n_micro + 0.14 * cinders - 0.22 * hairline, 0.0, 1.0)
+        bc = _mix_rgb((40, 36, 33), (82, 78, 68), n_macro)
+        ash_drift = np.clip((n_macro * 0.6 + n_meso * 0.4 - 0.52) * 2.4, 0.0, 1.0)
+        bc = bc * (1.0 - ash_drift[..., None] * 0.50) + np.array([126, 120, 110], dtype=np.float32) * (ash_drift[..., None] * 0.50)
+        bc = bc * (1.0 - hairline[..., None] * 0.45) + np.array([22, 19, 18], dtype=np.float32) * (hairline[..., None] * 0.45)
+        fleck = np.clip((n_micro - 0.82) * 5.0, 0.0, 1.0) * (1.0 - ash_drift)
+        bc = bc * (1.0 - fleck[..., None] * 0.35) + np.array([112, 42, 32], dtype=np.float32) * (fleck[..., None] * 0.35)
+        rough = np.clip(0.84 + 0.10 * (1.0 - n_micro) - 0.06 * cinders, 0.70, 0.96)
         metal = np.full_like(rough, 0.02)
-        strength = 4.2
+        strength = 5.5
 
     elif spec_id == "RuttedMudTrench":
-        # Directional periodic ruts along X with organic warp
+        # Deep sculpted wheel/boot mud ruts with crisp ridge/trough normal relief + glossy standing puddles
         y = np.linspace(0, 2.0 * math.pi, size, endpoint=False, dtype=np.float32)[:, None]
         x = np.linspace(0, 2.0 * math.pi, size, endpoint=False, dtype=np.float32)[None, :]
-        warp = (n_macro - 0.5) * 1.4
-        ruts = 0.5 + 0.5 * np.sin(3.0 * y + 0.45 * np.sin(x) + warp * 2.2)
-        ruts = ruts * 0.65 + (0.5 + 0.5 * np.cos(7.0 * y - 0.3 * np.cos(2.0 * x) + warp * 3.0)) * 0.35
-        height = np.clip(0.50 * ruts + 0.25 * n_macro + 0.15 * n_meso + 0.10 * n_micro, 0.0, 1.0)
-        puddle = np.clip((0.36 - height) / 0.14, 0.0, 1.0)
-        height = height * (1.0 - puddle * 0.7) + 0.22 * (puddle * 0.7)
-        bc = _mix_rgb((46, 37, 31), (78, 66, 54), np.clip(height * 1.15, 0.0, 1.0))
-        bc = bc * (1.0 - puddle[..., None] * 0.45) + np.array([28, 25, 24], dtype=np.float32) * (puddle[..., None] * 0.45)
-        rough = np.clip(0.76 - 0.58 * puddle + 0.10 * n_micro, 0.14, 0.90)
+        warp = (n_macro - 0.5) * 1.15 + (n_meso - 0.5) * 0.45
+        rut_main = np.abs(np.sin(2.0 * y + 0.35 * np.sin(x) + warp * 1.8)) ** 0.65
+        rut_sec = 0.5 + 0.5 * np.cos(6.0 * y - 0.4 * np.cos(2.0 * x) + warp * 2.6)
+        clods = np.clip((n_micro - 0.45) * 2.0, 0.0, 1.0)
+        height = np.clip(0.46 * rut_main + 0.24 * rut_sec + 0.16 * n_meso + 0.14 * clods, 0.0, 1.0)
+        puddle = np.clip((0.30 - height) / 0.10, 0.0, 1.0)
+        height = height * (1.0 - puddle * 0.65) + 0.18 * (puddle * 0.65)
+        bc = _mix_rgb((44, 35, 29), (80, 68, 55), np.clip(height * 1.15, 0.0, 1.0))
+        bc = bc * (1.0 - puddle[..., None] * 0.48) + np.array([26, 23, 22], dtype=np.float32) * (puddle[..., None] * 0.48)
+        rough = np.clip(0.76 - 0.60 * puddle + 0.10 * n_micro, 0.14, 0.90)
         metal = np.clip(0.02 + 0.05 * puddle, 0.0, 0.10)
-        strength = 4.6
+        strength = 7.8
 
     elif spec_id == "CathedralFlagstone":
-        # Staggered ashlar flagstone grid + Voronoi fractures
+        # Staggered ashlar rectangular cathedral flagstones with clean mortar joints (no Voronoi lines cutting bricks!)
         u = np.linspace(0, 1.0, size, endpoint=False, dtype=np.float32)[None, :]
         v = np.linspace(0, 1.0, size, endpoint=False, dtype=np.float32)[:, None]
         rows = 6
@@ -255,38 +277,38 @@ def synthesize_terrain_surface(spec_id: str, size: int) -> tuple[np.ndarray, np.
         u_shift = (u * cols + 0.5 * (row_idx % 2)) % cols
         v_cell = (v * rows) % 1.0
         u_cell = u_shift % 1.0
-        # Slight organic edge chip wobble
-        wob = (n_meso - 0.5) * 0.045
+        # Slight chiseled stone-edge irregularity
+        wob = (n_meso - 0.5) * 0.022
         du = np.minimum(u_cell, 1.0 - u_cell) + wob
         dv = np.minimum(v_cell, 1.0 - v_cell) + wob
-        edge_d = np.minimum(du * 1.1, dv)
-        mortar = np.clip((edge_d - 0.025) / 0.055, 0.0, 1.0)
-        _, v_edge, cid = periodic_voronoi(size, 8, 0.35, s + 20)
-        cracks = np.clip((v_edge - 0.015) / 0.035, 0.0, 1.0)
-        slab_var = np.sin((row_idx * 13 + np.floor(u_shift) * 29) * 1.7) * 0.5 + 0.5
-        height = mortar * (0.62 + 0.16 * slab_var + 0.12 * n_meso + 0.10 * n_micro) * (0.72 + 0.28 * cracks)
+        edge_d = np.minimum(du * 1.15, dv)
+        mortar = np.clip((edge_d - 0.022) / 0.048, 0.0, 1.0)
+        bevel = np.clip((edge_d - 0.022) / 0.11, 0.0, 1.0) ** 0.55
+        # Deterministic per-flagstone tint/height variation
+        slab_id = (row_idx * 17 + np.floor(u_shift).astype(np.int32) * 31) % 23
+        slab_var = (slab_id.astype(np.float32) / 22.0)
+        # Fine surface stone pockmarks confined inside slabs (never cutting cleanly across bricks)
+        pitting = np.clip((n_micro - 0.22) / 0.78, 0.0, 1.0)
+        height = mortar * (0.48 + 0.24 * bevel + 0.12 * slab_var + 0.10 * n_meso + 0.06 * pitting)
         height = np.clip(height, 0.0, 1.0)
-        bc = _mix_rgb((66, 63, 59), (104, 100, 93), np.clip(0.45 * slab_var + 0.35 * n_macro + 0.20 * n_micro, 0.0, 1.0))
-        # Dark mortar with ash dust
-        mortar_col = _mix_rgb((30, 28, 27), (58, 54, 48), n_micro)
+        bc = _mix_rgb((64, 61, 58), (104, 100, 92), np.clip(0.42 * slab_var + 0.34 * n_macro + 0.24 * n_micro, 0.0, 1.0))
+        mortar_col = _mix_rgb((26, 24, 24), (54, 50, 45), n_micro)
         bc = mortar_col * (1.0 - mortar[..., None]) + bc * mortar[..., None]
-        bc *= (0.55 + 0.45 * cracks)[..., None]
-        rough = np.clip(0.56 + 0.26 * (1.0 - mortar) + 0.14 * n_micro, 0.44, 0.94)
+        rough = np.clip(0.56 + 0.28 * (1.0 - mortar) + 0.12 * n_micro, 0.44, 0.94)
         metal = np.clip(0.05 * mortar, 0.0, 0.08)
-        strength = 5.4
+        strength = 6.2
 
     elif spec_id == "BloodTarSeep":
-        # Viscous dark tar with crimson veins & shiny ripples
-        _, v_edge, _ = periodic_voronoi(size, 10, 0.45, s + 30)
-        ripples = 0.5 + 0.5 * np.sin((n_macro * 12.0 + n_meso * 4.0) * math.pi)
-        vein = np.clip((0.12 - v_edge) / 0.12, 0.0, 1.0) * np.clip((n_macro - 0.35) * 2.0, 0.0, 1.0)
-        height = np.clip(0.45 * n_macro + 0.25 * ripples + 0.20 * n_meso + 0.10 * n_micro - 0.15 * vein, 0.0, 1.0)
+        # Viscous dark blood-tar seep with smooth periodic oily flow ripples and crimson veins
+        ripples = 0.5 + 0.5 * np.sin((n_macro * 10.0 + n_meso * 3.5) * math.pi)
+        vein_ridge = 1.0 - np.abs(n_meso * 2.0 - 1.0)
+        vein = np.clip((vein_ridge - 0.82) / 0.18, 0.0, 1.0) * np.clip((n_macro - 0.32) * 2.2, 0.0, 1.0)
+        height = np.clip(0.45 * n_macro + 0.28 * ripples + 0.18 * n_meso + 0.09 * n_micro - 0.16 * vein, 0.0, 1.0)
         bc = _mix_rgb((18, 17, 22), (40, 36, 44), n_macro * 0.7 + ripples * 0.3)
-        bc = bc * (1.0 - vein[..., None] * 0.75) + np.array([118, 22, 28], dtype=np.float32) * (vein[..., None] * 0.75)
-        # Wet obsidian tar sheen: low roughness, subtle metallic slick
+        bc = bc * (1.0 - vein[..., None] * 0.78) + np.array([124, 22, 28], dtype=np.float32) * (vein[..., None] * 0.78)
         rough = np.clip(0.14 + 0.16 * (1.0 - ripples) + 0.08 * n_micro, 0.10, 0.38)
         metal = np.clip(0.06 + 0.08 * vein + 0.05 * ripples, 0.03, 0.20)
-        strength = 3.6
+        strength = 4.6
 
     elif spec_id == "CharredCampCobble":
         f1, v_edge, cid = periodic_voronoi(size, 18, 0.38, s + 40)
@@ -300,7 +322,7 @@ def synthesize_terrain_surface(spec_id: str, size: int) -> tuple[np.ndarray, np.
         bc = grout_bc * (1.0 - cobble[..., None]) + stone_bc * cobble[..., None]
         rough = np.clip(0.64 + 0.24 * (1.0 - cobble) + 0.10 * soot, 0.52, 0.95)
         metal = np.full_like(rough, 0.03)
-        strength = 5.2
+        strength = 5.8
     else:
         raise ValueError(f"Unknown terrain PBR spec: {spec_id}")
 

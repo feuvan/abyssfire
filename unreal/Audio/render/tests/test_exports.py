@@ -248,20 +248,34 @@ def test_package_budget(manifest):
 
 def test_3a_stems_and_hybrid_foley_cues(manifest):
     """Wave 1 3A: 4 sample-synchronized seamless combat music stems + 16 hybrid sample-layered combat SFX."""
-    stems = manifest["musicStems"]["march"]["stems"]
+    rules = _import_rules()
+    march_group = manifest["musicStems"]["march"]
+    stems = march_group["stems"]
     expected_stems = {
         "Ambient": "SW_MUS_MarchStem_Ambient",
         "Tension": "SW_MUS_MarchStem_Tension",
         "Percussion": "SW_MUS_MarchStem_Percussion",
         "Choir": "SW_MUS_MarchStem_Choir",
     }
+    expected_lower = {k.lower(): v for k, v in expected_stems.items()}
     assert stems == expected_stems
+    assert set(march_group.get("tracks", [])) == {"march_drones", "red_field", "siege", "boss_ch1"}
     frame_counts = set()
     for name in expected_stems.values():
         e = manifest["assets"][name]
         assert e["kind"] == "music" and e["channels"] == 2 and e["loop"] is True
+        # Interactive stems must stay in lockstep when faded to 0 volume (PlayWhenSilent)
+        assert rules.settings_for(e)[3] is True, f"{name} must import with PLAY_WHEN_SILENT"
         frame_counts.add(e["frames"])
     assert len(frame_counts) == 1, f"interactive stems must be sample-synchronized: {frame_counts}"
+
+    # Explicit stems live on looping March tracks only, never on non-looping or Plains tracks
+    for tkey in ("march_drones", "red_field", "siege", "boss_ch1"):
+        assert manifest["music"][tkey].get("stems") == expected_lower, tkey
+        assert manifest["music"][tkey]["loop"] is True, tkey
+    for tkey in ("valdras_falls", "emerald_plains_explore", "emerald_plains_combat", "emerald_plains_victory"):
+        if tkey in manifest["music"]:
+            assert "stems" not in manifest["music"][tkey], f"{tkey} must not attach March stems"
 
     expected_sfx = [
         "SW_SFX_ParryClang_01", "SW_SFX_ParryClang_02", "SW_SFX_ParryClang_03", "SW_SFX_ParryClang_04",
@@ -274,3 +288,11 @@ def test_3a_stems_and_hybrid_foley_cues(manifest):
     for name in expected_sfx:
         assert name in manifest["assets"], name
         assert manifest["assets"][name]["channels"] == 1 and manifest["assets"][name]["loop"] is False
+
+    # Combat signature impacts (ParryClang, PoiseBreak, ExecutionHit) sit at or above HitHeavy in peak & RMS
+    heavy = manifest["assets"]["SW_SFX_HitHeavy_01"]
+    for name in ("SW_SFX_ParryClang_01", "SW_SFX_ParryClang_02", "SW_SFX_ParryClang_03", "SW_SFX_ParryClang_04",
+                 "SW_SFX_PoiseBreak", "SW_SFX_ExecutionHit"):
+        e = manifest["assets"][name]
+        assert e["peakDbfs"] >= heavy["peakDbfs"] - 0.5, (name, e["peakDbfs"], heavy["peakDbfs"])
+        assert e["rmsDbfs"] >= heavy["rmsDbfs"], (name, e["rmsDbfs"], heavy["rmsDbfs"])
