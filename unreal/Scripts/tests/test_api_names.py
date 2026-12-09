@@ -241,10 +241,12 @@ class ApiNameTests(unittest.TestCase):
         from_data += [("CustomMaterialOutputType", m) for m in ("CMOT_FLOAT1", "CMOT_FLOAT2", "CMOT_FLOAT3", "CMOT_FLOAT4")]
         from_data += [("MaterialProperty", m) for m in ("MP_EMISSIVE_COLOR", "MP_OPACITY", "MP_OPACITY_MASK",
                                                         "MP_BASE_COLOR", "MP_SPECULAR", "MP_ROUGHNESS",
-                                                        "MP_WORLD_POSITION_OFFSET", "MP_NORMAL", "MP_METALLIC")]
+                                                        "MP_WORLD_POSITION_OFFSET", "MP_NORMAL", "MP_METALLIC",
+                                                        "MP_AMBIENT_OCCLUSION")]
         # shading models handed to _surface(shading_model=...) (the shadow-catcher toon and the terrain are lit)
         from_data += [("MaterialShadingModel", m) for m in ("MSM_UNLIT", "MSM_DEFAULT_LIT")]
-        from_data += [("MaterialSamplerType", m) for m in ("SAMPLERTYPE_COLOR", "SAMPLERTYPE_LINEAR_COLOR")]
+        from_data += [("MaterialSamplerType", m) for m in ("SAMPLERTYPE_COLOR", "SAMPLERTYPE_LINEAR_COLOR",
+                                                           "SAMPLERTYPE_NORMAL")]
         from_data += [("SamplerSourceMode", m) for m in ("SSM_FROM_TEXTURE_ASSET", "SSM_WRAP_WORLD_GROUP_SETTINGS")]
         for enum, member in from_data:
             if not self.stub.enum_has(enum, member):

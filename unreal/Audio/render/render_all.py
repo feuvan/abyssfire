@@ -52,7 +52,7 @@ sys.path.insert(0, str(HERE))
 
 from abyss_audio import SAMPLE_RATE as SR  # noqa: E402
 from abyss_audio import chain, composer, loops, master, mp3, sfx  # noqa: E402
-from abyss_audio.recipes import dark_ambience, dark_music, dark_vox, port_sfx, stingers, web_sfx  # noqa: E402
+from abyss_audio.recipes import dark_ambience, dark_music, dark_vox, foley_3a, port_sfx, stingers, web_sfx  # noqa: E402
 from abyss_audio.score import ScoreSpec  # noqa: E402
 
 AUDIO_ROOT = HERE.parent
@@ -167,6 +167,13 @@ def dark_entries(dark: dict) -> list[dict]:
              "use": spec["use"]} for key, spec in dark["tracks"].items()]
 
 
+def stem_entries() -> list[dict]:
+    """Wave 1 3A synchronized interactive combat music stems."""
+    return [{"key": st["key"], "asset": st["asset"], "kind": "stem", "loop": True,
+             "stem": st["stem"], "targetLufs": st["targetLufs"], "use": st["use"]}
+            for st in foley_3a.STEM_ENTRIES]
+
+
 STINGERS = [
     # role, asset, recipe fn, loop
     ("chapterCard.dawn", "SW_STG_ChapterCardDawn", stingers.chapter_card_dawn, False),
@@ -178,7 +185,7 @@ STINGERS = [
 
 # render group (--only) -> the asset kind it renders (every asset of that kind).
 GROUP_KIND = {"music": "music", "sfx": "sfx", "vocals": "vocal", "bells": "bell", "footsteps": "footstep",
-              "ambience": "ambience", "stingers": "stinger"}
+              "ambience": "ambience", "stingers": "stinger", "foley3a": "sfx_3a", "stems": "music_stem"}
 
 
 def pascal(s: str) -> str:
@@ -255,6 +262,43 @@ def render_sfx(cue_table: dict, recipes_dump: dict) -> list[Asset]:
             y = sfx.render(r, SR, seed)
             out.append(Asset(name, "SFX", "sfx", y, False,
                              {"cue": cid, "variant": v, "seed": seed, "recipe": cid, "source": r.source}))
+    return out
+
+
+def render_foley3a() -> list[Asset]:
+    """Wave 1 3A hybrid sample-layered combat foley cues (48 kHz mono WAV layers + physical modeling + conv reverb)."""
+    samples = foley_3a.ensure_foley_samples()
+    out: list[Asset] = []
+    for cid, (_prefix, n, fn, rel_lu, _spatial, _conc, use) in foley_3a.FOLEY_3A_CUES.items():
+        for v, name in enumerate(foley_3a.cue_asset_names(cid), start=1):
+            seed = sfx.seed_for(name, v)
+            y = fn(v - 1, samples, seed)
+            out.append(Asset(name, "SFX", "sfx", y, False,
+                             {"cue": cid, "variant": v, "seed": seed, "recipe": f"foley3a:{cid}",
+                              "a7": "foley3a", "relativeToHitLu": rel_lu, "use": use, "decision": "3A"}))
+    return out
+
+
+def render_stems() -> list[Asset]:
+    """Wave 1 3A 4-stem sample-synchronized seamless looping March combat music stems."""
+    stems_audio = foley_3a.render_march_stems()
+    out: list[Asset] = []
+    for st in foley_3a.STEM_ENTRIES:
+        y = stems_audio[st["key"]]
+        meta = {
+            "key": st["key"],
+            "source": "hybridStem",
+            "stem": st["stem"],
+            "tempo": foley_3a.STEM_BPM,
+            "bars": foley_3a.STEM_BARS,
+            "targetLufs": float(st["targetLufs"]),
+            "use": st["use"],
+            "decision": "3A",
+            "seamRatioRendered": round(loops.seam_ratio(y), 3),
+            "renderedLufs": round(master.integrated_lufs(y, SR), 2),
+        }
+        out.append(Asset(st["asset"], "Music", "music", y.astype(np.float32).astype(np.float64), True, meta))
+        log(f"  {st['asset']}: {y.shape[1] / SR:.2f} s, seam {meta['seamRatioRendered']}, rendered {meta['renderedLufs']} LUFS")
     return out
 
 
@@ -438,6 +482,8 @@ def render_music(music_json: dict, port_scores: dict, entries: list[dict], dark:
     scores.update(port_scores["scores"])
     dark_pieces = {p.key: p for p in dark_music.pieces(dark) if not p.stinger}
     for e in entries:
+        if e["kind"] == "stem":
+            continue  # rendered by render_stems()
         t0 = time.time()
         seed = str_seed(e["asset"])
         if e["kind"] == "dark":
@@ -540,10 +586,13 @@ def level_assets(assets: list[Asset], levels: dict) -> None:
         raise SystemExit("the plains explore track is needed as the loudness reference (render music too)")
     levels["referenceWebLufs"] = ref_web
 
-    # Web SFX: one common gain (A3 "consistently").
+    # Web SFX: one common gain (A3 "consistently"). Hybrid 3A foley cues carry `a7 == "foley3a"` and are levelled
+    # relative to `hit` below so legacy web SFX stay bit-identical.
     ratio = (WEB_VOLUMES["sfx"] / WEB_VOLUMES["music"]) * (PORT_VOLUMES["music"] / PORT_VOLUMES["sfx"])
     g_db = master.db(ratio) + (MUSIC_LUFS - ref_web)
-    sfx_assets = by_kind.get("sfx", [])
+    all_sfx = by_kind.get("sfx", [])
+    sfx_assets = [a for a in all_sfx if "a7" not in a.meta]
+    foley3a_assets = [a for a in all_sfx if a.meta.get("a7") == "foley3a"]
     if sfx_assets:
         worst = max(master.db(master.true_peak(a.audio)) for a in sfx_assets)
         headroom = TRUE_PEAK_DBTP - worst
@@ -557,7 +606,7 @@ def level_assets(assets: list[Asset], levels: dict) -> None:
         levels["sfxCommonGainDb"] = round(g_db, 3)
         levels["sfxBalanceRatio"] = ratio
 
-    # A7 one-shots relative to the web hit cue (AU2's knock emitters too, as a group).
+    # A7 one-shots relative to the web hit cue (AU2's knock emitters and 3A foley cues too, as groups).
     hits = [a for a in sfx_assets if a.meta.get("cue") == "hit"]
     hit_groups = [a for a in by_kind.get("ambience", []) if "levelGroup" in a.meta]
     if hit_groups and not hits:
@@ -566,7 +615,7 @@ def level_assets(assets: list[Asset], levels: dict) -> None:
         hit_m = float(np.mean([master.momentary_max_lufs(a.audio, SR) for a in hits]))
         levels["hitMomentaryMaxLufs"] = round(hit_m, 2)
         groups: dict[str, list[Asset]] = {}
-        for a in by_kind.get("vocal", []) + by_kind.get("footstep", []) + by_kind.get("bell", []):
+        for a in by_kind.get("vocal", []) + by_kind.get("footstep", []) + by_kind.get("bell", []) + foley3a_assets:
             who = a.meta.get("family", a.meta.get("surface", a.meta.get("cue")))
             groups.setdefault(f"{a.meta['a7']}:{who}", []).append(a)
         for a in hit_groups:
@@ -578,6 +627,10 @@ def level_assets(assets: list[Asset], levels: dict) -> None:
             rel = group[0].meta.get("relativeToHitLu", A7_RELATIVE_LU.get(kind))
             m = float(np.mean([master.momentary_max_lufs(a.audio, SR) for a in group]))
             gdb = hit_m + rel - m
+            # Cap gain by true-peak headroom when needed so limiterGainReductionDb stays 0.0
+            worst_tp = max(master.db(master.true_peak(a.audio)) for a in group)
+            if gdb > TRUE_PEAK_DBTP - worst_tp:
+                gdb = TRUE_PEAK_DBTP - worst_tp
             for a in group:
                 apply_gain(a, gdb)
             levels["a7"][key] = {"relativeToHitLu": rel, "gainDb": round(gdb, 2)}
@@ -812,15 +865,34 @@ def build_manifest(assets: dict, levels: dict, cue_table: dict, music_entries: l
         if cid not in cues and all(a in assets for a in names):
             cues[cid] = {"assets": names, "variants": n, "families": [], "bus": "combat", "spatial": spatial,
                          "concurrency": conc, "gain": 1.0, "loop": False, "use": use, "decision": "AU2"}
+    # Wave 1 3A hybrid sample-layered combat foley cues (foley_3a.FOLEY_3A_CUES).
+    for cid, (_prefix, n, _fn, _rel, spatial, conc, use) in foley_3a.FOLEY_3A_CUES.items():
+        names = foley_3a.cue_asset_names(cid)
+        if cid not in cues and all(a in assets for a in names):
+            cues[cid] = {"assets": names, "variants": n, "families": [], "bus": "combat", "spatial": spatial,
+                         "concurrency": conc, "gain": 1.0, "loop": False, "use": use, "decision": "3A"}
     music = {}
     for e in music_entries:
         if e["asset"] in assets:
             a = assets[e["asset"]]
+            src = "darkScore" if e["kind"] == "dark" else ("hybridStem" if e["kind"] == "stem" else e["kind"])
             music[e["key"]] = {"asset": e["asset"], "loop": e["loop"], "lengthSec": a["lengthSec"],
                                "loopStartSample": 0, "loopEndSample": a["loopEndSample"], "gain": 1.0,
-                               "source": "darkScore" if e["kind"] == "dark" else e["kind"], "credit": e.get("credit")}
+                               "source": src, "credit": e.get("credit")}
             if e["kind"] == "dark":
                 music[e["key"]].update({"use": e["use"], "decision": "AU3"})
+            elif e["kind"] == "stem":
+                music[e["key"]].update({"use": e["use"], "stem": e["stem"], "decision": "3A"})
+    stem_assets = {st["stem"]: st["asset"] for st in foley_3a.STEM_ENTRIES if st["asset"] in assets}
+    music_stems = {
+        "march": {
+            "bpm": foley_3a.STEM_BPM,
+            "bars": foley_3a.STEM_BARS,
+            "lengthSec": foley_3a.STEM_SECONDS,
+            "frames": foley_3a.STEM_FRAMES,
+            "stems": stem_assets,
+        }
+    } if len(stem_assets) == len(foley_3a.STEM_ENTRIES) else {}
     footsteps = {s: [f"SW_SFX_Footstep_{pascal(s)}_{v:02d}" for v in range(1, 5)] for s in port_sfx.FOOTSTEPS}
     return {
         "schemaVersion": 1,
@@ -893,6 +965,7 @@ def build_manifest(assets: dict, levels: dict, cue_table: dict, music_entries: l
         # AU3 (implementation-plan.md 7, U7 / the core's MusicDirector): regions (and silences), the zone tracks, the
         # boss and its phase stingers, encounter stingers, story beats.
         "musicDirector": music_director_table(dark, music, assets),
+        **({"musicStems": music_stems} if music_stems else {}),
         "jukebox": {
             "tracks": [{"titleKey": key, "track": track} for key, track in JUKEBOX if track in music],
             "fadeOutSec": 1.0,
@@ -924,7 +997,7 @@ def main() -> int:
     dark = dark_music.load()  # AU3, beside port_scores.json
     composer.load_tables(music_json["composer"])
 
-    entries = list(CH1_MUSIC) + dark_entries(dark)
+    entries = list(CH1_MUSIC) + dark_entries(dark) + stem_entries()
     if args.later_recordings:
         for theme, state, title, author, url, loop in LATER_RECORDINGS:
             entries.append({"key": f"{theme}_{state}", "asset": f"SW_MUS_{pascal(theme)}{pascal(state)}",
@@ -949,9 +1022,15 @@ def main() -> int:
     if want("music"):
         log("music ...")
         assets += render_music(music_json, port_scores, entries, dark)
+    if want("music") or want("stems"):
+        log("stems (3A 4-stem interactive combat music) ...")
+        assets += render_stems()
     if want("sfx"):
         log("sfx ...")
         assets += render_sfx(cue_table, recipes_dump)
+    if want("sfx") or want("foley3a"):
+        log("foley3a (3A hybrid sample-layered combat SFX) ...")
+        assets += render_foley3a()
     if want("vocals"):
         log("vocals ...")
         assets += render_vocals(cue_table, recipes_dump)
@@ -969,10 +1048,10 @@ def main() -> int:
         assets += render_stingers(music_json, recipes_dump, dark)
     log(f"rendered {len(assets)} assets in {time.time() - t0:.1f} s; levelling ...")
 
-    if only and ("sfx" not in only) and any(a.kind in ("vocal", "footstep", "bell") or "levelGroup" in a.meta
-                                            for a in assets):
-        # A7 cues are levelled against `hit`, whose gain is the web SFX common gain, capped by the loudest true peak
-        # of ALL web SFX: level every web SFX as the reference (exactly as a full run does), export none of them.
+    if only and ("sfx" not in only) and any(a.kind in ("vocal", "footstep", "bell") or a.meta.get("a7") == "foley3a"
+                                            or "levelGroup" in a.meta for a in assets):
+        # A7 / 3A cues are levelled against `hit`, whose gain is the web SFX common gain, capped by the loudest true
+        # peak of ALL web SFX: level every web SFX as the reference (exactly as a full run does), export none of them.
         level_assets(assets + render_sfx(cue_table, {}), levels)
     else:
         level_assets(assets, levels)
@@ -982,8 +1061,9 @@ def main() -> int:
     for a in assets:
         entries_out[a.name] = export(a)
     # A rendered group owns its kind: an asset of that kind the tables no longer produce (a renamed or removed cue) is
-    # dropped from the manifest and its export deleted, so a partial run leaves what a full run would.
-    kinds = {GROUP_KIND[g] for g in only} if only else set(GROUP_KIND.values())
+    # dropped from the manifest and its export deleted, so a partial run leaves what a full run would. Sub-groups
+    # (`foley3a`, `stems`) only update their own assets and do not prune legacy sfx/music.
+    kinds = {GROUP_KIND[g] for g in only if g not in ("foley3a", "stems")} if only else set(GROUP_KIND.values())
     rendered = {a.name for a in assets}
     for name, e in sorted(previous.get("assets", {}).items()):
         if e.get("kind") in kinds and name not in rendered:

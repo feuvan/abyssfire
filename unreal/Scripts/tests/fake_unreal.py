@@ -258,6 +258,10 @@ class SoundWave(Object):
     _defaults = {"duration": 1.0, "num_channels": 1, "looping": False}
 
 
+class NiagaraSystem(Object):
+    _defaults = {"warmup_time": 0.0}
+
+
 class World(Object):
     def __init__(self, *a: Any, **k: Any) -> None:
         super().__init__(*a, **k)
