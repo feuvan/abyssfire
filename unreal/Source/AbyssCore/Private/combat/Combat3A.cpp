@@ -1228,13 +1228,6 @@ void CombatSystem::OnHeroBasicProjectileHit(const Projectile& p, EntityId target
     if (p.spec.vfxId == "frost_parry_lance") {
       ApplyStatus(target, StatusType::Slow, 30.0, 3000.0, kHeroEntityId);
     }
-    if (p.spec.comboStep == 2 && HasEquippedLegendary("leg_cantor_lantern")) {
-      Vec2 ringOrigin = p.spec.to;
-      if (ctx_.sys.monsters != nullptr) {
-        if (const MonsterInstance* tm = ctx_.sys.monsters->Find(target)) ringOrigin = tm->pos;
-      }
-      FireUniqueCantorChoirRing(ringOrigin);
-    }
     const LabyrinthSystem* lab = ctx_.sys.labyrinth;
     if (p.spec.comboStep == 2 && lab != nullptr) {
       if (lab->BoonRank("frost_combo_chill") > 0 && ctx_.sys.monsters != nullptr) {

@@ -1089,7 +1089,7 @@ void MonsterSystem::WakeDormant(MonsterInstance& m) {
   const double now = ctx_.Now();
   const double riseMs = RiseMsFor(m.def);
   m.abilityRootedUntilMs = (std::max)(m.abilityRootedUntilMs, now + riseMs);  // rooted while its Rise/Drop clip plays
-  if (m.def.id == "hanged_one" || m.def.family == "wooddead") {
+  if (m.def.id == "hanged_one") {
     ctx_.events.Emit(EvMonsterAmbushDrop{m.id, m.pos});
   }
   EvPlayAnim anim;
