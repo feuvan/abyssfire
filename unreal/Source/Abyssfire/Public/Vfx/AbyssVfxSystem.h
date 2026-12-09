@@ -202,6 +202,13 @@ public:
 	/** Spawns Hero Armor Tier Forge Niagara (`NS_AF_ArmorTierForge`) + per-tier Molten Amber / Sovereign Gold-Ember Candela light + ISM fallback + SFX. */
 	void SpawnArmorTierForgeFx(const FVector& WorldPos, int32 NewTier);
 
+	// ---- Wave 4: Chapter 2 Boss Uniques & Volgan Eclipse VFX ----
+	/**
+	 * Spawns Chapter 2 Niagara (`eclipse_howl`, `cantor_choir_ring`, `volgan_eclipse`, `moonbite_pool`) + Candela light
+	 * (`55..135 cd <= 150 cd`) + camera impulse kick + ISM fallback + Wave 4 SFX cue.
+	 */
+	void SpawnChapter2Fx(FName FxId, const FVector& WorldPos, const FVector& Dir = FVector::ForwardVector, float RadiusCm = 0.f);
+
 	const FAbyssVfxLibrary& GetLibrary() const { return Library; }
 	int32 GetLiveParticleCount() const { return Particles.Num(); }
 	FAbyssVfxBudgetStats GetBudgetStats() const;

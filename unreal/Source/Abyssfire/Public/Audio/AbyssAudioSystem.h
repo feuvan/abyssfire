@@ -180,6 +180,19 @@ public:
 	bool IsBreachMusicActive() const { return bBreachMusicActive; }
 	int32 GetBreachMusicWave() const { return BreachMusicWave; }
 
+	// ---- Wave 4: Adaptive `hangwood_eclipse` 4-stem Volgan Boss music & Wave 4 SFX cues ----
+	/**
+	 * Escalates 4-stem adaptive music (`StemMixTarget`) cleanly and idempotently from `StemMixBase` across Volgan's
+	 * phases: Phase 1 (Chain -> tension), Phase 2 (Chain Breaks -> percussion+tension), Phase 3 (Pack Frenzy),
+	 * Phase 4 (Eclipse -> full choir+percussion+tension), `0` -> restores base mix cleanly.
+	 */
+	void SetEclipseMusicPhase(int32 VolganPhase);
+	int32 GetEclipseMusicPhase() const { return EclipseMusicPhase; }
+	/** Plays one of the 6 Wave 4 Chapter 2 SFX cues (`sfx_volgan_*`, `sfx_hanged_drop`, `sfx_unique_*`) at Tile. */
+	void PlayWave4Cue(FName CueId, const FVector2D& Tile);
+	/** Plays a 2D Wave 4 SFX cue at the hero's tile. */
+	void PlayWave4UiCue(FName CueId);
+
 	// ---- diagnostics (console abyss.Audio.*) ----
 	FString DescribeState() const;
 	/** Forces a music request as the core would (debug). */
@@ -387,6 +400,7 @@ private:
 	bool bLabyrinthMusicWarden = false;
 	bool bBreachMusicActive = false;
 	int32 BreachMusicWave = 0;
+	int32 EclipseMusicPhase = 0;
 	TMap<FName, double> ResumePositions;
 	FName CurrentTrack;
 	/**

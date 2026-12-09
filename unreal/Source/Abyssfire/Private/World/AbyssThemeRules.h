@@ -339,15 +339,38 @@ namespace AbyssThemeRules
 		return ZoneId == "abyss_labyrinth" || (ZoneId.size() >= 9 && ZoneId.substr(0, 9) == "labyrinth");
 	}
 
+	/** True when ZoneId is Chapter 2's Hanging Wood (`twilight_forest`). */
+	inline bool IsHangingWoodZone(std::string_view ZoneId)
+	{
+		return ZoneId == "twilight_forest";
+	}
+
+	/** True when ZoneId is Chapter 2's Root Barrow sub-dungeon (`sub_hw_barrow`). */
+	inline bool IsRootBarrowZone(std::string_view ZoneId)
+	{
+		return ZoneId == "sub_hw_barrow";
+	}
+
 	/**
-	 * Optional painted PBR terrain material suffix override for Wave 2 zones (e.g. `MI_AF_Terrain_LabyrinthObsidian`
-	 * when inside Abyss Labyrinth 2.0); empty for all standard zones so existing terrain themes stay untouched.
+	 * Optional painted PBR terrain material suffix override for Wave 2 & Wave 4 zones:
+	 *   - Abyss Labyrinth 2.0 -> `MI_AF_Terrain_LabyrinthObsidian`
+	 *   - Chapter 2 Hanging Wood (`twilight_forest`) -> `MI_AF_Terrain_HangingWood`
+	 *   - Chapter 2 Root Barrow (`sub_hw_barrow`) -> `MI_AF_Terrain_Barrow`
+	 * Empty for all standard zones so existing terrain themes stay untouched.
 	 */
 	inline std::string_view TerrainMaterialOverrideName(std::string_view ZoneId, bool bInLabyrinth)
 	{
 		if (bInLabyrinth || IsLabyrinthZone(ZoneId))
 		{
 			return "LabyrinthObsidian";
+		}
+		if (IsHangingWoodZone(ZoneId))
+		{
+			return "HangingWood";
+		}
+		if (IsRootBarrowZone(ZoneId))
+		{
+			return "Barrow";
 		}
 		return {};
 	}

@@ -879,4 +879,88 @@ namespace AbyssMusicRules
 		const FStemMix AfterLab = ApplyLabyrinthStemEscalation(BaseMix, LabCtx);
 		return ApplyBreachStemEscalation(AfterLab, BreachOverlay);
 	}
+
+	// =================================================================================================================
+	// Wave 4: Adaptive `hangwood_eclipse` 4-stem Volgan Boss escalation (idempotent from BaseMix, 0 restores base)
+	// =================================================================================================================
+
+	inline constexpr std::string_view HangwoodEclipseTrackKey = "hangwood_eclipse";
+	inline constexpr int MinEclipseMusicPhase = 0;
+	inline constexpr int MaxEclipseMusicPhase = 4;
+
+	inline constexpr int ClampEclipseMusicPhase(int Phase)
+	{
+		return Phase < MinEclipseMusicPhase
+			? MinEclipseMusicPhase
+			: (Phase > MaxEclipseMusicPhase ? MaxEclipseMusicPhase : Phase);
+	}
+
+	/**
+	 * Escalates 4-stem target gains (`Ambient`, `Tension`, `Percussion`, `Choir`) for the 3-act Volgan Eclipse boss
+	 * fight in Chapter 2 (`hangwood_eclipse`), ALWAYS computed idempotently from `BaseMix`:
+	 *   - Phase 0 (inactive / cleared): returns `BaseMix` unchanged (clean restore!).
+	 *   - Phase 1 (Act 1 Chain): raises `tension` prominently, subtle percussion pulse, trims `ambient` slightly.
+	 *   - Phase 2 (Act 2 Chain Breaks): drives `percussion` + `tension` high with ominous choir undertone.
+	 *   - Phase 3 (Act 2 Pack Frenzy): maxes `tension`, high `percussion` and rising `choir`.
+	 *   - Phase 4 (Act 3 Volgan Eclipse): full `choir` + `percussion` + `tension` (`1.00`) with trimmed `ambient`.
+	 */
+	inline FStemMix ApplyEclipseStemEscalation(const FStemMix& BaseMix, int VolganPhase)
+	{
+		const int Clamped = ClampEclipseMusicPhase(VolganPhase);
+		FStemMix Out = BaseMix;
+		if (Clamped <= 0)
+		{
+			return Out;
+		}
+		if (Clamped == 1)
+		{
+			if (Out.Gain[0] > 0.82f) Out.Gain[0] = 0.82f;
+			const float T = Out.Gain[1] + 0.22f;
+			Out.Gain[1] = ClampStemGain(T > 0.78f ? T : 0.78f);
+			if (Out.Gain[2] < 0.30f) Out.Gain[2] = 0.30f;
+		}
+		else if (Clamped == 2)
+		{
+			if (Out.Gain[0] > 0.68f) Out.Gain[0] = 0.68f;
+			const float T = Out.Gain[1] + 0.30f;
+			Out.Gain[1] = ClampStemGain(T > 0.92f ? T : 0.92f);
+			const float P = Out.Gain[2] + 0.32f;
+			Out.Gain[2] = ClampStemGain(P > 0.88f ? P : 0.88f);
+			const float C = Out.Gain[3] + 0.20f;
+			Out.Gain[3] = ClampStemGain(C > 0.35f ? C : 0.35f);
+		}
+		else if (Clamped == 3)
+		{
+			if (Out.Gain[0] > 0.56f) Out.Gain[0] = 0.56f;
+			Out.Gain[1] = 1.00f;
+			const float P = Out.Gain[2] + 0.38f;
+			Out.Gain[2] = ClampStemGain(P > 0.96f ? P : 0.96f);
+			const float C = Out.Gain[3] + 0.38f;
+			Out.Gain[3] = ClampStemGain(C > 0.68f ? C : 0.68f);
+		}
+		else
+		{
+			if (Out.Gain[0] > 0.45f) Out.Gain[0] = 0.45f;
+			Out.Gain[1] = 1.00f;
+			Out.Gain[2] = 1.00f;
+			Out.Gain[3] = 1.00f;
+		}
+		for (int I = 0; I < 4; ++I)
+		{
+			Out.Gain[I] = ClampStemGain(Out.Gain[I]);
+		}
+		return Out;
+	}
+
+	/**
+	 * Evaluates the combined 4-stem target mix from BaseMix with Labyrinth, Breach, and Volgan Eclipse overlays applied
+	 * cleanly once (strictly idempotent across repeated calls; `VolganPhase = 0` restores base cleanly).
+	 */
+	inline FStemMix EvaluateCombinedStemMix(const FStemMix& BaseMix, const FLabyrinthMusicContext& LabCtx,
+		const FBreachMusicOverlay& BreachOverlay, int VolganPhase)
+	{
+		const FStemMix AfterLab = ApplyLabyrinthStemEscalation(BaseMix, LabCtx);
+		const FStemMix AfterBreach = ApplyBreachStemEscalation(AfterLab, BreachOverlay);
+		return ApplyEclipseStemEscalation(AfterBreach, VolganPhase);
+	}
 }
