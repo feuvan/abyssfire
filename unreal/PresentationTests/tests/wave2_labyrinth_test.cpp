@@ -345,5 +345,16 @@ TEST_SUITE("wave2_labyrinth")
 			CHECK(CursedWarden.Gain[S] >= 0.f);
 			CHECK(CursedWarden.Gain[S] <= 1.f);
 		}
+
+		// Re-evaluating from BaseMix is idempotent across repeated Cursed calls and de-escalates cleanly
+		const FStemMix CursedRepeat = ApplyLabyrinthStemEscalation(Pack, FLabyrinthMusicContext{ true, true, false });
+		const FStemMix DeescalatedToNormal = ApplyLabyrinthStemEscalation(Idle, FLabyrinthMusicContext{ true, false, false });
+		const FStemMix DeescalatedOutside = ApplyLabyrinthStemEscalation(Idle, FLabyrinthMusicContext{ false, false, false });
+		for (int S = 0; S < 4; ++S)
+		{
+			CHECK(CursedRepeat.Gain[S] == doctest::Approx(CursedPack.Gain[S]));
+			CHECK(DeescalatedToNormal.Gain[S] == doctest::Approx(LabIdle.Gain[S]));
+			CHECK(DeescalatedOutside.Gain[S] == doctest::Approx(Idle.Gain[S]));
+		}
 	}
 }

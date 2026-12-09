@@ -361,6 +361,7 @@ private:
 	TArray<TObjectPtr<UAudioComponent>> MusicStemComponents;
 	TArray<FMusicVoice> MusicVoices;
 	float StemMixCurrent[4] = { 1.f, 0.f, 0.f, 0.f };
+	float StemMixBase[4] = { 1.f, 0.f, 0.f, 0.f };
 	float StemMixTarget[4] = { 1.f, 0.f, 0.f, 0.f };
 	bool bLabyrinthMusicActive = false;
 	bool bLabyrinthMusicCursed = false;

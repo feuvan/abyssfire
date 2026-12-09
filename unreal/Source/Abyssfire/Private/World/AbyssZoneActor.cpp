@@ -2804,8 +2804,7 @@ void AAbyssZoneActor::SyncEmberTowerWingVisuals(const TArray<TPair<FName, int32>
 		else
 		{
 			SlotIndex = SpecialPropMeshes.Num();
-			UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this,
-				FName(*FString::Printf(TEXT("EmberWingMesh_%s"), *Entry.Key.ToString())), RF_Transient);
+			UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
 			MeshComp->SetMobility(EComponentMobility::Movable);
 			MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			MeshComp->SetGenerateOverlapEvents(false);
@@ -2814,8 +2813,7 @@ void AAbyssZoneActor::SyncEmberTowerWingVisuals(const TArray<TPair<FName, int32>
 			MeshComp->SetupAttachment(SceneRoot);
 			MeshComp->RegisterComponent();
 
-			UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this,
-				FName(*FString::Printf(TEXT("EmberWingLight_%s"), *Entry.Key.ToString())), RF_Transient);
+			UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
 			LightComp->SetMobility(EComponentMobility::Movable);
 			LightComp->SetIntensityUnits(ELightUnits::Candelas);
 			LightComp->bUseInverseSquaredFalloff = true;
@@ -2888,8 +2886,7 @@ void AAbyssZoneActor::SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& Wo
 	else
 	{
 		SlotIndex = SpecialPropMeshes.Num();
-		UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this,
-			FName(*FString::Printf(TEXT("LabyrinthPropMesh_%s"), *CanonicalKey.ToString())), RF_Transient);
+		UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
 		MeshComp->SetMobility(EComponentMobility::Movable);
 		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		MeshComp->SetGenerateOverlapEvents(false);
@@ -2898,8 +2895,7 @@ void AAbyssZoneActor::SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& Wo
 		MeshComp->SetupAttachment(SceneRoot);
 		MeshComp->RegisterComponent();
 
-		UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this,
-			FName(*FString::Printf(TEXT("LabyrinthPropLight_%s"), *CanonicalKey.ToString())), RF_Transient);
+		UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
 		LightComp->SetMobility(EComponentMobility::Movable);
 		LightComp->SetIntensityUnits(ELightUnits::Candelas);
 		LightComp->bUseInverseSquaredFalloff = true;

@@ -598,6 +598,12 @@ void UAbyssAudioSystem::HandleSessionStarted()
 	bLabyrinthMusicActive = false;
 	bLabyrinthMusicCursed = false;
 	bLabyrinthMusicWarden = false;
+	const AbyssMusicRules::FStemMix IdleMix = AbyssMusicRules::TargetStemMix(AbyssMusicRules::ECombatThreat::Idle);
+	for (int32 S = 0; S < 4; ++S)
+	{
+		StemMixBase[S] = IdleMix.Gain[S];
+		StemMixTarget[S] = IdleMix.Gain[S];
+	}
 	LastFootNotifySec = -1000.0;
 	FallbackDistanceCm = 0.0;
 }
@@ -608,6 +614,12 @@ void UAbyssAudioSystem::HandleSessionEnded()
 	bLabyrinthMusicActive = false;
 	bLabyrinthMusicCursed = false;
 	bLabyrinthMusicWarden = false;
+	const AbyssMusicRules::FStemMix IdleMix = AbyssMusicRules::TargetStemMix(AbyssMusicRules::ECombatThreat::Idle);
+	for (int32 S = 0; S < 4; ++S)
+	{
+		StemMixBase[S] = IdleMix.Gain[S];
+		StemMixTarget[S] = IdleMix.Gain[S];
+	}
 	StopAllSfx();
 	EndStoryAudio();
 	StopAmbience(Manifest.Ambience.FadeOutSec);
@@ -2231,6 +2243,7 @@ void UAbyssAudioSystem::UpdateCombatThreat(const abyss::Snapshot& Snap)
 	const AbyssMusicRules::FStemMix Mix = AbyssMusicRules::ApplyLabyrinthStemEscalation(BaseMix, LabCtx);
 	for (int32 S = 0; S < 4; ++S)
 	{
+		StemMixBase[S] = BaseMix.Gain[S];
 		StemMixTarget[S] = Mix.Gain[S];
 	}
 }
@@ -2243,16 +2256,16 @@ void UAbyssAudioSystem::SetLabyrinthMusicContext(bool bInLabyrinth, bool bCursed
 	bLabyrinthMusicCursed = bInLabyrinth && bCursed;
 	bLabyrinthMusicWarden = bInLabyrinth && bWardenFloor;
 
-	AbyssMusicRules::FStemMix CurrentTarget;
+	AbyssMusicRules::FStemMix BaseMix;
 	for (int32 S = 0; S < 4; ++S)
 	{
-		CurrentTarget.Gain[S] = StemMixTarget[S];
+		BaseMix.Gain[S] = StemMixBase[S];
 	}
 	AbyssMusicRules::FLabyrinthMusicContext LabCtx;
 	LabCtx.bInLabyrinth = bLabyrinthMusicActive;
 	LabCtx.bCursed = bLabyrinthMusicCursed;
 	LabCtx.bWardenFloor = bLabyrinthMusicWarden;
-	const AbyssMusicRules::FStemMix Escalated = AbyssMusicRules::ApplyLabyrinthStemEscalation(CurrentTarget, LabCtx);
+	const AbyssMusicRules::FStemMix Escalated = AbyssMusicRules::ApplyLabyrinthStemEscalation(BaseMix, LabCtx);
 	for (int32 S = 0; S < 4; ++S)
 	{
 		StemMixTarget[S] = Escalated.Gain[S];
