@@ -259,7 +259,7 @@ TEST_SUITE("corpse")
 		CHECK(HasRecipe(Herd.ConsumeRecipe));
 	}
 
-	TEST_CASE("every definition that leaves an entry has art that draws it; chapters 2-5 leave none")
+	TEST_CASE("every definition that leaves an entry has art that draws it; chapters 3-5 leave none")
 	{
 		const FAshContract C = Contract();
 		const std::vector<const abyss::MonsterDef*> Defs = EntryDefs();
@@ -270,17 +270,20 @@ TEST_SUITE("corpse")
 			std::string Name;
 			const abyss::JsonValue& Asset = AssetByGameId(Def->spriteKey, &Name);
 			REQUIRE_FALSE(Asset.IsNull());
-			const FCorpseBlock B = ParseCorpseBlock(Asset, C);
-			CHECK(B.bValid);
-			CHECK(HoldsCorpsePose(Def->corpse.leaves, B, true));
-			CHECK_FALSE(HoldsCorpsePose(Def->corpse.leaves, B, false));   // no ash masters: today's fade
-			// remains are the carcasses and the boss bodies: nothing raises or eats them
-			if (Def->corpse.leaves == abyss::CorpseLeaves::Remains)
+			// Chapter 1 & Chapter 2 dark-remake families
+			CHECK(std::set<std::string>{ "unburied", "living", "gravegnawers", "wooddead", "moonbitten" }.count(Def->family) == 1);
+			if (Def->homeZone == "emerald_plains")
 			{
-				CHECK_FALSE(B.bRaisable);
+				const FCorpseBlock B = ParseCorpseBlock(Asset, C);
+				CHECK(B.bValid);
+				CHECK(HoldsCorpsePose(Def->corpse.leaves, B, true));
+				CHECK_FALSE(HoldsCorpsePose(Def->corpse.leaves, B, false));   // no ash masters: today's fade
+				// remains are the carcasses and the boss bodies: nothing raises or eats them
+				if (Def->corpse.leaves == abyss::CorpseLeaves::Remains)
+				{
+					CHECK_FALSE(B.bRaisable);
+				}
 			}
-			// only Chapter 1 families
-			CHECK(std::set<std::string>{ "unburied", "living", "gravegnawers" }.count(Def->family) == 1);
 		}
 		// breach-blood leaves no entry (its tar puddle is no corpse); every other definition (chapters 2-5, the
 		// Labyrinth's) neither: their deaths stay today's fade

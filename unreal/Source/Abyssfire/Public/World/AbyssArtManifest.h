@@ -136,6 +136,8 @@ struct FAbyssArtAsset
 	FName Category;    // Characters | Monsters | NPCs | Weapons | Props | Terrain | Foliage | VFX | Pickups
 	FString Folder;
 	FName Skeleton;
+	/** Optional manifest asset whose animation clip table this mesh shares (e.g. SK_Mon_Volgan -> SK_Mon_MoonHound). */
+	FName ClipLibrary;
 	float Scale = 1.f;
 	float HeightCm = 0.f;
 	float BlobShadowRadiusCm = 0.f;

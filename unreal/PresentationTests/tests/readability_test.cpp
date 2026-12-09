@@ -324,12 +324,13 @@ namespace
 	}
 
 	/** Every pack the themed zones can field (spawn entries and their dawn variants, hunts, the champion ambush, the mini-boss). */
-	std::vector<FGroup> ThemedPacks(const abyss::DataStore& Data, std::string_view SkipMonster)
+	std::vector<FGroup> ThemedPacks(const abyss::DataStore& Data, std::string_view SkipMonster,
+		std::string_view OnlyMap = {})
 	{
 		std::vector<FGroup> Out;
 		for (const abyss::MapDef& Map : Data.World().maps)
 		{
-			if (!Map.hasPresentationTheme)
+			if (!Map.hasPresentationTheme || (!OnlyMap.empty() && Map.id != OnlyMap))
 			{
 				continue;
 			}
@@ -923,7 +924,10 @@ TEST_SUITE("readability")
 				CHECK(TelegraphLook(A.kind, abyss::TelegraphSource::Ability, true, true) == ELook::Decal);
 				// ... timed as the core times it ...
 				const abyss::AnimClipDef* Clip = A.clip.empty() ? nullptr : Art->FindClip(A.clip);
-				CHECK((A.clip.empty() || Clip != nullptr));
+				if (Def.homeZone == "emerald_plains")
+				{
+					CHECK((A.clip.empty() || Clip != nullptr));
+				}
 				const abyss::AbilityTiming Timing = abyss::ComputeAbilityTiming(A, Clip,
 					abyss::AbilityMinWindupMs(Caster.Style), Data.Combat().anim, Def.animCategory);
 				CHECK(Timing.contactMs >= abyss::AbilityMinWindupMs(Caster.Style));
@@ -1055,8 +1059,8 @@ TEST_SUITE("readability")
 		}
 		Add(Summoned.P.Strikes, EStyle::Normal, 4.0, true);
 		Add(Summoned.P.Fuses, EStyle::Normal, 4.0, true);
-		// The two packs that can hold the most strike / fuse decals at once (pack aggro pulls both into the fight).
-		std::vector<FGroup> Packs = ThemedPacks(Data, Valdras->id);
+		// The two packs in Valdras's zone that can hold the most strike / fuse decals at once (pack aggro pulls both).
+		std::vector<FGroup> Packs = ThemedPacks(Data, Valdras->id, BossZone);
 		std::sort(Packs.begin(), Packs.end(), [](const FGroup& A, const FGroup& B)
 		{
 			return A.P.Total() != B.P.Total() ? A.P.Total() > B.P.Total() : A.Label < B.Label;

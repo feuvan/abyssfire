@@ -427,9 +427,9 @@ TEST_SUITE("setpieces")
 				}
 			}
 		}
-		CHECK(Unthemed >= 4);
-		CHECK(EventLabelKey("rescue", "twilight_forest",
-			!AbyssThemeRules::ThemeOf(Data.FindMap("twilight_forest")).empty(), HasString).empty());
+		CHECK(Unthemed >= 3);
+		CHECK(EventLabelKey("rescue", "anvil_mountains",
+			!AbyssThemeRules::ThemeOf(Data.FindMap("anvil_mountains")).empty(), HasString).empty());
 	}
 
 	TEST_CASE("set pieces (shipped): every socket resolves, spots stand by their piece, echoes stay by their lore")

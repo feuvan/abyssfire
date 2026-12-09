@@ -56,6 +56,8 @@ struct FAbyssAutoTestOptions
 	bool bWave2Showcase = false;
 	/** -abyssautotest=wave3: scripted Wave 3 Breach Fissure Incursion & Hero Armor Tier 3 showcase. */
 	bool bWave3Showcase = false;
+	/** -abyssautotest=wave4: scripted Wave 4 Chapter 2 Hanging Wood, Volgan Act-3 Eclipse & Ch2-5 World Map showcase. */
+	bool bWave4Showcase = false;
 	/** Unusable switch values (unknown scenario / class): the run reports them and fails without playing. */
 	TArray<FString> Problems;
 };

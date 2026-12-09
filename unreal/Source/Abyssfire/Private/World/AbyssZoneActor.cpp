@@ -2271,7 +2271,13 @@ void AAbyssZoneActor::ApplySkyLight()
 	{
 		// Only feed Sun into SkyAtmosphere transmittance on Epic (Tier 3) where Lumen + Volumetric Fog are active;
 		// Low-High keep exact look-dev calibrated sun color without atmospheric transmittance tint shift.
-		Sun->SetAtmosphereSunLight(bNextGenDesktop && bUseSkyAtmo);
+		const bool bWantAtmoSun = bNextGenDesktop && bUseSkyAtmo;
+		if (!bSunAtmosphereLightSet || bSunAtmosphereLightEnabled != bWantAtmoSun)
+		{
+			Sun->SetAtmosphereSunLight(bWantAtmoSun);
+			bSunAtmosphereLightSet = true;
+			bSunAtmosphereLightEnabled = bWantAtmoSun;
+		}
 	}
 	if (SkyAtmosphere != nullptr)
 	{
@@ -3440,6 +3446,7 @@ void AAbyssZoneActor::ApplyEclipseAtmosphere(bool bLive)
 		}
 
 		// Hero / arena-center personal lantern light (`85 cd` at full eclipse, strictly <= 140 cd)
+		const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
 		if (EclipseLanternLight == nullptr && SceneRoot != nullptr)
 		{
 			EclipseLanternLight = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
@@ -3448,6 +3455,8 @@ void AAbyssZoneActor::ApplyEclipseAtmosphere(bool bLive)
 			EclipseLanternLight->bUseInverseSquaredFalloff = true;
 			EclipseLanternLight->SetSourceRadius(24.f);
 			EclipseLanternLight->SetSoftSourceRadius(44.f);
+			EclipseLanternLight->SetAttenuationRadius(EclipseAtmo.LanternRadiusCm);
+			EclipseLanternLight->SetVolumetricScatteringIntensity(bVolumetric ? 2.0f : 0.f);
 			EclipseLanternLight->SetCastShadows(false);
 			EclipseLanternLight->SetCastVolumetricShadow(false);
 			EclipseLanternLight->SetupAttachment(SceneRoot);
@@ -3455,15 +3464,33 @@ void AAbyssZoneActor::ApplyEclipseAtmosphere(bool bLive)
 		}
 		if (EclipseLanternLight != nullptr)
 		{
-			const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
 			const float CalibratedCd = ClampEclipseLanternCandela(EclipseAtmo.LanternIntensityCd);
 			EclipseLanternLight->SetWorldLocation(
 				EclipseLanternFocusPos + FVector(0.0, 0.0, static_cast<double>(EclipseAtmo.LanternHeightCm)));
 			EclipseLanternLight->SetLightColor(AbyssWorldUtil::ColorFromRgb(EclipseAtmo.LanternColorRgb), /*bSRGB*/ true);
 			EclipseLanternLight->SetIntensity(CalibratedCd);
-			EclipseLanternLight->SetAttenuationRadius(EclipseAtmo.LanternRadiusCm);
-			EclipseLanternLight->SetVolumetricScatteringIntensity(bVolumetric ? 2.0f : 0.f);
-			EclipseLanternLight->SetVisibility(CalibratedCd > 0.01f);
+			bool bNeedsRenderStateDirty = false;
+			if (!FMath::IsNearlyEqual(EclipseLanternLight->AttenuationRadius, EclipseAtmo.LanternRadiusCm, 1.f))
+			{
+				EclipseLanternLight->SetAttenuationRadius(EclipseAtmo.LanternRadiusCm);
+				bNeedsRenderStateDirty = true;
+			}
+			const float WantVolScatter = bVolumetric ? 2.0f : 0.f;
+			if (!FMath::IsNearlyEqual(EclipseLanternLight->VolumetricScatteringIntensity, WantVolScatter, 0.01f))
+			{
+				EclipseLanternLight->SetVolumetricScatteringIntensity(WantVolScatter);
+				bNeedsRenderStateDirty = true;
+			}
+			const bool bWantVisible = CalibratedCd > 0.01f;
+			if (EclipseLanternLight->IsVisible() != bWantVisible)
+			{
+				EclipseLanternLight->SetVisibility(bWantVisible);
+				bNeedsRenderStateDirty = true;
+			}
+			if (bNeedsRenderStateDirty)
+			{
+				EclipseLanternLight->MarkRenderStateDirty();
+			}
 		}
 	}
 	else
@@ -3482,7 +3509,11 @@ void AAbyssZoneActor::ApplyEclipseAtmosphere(bool bLive)
 		if (EclipseLanternLight != nullptr)
 		{
 			EclipseLanternLight->SetIntensity(0.f);
-			EclipseLanternLight->SetVisibility(false);
+			if (EclipseLanternLight->IsVisible())
+			{
+				EclipseLanternLight->SetVisibility(false);
+				EclipseLanternLight->MarkRenderStateDirty();
+			}
 		}
 	}
 
@@ -3526,7 +3557,11 @@ void AAbyssZoneActor::SetEclipseArenaState(bool bActive, const FVector& CenterWo
 		if (EclipseLanternLight != nullptr)
 		{
 			EclipseLanternLight->SetIntensity(0.f);
-			EclipseLanternLight->SetVisibility(false);
+			if (EclipseLanternLight->IsVisible())
+			{
+				EclipseLanternLight->SetVisibility(false);
+				EclipseLanternLight->MarkRenderStateDirty();
+			}
 		}
 	}
 
@@ -3644,5 +3679,6 @@ void AAbyssZoneActor::SpawnOrUpdateRootBarrowGate(const FVector& WorldPos, bool 
 		LightComp->SetAttenuationRadius(LightRadiusCm);
 		LightComp->SetVolumetricScatteringIntensity(bVolumetric ? (bSealed ? 1.3f : 2.1f) : 0.f);
 		LightComp->SetVisibility(true);
+		LightComp->MarkRenderStateDirty();
 	}
 }

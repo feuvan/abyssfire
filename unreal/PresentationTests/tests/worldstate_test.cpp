@@ -132,8 +132,10 @@ TEST_SUITE("worldstate")
 		NoFlag.dawnFlag.clear();
 		CHECK(ChapterRowDawn(&NoFlag, Closing, &Dawn, false));
 		CHECK_FALSE(ChapterRowDawn(&NoFlag, Closing, &None, true));
-		// A zone outside every chapter (the web's later zones today): never.
-		CHECK(Data().FindChapter("twilight_forest") == nullptr);
+		// Chapter 2 (The Hanging Wood) has its own dawnFlag (`hw_chapter_dawn`), while Chapters 3-5 have none yet.
+		REQUIRE(Data().FindChapter("twilight_forest") != nullptr);
+		CHECK(Data().FindChapter("twilight_forest")->dawnFlag == "hw_chapter_dawn");
+		CHECK(Data().FindChapter("anvil_mountains") == nullptr);
 		CHECK_FALSE(ChapterRowDawn(nullptr, Closing, &Dawn, true));
 	}
 
@@ -161,10 +163,12 @@ TEST_SUITE("worldstate")
 		// march_dawn's weather is the dust motes: the ashfall stops with the flag.
 		const abyss::ZoneMoodDef& DawnDef = Data().World().moods.moods[static_cast<size_t>(abyss::MapTheme::MarchDawn)];
 		CHECK(DawnDef.defined);
+		CHECK(BaseMoodAt("twilight_forest", false) == abyss::MapTheme::Hangwood);
+		CHECK(BaseMoodAt("twilight_forest", true) == abyss::MapTheme::HangwoodDawn);
 		int Others = 0;
 		for (const abyss::MapDef& Map : Data().World().maps)
 		{
-			if (Map.id == "emerald_plains")
+			if (Map.id == "emerald_plains" || Map.id == "twilight_forest")
 			{
 				continue;
 			}
@@ -172,7 +176,7 @@ TEST_SUITE("worldstate")
 			CAPTURE(Map.id);
 			CHECK(BaseMoodAt(Map.id, true) == BaseMoodAt(Map.id, false));
 		}
-		CHECK(Others >= 5);
+		CHECK(Others >= 4);
 	}
 
 	TEST_CASE("the linear panel: the core's line key first, else the web's dialogue[1] ?? [0]")

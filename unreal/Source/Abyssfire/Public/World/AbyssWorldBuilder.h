@@ -310,6 +310,10 @@ private:
 	void HandleArmorTierChanged(const abyss::EvArmorTierChanged& Event);
 	/** Per frame / zone build: syncs Snapshot::breach, MarkerKind::BreachFissure props, Breach music & Hero armor tier. */
 	void SyncWave3Presentation(const abyss::Snapshot& Snap, bool bForce = false);
+	// ---- Wave 4: Chapter 2 Hanging Wood, Volgan Act-3 Eclipse, Hanged Ambush Drop & Root Barrow Gate ----
+	void HandleMonsterAmbushDrop(const abyss::EvMonsterAmbushDrop& Event);
+	/** Per frame / zone build: syncs Snapshot::eclipse, Root Barrow Gate prop (`entrance_hw_barrow`) & Eclipse 4-stem music. */
+	void SyncWave4Presentation(const abyss::Snapshot& Snap, bool bForce = false);
 	void HandlePet(const abyss::EvPet& Event);
 	void HandleRenamed(const abyss::EvMonsterRenamed& Event);
 	void HandleEmbersGained(const abyss::EvEmbersGained& Event);
@@ -465,4 +469,12 @@ private:
 	int32 BreachVisualWave = 0;
 	int32 AppliedHeroArmorTier = 0;
 	TMap<int32, bool> SyncedBreachFissures;
+
+	// ---- Wave 4: cached Chapter 2 Volgan Eclipse & Root Barrow Gate presentation state ----
+	bool bEclipseVisualActive = false;
+	int32 EclipseVisualPhase = 0;
+	FVector EclipseVisualCenter = FVector::ZeroVector;
+	float EclipseVisualRadiusCm = 0.f;
+	bool bRootBarrowGateSynced = false;
+	bool bRootBarrowGateSealed = true;
 };

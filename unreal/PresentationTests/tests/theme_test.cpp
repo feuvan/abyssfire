@@ -297,12 +297,15 @@ TEST_SUITE("theme")
 		CHECK(Themed >= 44);
 	}
 
-	TEST_CASE("presentation theme and terrain style per map: only emerald_plains is themed")
+	TEST_CASE("presentation theme and terrain style per map: emerald_plains and twilight_forest are themed")
 	{
 		REQUIRE(Map("emerald_plains") != nullptr);
 		CHECK(ThemeOf(Map("emerald_plains")) == "march");
 		CHECK(TerrainThemeName(Map("emerald_plains"), "plains") == "march");
-		for (const char* Id : { "twilight_forest", "anvil_mountains", "scorching_desert", "abyss_rift", "ember_tower" })
+		REQUIRE(Map("twilight_forest") != nullptr);
+		CHECK(ThemeOf(Map("twilight_forest")) == "hangwood");
+		CHECK(TerrainThemeName(Map("twilight_forest"), "forest") == "hangwood");
+		for (const char* Id : { "anvil_mountains", "scorching_desert", "abyss_rift", "ember_tower" })
 		{
 			const std::string IdName(Id);
 			CAPTURE(IdName);
@@ -375,7 +378,9 @@ TEST_SUITE("theme")
 		const abyss::ZoneMoodTables& Moods = Data().World().moods;
 		CHECK(DawnMood(Moods, Map("emerald_plains"), abyss::MapTheme::March, false) == abyss::MapTheme::March);
 		CHECK(DawnMood(Moods, Map("emerald_plains"), abyss::MapTheme::March, true) == abyss::MapTheme::MarchDawn);
-		CHECK(DawnMood(Moods, Map("twilight_forest"), abyss::MapTheme::Forest, true) == abyss::MapTheme::Forest);
+		CHECK(DawnMood(Moods, Map("twilight_forest"), abyss::MapTheme::Hangwood, false) == abyss::MapTheme::Hangwood);
+		CHECK(DawnMood(Moods, Map("twilight_forest"), abyss::MapTheme::Hangwood, true) == abyss::MapTheme::HangwoodDawn);
+		CHECK(DawnMood(Moods, Map("anvil_mountains"), abyss::MapTheme::Mountain, true) == abyss::MapTheme::Mountain);
 		CHECK(DawnMood(Moods, Map("ember_tower"), abyss::MapTheme::Plains, true) == abyss::MapTheme::Plains);
 		CHECK(DawnMood(Moods, nullptr, abyss::MapTheme::Abyss, true) == abyss::MapTheme::Abyss);
 		// A presentation theme without a defined <theme>_dawn mood keeps its base.
@@ -511,8 +516,7 @@ TEST_SUITE("theme")
 			abyss::MapTheme Mood;
 			const char* Ambience;
 		};
-		for (const FWeb& Web : { FWeb{ "twilight_forest", abyss::MapTheme::Forest, "wisps" },
-				 FWeb{ "anvil_mountains", abyss::MapTheme::Mountain, "dust_motes" },
+		for (const FWeb& Web : { FWeb{ "anvil_mountains", abyss::MapTheme::Mountain, "dust_motes" },
 				 FWeb{ "scorching_desert", abyss::MapTheme::Desert, "dust_motes" },
 				 FWeb{ "abyss_rift", abyss::MapTheme::Abyss, "sparks" },
 				 FWeb{ "ember_tower", abyss::MapTheme::Plains, "pollen" } })

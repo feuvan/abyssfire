@@ -129,8 +129,11 @@ struct FAbyssHudState
 	// boss bar (6.13); 2G stage H: the K4 phase ticks (AbyssHudRules::BossPhaseTicks, kept while the bar fades out)
 	bool bBossBar = false;
 	FString BossName, BossEpithet;
+	std::string BossDefId;
+	std::string BossArtId;
 	double BossHp = 0.0, BossMaxHp = 1.0;
 	int32 BossPhase = 0;
+	bool bBossEclipseActive = false;
 	std::vector<AbyssHudRules::FPhaseTick> BossPhaseTicks;
 
 	// town portal channel (W3) and the interact prompt (world 7.4)

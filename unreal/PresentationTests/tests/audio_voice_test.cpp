@@ -79,8 +79,8 @@ TEST_SUITE("audio")
 	TEST_CASE("later chapters keep their animCategory (today's rule)")
 	{
 		int Checked = 0;
-		for (const char* Id : { "skeleton", "zombie", "werewolf", "gargoyle", "stone_golem", "sandworm", "imp",
-				 "lesser_demon", "demon_lord", "miniboss_shadow_weaver", "dungeon_shade" })
+		for (const char* Id : { "gargoyle", "stone_golem", "sandworm", "imp",
+				 "lesser_demon", "demon_lord", "dungeon_shade" })
 		{
 			const abyss::MonsterDef* Def = audio_test::Data().FindMonster(Id);
 			if (Def == nullptr)
@@ -92,7 +92,7 @@ TEST_SUITE("audio")
 			CHECK(V.source == FamilySource::AnimCategory);
 			CHECK(V.family == std::string(abyss::EnumName(Def->animCategory)));
 		}
-		CHECK(Checked == 11);
+		CHECK(Checked == 7);
 		// No Chapter 2-5 monster is in the AU1 map: the roster map only names Chapter 1 ids (and the W3 Pit's warden).
 		for (const auto& Pair : Tables().monsters)
 		{

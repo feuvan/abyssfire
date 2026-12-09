@@ -251,6 +251,8 @@ private:
 	void HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event);
 	void HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event);
 	void HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event);
+	// ---- Wave 4: Chapter 2 Hanging Wood SFX ----
+	void HandleMonsterAmbushDrop(const abyss::EvMonsterAmbushDrop& Event);
 
 	// ---- dark remake (U7): tables, music arbitration, ambience layers, cue triggers ----
 	/** Parses the manifest's U7 sections into the remake state (once the manifest is loaded). */

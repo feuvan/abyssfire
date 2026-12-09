@@ -1061,12 +1061,16 @@ TEST_SUITE("telegraph")
 		// The ease is the actor's dodge offset (AbyssWorldUtil::EaseOutQuad in AAbyssCharacterActor), not decided here.
 	}
 
-	TEST_CASE("Chapters 2-5 and the Labyrinth look as today: only Chapter 1 definitions telegraph, no fuse is presented")
+	TEST_CASE("Chapters 3-5 and the Labyrinth look as today: only Chapter 1-2 definitions telegraph, no fuse is presented")
 	{
 		const abyss::ZoneMonsterList* Plains = Data().Monsters().ZoneList("emerald_plains");
 		REQUIRE(Plains != nullptr);
+		const abyss::ZoneMonsterList* Wood = Data().Monsters().ZoneList("twilight_forest");
+		REQUIRE(Wood != nullptr);
 		const abyss::MiniBossEntry* Herd = Data().Monsters().MiniBossFor("emerald_plains");
 		REQUIRE(Herd != nullptr);
+		const abyss::MiniBossEntry* Cantor = Data().Monsters().MiniBossFor("twilight_forest");
+		REQUIRE(Cantor != nullptr);
 		for (const abyss::MonsterDef& Def : Data().Monsters().defs)
 		{
 			bool bTelegraphs = Def.onDeath.present && Def.onDeath.kind != abyss::OnDeathKind::Spawn;
@@ -1079,11 +1083,12 @@ TEST_SUITE("telegraph")
 				continue;
 			}
 			CAPTURE(Def.id);
-			// The zone's roster, its mini-boss, and (Wave 3) the guardian of its hand-authored sub-dungeon: the Pitwarden's
-			// home zone is the Red Field (the exporter derives it from the Pit's parent zone).
-			const bool bChapterOne = std::find(Plains->monsterIds.begin(), Plains->monsterIds.end(), Def.id) != Plains->monsterIds.end()
-				|| Def.id == Herd->monsterId || (Def.isSubDungeonMiniBoss && Def.homeZone == "emerald_plains");
-			CHECK(bChapterOne);
+			// Remade Chapter 1 & Chapter 2 rosters, their mini-bosses, and their sub-dungeon guardians.
+			const bool bRemade = std::find(Plains->monsterIds.begin(), Plains->monsterIds.end(), Def.id) != Plains->monsterIds.end()
+				|| std::find(Wood->monsterIds.begin(), Wood->monsterIds.end(), Def.id) != Wood->monsterIds.end()
+				|| Def.id == Herd->monsterId || Def.id == Cantor->monsterId
+				|| (Def.isSubDungeonMiniBoss && (Def.homeZone == "emerald_plains" || Def.homeZone == "twilight_forest"));
+			CHECK(bRemade);
 		}
 		// The elite affixes are one table for every zone: Scorched / Gravecold elites burst / ring wherever they roll
 		// (the 2B core), and the Labyrinth's volatile curse bursts every corpse on its floors (`curse.volatile`). Only a
@@ -1112,7 +1117,7 @@ TEST_SUITE("telegraph")
 		{
 			CAPTURE(M.id);
 			const bool bThemedZone = !AbyssThemeRules::ThemeOf(&M).empty();
-			CHECK(bThemedZone == (M.id == "emerald_plains"));
+			CHECK(bThemedZone == (M.id == "emerald_plains" || M.id == "twilight_forest"));
 			Unthemed += bThemedZone ? 0 : 1;
 			for (const std::string& Label : Labels)
 			{
@@ -1123,7 +1128,7 @@ TEST_SUITE("telegraph")
 				}
 			}
 		}
-		CHECK(Unthemed >= 5);   // chapters 2-5 and the Ember Tower
+		CHECK(Unthemed >= 4);   // chapters 3-5 and the Ember Tower
 		const bool bFloorThemed = !AbyssThemeRules::ThemeOf(Data().FindMap("abyss_labyrinth_floor")).empty();
 		CHECK_FALSE(bFloorThemed);   // a Labyrinth floor has no map data
 		CHECK_FALSE(Presented("curse.volatile", bFloorThemed));

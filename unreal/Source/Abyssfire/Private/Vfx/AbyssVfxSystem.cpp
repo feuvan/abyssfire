@@ -311,6 +311,7 @@ void UAbyssVfxSystem::BindEvents()
 	Router.On<abyss::EvBreachSealed>().AddUObject(this, &UAbyssVfxSystem::HandleBreachSealed);
 	Router.On<abyss::EvBreachCollapsed>().AddUObject(this, &UAbyssVfxSystem::HandleBreachCollapsed);
 	Router.On<abyss::EvArmorTierChanged>().AddUObject(this, &UAbyssVfxSystem::HandleArmorTierChanged);
+	Router.On<abyss::EvHazard>().AddUObject(this, &UAbyssVfxSystem::HandleHazard);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssVfxSystem::ClearAll);
 	bEventsBound = true;
 }
@@ -4012,5 +4013,17 @@ void UAbyssVfxSystem::SpawnChapter2Fx(FName FxId, const FVector& WorldPos, const
 			const FVector2D TilePos(WorldPos.X / AbyssUnits::TileUU, WorldPos.Y / AbyssUnits::TileUU);
 			Audio->PlayWave4Cue(FName(*AbyssText::ToFString(Spec->SfxCueId)), TilePos);
 		}
+	}
+}
+
+void UAbyssVfxSystem::HandleHazard(const abyss::EvHazard& Event)
+{
+	if (Event.abilityId == "moonbite")
+	{
+		const float RadiusCm = Event.shape.radius > 0.0
+			? static_cast<float>(Event.shape.radius * AbyssUnits::TileUU)
+			: 240.f;
+		SpawnChapter2Fx(FName(TEXT("moonbite_pool")), TileToGround(Event.origin),
+			FVector(Event.dir.x, Event.dir.y, 0.0), RadiusCm);
 	}
 }

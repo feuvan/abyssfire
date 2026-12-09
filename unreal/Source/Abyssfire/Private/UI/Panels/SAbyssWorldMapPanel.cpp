@@ -11,6 +11,7 @@
 
 #include "abyss/data/DataStore.h"
 #include "abyss/quests/Achievements.h"
+#include "abyss/world/WorldState.h"
 
 #include "Framework/AbyssText.h"
 #include "UI/AbyssUiStyle.h"
@@ -64,17 +65,40 @@ void SAbyssWorldMapPanel::Refresh(const abyss::Snapshot& Snap)
 	const int32 Count = static_cast<int32>(Order.size());
 	const double StripW = Count * CardW + FMath::Max(0, Count - 1) * Gap;
 	const double Left = (680.0 - StripW) * 0.5;
+	// Wave 4 campaign progression: evaluate sealed gates against Snapshot::worldFlags (`rf_chapter_dawn` unseals Ch2
+	// The Hanging Wood; `hw_chapter_dawn` unseals Ch3-5) so unlocked chapters display their real zone name & level range.
+	abyss::WorldStateView WorldView;
+	if (Snap.worldFlags != nullptr)
+	{
+		WorldView.flags = std::span<const std::string>(*Snap.worldFlags);
+	}
+	WorldView.quests = Snap.quests;
+	TArray<bool> UnlockedZones;
+	UnlockedZones.SetNum(Count);
+	bool bPriorUnlocked = true;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const std::string& MapId = Order[static_cast<size_t>(Index)];
+		const bool bVisited = std::find(Visited.begin(), Visited.end(), MapId) != Visited.end();
+		const abyss::SealedGateDef* Gate = Data->World().constants.SealedGateTo(MapId);
+		const bool bGateClosed = Gate != nullptr && abyss::SealedGateClosed(*Gate, WorldView);
+		const bool bUnlocked = bVisited || (bPriorUnlocked && !bGateClosed);
+		UnlockedZones[Index] = bUnlocked;
+		bPriorUnlocked = bUnlocked;
+	}
+
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		const std::string& MapId = Order[static_cast<size_t>(Index)];
 		const abyss::MapDef* Map = Data->FindMap(MapId);
 		const bool bVisited = std::find(Visited.begin(), Visited.end(), MapId) != Visited.end();
+		const bool bUnlocked = UnlockedZones[Index];
 		// U6 (3D note 14): inside a sub-dungeon the hero's pin stands on the parent zone's card (the Pit is no zone proper).
 		const bool bCurrent = MapId == AbyssSubDungeonRules::WorldZoneId(Snap.zone.subDungeon.inside,
 			Snap.zone.subDungeon.parentZone, Snap.zone.mapId);
 		FString Name = Ctx->ZoneName(MapId);
 		FString Sub = Map != nullptr ? FString::Printf(TEXT("Lv.%d-%d"), Map->levelMin, Map->levelMax) : FString();
-		if (!bVisited)
+		if (!bUnlocked)
 		{
 			// U8: locked zones greyed with their chapter name
 			if (const abyss::ChapterCard* Chapter = Data->Story().ChapterFor(MapId))
@@ -86,24 +110,35 @@ void SAbyssWorldMapPanel::Refresh(const abyss::Snapshot& Snap)
 		const double X = Left + Index * (CardW + Gap);
 		Body->AddSlot().Position(FVector2D(X, 64.0)).Size(FVector2D(CardW, CardH))
 		[
-			SNew(SAbyssCanvas, Context, [Context, Name, Sub, bVisited, bCurrent](FAbyssPainter& P, const FVector2D& Size)
+			SNew(SAbyssCanvas, Context, [Context, Name, Sub, bVisited, bUnlocked, bCurrent](FAbyssPainter& P, const FVector2D& Size)
 			{
 				const FAbyssUiPalette& Palette = P.Style.Colors();
 				if (bCurrent)
 				{
 					P.Card(FVector2D::ZeroVector, Size, FAbyssUiStyle::Rgb(0x2a2114), Palette.GoldBright, FLinearColor::Transparent, FAbyssUiStyle::Rgb(0xffc860));
 				}
+				else if (bVisited)
+				{
+					P.Card(FVector2D::ZeroVector, Size, Palette.Card, Palette.Gold);
+				}
+				else if (bUnlocked)
+				{
+					P.Card(FVector2D::ZeroVector, Size, FAbyssUiStyle::Rgb(0x18201b), FAbyssUiStyle::Rgb(0x8ec98c));
+				}
 				else
 				{
-					P.Card(FVector2D::ZeroVector, Size, bVisited ? Palette.Card : FAbyssUiStyle::Rgb(0x0e0c10),
-						bVisited ? Palette.Gold : FAbyssUiStyle::Rgb(0x2e2a32));
+					P.Card(FVector2D::ZeroVector, Size, FAbyssUiStyle::Rgb(0x0e0c10), FAbyssUiStyle::Rgb(0x2e2a32));
 				}
 				const FSlateFontInfo NameFont = P.Style.Body(Name.Len() > 6 ? 11.f : 12.f, true, 1);
-				P.TextCentered(FVector2D(Size.X * 0.5, Size.Y * 0.4), Name, NameFont, bVisited ? Palette.Parchment : Palette.Dim);
-				P.TextCentered(FVector2D(Size.X * 0.5, Size.Y * 0.72), Sub, P.Style.Body(10.f, false, 1), bVisited ? Palette.TextSoft : Palette.Faint);
-				if (!bVisited)
+				P.TextCentered(FVector2D(Size.X * 0.5, Size.Y * 0.4), Name, NameFont, bUnlocked ? Palette.Parchment : Palette.Dim);
+				P.TextCentered(FVector2D(Size.X * 0.5, Size.Y * 0.72), Sub, P.Style.Body(10.f, false, 1), bUnlocked ? Palette.TextSoft : Palette.Faint);
+				if (!bUnlocked)
 				{
 					P.Diamond(FVector2D(Size.X - 10.0, 10.0), 8.f, FAbyssUiStyle::Rgb(0x3f3845));
+				}
+				else if (!bVisited && !bCurrent)
+				{
+					P.Diamond(FVector2D(Size.X - 10.0, 10.0), 7.f, FAbyssUiStyle::Rgb(0x8ec98c));
 				}
 				if (bCurrent)
 				{
@@ -122,17 +157,18 @@ void SAbyssWorldMapPanel::Refresh(const abyss::Snapshot& Snap)
 		];
 		if (Index + 1 < Count)
 		{
+			const bool bNextUnlocked = UnlockedZones[Index + 1];
 			Body->AddSlot().Position(FVector2D(X + CardW, 64.0 + CardH * 0.5 - 6.0)).Size(FVector2D(Gap, 12.0))
 			[
-				SNew(SAbyssCanvas, Context, [](FAbyssPainter& P, const FVector2D& Size)
+				SNew(SAbyssCanvas, Context, [bNextUnlocked](FAbyssPainter& P, const FVector2D& Size)
 				{
-					const FLinearColor Gold = P.Style.Colors().Gold;
-					P.Line(FVector2D(3.0, Size.Y * 0.5), FVector2D(Size.X - 6.0, Size.Y * 0.5), Gold, 1.5f);
+					const FLinearColor ArrowColor = bNextUnlocked ? P.Style.Colors().Gold : FAbyssUiStyle::Rgb(0x46414c);
+					P.Line(FVector2D(3.0, Size.Y * 0.5), FVector2D(Size.X - 6.0, Size.Y * 0.5), ArrowColor, 1.5f);
 					TArray<FVector2D> Head;
 					Head.Add(FVector2D(Size.X - 2.0, Size.Y * 0.5));
 					Head.Add(FVector2D(Size.X - 8.0, Size.Y * 0.5 - 4.0));
 					Head.Add(FVector2D(Size.X - 8.0, Size.Y * 0.5 + 4.0));
-					P.ConvexPolygon(Head, Gold);
+					P.ConvexPolygon(Head, ArrowColor);
 				})
 			];
 		}

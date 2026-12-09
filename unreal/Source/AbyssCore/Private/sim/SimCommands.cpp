@@ -258,6 +258,41 @@ void SimImpl::ApplyCommand(const Command& cmd) {
               for (EntityId id : aliveIds) {
                 monsters->ApplyDamage(id, 1e9, df);
               }
+            } else if (c.op == "setFlag") {
+              if (!c.arg.empty() && session.SetFlag(c.arg)) {
+                events.Emit(EvWorldFlag{c.arg, "debug"});
+              }
+            } else if (c.op == "enterZone") {
+              if (!c.arg.empty()) {
+                EnterZone(c.arg, c.pos.x != 0.0 || c.pos.y != 0.0, c.pos);
+              }
+            } else if (c.op == "spawnMonster") {
+              if (const MonsterDef* def = data.FindMonster(c.arg)) {
+                MonsterSpawnParams p;
+                p.baseDef = def;
+                p.tile = TilePos{static_cast<int32_t>(std::lround(c.pos.x)), static_cast<int32_t>(std::lround(c.pos.y))};
+                p.role = def->isMiniBoss ? MonsterRole::ZoneMiniBoss : MonsterRole::Regular;
+                p.dormant = (c.value > 0.5);
+                p.dormantWakeRange = p.dormant ? 6.0 : 0.0;
+                p.dormantRise = true;
+                p.hasHome = true;
+                p.home = p.tile;
+                monsters->Spawn(p);
+              }
+            } else if (c.op == "setMonsterHpPct") {
+              const double targetPct = (std::max)(0.05, (std::min)(1.0, c.value));
+              DamageFlags df{};
+              df.attacker = kHeroEntityId;
+              df.source = KillSource::HeroBasic;
+              for (const MonsterInstance& m : monsters->All()) {
+                if (m.IsAlive() && m.def.id == c.arg) {
+                  const double wantHp = m.maxHp * targetPct;
+                  if (m.hp > wantHp) {
+                    monsters->ApplyDamage(m.id, m.hp - wantHp, df);
+                  }
+                  break;
+                }
+              }
             } else {
               LogWarning("CmdDebug: unknown op " + c.op);
             }

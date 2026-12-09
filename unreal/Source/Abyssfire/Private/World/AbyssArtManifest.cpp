@@ -251,6 +251,7 @@ namespace AbyssArtManifestPrivate
 			Out.Folder = Out.Category.ToString();
 		}
 		Out.Skeleton = JsonName(Json.Get("skeleton"));
+		Out.ClipLibrary = JsonName(Json.Get("clipLibrary"));
 		Out.Scale = JsonFloat(Json.Get("scale"), 1.f);
 		Out.HeightCm = JsonFloat(Json.Get("heightCm"), 0.f);
 		Out.BlobShadowRadiusCm = JsonFloat(Json.Get("blobShadowRadiusCm"), 0.f);
@@ -519,6 +520,53 @@ bool FAbyssArtManifest::LoadFromJson(std::string_view Json, FString& OutError)
 		if (Blocks.IsObject())
 		{
 			AssetJsonByName.Add(AssetName, MoveTemp(Blocks));
+		}
+	}
+
+	// Wave 4: resolve shared `clipLibrary` animations for skeletal meshes that author no duplicate FBX clips
+	// (e.g. SK_Mon_Volgan -> SK_Mon_MoonHound, SK_Mon_HangedOne -> SK_Mon_RisenFootman). Guard skeleton parity so a
+	// mesh never inherits clips from a different skeleton (e.g. SK_Mon_Cantor SKEL_Human -> same-skeleton fallback).
+	for (FAbyssArtAsset& Asset : Assets)
+	{
+		if (!Asset.IsSkeletal() || !Asset.Clips.IsEmpty() || Asset.ClipLibrary.IsNone())
+		{
+			continue;
+		}
+		const FAbyssArtAsset* Source = nullptr;
+		if (const int32* LibIdx = AssetsByName.Find(Asset.ClipLibrary))
+		{
+			const FAbyssArtAsset& Candidate = Assets[*LibIdx];
+			if (!Candidate.Clips.IsEmpty() && (Asset.Skeleton.IsNone() || Candidate.Skeleton == Asset.Skeleton))
+			{
+				Source = &Candidate;
+			}
+		}
+		if (Source == nullptr && !Asset.Skeleton.IsNone())
+		{
+			for (const FAbyssArtAsset& Candidate : Assets)
+			{
+				if (Candidate.Name == Asset.Name || !Candidate.IsSkeletal() || Candidate.Clips.IsEmpty()
+					|| Candidate.Skeleton != Asset.Skeleton)
+				{
+					continue;
+				}
+				const bool bSameCategory = Candidate.Category == Asset.Category;
+				const bool bSourceSameCategory = Source != nullptr && Source->Category == Asset.Category;
+				if (Source == nullptr
+					|| (bSameCategory && !bSourceSameCategory)
+					|| (bSameCategory == bSourceSameCategory && Candidate.Clips.Num() > Source->Clips.Num()))
+				{
+					Source = &Candidate;
+				}
+			}
+		}
+		if (Source != nullptr)
+		{
+			Asset.Clips = Source->Clips;
+			if (Asset.BlobShadowRadiusCm <= 0.f && Source->BlobShadowRadiusCm > 0.f)
+			{
+				Asset.BlobShadowRadiusCm = Source->BlobShadowRadiusCm;
+			}
 		}
 	}
 

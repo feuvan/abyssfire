@@ -491,6 +491,18 @@ void SAbyssHud::SyncTarget(const abyss::Snapshot& Snap)
 		S.BossMaxHp = FMath::Max(1.0, Snap.bossBar.maxHp);
 		// 2G stage H (K4): a tick per phase threshold, the entered rows dimmed; none for a boss without a phase table.
 		S.BossPhase = Snap.bossBar.phase;
+		S.bBossEclipseActive = Snap.eclipse.active;
+		S.BossDefId.clear();
+		S.BossArtId.clear();
+		for (const abyss::MonsterView& Monster : Snap.monsters)
+		{
+			if (Monster.id == Snap.bossBar.monster)
+			{
+				S.BossDefId = Monster.defId;
+				S.BossArtId = Monster.artId;
+				break;
+			}
+		}
 		AbyssHudRules::BossPhaseTicks(Snap.bossBar.phase, Snap.bossBar.phaseThresholdsPct, S.BossPhaseTicks);
 	}
 }

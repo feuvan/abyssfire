@@ -3112,6 +3112,135 @@
           "toon": 2168
         }
       },
+      "SK_Mon_Cantor": {
+        "anims": [],
+        "baseRig": "SK_Mon_RisenFootman",
+        "blobShadowRadiusCm": 48,
+        "bones": 43,
+        "boundsCm": {
+          "max": [62.325, 36.619, 192.865],
+          "min": [-61.217, -38.619, -1.8]
+        },
+        "category": "Monsters",
+        "clipLibrary": "SK_Mon_Corpseherd",
+        "fbx": "Monsters/SK_Mon_Cantor.fbx",
+        "gameIds": ["monster_miniboss_cantor", "monster_cantor", "miniboss_cantor", "monster_sub_rootbound"],
+        "heightCm": 194.7,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Mon_Cantor_LOD1",
+            "fbx": "Monsters/SK_Mon_Cantor_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 5602, "toon": 5602}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Cantor",
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "boss",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 4 Cantor of the Hanged mini-boss, local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SKEL_Human armature (43 bones), hooded choir-warden with brass censer-lamp & rope stole.",
+        "outline": {"class": "boss", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Cantor_BC.png",
+            "name": "T_AF_PBR_SK_Mon_Cantor_BC",
+            "srgb": true
+          },
+          "emissive": {"file": "Textures/T_AF_PBR_SK_Mon_Cantor_E.png", "name": "T_AF_PBR_SK_Mon_Cantor_E", "srgb": true},
+          "normal": {"file": "Textures/T_AF_PBR_SK_Mon_Cantor_N.png", "name": "T_AF_PBR_SK_Mon_Cantor_N", "srgb": false},
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Cantor_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_Cantor_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Mon_Cantor/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 33.075, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 96.8]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -8.237, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 162.272]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -46.964, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 201]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -5.084, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [50.903, 5.739, 87.141]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -5.084, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-50.903, 5.739, 87.141]
+          },
+          {
+            "bone": "eye_l",
+            "name": "fx_eye_l",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [4.178, 8.577, 161.897]
+          },
+          {
+            "bone": "eye_r",
+            "name": "fx_eye_r",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-4.178, 8.577, 161.897]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0.398, -206.266, 3.337],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0.398, 3.337, 206.266]
+          }
+        ],
+        "triangles": {"outline": 12462, "toon": 12462}
+      },
       "SK_Mon_Cinderbloat": {
         "anims": [
           {
@@ -4219,7 +4348,7 @@
             "untilMs": 403
           }
         },
-        "gameIds": ["monster_dead_standard_bearer"],
+        "gameIds": ["monster_dead_standard_bearer", "monster_lamp_warden"],
         "heightCm": 178,
         "inkGate": {
           "cells": 27,
@@ -6367,6 +6496,143 @@
         ],
         "triangles": {"outline": 3940, "toon": 5923}
       },
+      "SK_Mon_HangedOne": {
+        "anims": [],
+        "baseRig": "SK_Mon_RisenFootman",
+        "blobShadowRadiusCm": 44,
+        "bones": 43,
+        "boundsCm": {
+          "max": [66.412, 28.377, 176.972],
+          "min": [-66.412, -36.113, -1.5]
+        },
+        "category": "Monsters",
+        "clipLibrary": "SK_Mon_RisenFootman",
+        "fbx": "Monsters/SK_Mon_HangedOne.fbx",
+        "gameIds": ["monster_hanged_one", "hanged_one", "monster_fenbound"],
+        "heightCm": 178.5,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Mon_HangedOne_LOD1",
+            "fbx": "Monsters/SK_Mon_HangedOne_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 4929, "toon": 4929}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_HangedOne",
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.5
+          }
+        ],
+        "notes": "Wave 4 The Hanged ambush monster, local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SKEL_Human armature (43 bones), frayed hemp noose-scarf, elongated claws & pale moonlit visage.",
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.5},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_HangedOne_BC.png",
+            "name": "T_AF_PBR_SK_Mon_HangedOne_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_HangedOne_E.png",
+            "name": "T_AF_PBR_SK_Mon_HangedOne_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_HangedOne_N.png",
+            "name": "T_AF_PBR_SK_Mon_HangedOne_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_HangedOne_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_HangedOne_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Mon_HangedOne/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 33.075, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 96.8]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -8.237, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 162.272]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -46.964, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 201]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -5.084, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [50.903, 5.739, 87.141]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -5.084, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-50.903, 5.739, 87.141]
+          },
+          {
+            "bone": "eye_l",
+            "name": "fx_eye_l",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [4.178, 8.577, 161.897]
+          },
+          {
+            "bone": "eye_r",
+            "name": "fx_eye_r",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-4.178, 8.577, 161.897]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0.398, -206.266, 3.337],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0.398, 3.337, 206.266]
+          }
+        ],
+        "triangles": {"outline": 10954, "toon": 10954}
+      },
       "SK_Mon_MoonHound": {
         "abilities": {
           "pounce": {
@@ -6606,7 +6872,7 @@
             "untilMs": 198.4
           }
         },
-        "gameIds": ["monster_moon_hound"],
+        "gameIds": ["monster_moon_hound", "monster_hound_packleader"],
         "heightCm": 79,
         "inkGate": {
           "cells": 25,
@@ -7009,7 +7275,7 @@
           },
           "telegraph": {"elite": "#D11F2E", "normal": "#FFE8DC", "untilMs": 260.4}
         },
-        "gameIds": ["monster_oath_zealot"],
+        "gameIds": ["monster_oath_zealot", "monster_moonsick"],
         "heightCm": 175,
         "inkGate": {
           "cells": 24,
@@ -7932,7 +8198,7 @@
             "untilMs": 279
           }
         },
-        "gameIds": ["monster_risen_arbalest"],
+        "gameIds": ["monster_risen_arbalest", "monster_lamp_netter"],
         "heightCm": 176,
         "inkGate": {
           "cells": 27,
@@ -9870,6 +10136,150 @@
           "outline": 6350,
           "toon": 10920
         }
+      },
+      "SK_Mon_Volgan": {
+        "anims": [],
+        "baseRig": "SK_Mon_MoonHound",
+        "blobShadowRadiusCm": 72,
+        "bones": 36,
+        "boundsCm": {
+          "max": [27.402, 89.661, 99.413],
+          "min": [-25.698, -94.516, -1.75]
+        },
+        "category": "Monsters",
+        "clipLibrary": "SK_Mon_MoonHound",
+        "fbx": "Monsters/SK_Mon_Volgan.fbx",
+        "gameIds": ["monster_volgan", "volgan"],
+        "heightCm": 101.2,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Mon_Volgan_LOD1",
+            "fbx": "Monsters/SK_Mon_Volgan_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 6015, "toon": 6015}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Volgan",
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "boss",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Wave 4 Volgan Eclipse Dire-Wolf Boss, local offline Blender 5.3.1 Cycles sculpt & 2K PBR bake skinned onto exact SK_Mon_MoonHound SKEL_Quadruped armature (36 bones) sharing SK_Mon_MoonHound clip library.",
+        "outline": {"class": "boss", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Volgan_BC.png",
+            "name": "T_AF_PBR_SK_Mon_Volgan_BC",
+            "srgb": true
+          },
+          "emissive": {"file": "Textures/T_AF_PBR_SK_Mon_Volgan_E.png", "name": "T_AF_PBR_SK_Mon_Volgan_E", "srgb": true},
+          "normal": {"file": "Textures/T_AF_PBR_SK_Mon_Volgan_N.png", "name": "T_AF_PBR_SK_Mon_Volgan_N", "srgb": false},
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Volgan_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_Volgan_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "portrait": "UI/Portraits/portrait_volgan.png",
+        "previews": ["../Previews/SK_Mon_Volgan/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Quadruped",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_04",
+            "name": "fx_chest",
+            "relLocCm": [0, -7.278, 10.844],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 26, 60]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -7.27, -1.171],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 65.85, 65.05]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, -105, 18],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 18, 105]
+          },
+          {
+            "bone": "head",
+            "name": "fx_eye_l",
+            "relLocCm": [4.6, -8.116, -3.564],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [4.6, 67.2, 67.2]
+          },
+          {
+            "bone": "head",
+            "name": "fx_eye_r",
+            "relLocCm": [-4.6, -8.116, -3.564],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-4.6, 67.2, 67.2]
+          },
+          {
+            "bone": "head",
+            "name": "mouth",
+            "relLocCm": [0, -14.185, 2.969],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 71.69, 59.496]
+          },
+          {
+            "bone": "jaw",
+            "name": "bite",
+            "relLocCm": [0, -14.832, -1.158],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 78.12, 58.444]
+          },
+          {
+            "bone": "neck_01",
+            "name": "collar",
+            "relLocCm": [0, -7.18, 10.393],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 39.625, 58.69]
+          },
+          {
+            "bone": "tail_03",
+            "name": "tail_tip",
+            "relLocCm": [0, -14.239, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, -87, 55.6]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, -137, 26],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 26, 137]
+          }
+        ],
+        "triangles": {"outline": 13370, "toon": 13370}
       },
       "SK_NPCKit_Apron": {
         "anims": [],
@@ -37838,6 +38248,81 @@
         "themeOf": ["camp_well"],
         "triangles": {"outline": 1304, "toon": 1804}
       },
+      "SM_Prop_RootBarrowGate": {
+        "boundsCm": {
+          "max": [204.157, 58.747, 350.837],
+          "min": [-204.065, -62.776, -1.22]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_RootBarrowGate.fbx",
+        "gameIds": [],
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "fbx": "Props/SM_Prop_RootBarrowGate_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.15,
+            "triangles": {"outline": 1924, "toon": 1924}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_RootBarrowGate",
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "interactive",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlinePx1080": 2,
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "notes": "Wave 4 Root Barrow Gate, local offline Blender 5.3.1 Cycles native +Z-up sculpt & 2K PBR bake (gnarled ancient hemlock roots, megalithic archway, glowing silver Moon-Seal keystone, verified upright +Z).",
+        "outline": {"class": "interactive", "outlinePx1080": 2, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_RootBarrowGate_BC.png",
+            "name": "T_AF_PBR_SM_Prop_RootBarrowGate_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_RootBarrowGate_E.png",
+            "name": "T_AF_PBR_SM_Prop_RootBarrowGate_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_RootBarrowGate_N.png",
+            "name": "T_AF_PBR_SM_Prop_RootBarrowGate_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_RootBarrowGate_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_RootBarrowGate_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_RootBarrowGate/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [0, 0, 272],
+            "name": "fx_seal",
+            "rotDeg": [0, 0, 0]
+          },
+          {
+            "locCm": [0, 0, 145],
+            "name": "fx_threshold",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 4600, "toon": 4600}
+      },
       "SM_Prop_Story_BrokenAltar": {
         "blocking": true,
         "boundsCm": {
@@ -51548,6 +52033,33 @@
           "surface": "camp",
           "tileIndex": 5
         },
+        "HangingWoodMoss": {
+          "bc": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_HangingWoodMoss_BC.png",
+            "name": "T_AF_TerrainPBR_HangingWoodMoss_BC",
+            "srgb": true
+          },
+          "description": "Damp Hanging Wood mossy roots, dark hemlock needles, peat hollows, and moonlit wet slate stones",
+          "h": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_HangingWoodMoss_H.png",
+            "name": "T_AF_TerrainPBR_HangingWoodMoss_H",
+            "srgb": false
+          },
+          "n": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_HangingWoodMoss_N.png",
+            "name": "T_AF_TerrainPBR_HangingWoodMoss_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_HangingWoodMoss_ORM.png",
+            "name": "T_AF_TerrainPBR_HangingWoodMoss_ORM",
+            "srgb": false
+          },
+          "seamEdgeDelta": 6.873,
+          "size": 2048,
+          "surface": "moss",
+          "tileIndex": 7
+        },
         "LabyrinthObsidian": {
           "bc": {
             "file": "Textures/TerrainPBR/T_AF_TerrainPBR_LabyrinthObsidian_BC.png",
@@ -58731,6 +59243,15 @@
         "px": 256,
         "srgb": true
       },
+      "icon_unique_cantor_lantern": {
+        "alpha": "straight",
+        "artId": "icon_unique_cantor_lantern",
+        "file": "UI/Icons/icon_unique_cantor_lantern.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
+      },
       "icon_unique_corpseherd_bell": {
         "alpha": "straight",
         "artId": "icon_unique_corpseherd_bell",
@@ -58767,6 +59288,15 @@
         "px": 256,
         "srgb": true
       },
+      "icon_unique_volgan_moonfang": {
+        "alpha": "straight",
+        "artId": "icon_unique_volgan_moonfang",
+        "file": "UI/Icons/icon_unique_volgan_moonfang.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
+      },
       "icon_unique_warden_abyssbow": {
         "alpha": "straight",
         "artId": "icon_unique_warden_abyssbow",
@@ -58783,6 +59313,15 @@
         "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
         "kind": "unique",
         "px": 256,
+        "srgb": true
+      },
+      "portrait_volgan": {
+        "alpha": "straight",
+        "artId": "portrait_volgan",
+        "file": "UI/Portraits/portrait_volgan.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "portrait",
+        "px": 512,
         "srgb": true
       }
     },

@@ -420,6 +420,8 @@ private:
 	void HandleBreachSealed(const abyss::EvBreachSealed& Event);
 	void HandleBreachCollapsed(const abyss::EvBreachCollapsed& Event);
 	void HandleArmorTierChanged(const abyss::EvArmorTierChanged& Event);
+	// ---- Wave 4: Chapter 2 Volgan Moonbite hazard VFX ----
+	void HandleHazard(const abyss::EvHazard& Event);
 
 	// ---- helpers ----
 	bool EnsureRenderer();
