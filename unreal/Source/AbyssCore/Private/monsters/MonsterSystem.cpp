@@ -1012,6 +1012,12 @@ void MonsterSystem::TickAI(double dtMs) {
         continue;
       }
     }
+    // 3A Action-RPG eased knockback slide suspends monster AI until slide completes.
+    if (m->kbActive) {
+      m->groundSpeed = 0.0;
+      m->moveSpeed = 0.0;
+      continue;
+    }
     if (status != nullptr && status->IsImmobilized(id)) continue;           // no AI, safe-zone check or grid update
     if (now < m->abilityRootedUntilMs) continue;                            // K2: rooted while an ability winds up
                                                                             // (K3: a consume channel, a Rise clip)
@@ -1237,6 +1243,14 @@ void MonsterSystem::Teleport(EntityId id, Vec2 to, TeleportReason reason) {
   m->path.clear();
   grid_.Update(id, to);
   ctx_.events.Emit(EvEntityTeleported{id, from, to, reason});
+}
+
+void MonsterSystem::SlideMove(EntityId id, Vec2 to) {
+  MonsterInstance* m = Find(id);
+  if (m == nullptr) return;
+  m->prevPos = m->pos;
+  m->pos = to;
+  grid_.Update(id, to);
 }
 
 bool MonsterSystem::MarkStoryNamed(EntityId id) {

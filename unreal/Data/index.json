@@ -249,7 +249,7 @@
       "file": "render_quality.json",
       "counts": {"profiles": 4},
       "bytes": 1206,
-      "sha256": "60286e924a12e21058c1acbbb7695699232343f0a4b1ea0413a5674518ba91d1"
+      "sha256": "0bcfe1a90e42d117cb03a94d90af9af741737788c0556fb0887e8fadf2bc0f7f"
     },
     {
       "file": "set_pieces.json",

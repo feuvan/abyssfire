@@ -1354,12 +1354,18 @@ ApRun ApEngage::Run(AutoPilotImpl& b) {
       lastOrder_ = b.frames;
     } else if (distToTarget <= hv.derived.attackRange + 0.35 && b.frames - lastOrder_ >= 14) {
       const Vec2 aimDir = (m->pos - b.HeroPos()).Normalized();
-      if ((m->elite || m->miniBoss) && !m->staggered && hv.comboStep == 2 && !hv.derived.hasShield) {
-        b.Submit(CmdHeavyAttack{true, 450.0, aimDir});
+      if (hv.heavyCharging) {
+        if (hv.heavyChargeRatio >= 0.65) {
+          b.Submit(CmdHeavyAttack{true, 0.0, aimDir});
+          lastOrder_ = b.frames;
+        }
+      } else if ((m->elite || m->miniBoss) && !m->staggered && hv.comboStep == 2 && !hv.derived.hasShield) {
+        b.Submit(CmdHeavyAttack{false, 0.0, aimDir});
+        lastOrder_ = b.frames;
       } else {
         b.Submit(CmdPrimaryAttack{aimDir, true, m->pos, target_});
+        lastOrder_ = b.frames;
       }
-      lastOrder_ = b.frames;
     }
     if (b.frames - lastCast_ >= 8 && b.TryCast(*m)) lastCast_ = b.frames;
     st_ = St::Loop;

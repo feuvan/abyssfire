@@ -66,6 +66,9 @@ struct ABYSS_API Projectile {
   ProjectileSpec spec;
   double launchMs = 0;
   TimerId timer = kNoTimer;
+  // 3A Action-RPG swept-capsule & piercing hit-set state (appended).
+  Vec2 lastPos;
+  std::vector<EntityId> hitIds;
   double Progress(double nowMs) const;  // clamp((now - launch) / travel, 0, 1)
 };
 

@@ -54,6 +54,10 @@ struct ExitState {
 };
 
 // 3A Action-RPG destructible battlefield prop (barrels, explosive tar barrels, crates, urns, bone cairns, barricades).
+// 3A Action-RPG destructible battlefield prop (barrels, tar barrels, crates, urns, bone cairns, barricades).
+// Zone-placed props are non-blocking dynamic combat props (`blocksWalk = false`, rendered from Snapshot::props with
+// dedicated IDs >= 0x40000000u) so existing patrol routes and map pathing stay bit-exact; explicitly placed blocking
+// barricades (`blocksWalk = true`) block ZoneRuntime::Walkable on their tile until destroyed (emitting EvPropDestroyed).
 struct DestructibleProp {
   EntityId id = kNoEntity;
   DestructiblePropKind kind = DestructiblePropKind::Crate;
@@ -62,6 +66,7 @@ struct DestructibleProp {
   double maxHp = 30.0;
   double radius = 0.5;
   bool destroyed = false;
+  bool blocksWalk = false;
 };
 
 struct InteractTarget {
@@ -158,7 +163,7 @@ class ABYSS_API ZoneRuntime {
   const std::string& MapId() const;
   const ZoneGrid& Grid() const { return grid_; }
   const Pathfinder& Paths() const { return *pathfinder_; }
-  bool Walkable(int32_t col, int32_t row) const { return grid_.Walkable(col, row); }
+  bool Walkable(int32_t col, int32_t row) const;
   // Every placement, hidden ones included (NpcPlacement::visible); FindNpc / FindNpcEntity see the visible ones only.
   std::span<const NpcPlacement> Npcs() const { return npcs_; }
   const NpcPlacement* FindNpc(std::string_view npcId) const;
@@ -180,7 +185,7 @@ class ABYSS_API ZoneRuntime {
   // ---- 3A destructible battlefield props (Wave 1) ----
   std::span<const DestructibleProp> Props() const { return props_; }
   const DestructibleProp* FindProp(EntityId id) const;
-  EntityId SpawnDestructibleProp(DestructiblePropKind kind, Vec2 pos, double maxHp = 0.0);
+  EntityId SpawnDestructibleProp(DestructiblePropKind kind, Vec2 pos, double maxHp = 0.0, bool blocksWalk = false);
   // Applies damage to a destructible prop; emits EvPropDestroyed on break. Returns true if the hit landed.
   bool DamageProp(EntityId id, double damage, Vec2 impulseDir, bool& outDestroyed, bool& outExploded,
                   Vec2& outPos);

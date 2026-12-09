@@ -106,6 +106,20 @@ struct ActionCombatState {
   // Active Class Awakening (R at 100 Spirit)
   bool awakened = false;
   double awakenedUntilMs = 0;
+  // 200 ms primary combo input buffer (so early LMB presses during swing recovery chain cleanly)
+  bool bufferedPrimary = false;
+  double bufferedPrimaryUntilMs = 0;
+  Vec2 bufferedPrimaryAimDir{1, 0};
+  bool bufferedPrimaryHasPoint = false;
+  Vec2 bufferedPrimaryPoint;
+  EntityId bufferedPrimaryHover = kNoEntity;
+
+  void ClearPrimaryBuffer() {
+    bufferedPrimary = false;
+    bufferedPrimaryUntilMs = 0;
+    bufferedPrimaryHasPoint = false;
+    bufferedPrimaryHover = kNoEntity;
+  }
 
   void ResetForZone() {
     comboStep = 0;
@@ -124,6 +138,7 @@ struct ActionCombatState {
     perfectDodgeClaimed = false;
     awakened = false;
     awakenedUntilMs = 0;
+    ClearPrimaryBuffer();
   }
 };
 

@@ -272,7 +272,9 @@ class ABYSS_API CombatSystem {
   void DetonateTarBarrel(Vec2 pos, EntityId source);
   void ApplySoftBodySeparation();
   void TickPoiseAndStagger(double dtMs);
+  void TickKnockbacks(double dtMs);
   void TickAwakening(double dtMs);
+  void OnWeaponSetSwapped();
   EntityId FindExecutableTarget() const;
   const ActionCombatState& ActionState() const { return action_; }
 

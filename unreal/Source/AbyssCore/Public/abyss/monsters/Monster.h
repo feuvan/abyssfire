@@ -225,11 +225,22 @@ struct ABYSS_API MonsterInstance {
   // presentation flags
   bool storyNameShown = false;      // boss label renamed (story 8.3)
   bool active = true;               // in the AI activity set (30 tiles / aggro), monsters 3.8
-  // 3A Action-RPG poise / stagger gauge (Wave 1, appended).
+  // 3A Action-RPG poise / stagger gauge & eased knockback slide (Wave 1, appended).
   double poise = 0;
   double maxPoise = 0;
   double lastPoiseDamageMs = -1e300;
   double staggerUntilMs = 0;
+  bool kbActive = false;
+  Vec2 kbOrigin;
+  Vec2 kbDir{1, 0};
+  double kbTotalDist = 0;
+  double kbElapsedMs = 0;
+  double kbDurationMs = 150.0;
+  double kbBaseDamage = 0;
+  double kbBasePoise = 0;
+  bool kbHasLeash = false;
+  Vec2 kbLeashCentre;
+  double kbLeashRange = 0;
 
   bool IsAlive() const { return state != MonsterState::Dead && hp > 0; }
   bool IsStaggered() const { return state == MonsterState::Staggered; }

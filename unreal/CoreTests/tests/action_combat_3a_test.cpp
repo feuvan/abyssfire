@@ -153,6 +153,7 @@ struct ActionRig {
     for (int i = 0; i < n; ++i) {
       h.clock.AdvanceStep();
       DispatchTimers();
+      combat.ConsumeBufferedSkill();
       RefreshEquip();
       combat.TickPassives(kSimStepMs);
       locomotion.Tick(kSimStepMs);
@@ -161,6 +162,7 @@ struct ActionRig {
         combat.TickCombat();
       } else {
         combat.TickPoiseAndStagger(kSimStepMs);
+        combat.TickKnockbacks(kSimStepMs);
         combat.TickAwakening(kSimStepMs);
         combat.ApplySoftBodySeparation();
         projectiles.TickSpatialProjectiles();
@@ -168,6 +170,7 @@ struct ActionRig {
       combat.TickStatusEffects();
       combat.TickHazards();
       combat.TickOnDeath();
+      monsters.TickPhases();
       combat.TickCombatState();
     }
   }
@@ -201,7 +204,7 @@ TEST_SUITE("combat") {
     CHECK(rq.profiles.size() == 4);
     const RenderQualityProfileDef& epic = rq.profiles[EnumIndex(RenderQuality::Epic)];
     CHECK(epic.quality == RenderQuality::Epic);
-    CHECK(epic.maxDynamicLights == 32);
+    CHECK(epic.maxDynamicLights == 64);
     CHECK(epic.bloom);
     CHECK(epic.colorGrading);
     CHECK(epic.resolutionScale == doctest::Approx(1.0));
@@ -281,6 +284,8 @@ TEST_SUITE("combat") {
     const EntityId m2 = rig.SpawnDummy(start + Vec2(1.3, -0.3), 2000.0);
     const EntityId crate = rig.zone.SpawnDestructibleProp(DestructiblePropKind::Crate, start + Vec2(1.1, 0.0), 10.0);
 
+    // Advance 1 step so sim clock > 0 (matching GameSim's first-step clock).
+    rig.Step(1, false);
     // No target lock set: free-aim +X hits BOTH monsters and destroys the crate!
     CHECK(rig.combat.AttackTarget() == kNoEntity);
     rig.h.events.Clear();
@@ -292,10 +297,11 @@ TEST_SUITE("combat") {
     CHECK(rig.zone.FindProp(crate)->destroyed);
     CHECK(DrainOf<EvPropDestroyed>(rig.h.events).size() == 1);
 
-    // Step 2 (Attack02) and Step 3 (Attack03 finisher) within 1650 ms window.
-    rig.Step(35, false);  // total 60 steps = 1000 ms > 900 ms attackSpeedMs, < 1650 ms combo window
+    // Step 2 (Attack02) via 200 ms combo input buffer: press ~100 ms early and let ConsumeBufferedSkill fire it!
+    rig.Step(23, false);  // 48 steps = 800 ms < 900 ms attackSpeedMs
     rig.h.events.Clear();
-    REQUIRE(rig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));
+    CHECK_FALSE(rig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));  // buffered!
+    rig.Step(10, false);  // crosses 900 ms -> buffered Attack02 auto-fires!
     const auto anim2 = DrainOf<EvPlayAnim>(rig.h.events);
     REQUIRE(!anim2.empty());
     CHECK(anim2[0].action == AnimAction::Attack02);
@@ -306,13 +312,21 @@ TEST_SUITE("combat") {
     REQUIRE(!anim3.empty());
     CHECK(anim3[0].action == AnimAction::Attack03);
 
-    // After > 2600 ms idle (past both combo window and stagger duration), combo resets back to Attack01.
+    // Blocking barricade (`blocksWalk == true`) blocks Walkable until destroyed!
+    const TilePos barTile = RoundToTile(rig.hero.Position() + Vec2(1.0, 0.0));
+    REQUIRE(rig.zone.Walkable(barTile.col, barTile.row));
+    const EntityId barricade =
+        rig.zone.SpawnDestructibleProp(DestructiblePropKind::Barricade, barTile.Center(), 10.0, true);
+    CHECK_FALSE(rig.zone.Walkable(barTile.col, barTile.row));
     rig.Step(180, false);
     rig.h.events.Clear();
     REQUIRE(rig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));
     const auto animReset = DrainOf<EvPlayAnim>(rig.h.events);
     REQUIRE(!animReset.empty());
     CHECK(animReset[0].action == AnimAction::Attack);
+    rig.Step(25, false);
+    CHECK(rig.zone.FindProp(barricade)->destroyed);
+    CHECK(rig.zone.Walkable(barTile.col, barTile.row));
   }
 
   TEST_CASE("3A Ranged Basic Projectiles: Bow range 7.5 pierce + DoubleShot, Staff range 6.5 arcane splash") {
@@ -339,9 +353,32 @@ TEST_SUITE("combat") {
     CHECK(launched.size() >= 2);  // primary arrow + DoubleShot extra arrow
     CHECK(rig.monsters.Find(front)->hp < 1000.0);
 
-    // Combo step 2 -> step 3 (piercing line hits BOTH front and back!).
+    // Combo step 2 -> step 3 (piercing line hits BOTH front and back, and hits EACH target EXACTLY ONCE!).
     REQUIRE(rig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));
     rig.Step(80, false);
+    // Test a single piercing arrow (without DoubleShot) through one dummy -> EXACTLY 1 EvHit!
+    ActionRig prig(ClassId::Rogue, 204);
+    REQUIRE(prig.ok);
+    prig.EquipBase("w_short_bow", EquipSlot::Weapon, "bow_single");
+    const Vec2 ps = prig.hero.Position();
+    const EntityId singleTarget = prig.SpawnDummy(ps + Vec2(2.5, 0.0), 5000.0);
+    const EntityId secondTarget = prig.SpawnDummy(ps + Vec2(5.0, 0.0), 5000.0);
+    REQUIRE(prig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));
+    prig.Step(80, false);
+    REQUIRE(prig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));
+    prig.Step(80, false);
+    prig.h.events.Clear();
+    REQUIRE(prig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));  // step 3 piercing arrow!
+    prig.Step(50, false);
+    int hitsOnFirst = 0;
+    int hitsOnSecond = 0;
+    for (const EvHit& eh : DrainOf<EvHit>(prig.h.events)) {
+      if (eh.target == singleTarget) ++hitsOnFirst;
+      if (eh.target == secondTarget) ++hitsOnSecond;
+    }
+    CHECK(hitsOnFirst == 1);   // piercing arrow hits each target ONCE, never every tick!
+    CHECK(hitsOnSecond == 1);  // pierced through first target to hit second!
+
     const double backBefore = rig.monsters.Find(back)->hp;
     REQUIRE(rig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));
     rig.Step(45, false);
@@ -376,28 +413,58 @@ TEST_SUITE("combat") {
     REQUIRE(m != nullptr);
     m->state = MonsterState::Attack;
 
+    // Bolts aimed at non-hero (e.g. pet) or outside deflection radius (even at progress >= 72%) MUST NOT be reflected!
+    ProjectileSpec petBolt;
+    petBolt.kind = ProjectileKind::MonsterBolt;
+    petBolt.source = attacker;
+    petBolt.target = 99999;  // pet, not hero!
+    petBolt.from = start + Vec2(0.5, 0.0);
+    petBolt.to = start + Vec2(0.2, 0.0);
+    petBolt.travelMs = 200.0;
+    rig.projectiles.Launch(petBolt);
+
+    ProjectileSpec farBolt;
+    farBolt.kind = ProjectileKind::MonsterBolt;
+    farBolt.source = attacker;
+    farBolt.target = kHeroEntityId;
+    farBolt.from = start + Vec2(25.0, 0.0);
+    farBolt.to = start + Vec2(10.0, 0.0);
+    farBolt.travelMs = 100.0;
+    rig.projectiles.Launch(farBolt);
+    rig.Step(5, false);  // farBolt at ~83% progress, still > 10 tiles away!
+    rig.h.events.Clear();
+    REQUIRE(rig.combat.RequestParry(Vec2(1, 0)));
+    CHECK(DrainOf<EvParry>(rig.h.events).empty());  // neither petBolt nor farBolt reflected!
+
+    // Wait out parry cooldown, then deflect a real hero-targeted bolt at close range -> SpiritSource::Parry & fast ReflectedBolt!
+    rig.Step(60, false);
     const double hpBefore = rig.hero.Hp();
     rig.h.events.Clear();
-    // Arm Timed Parry (180 ms window) and trigger monster strike contact inside the window.
-    REQUIRE(rig.combat.RequestParry(Vec2(1, 0)));
-    // Wait for monster swing or trigger a monster bolt directly.
     ProjectileSpec bolt;
     bolt.kind = ProjectileKind::MonsterBolt;
     bolt.source = attacker;
     bolt.target = kHeroEntityId;
-    bolt.from = m->pos;
+    bolt.from = start + Vec2(6.0, 0.0);
     bolt.to = start;
-    bolt.travelMs = 50.0;
+    bolt.travelMs = 100.0;
     bolt.vfxId = "monster_bolt";
+    m->pos = start + Vec2(6.0, 0.0);  // 6 tiles away -> fast ReflectedBolt tests swept-capsule anti-tunneling!
     rig.projectiles.Launch(bolt);
-    rig.Step(10);  // bolt arrives inside 180 ms parry window -> reflected back at attacker!
+    rig.Step(4, false);
+    REQUIRE(rig.combat.RequestParry(Vec2(1, 0)));
+    rig.Step(8, false);
     CHECK(rig.hero.Hp() == doctest::Approx(hpBefore));
     const auto parries = DrainOf<EvParry>(rig.h.events);
     REQUIRE(!parries.empty());
     CHECK(parries[0].reflected);
+    bool sawParrySpirit = false;
+    for (const EvSpiritChanged& sc : DrainOf<EvSpiritChanged>(rig.h.events)) {
+      if (sc.hasSource && sc.source == SpiritSource::Parry) sawParrySpirit = true;
+    }
+    CHECK(sawParrySpirit);
     CHECK(rig.hero.GetSpirit().Value() >= 30.0);
     CHECK(rig.hero.Buffs().Has(BuffStat::Riposte));
-    rig.Step(15);  // reflected bolt hits attacker for 250% damage!
+    rig.Step(15, false);  // fast reflected bolt hits attacker 6 tiles away without tunneling!
     CHECK(rig.monsters.Find(attacker)->hp < 1000.0);
 
     // Wait out parry cooldown (750 ms) and test melee parry on a fresh attacker negating hit + breaking poise!
@@ -435,15 +502,26 @@ TEST_SUITE("combat") {
     const Vec2 start = rig.hero.Position();
     const EntityId mId = rig.SpawnDummy(start + Vec2(1.4, 0.0), 2000.0, 30.0);
 
-    // Start holding heavy charge -> release at 650 ms max charge -> high damage + poise break!
+    // Server-authoritative Heavy Attack: releasing without first starting charge MUST be refused!
+    CHECK_FALSE(rig.combat.RequestHeavyAttack(true, 650.0, Vec2(1, 0)));
+
+    // Place a blocking barricade behind the dummy to verify eased 150 ms knockback slide + Wall-Slam!
+    const TilePos wallTile = RoundToTile(start + Vec2(2.4, 0.0));
+    rig.zone.SpawnDestructibleProp(DestructiblePropKind::Barricade, wallTile.Center(), 999.0, true);
+    const Vec2 dummyPosBefore = rig.monsters.Find(mId)->pos;
+
+    // Hold for genuine 650 ms sim charge (40 steps) -> release -> eased knockback slide hits barricade -> EvWallSlam!
     REQUIRE(rig.combat.RequestHeavyAttack(false, 0.0, Vec2(1, 0)));
     CHECK(rig.combat.ActionState().heavyCharging);
-    rig.Step(10);
-    REQUIRE(rig.combat.RequestHeavyAttack(true, 650.0, Vec2(1, 0)));
+    rig.Step(40, false);
+    rig.h.events.Clear();
+    REQUIRE(rig.combat.RequestHeavyAttack(true, 0.0, Vec2(1, 0)));
     CHECK_FALSE(rig.combat.ActionState().heavyCharging);
-    rig.Step(30);
+    rig.Step(35, false);
     CHECK(rig.monsters.Find(mId)->hp < 2000.0);
-    CHECK(rig.monsters.Find(mId)->poise < rig.monsters.Find(mId)->maxPoise);
+    CHECK(rig.monsters.Find(mId)->pos.x > dummyPosBefore.x);
+    CHECK(DrainOf<EvEntityTeleported>(rig.h.events).empty());  // smooth slide, NOT 1-tick teleport!
+    CHECK(!DrainOf<EvWallSlam>(rig.h.events).empty());         // wall-slam triggered during slide!
 
     // Shield Guard: equip wooden shield -> RMB hold enters Directional Shield Guard (70% front-arc mitigation).
     rig.EquipBase("w_wooden_shield", EquipSlot::Offhand, "sh1");
@@ -564,9 +642,13 @@ TEST_SUITE("combat") {
     CHECK(rig.hero.Derived().weaponArchetype == WeaponArchetypeId::Sword);
     CHECK(rig.inventory.Items().ActiveWeaponSet() == 0);
 
-    // Instant Dual Weapon-Set Swap (I <-> II)
+    // Instant Dual Weapon-Set Swap (I <-> II) cancels any pending swing or heavy charge so Bow never morphs into Melee!
+    REQUIRE(rig.combat.RequestHeavyAttack(false, 0.0, Vec2(1, 0)));
+    CHECK(rig.combat.ActionState().heavyCharging);
     rig.h.events.Clear();
     REQUIRE(rig.inventory.SwapWeaponSet());
+    CHECK_FALSE(rig.combat.ActionState().heavyCharging);
+    CHECK(rig.combat.ActionState().pendingAttackTimer == kNoTimer);
     rig.RefreshEquip();
     CHECK(rig.inventory.Items().ActiveWeaponSet() == 1);
     CHECK(rig.hero.Derived().weaponArchetype == WeaponArchetypeId::Bow);
@@ -666,17 +748,119 @@ TEST_SUITE("combat") {
     CHECK(rxOv[0].kind == ElementalReactionKind::Overload);
     CHECK(rig.status.Has(mob, StatusType::Stun));
 
-    // Explosive Tar Barrel destroyed by spatial sweep -> EvPropDestroyed{exploded=true} + Detonate AoE!
+    // Explosive Tar Barrel destroyed by spatial sweep -> EvPropDestroyed{exploded=true}, NO self-double-detonate,
+    // and leaves a persistent hero-faction Fire surface patch that reacts cleanly with follow-up Lightning!
     const EntityId barrel = rig.zone.SpawnDestructibleProp(DestructiblePropKind::TarBarrel, start + Vec2(1.3, 0.0), 10.0);
     const double mobHpBefore = rig.monsters.Find(mob)->hp;
     rig.h.events.Clear();
     REQUIRE(rig.combat.RequestPrimaryAttack(Vec2(1, 0), false, Vec2(), kNoEntity));
-    rig.Step(25);
+    rig.Step(25, false);
     CHECK(rig.zone.FindProp(barrel)->destroyed);
     const auto destroyed = DrainOf<EvPropDestroyed>(rig.h.events);
     REQUIRE(destroyed.size() == 1);
     CHECK(destroyed[0].exploded);
+    CHECK(DrainOf<EvElementalReaction>(rig.h.events).empty());  // no bogus self-detonation!
     CHECK(rig.monsters.Find(mob)->hp < mobHpBefore);
+    // Persistent hero-faction Fire surface emitted on EvHazard with sourceFaction == Hero!
+    bool foundHeroFirePatch = false;
+    for (const EvHazard& hz : DrainOf<EvHazard>(rig.h.events)) {
+      if (hz.surface == SurfaceKind::Fire && hz.sourceFaction == Faction::Hero) foundHeroFirePatch = true;
+    }
+    CHECK(foundHeroFirePatch);
+    // Follow-up Lightning triggers Overload on the persistent Fire surface!
+    rig.h.events.Clear();
+    REQUIRE(rig.combat.TriggerSurfaceChemistry(start + Vec2(1.3, 0.0), 2.0, DamageType::Lightning, 40.0, kHeroEntityId));
+    CHECK(DrainOf<EvElementalReaction>(rig.h.events).size() == 1);
+  }
+
+  TEST_CASE("3A Real Phased StoryBoss: poise break during phase/arena, tether holds under heavy KB, execution preserves phase gates & AI resumes") {
+    ActionRig rig(ClassId::Warrior, 950);
+    REQUIRE(rig.ok);
+    rig.EquipBase("w_short_sword", EquipSlot::Weapon, "sw_boss");
+    // Locate the real multi-phase StoryBoss from DataStore without spelling content IDs (K1 isolation gate).
+    const MonsterDef* bossDef = nullptr;
+    for (const MonsterDef& md : rig.data.Monsters().defs) {
+      if (md.phases.size() >= 2 && !md.abilities.empty()) {
+        bossDef = &md;
+        break;
+      }
+    }
+    REQUIRE(bossDef != nullptr);
+    REQUIRE(bossDef->phases.size() >= 2);
+
+    const Vec2 dais = rig.hero.Position() + Vec2(1.4, 0.0);
+    MonsterSpawnParams sp;
+    sp.baseDef = bossDef;
+    sp.alreadyScaled = true;
+    sp.tile = RoundToTile(dais);
+    sp.hasHome = true;
+    sp.home = RoundToTile(dais);
+    sp.role = MonsterRole::StoryBoss;
+    sp.startChasing = true;
+    const EntityId bossId = rig.monsters.Spawn(sp);
+    REQUIRE(bossId != kNoEntity);
+    rig.monsters.Find(bossId)->pos = dais;
+
+    // 1. Cross Phase 1 threshold -> TickPhases enters Phase 1 (lighting tether / arena / summons).
+    rig.monsters.Find(bossId)->hp =
+        rig.monsters.Find(bossId)->maxHp * (bossDef->phases[0].hpBelowPct / 100.0) - 10.0;
+    rig.h.events.Clear();
+    rig.monsters.TickPhases();
+    CHECK(rig.monsters.Find(bossId)->phase >= 1);
+    CHECK(!DrainOf<EvMonsterPhase>(rig.h.events).empty());
+
+    // 2. Break boss poise while in Phase 1 (always re-fetch pointer after TickPhases may spawn adds).
+    rig.h.events.Clear();
+    REQUIRE(rig.combat.ApplyPoiseDamage(bossId, rig.monsters.Find(bossId)->maxPoise + 10.0));
+    CHECK(rig.monsters.Find(bossId)->state == MonsterState::Staggered);
+    CHECK(DrainOf<EvPoiseBroken>(rig.h.events).size() == 1);
+
+    // 3. Position HP just above Phase 2 gate and Execute boss -> Execution MUST NOT skip Phase 2 gate!
+    const double p2GateHp = rig.monsters.Find(bossId)->maxHp * (bossDef->phases[1].hpBelowPct / 100.0);
+    rig.monsters.Find(bossId)->hp = p2GateHp + 5.0;
+    rig.h.events.Clear();
+    REQUIRE(rig.combat.RequestExecute(bossId));
+    CHECK(DrainOf<EvExecution>(rig.h.events).size() == 1);
+    CHECK(rig.monsters.Find(bossId)->state != MonsterState::Staggered);
+    rig.monsters.TickPhases();
+    CHECK(rig.monsters.Find(bossId)->phase >= 2);  // Phase 2 still triggered cleanly after Execution!
+
+    // 4. Charged heavy knockback on tethered boss -> boss knockback resistance & M1 tether BOTH hold!
+    {
+      MonsterInstance* boss = rig.monsters.Find(bossId);
+      REQUIRE(boss != nullptr);
+      boss->hasTether = true;
+      boss->tetherCentre = dais;
+      boss->tetherRadius = 3.0;
+      boss->pos = dais + Vec2(2.85, 0.0);
+    }
+    rig.hero.SetPosition(dais + Vec2(1.4, 0.0));
+    REQUIRE(rig.combat.RequestHeavyAttack(false, 0.0, Vec2(1, 0)));
+    rig.Step(40, false);
+    REQUIRE(rig.combat.RequestHeavyAttack(true, 0.0, Vec2(1, 0)));
+    rig.Step(35, false);
+    {
+      const MonsterInstance* boss = rig.monsters.Find(bossId);
+      REQUIRE(boss != nullptr);
+      CHECK(Dist(boss->pos, boss->tetherCentre) <= boss->tetherRadius + 1e-6);
+    }
+
+    // 5. After stagger recovery AND after execution, boss resumes AI & moves toward the hero!
+    {
+      MonsterInstance* boss = rig.monsters.Find(bossId);
+      REQUIRE(boss != nullptr);
+      boss->phaseActionUntilMs = 0.0;
+      boss->abilityRootedUntilMs = 0.0;
+      boss->pos = dais;
+    }
+    rig.hero.SetPosition(dais + Vec2(4.0, 0.0));
+    const Vec2 beforeAi = rig.monsters.Find(bossId)->pos;
+    for (int i = 0; i < 30; ++i) {
+      rig.h.clock.AdvanceStep();
+      rig.monsters.TickAI(kSimStepMs);
+    }
+    CHECK(rig.monsters.Find(bossId)->IsAggro());
+    CHECK(Dist(rig.monsters.Find(bossId)->pos, beforeAi) > 0.1);
   }
 
   TEST_CASE("3A Rank-5 Skill Morphs (Branch A/B), Respec (Token & Gold), and Save v5 Round-Trip") {

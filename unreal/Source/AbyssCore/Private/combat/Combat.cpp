@@ -786,7 +786,7 @@ void CombatSystem::OnMonsterBoltArrived(const Projectile& p) {
     const SpiritGainResult g = hero.GetSpirit().Gain(c3a.parry.spiritGain, false);
     if (g.gained > 0.0) {
       ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
-                                       hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Dodge});
+                                       hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Parry});
     }
     ActiveBuff rip;
     rip.stat = BuffStat::Riposte;
@@ -832,7 +832,7 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
     const SpiritGainResult g = hero.GetSpirit().Gain(c3a.parry.spiritGain, false);
     if (g.gained > 0.0) {
       ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
-                                       hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Dodge});
+                                       hero.GetSpirit().IsResonating(), g.gained, true, SpiritSource::Parry});
     }
     ActiveBuff rip;
     rip.stat = BuffStat::Riposte;
@@ -1454,8 +1454,8 @@ void CombatSystem::ResolveHazardTick(const HazardEntry& h) {
       if (roll.applies) ApplyStatus(kHeroEntityId, roll.status, roll.value, roll.durationMs, h.source);
     }
   }
-  // K3: every tick of a damaging fire hazard burns the bodies in it.
-  if (h.heroTickDamage > 0 || h.monsterTickDamage > 0) {
+  // K3: every tick of a legacy monster fire hazard burns the bodies in it (skip hero chemistry surface patches).
+  if (h.surface == SurfaceKind::None) {
     BurnCorpsesIfFire(h.damageType, h.shape, h.origin, h.dir, h.source);
   }
   if (!h.hitsMonsters || !(h.monsterTickDamage > 0) || ctx_.sys.monsters == nullptr) return;
@@ -2174,6 +2174,25 @@ EntityId CombatSystem::BufferedCastTarget(int32_t skillIndex) const {
 }
 
 void CombatSystem::ConsumeBufferedSkill() {
+  if (action_.bufferedPrimary) {
+    const double now = ctx_.Now();
+    if (now > action_.bufferedPrimaryUntilMs) {
+      action_.ClearPrimaryBuffer();
+    } else if (HeroAlive() && !ctx_.session.transitioning && !HeroImmobilized()) {
+      HeroLocomotion* loco = ctx_.sys.locomotion;
+      const bool busy = loco != nullptr && (loco->IsDashing() || loco->IsRolling());
+      const Hero& hero = *ctx_.sys.hero;
+      const bool ready = hero.lastAttackMs == 0 || now - hero.lastAttackMs + 1e-6 >= hero.Derived().attackSpeedMs;
+      if (!busy && ready) {
+        const Vec2 aimDir = action_.bufferedPrimaryAimDir;
+        const bool hasPt = action_.bufferedPrimaryHasPoint;
+        const Vec2 pt = action_.bufferedPrimaryPoint;
+        const EntityId hov = action_.bufferedPrimaryHover;
+        action_.ClearPrimaryBuffer();
+        RequestPrimaryAttack(aimDir, hasPt, pt, hov);
+      }
+    }
+  }
   if (!buffer_.HasPending()) return;
   const EntityId target = BufferedCastTarget(buffer_.PendingSkill());
   const int32_t idx = buffer_.ConsumeReady(
@@ -3253,8 +3272,9 @@ void CombatSystem::TickCombat() {
   AbortImmobilizedAbilities();  // K2 (S7): before the dead-hero gate, like the buff prune
   if (!HeroAlive()) return;
   hero.Buffs().Prune(now);
-  // 3A Action-RPG per-step updates: Poise/Stagger, Awakening, Soft-Body Separation, Spatial Projectiles.
+  // 3A Action-RPG per-step updates: Poise/Stagger, Eased Knockbacks, Awakening, Soft-Body Separation, Spatial Projectiles.
   TickPoiseAndStagger(kSimStepMs);
+  TickKnockbacks(kSimStepMs);
   TickAwakening(kSimStepMs);
   ApplySoftBodySeparation();
   if (ctx_.sys.projectiles != nullptr) ctx_.sys.projectiles->TickSpatialProjectiles();
@@ -3272,6 +3292,7 @@ void CombatSystem::TickCombat() {
     const bool attacking = m->state == MonsterState::Attack;
     if (!attacking && m->state != MonsterState::Chase) continue;
     if (ctx_.sys.status != nullptr && ctx_.sys.status->IsImmobilized(id)) continue;
+    if (m->kbActive) continue;             // 3A: knocked-back monster cannot start a swing mid-slide
     if (m->pendingAbility >= 0) continue;  // K2: one action at a time (a windup may outlast the attack interval)
     if (m->consumeCorpse != 0) continue;   // K3: eating (the consume channel roots it)
     if (now < m->phaseActionUntilMs) continue;  // K4: rooted while a phase's enter action plays (no swing or cast)
@@ -3620,6 +3641,7 @@ void CombatSystem::CancelPendingStrikes(bool emitCancelled) {
 // F1 (every freeze): the input buffer. F2 (cinematic): every pending monster contact (lastAttackMs kept).
 void CombatSystem::OnFreezeBegin(bool cinematic) {
   buffer_.Clear();
+  action_.ClearPrimaryBuffer();
   if (cinematic) CancelPendingStrikes(true);
 }
 
@@ -3828,6 +3850,7 @@ void CombatSystem::FillSnapshot(Snapshot& out) const {
     v.startMs = h.startMs;
     v.untilMs = h.untilMs;
     v.surface = h.surface;
+    v.sourceFaction = h.sourceFaction;
     out.hazards.push_back(std::move(v));
   }
 }

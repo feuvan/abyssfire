@@ -10,7 +10,7 @@
 
 namespace abyss {
 
-enum class SpiritSource : uint8_t { Hit, Kill, Dodge };
+enum class SpiritSource : uint8_t { Hit, Kill, Dodge, Parry };
 
 struct SpiritSaveState {
   double value = 0;
