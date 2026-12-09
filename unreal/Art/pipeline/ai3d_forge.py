@@ -69,6 +69,56 @@ FLAGSHIP_ASSETS: dict[str, dict[str, Any]] = {
             {"name": "center", "locCm": [0.0, 0.0, 0.0], "rotDeg": [0, 0, 0]},
         ],
     },
+    # Wave 2 — Labyrinth, Ember Tower & Boss Unique Flagship 2K PBR Assets
+    "SM_Prop_LabyrinthRiftGate": {
+        "kind": "StaticMesh",
+        "category": "Props",
+        "outlineClass": "interactive",
+        "targetTris": 3400,
+        "prompt": "Ornate fractured obsidian and emberstone gothic rift archway for Abyss Labyrinth, stepped basalt plinths, jagged obsidian monolith pillars, tarnished gold rune ribs, glowing breach-violet and emberstone keystone core, orthographic turnaround",
+        "sockets": [
+            {"name": "fx_portal", "locCm": [0.0, 0.0, 155.0], "rotDeg": [0, 0, 0]},
+            {"name": "fx_keystone", "locCm": [0.0, 0.0, 295.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
+    "SM_Prop_BoonPedestal": {
+        "kind": "StaticMesh",
+        "category": "Props",
+        "outlineClass": "interactive",
+        "targetTris": 2800,
+        "prompt": "Dark-gold and basalt Run Boon altar pedestal, stepped octagonal basalt plinth, fluted obsidian column with tarnished gold buttress ribs, cantilevered crown altar with glowing molten rune basin, orthographic turnaround",
+        "sockets": [
+            {"name": "fx_boon", "locCm": [0.0, 0.0, 128.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
+    "SM_Weapon_CorpseherdBellStaff": {
+        "kind": "StaticMesh",
+        "category": "Weapons",
+        "outlineClass": "weapon",
+        "attachSocket": "weapon_r",
+        "weaponType": "staff",
+        "targetTris": 3000,
+        "prompt": "Corpseherd iron-and-violet gothic ritual bell staff unique weapon, gnarled blackened iron shaft, tarnished gold binding collars, spiked lantern crook cradling suspended bronze-iron funerary bell with glowing breach-violet rune core, orthographic turnaround",
+        "sockets": [
+            {"name": "guard", "locCm": [0.0, -18.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "mid", "locCm": [0.0, -78.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "tip", "locCm": [0.0, -148.0, 0.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
+    "SM_Weapon_PitwardenSpadeAxe": {
+        "kind": "StaticMesh",
+        "category": "Weapons",
+        "outlineClass": "weapon",
+        "attachSocket": "weapon_r",
+        "weaponType": "axe",
+        "targetTris": 3000,
+        "prompt": "Pitwarden notched iron trench-spade battleaxe unique weapon, iron-bound charred ash haft with steel pommel spike, massive twin-winged notched blackened steel trench-spade cleaver blade, tarnished gold collar rivets, glowing ember fuller runes, orthographic turnaround",
+        "sockets": [
+            {"name": "guard", "locCm": [0.0, -16.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "mid", "locCm": [0.0, -68.0, 0.0], "rotDeg": [0, 0, 0]},
+            {"name": "tip", "locCm": [0.0, -124.0, 0.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
 }
 
 
@@ -125,6 +175,37 @@ def ensure_concept_sheet(asset_id: str, spec: dict[str, Any]) -> Path:
             draw.polygon([(ox - 128, 178), (ox + 128, 178), (ox + 84, 256), (ox - 84, 256)], fill=iron, outline=ink)
             draw.ellipse([ox - 98, 146, ox + 98, 198], fill=ember, outline=ink)
             draw.rectangle([ox - 124, 178, ox + 124, 196], fill=gold, outline=ink)
+    elif "LabyrinthRiftGate" in asset_id:
+        violet = (176, 72, 248)
+        for ox, narrow in ((256, 1.0), (768, 0.32)):
+            pw = int(148 * narrow)
+            col_w = int(42 * narrow)
+            draw.rectangle([ox - pw, 140, ox - pw + col_w, 466], fill=(34, 30, 42), outline=ink)
+            draw.rectangle([ox + pw - col_w, 140, ox + pw, 466], fill=(34, 30, 42), outline=ink)
+            draw.polygon([(ox - pw - 10, 150), (ox, 42), (ox + pw + 10, 150), (ox + pw - col_w, 178), (ox, 98), (ox - pw + col_w, 178)], fill=(42, 36, 50), outline=gold)
+            if narrow > 0.5:
+                draw.ellipse([ox - 84, 154, ox + 84, 424], fill=violet, outline=ember)
+                draw.polygon([(ox, 60), (ox + 20, 98), (ox, 128), (ox - 20, 98)], fill=ember, outline=ink)
+    elif "BoonPedestal" in asset_id:
+        for ox in (256, 768):
+            draw.polygon([(ox - 108, 468), (ox + 108, 468), (ox + 78, 396), (ox - 78, 396)], fill=(54, 48, 46), outline=ink)
+            draw.rectangle([ox - 46, 198, ox + 46, 398], fill=(42, 38, 42), outline=gold)
+            draw.polygon([(ox - 118, 150), (ox + 118, 150), (ox + 82, 208), (ox - 82, 208)], fill=gold, outline=ink)
+            draw.ellipse([ox - 86, 126, ox + 86, 166], fill=ember, outline=ink)
+    elif "CorpseherdBellStaff" in asset_id:
+        violet = (176, 72, 248)
+        for ox, narrow in ((256, 1.0), (768, 0.35)):
+            draw.rectangle([ox - 10, 156, ox + 10, 484], fill=iron, outline=ink)
+            draw.arc([ox - int(74 * narrow), 42, ox + int(74 * narrow), 196], start=180, end=20, fill=steel, width=14)
+            draw.polygon([(ox - int(42 * narrow), 182), (ox + int(42 * narrow), 182), (ox + int(22 * narrow), 112), (ox - int(22 * narrow), 112)], fill=gold, outline=ink)
+            draw.ellipse([ox - 16, 166, ox + 16, 198], fill=violet, outline=ink)
+    elif "PitwardenSpadeAxe" in asset_id:
+        for ox, narrow in ((256, 1.0), (768, 0.28)):
+            bw = int(96 * narrow)
+            draw.rectangle([ox - 11, 142, ox + 11, 476], fill=(64, 42, 32), outline=ink)
+            draw.polygon([(ox, 36), (ox + bw, 118), (ox + int(bw * 0.86), 232), (ox, 206), (ox - int(bw * 0.86), 232), (ox - bw, 118)], fill=steel, outline=ink)
+            draw.rectangle([ox - max(8, bw // 5), 112, ox + max(8, bw // 5), 192], fill=ember)
+            draw.rectangle([ox - 24, 200, ox + 24, 232], fill=gold, outline=ink)
     else:  # RelicShield
         for ox, narrow in ((256, 1.0), (768, 0.22)):
             sw = int(112 * narrow)
@@ -419,6 +500,400 @@ def _build_valdras_shield_pure() -> trimesh.Trimesh:
     return trimesh.util.concatenate(parts)
 
 
+def _build_labyrinth_rift_gate_sculpt() -> trimesh.Trimesh:
+    """Ornate fractured obsidian & emberstone gothic rift archway (Z=0 ground, height ~3.15m, width ~2.5m)."""
+    parts: list[trimesh.Trimesh] = []
+    obsidian = (34, 30, 38, 255)      # dielectric volcanic obsidian
+    basalt = (56, 50, 46, 255)        # matte weathered basalt plinth
+    gold = (198, 152, 68, 255)        # tarnished dark gold
+    iron = (62, 68, 84, 255)          # blackened iron bands
+    ember = (255, 116, 20, 255)       # glowing emberstone fissures
+    violet = (184, 72, 255, 255)      # glowing breach-violet portal crystal
+
+    # 1. Stepped threshold dais & flanking plinth bases
+    threshold = trimesh.creation.box(extents=(2.58, 0.78, 0.14))
+    threshold.apply_translation((0.0, 0.0, 0.07))
+    parts.append(_color_mesh(threshold, basalt))
+    step_in = trimesh.creation.box(extents=(2.20, 0.62, 0.10))
+    step_in.apply_translation((0.0, 0.0, 0.19))
+    parts.append(_color_mesh(step_in, obsidian))
+
+    # Threshold glowing ember inlay strip
+    inlay = trimesh.creation.box(extents=(1.42, 0.08, 0.04))
+    inlay.apply_translation((0.0, 0.0, 0.245))
+    parts.append(_color_mesh(inlay, ember))
+
+    # 2. Twin fractured obsidian monolith pillars (angled jagged segments)
+    rng = np.random.default_rng(seed_int("w2", "rift_gate"))
+    for side in (-1.0, 1.0):
+        plinth = trimesh.creation.box(extents=(0.56, 0.62, 0.34))
+        plinth.apply_translation((side * 1.04, 0.0, 0.31))
+        parts.append(_color_mesh(plinth, basalt))
+
+        for seg_i, (z0, h, w, d) in enumerate((
+            (0.48, 0.56, 0.42, 0.46),
+            (1.00, 0.58, 0.38, 0.44),
+            (1.54, 0.56, 0.36, 0.42),
+            (2.04, 0.48, 0.34, 0.38),
+        )):
+            col = trimesh.creation.box(extents=(w, d, h))
+            yaw = side * math.radians(4.0 * (seg_i % 2) - 2.0)
+            col.apply_transform(trimesh.transformations.rotation_matrix(yaw, [0, 0, 1]))
+            col.apply_translation((side * (1.02 - 0.04 * seg_i), 0.0, z0 + h * 0.5))
+            parts.append(_color_mesh(col, obsidian))
+
+            crack = trimesh.creation.box(extents=(w * 0.86, d * 1.04, 0.036))
+            crack.apply_translation((side * (1.02 - 0.04 * seg_i), 0.0, z0 + 0.01))
+            parts.append(_color_mesh(crack, ember if seg_i % 2 == 0 else violet))
+
+            collar = trimesh.creation.box(extents=(w + 0.06, d + 0.06, 0.055))
+            collar.apply_translation((side * (1.02 - 0.04 * seg_i), 0.0, z0 + h * 0.72))
+            parts.append(_color_mesh(collar, gold))
+
+        for k, (fz, fh, tilt) in enumerate(((0.85, 0.64, 22), (1.58, 0.72, 28), (2.28, 0.68, 36))):
+            shard = trimesh.creation.cone(radius=0.11, height=fh, sections=6)
+            shard.apply_transform(trimesh.transformations.rotation_matrix(side * math.radians(-tilt), [0, 1, 0]))
+            shard.apply_translation((side * (1.28 - 0.05 * k), 0.0, fz))
+            parts.append(_color_mesh(shard, obsidian))
+
+        inner_rib = trimesh.creation.box(extents=(0.08, 0.24, 1.95))
+        inner_rib.apply_translation((side * 0.78, 0.0, 1.22))
+        parts.append(_color_mesh(inner_rib, iron))
+
+    # 3. Pointed Gothic Arch Voussoirs meeting at an emberstone-and-violet keystone
+    n_seg = 12
+    for side in (-1.0, 1.0):
+        for i in range(n_seg):
+            t = i / float(n_seg - 1)
+            ang = math.radians(10.0 + 78.0 * t)
+            x = side * (0.90 * math.cos(ang) ** 0.88)
+            z = 2.08 + 0.96 * math.sin(ang) ** 0.92
+            vous = trimesh.creation.box(extents=(0.24, 0.42, 0.28))
+            rot_y = side * (math.pi * 0.5 - ang)
+            vous.apply_transform(trimesh.transformations.rotation_matrix(rot_y, [0, 1, 0]))
+            vous.apply_translation((x, 0.0, z))
+            parts.append(_color_mesh(vous, obsidian if i % 3 != 1 else basalt))
+            if i % 2 == 0:
+                rib = trimesh.creation.box(extents=(0.26, 0.46, 0.045))
+                rib.apply_transform(trimesh.transformations.rotation_matrix(rot_y, [0, 1, 0]))
+                rib.apply_translation((x, 0.0, z))
+                parts.append(_color_mesh(rib, gold))
+            liner = trimesh.creation.box(extents=(0.06, 0.14, 0.22))
+            liner.apply_transform(trimesh.transformations.rotation_matrix(rot_y, [0, 1, 0]))
+            liner.apply_translation((x * 0.84, 0.0, z - 0.10))
+            parts.append(_color_mesh(liner, violet if i % 2 == 0 else ember))
+
+    # 4. Ornate Crown Keystone + Floating Breach-Violet Rift Crystal Core
+    keystone = trimesh.creation.cone(radius=0.22, height=0.52, sections=6)
+    keystone.apply_translation((0.0, 0.0, 3.04))
+    parts.append(_color_mesh(keystone, gold))
+
+    spire_top = trimesh.creation.cone(radius=0.14, height=0.46, sections=6)
+    spire_top.apply_transform(trimesh.transformations.rotation_matrix(math.radians(180), [1, 0, 0]))
+    spire_top.apply_translation((0.0, 0.0, 2.94))
+    parts.append(_color_mesh(spire_top, obsidian))
+
+    core_gem = trimesh.creation.icosphere(subdivisions=2, radius=0.15)
+    core_gem.apply_scale((0.75, 0.55, 1.45))
+    core_gem.apply_translation((0.0, 0.0, 2.74))
+    parts.append(_color_mesh(core_gem, violet))
+
+    for side in (-1.0, 1.0):
+        cup = trimesh.creation.cone(radius=0.12, height=0.16, sections=8)
+        cup.apply_transform(trimesh.transformations.rotation_matrix(math.radians(180), [1, 0, 0]))
+        cup.apply_translation((side * 0.96, -0.32, 1.48))
+        parts.append(_color_mesh(cup, gold))
+        flame = trimesh.creation.icosphere(subdivisions=2, radius=0.085)
+        flame.apply_scale((1.0, 1.0, 1.45))
+        v = flame.vertices.copy()
+        flame.vertices = v + flame.vertex_normals * rng.uniform(-0.008, 0.014, size=(len(v), 1))
+        flame.apply_translation((side * 0.96, -0.32, 1.59))
+        parts.append(_color_mesh(flame, ember))
+
+    return trimesh.util.concatenate(parts)
+
+
+def _build_boon_pedestal_sculpt() -> trimesh.Trimesh:
+    """Dark-gold & basalt Run Boon altar pedestal with glowing rune basin (Z=0 ground, height ~1.28m)."""
+    parts: list[trimesh.Trimesh] = []
+    basalt = (56, 50, 46, 255)
+    obsidian = (34, 30, 38, 255)
+    gold = (202, 156, 70, 255)
+    gold_hi = (224, 180, 92, 255)
+    iron = (58, 64, 78, 255)
+    ember = (255, 122, 22, 255)
+
+    for r, h, z, col in (
+        (0.56, 0.10, 0.05, basalt),
+        (0.47, 0.11, 0.155, obsidian),
+        (0.38, 0.10, 0.26, basalt),
+    ):
+        c = trimesh.creation.cylinder(radius=r, height=h, sections=8)
+        c.apply_translation((0.0, 0.0, z))
+        parts.append(_color_mesh(c, col))
+
+    base_ring = trimesh.creation.annulus(r_min=0.35, r_max=0.42, height=0.045, sections=16)
+    base_ring.apply_translation((0.0, 0.0, 0.31))
+    parts.append(_color_mesh(base_ring, gold))
+
+    shaft = trimesh.creation.cylinder(radius=0.24, height=0.62, sections=8)
+    shaft.apply_translation((0.0, 0.0, 0.62))
+    parts.append(_color_mesh(shaft, obsidian))
+
+    rune_ring = trimesh.creation.annulus(r_min=0.22, r_max=0.265, height=0.05, sections=16)
+    rune_ring.apply_translation((0.0, 0.0, 0.62))
+    parts.append(_color_mesh(rune_ring, ember))
+
+    for k in range(4):
+        ang = math.radians(k * 90 + 45)
+        rib = trimesh.creation.box(extents=(0.065, 0.14, 0.70))
+        rib.apply_transform(trimesh.transformations.rotation_matrix(math.radians(-10), [1, 0, 0]))
+        rib.apply_translation((0.0, 0.25, 0.62))
+        rib.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
+        parts.append(_color_mesh(rib, gold))
+
+        fin = trimesh.creation.box(extents=(0.09, 0.18, 0.09))
+        fin.apply_translation((0.0, 0.34, 0.94))
+        fin.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
+        parts.append(_color_mesh(fin, iron))
+
+    capital = trimesh.creation.cone(radius=0.48, height=0.28, sections=8)
+    capital.apply_transform(trimesh.transformations.rotation_matrix(math.radians(180), [1, 0, 0]))
+    capital.apply_translation((0.0, 0.0, 1.04))
+    parts.append(_color_mesh(capital, basalt))
+
+    crown_rim = trimesh.creation.annulus(r_min=0.38, r_max=0.51, height=0.075, sections=16)
+    crown_rim.apply_translation((0.0, 0.0, 1.07))
+    parts.append(_color_mesh(crown_rim, gold))
+
+    for k in range(8):
+        ang = math.radians(k * 45)
+        prong = trimesh.creation.cone(radius=0.036, height=0.19, sections=6)
+        prong.apply_translation((0.44 * math.cos(ang), 0.44 * math.sin(ang), 1.08))
+        parts.append(_color_mesh(prong, gold_hi if k % 2 == 0 else iron))
+
+    basin = trimesh.creation.cylinder(radius=0.37, height=0.05, sections=20)
+    basin.apply_translation((0.0, 0.0, 1.06))
+    parts.append(_color_mesh(basin, ember))
+
+    sigil_outer = trimesh.creation.annulus(r_min=0.22, r_max=0.27, height=0.035, sections=16)
+    sigil_outer.apply_translation((0.0, 0.0, 1.09))
+    parts.append(_color_mesh(sigil_outer, gold_hi))
+
+    sigil_core = trimesh.creation.icosphere(subdivisions=2, radius=0.085)
+    sigil_core.apply_scale((1.0, 1.0, 0.55))
+    sigil_core.apply_translation((0.0, 0.0, 1.12))
+    parts.append(_color_mesh(sigil_core, ember))
+
+    return trimesh.util.concatenate(parts)
+
+
+def _build_corpseherd_bell_staff_sculpt() -> trimesh.Trimesh:
+    """Corpseherd's iron-and-violet ritual bell staff unique (grip at origin, shaft along +Y -> UE -Y)."""
+    parts: list[trimesh.Trimesh] = []
+    iron = (62, 68, 84, 255)
+    steel = (126, 138, 158, 255)
+    gold = (196, 150, 68, 255)
+    wrap = (52, 34, 30, 255)
+    violet = (186, 72, 255, 255)
+
+    shaft = trimesh.creation.cylinder(radius=0.020, height=1.56, sections=14)
+    shaft.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    shaft.apply_translation((0.0, 0.44, 0.0))
+    parts.append(_color_mesh(shaft, iron))
+
+    grip = trimesh.creation.cylinder(radius=0.024, height=0.34, sections=14)
+    grip.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    grip.apply_translation((0.0, 0.0, 0.0))
+    parts.append(_color_mesh(grip, wrap))
+
+    for ry in (-0.18, 0.18, 0.56, 0.92, 1.18):
+        band = trimesh.creation.annulus(r_min=0.018, r_max=0.030, height=0.024, sections=14)
+        band.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+        band.apply_translation((0.0, ry, 0.0))
+        parts.append(_color_mesh(band, gold))
+
+    butt = trimesh.creation.cone(radius=0.026, height=0.14, sections=8)
+    butt.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    butt.apply_translation((0.0, -0.34, 0.0))
+    parts.append(_color_mesh(butt, steel))
+
+    crook_pts = 14
+    for i in range(crook_pts):
+        t = i / float(crook_pts - 1)
+        ang = math.radians(-10.0 + 205.0 * t)
+        rx = 0.145 * (1.0 - math.cos(ang))
+        ry = 1.22 + 0.24 * math.sin(ang) + 0.08 * t
+        seg = trimesh.creation.cylinder(radius=0.020 * (1.0 - 0.22 * t), height=0.068, sections=10)
+        seg.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+        seg.apply_transform(trimesh.transformations.rotation_matrix(-ang * 0.85, [0, 0, 1]))
+        seg.apply_translation((rx - 0.04, ry, 0.0))
+        parts.append(_color_mesh(seg, iron if i % 3 != 0 else steel))
+
+    for sx, sy, rot in ((0.06, 1.48, -12), (0.14, 1.52, -32), (0.21, 1.46, -55)):
+        sp = trimesh.creation.cone(radius=0.016, height=0.10, sections=6)
+        sp.apply_transform(trimesh.transformations.rotation_matrix(math.radians(-90), [1, 0, 0]))
+        sp.apply_transform(trimesh.transformations.rotation_matrix(math.radians(rot), [0, 0, 1]))
+        sp.apply_translation((sx, sy, 0.0))
+        parts.append(_color_mesh(sp, steel))
+
+    bell_x, bell_y = 0.13, 1.24
+    link = trimesh.creation.cylinder(radius=0.010, height=0.10, sections=8)
+    link.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    link.apply_translation((bell_x, bell_y + 0.12, 0.0))
+    parts.append(_color_mesh(link, gold))
+
+    bell_slices = 14
+    bell_ring_n = 16
+    bverts = []
+    bfaces = []
+    for i in range(bell_slices):
+        t = i / float(bell_slices - 1)
+        y_loc = bell_y + 0.09 - 0.22 * t
+        rad = 0.032 + 0.072 * (t ** 1.45) + 0.010 * math.sin(t * math.pi)
+        for k in range(bell_ring_n):
+            a = 2.0 * math.pi * k / bell_ring_n
+            bverts.append((bell_x + rad * math.cos(a), y_loc, rad * math.sin(a)))
+        if i > 0:
+            b0 = (i - 1) * bell_ring_n
+            b1 = i * bell_ring_n
+            for k in range(bell_ring_n):
+                kn = (k + 1) % bell_ring_n
+                bfaces.append([b0 + k, b1 + k, b1 + kn])
+                bfaces.append([b0 + k, b1 + kn, b0 + kn])
+    top_c = len(bverts)
+    bverts.append((bell_x, bell_y + 0.10, 0.0))
+    bot_c = len(bverts)
+    bverts.append((bell_x, bell_y - 0.11, 0.0))
+    last_r = (bell_slices - 1) * bell_ring_n
+    for k in range(bell_ring_n):
+        kn = (k + 1) % bell_ring_n
+        bfaces.append([top_c, kn, k])
+        bfaces.append([bot_c, last_r + k, last_r + kn])
+    bell_mesh = trimesh.Trimesh(vertices=np.array(bverts), faces=np.array(bfaces), process=True)
+    parts.append(_color_mesh(bell_mesh, iron))
+
+    lip = trimesh.creation.annulus(r_min=0.088, r_max=0.112, height=0.022, sections=18)
+    lip.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    lip.apply_translation((bell_x, bell_y - 0.125, 0.0))
+    parts.append(_color_mesh(lip, gold))
+
+    rune_band = trimesh.creation.annulus(r_min=0.056, r_max=0.072, height=0.032, sections=16)
+    rune_band.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    rune_band.apply_translation((bell_x, bell_y - 0.03, 0.0))
+    parts.append(_color_mesh(rune_band, violet))
+
+    clapper = trimesh.creation.icosphere(subdivisions=2, radius=0.036)
+    clapper.apply_translation((bell_x, bell_y - 0.145, 0.0))
+    parts.append(_color_mesh(clapper, violet))
+
+    neck_gem = trimesh.creation.icosphere(subdivisions=2, radius=0.030)
+    neck_gem.apply_scale((0.9, 1.35, 0.9))
+    neck_gem.apply_translation((0.0, 1.18, 0.0))
+    parts.append(_color_mesh(neck_gem, violet))
+
+    return trimesh.util.concatenate(parts)
+
+
+def _build_pitwarden_spade_axe_sculpt() -> trimesh.Trimesh:
+    """Pitwarden's notched iron trench-spade battleaxe unique (grip at origin, head along +Y -> UE -Y)."""
+    parts: list[trimesh.Trimesh] = []
+    wood = (62, 42, 32, 255)
+    iron = (56, 62, 76, 255)
+    steel = (138, 150, 168, 255)
+    gold = (198, 152, 68, 255)
+    ember = (255, 114, 20, 255)
+
+    haft = trimesh.creation.cylinder(radius=0.022, height=1.32, sections=12)
+    haft.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    haft.apply_translation((0.0, 0.36, 0.0))
+    parts.append(_color_mesh(haft, wood))
+
+    for sx in (-0.023, 0.023):
+        strap = trimesh.creation.box(extents=(0.010, 0.54, 0.026))
+        strap.apply_translation((sx, 0.72, 0.0))
+        parts.append(_color_mesh(strap, iron))
+
+    for ry in (-0.16, 0.06, 0.24, 0.72, 0.86):
+        ring = trimesh.creation.annulus(r_min=0.020, r_max=0.031, height=0.022, sections=14)
+        ring.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+        ring.apply_translation((0.0, ry, 0.0))
+        parts.append(_color_mesh(ring, gold))
+
+    pommel = trimesh.creation.cone(radius=0.032, height=0.14, sections=8)
+    pommel.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), [1, 0, 0]))
+    pommel.apply_translation((0.0, -0.34, 0.0))
+    parts.append(_color_mesh(pommel, steel))
+
+    collar = trimesh.creation.box(extents=(0.095, 0.24, 0.078))
+    collar.apply_translation((0.0, 0.94, 0.0))
+    parts.append(_color_mesh(collar, iron))
+
+    slices = 26
+    ys = np.linspace(0.84, 1.32, slices)
+    verts = []
+    faces = []
+    ring_n = 8
+    for i, y in enumerate(ys):
+        t = i / float(slices - 1)
+        if t < 0.25:
+            u = t / 0.25
+            w = 0.055 + 0.205 * (u ** 0.75)
+        elif t < 0.72:
+            w = 0.260 - 0.035 * ((t - 0.25) / 0.47)
+            if i in (10, 11, 15, 16):
+                w -= 0.038
+        else:
+            u = (t - 0.72) / 0.28
+            w = 0.225 * (1.0 - u ** 1.25)
+        thick = 0.024 * (1.0 - 0.55 * t)
+        ring = [
+            (w, y, 0.0),
+            (w * 0.62, y, thick * 0.85),
+            (0.0, y, thick),
+            (-w * 0.62, y, thick * 0.85),
+            (-w, y, 0.0),
+            (-w * 0.62, y, -thick * 0.85),
+            (0.0, y, -thick),
+            (w * 0.62, y, -thick * 0.85),
+        ]
+        verts.extend(ring)
+        if i > 0:
+            b0 = (i - 1) * ring_n
+            b1 = i * ring_n
+            for k in range(ring_n):
+                kn = (k + 1) % ring_n
+                faces.append([b0 + k, b1 + k, b1 + kn])
+                faces.append([b0 + k, b1 + kn, b0 + kn])
+    tip_i = len(verts)
+    verts.append((0.0, 1.355, 0.0))
+    base_i = len(verts)
+    verts.append((0.0, 0.84, 0.0))
+    last_r = (slices - 1) * ring_n
+    for k in range(ring_n):
+        kn = (k + 1) % ring_n
+        faces.append([last_r + k, tip_i, last_r + kn])
+        faces.append([base_i, k, kn])
+    blade = trimesh.Trimesh(vertices=np.array(verts), faces=np.array(faces), process=True)
+    parts.append(_color_mesh(blade, steel))
+
+    spine = trimesh.creation.box(extents=(0.068, 0.34, 0.052))
+    spine.apply_translation((0.0, 1.03, 0.0))
+    parts.append(_color_mesh(spine, iron))
+
+    rune_core = trimesh.creation.box(extents=(0.028, 0.28, 0.058))
+    rune_core.apply_translation((0.0, 1.05, 0.0))
+    parts.append(_color_mesh(rune_core, ember))
+
+    for rx, ry in ((-0.08, 0.96), (0.08, 0.96), (-0.12, 1.08), (0.12, 1.08), (0.0, 0.90)):
+        for sz in (-0.026, 0.026):
+            riv = trimesh.creation.icosphere(subdivisions=1, radius=0.014)
+            riv.apply_translation((rx, ry, sz))
+            parts.append(_color_mesh(riv, gold))
+
+    return trimesh.util.concatenate(parts)
+
+
 def _try_cloud_api(backend: str, concept_path: Path, out_glb: Path, prompt: str) -> bool:
     """Optional cloud Image-to-3D adapter for Tripo / Meshy when API keys are explicitly provided."""
     # Only executes if user intentionally exported TRIPO_API_KEY / MESHY_API_KEY
@@ -445,6 +920,14 @@ def forge_raw_glb(asset_id: str, spec: dict[str, Any]) -> tuple[Path, Path, str]
         mesh = _build_greatsword_sculpt()
     elif "Brazier" in asset_id:
         mesh = _build_brazier_sculpt()
+    elif "LabyrinthRiftGate" in asset_id:
+        mesh = _build_labyrinth_rift_gate_sculpt()
+    elif "BoonPedestal" in asset_id:
+        mesh = _build_boon_pedestal_sculpt()
+    elif "CorpseherdBellStaff" in asset_id:
+        mesh = _build_corpseherd_bell_staff_sculpt()
+    elif "PitwardenSpadeAxe" in asset_id:
+        mesh = _build_pitwarden_spade_axe_sculpt()
     else:
         mesh = _build_valdras_shield_pure()
 

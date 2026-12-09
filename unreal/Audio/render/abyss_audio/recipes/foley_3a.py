@@ -420,6 +420,161 @@ def _render_prop_smash(v: int, samples: dict[str, np.ndarray], seed: int) -> np.
     return _soft_clip_fade(y)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Wave 2 — 8 Hybrid-Foley 3A Labyrinth, Ember Tower & Boss Unique SFX Cues
+# ---------------------------------------------------------------------------------------------------------------------
+def _render_labyrinth_rift_enter(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.75
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    r = _rng(seed)
+    # Dimensional air tear + breach-violet FM harmonic portal swell + obsidian sub-boom
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.72, 0.05, rate=0.62)
+    _mix_sample(y, samples["foley_ice_shatter"], 0.48, 0.18, rate=0.74)
+    y += _sub_impact(dur, 142.0, 28.0, decay=2.4) * 1.28
+    # Breach-violet Phrygian shimmer (C#2, G#2, D3, G#3, E4)
+    env = (1.0 - np.exp(-t * 8.5)) * np.exp(-t * 1.65)
+    mod = np.sin(2 * math.pi * 6.5 * t) * 1.4
+    chord = sum(
+        (0.50 / (i + 1) ** 0.5) * np.sin(2 * math.pi * f * t + mod * (0.2 + 0.12 * i))
+        for i, f in enumerate((69.30, 103.83, 146.83, 207.65, 329.63, 415.30))
+    )
+    whoosh = _bandpass(r.standard_normal(len(y)), 180.0, 2600.0) * (np.sin(math.pi * np.clip(t / 0.75, 0, 1)) ** 1.3) * np.exp(-t * 1.8)
+    y += chord * env * 0.52 + whoosh * 0.60
+    y = _convolve_reverb(y, wet=0.40, ir_sec=1.15, seed=seed + 71)
+    return _soft_clip_fade(y)
+
+
+def _render_boon_pick(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.40
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    # Rune seal transient + crystalline celestial dark-gold chord arpeggio
+    _mix_sample(y, samples["foley_steel_clang"], 0.52, 0.0, rate=1.68)
+    _mix_sample(y, samples["foley_ice_shatter"], 0.45, 0.05, rate=1.35)
+    y += _sub_impact(dur, 210.0, 58.0, decay=6.2) * 0.72
+    notes = ((0.0, 277.18), (0.04, 415.30), (0.08, 554.37), (0.12, 659.25), (0.16, 830.61), (0.20, 1108.73))
+    for off, f in notes:
+        s0 = int(off * SR)
+        seg = len(y) - s0
+        if seg <= 16:
+            continue
+        tn = np.arange(seg, dtype=np.float64) / SR
+        env = (1.0 - np.exp(-tn * 140.0)) * np.exp(-tn * 2.8)
+        tone = (np.sin(2 * math.pi * f * tn) + 0.35 * np.sin(4 * math.pi * f * tn) + 0.14 * np.sin(6 * math.pi * f * tn))
+        y[s0:] += tone * env * 0.34
+    y = _convolve_reverb(y, wet=0.38, ir_sec=0.95, seed=seed + 73)
+    return _soft_clip_fade(y)
+
+
+def _render_cursed_floor_gong(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 2.60
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    # Massive cracked obsidian-bronze cathedral gong + dread sub-bass drop
+    _mix_sample(y, samples["foley_steel_clang"], 0.85, 0.0, rate=0.46)
+    y += _sub_impact(dur, 108.0, 28.0, decay=1.45) * 1.30
+    y += _modal_bank(
+        dur, 98.0,
+        [1.0, 1.414, 1.762, 2.238, 2.891, 3.620, 4.710, 6.18],
+        [0.95, 0.80, 0.72, 0.65, 0.52, 0.42, 0.30, 0.20],
+        [1.15, 1.35, 1.65, 1.95, 2.40, 3.10, 4.20, 5.80],
+        seed=seed, strike_noise=0.48,
+    ) * 0.78
+    # Slow metallic shimmer bloom on gong body
+    t = np.arange(len(y), dtype=np.float64) / SR
+    bloom = _bandpass(_rng(seed + 5).standard_normal(len(y)), 280.0, 1800.0) * (1.0 - np.exp(-t * 3.2)) * np.exp(-t * 1.45)
+    y += bloom * 0.35
+    y = _convolve_reverb(y, wet=0.44, ir_sec=1.35, seed=seed + 79)
+    return _soft_clip_fade(y, tail_fade_sec=0.10)
+
+
+def _render_tower_upgrade(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.55
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    # Double anvil forge strike + heavy stone masonry settle + warm heroic fifth chime
+    _mix_sample(y, samples["foley_steel_clang"], 0.92, 0.0, rate=1.08)
+    _mix_sample(y, samples["foley_wood_splinter"], 0.55, 0.04, rate=0.76)
+    _mix_sample(y, samples["foley_steel_clang"], 0.80, 0.14, rate=1.24)
+    _mix_sample(y, samples["foley_armor_step"], 0.65, 0.09, rate=0.82)
+    y += _sub_impact(dur, 175.0, 44.0, decay=5.5) * 1.05
+    for off, f in ((0.14, 146.83), (0.20, 220.0), (0.26, 293.66), (0.32, 440.0), (0.38, 587.33)):
+        s0 = int(off * SR)
+        tn = np.arange(len(y) - s0, dtype=np.float64) / SR
+        env = (1.0 - np.exp(-tn * 45.0)) * np.exp(-tn * 2.3)
+        brass = np.tanh(1.8 * (np.sin(2 * math.pi * f * tn) + 0.45 * np.sin(4 * math.pi * f * tn)))
+        y[s0:] += _lowpass(brass, 2200.0) * env * 0.28
+    y = _convolve_reverb(y, wet=0.34, ir_sec=0.90, seed=seed + 83)
+    return _soft_clip_fade(y)
+
+
+def _render_tower_blessing(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.65
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    # Warm hearth fire swell + golden sanctuary bell & harmonic pad
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.88, 0.0, rate=0.92)
+    _mix_sample(y, samples["foley_ice_shatter"], 0.36, 0.08, rate=1.42)
+    y += _sub_impact(dur, 165.0, 52.0, decay=4.2) * 0.72
+    env = (1.0 - np.exp(-t * 10.0)) * np.exp(-t * 1.95)
+    freqs = (146.83, 220.0, 293.66, 369.99, 440.0, 587.33, 880.0)
+    pad = sum((0.55 / (i + 1) ** 0.5) * np.sin(2 * math.pi * f * (1.0 + 0.004 * np.sin(2 * math.pi * 4.2 * t)) * t)
+              for i, f in enumerate(freqs))
+    y += pad * env * 0.44
+    y = _convolve_reverb(y, wet=0.40, ir_sec=1.05, seed=seed + 89)
+    return _soft_clip_fade(y)
+
+
+def _render_unique_emberbrand(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.30
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    # Greatsword molten slash + roaring thermobaric fire wave
+    _mix_sample(y, samples["foley_steel_clang"], 0.92, 0.0, rate=0.94)
+    _mix_sample(y, samples["foley_fire_whoosh"], 1.30, 0.02, rate=0.86)
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.95, 0.16, rate=0.70)
+    y += _sub_impact(dur, 188.0, 32.0, decay=4.0) * 1.32
+    t = np.arange(len(y), dtype=np.float64) / SR
+    roar = _bandpass(_rng(seed).standard_normal(len(y)), 120.0, 1200.0) * (1.0 - np.exp(-t * 42.0)) * np.exp(-t * 3.6)
+    y += roar * 0.75
+    y = _convolve_reverb(y, wet=0.34, ir_sec=0.85, seed=seed + 97)
+    return _soft_clip_fade(y)
+
+
+def _render_unique_bell_toll(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.95
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    # Corpseherd funerary iron bell strike + breach-violet harmonic shockwave ring
+    _mix_sample(y, samples["foley_steel_clang"], 0.85, 0.0, rate=0.78)
+    y += _sub_impact(dur, 158.0, 36.0, decay=3.2) * 1.10
+    y += _modal_bank(
+        dur, 233.08,
+        [0.5, 1.0, 1.189, 1.50, 2.0, 2.51, 3.01, 4.12],
+        [0.65, 0.95, 0.78, 0.62, 0.55, 0.42, 0.32, 0.22],
+        [1.6, 1.9, 2.3, 2.8, 3.4, 4.2, 5.4, 7.2],
+        seed=seed, strike_noise=0.45,
+    ) * 0.82
+    t = np.arange(len(y), dtype=np.float64) / SR
+    ring_pulse = np.sin(2 * math.pi * 466.16 * t) * (0.5 + 0.5 * np.sin(2 * math.pi * 7.5 * t)) * np.exp(-t * 2.4)
+    y += ring_pulse * 0.28
+    y = _convolve_reverb(y, wet=0.40, ir_sec=1.15, seed=seed + 101)
+    return _soft_clip_fade(y)
+
+
+def _render_unique_grave_cleave(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.25
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    # Trench-spade battleaxe cleave + splintering bone & fractured stone eruption
+    _mix_sample(y, samples["foley_steel_clang"], 0.88, 0.0, rate=0.72)
+    _mix_sample(y, samples["foley_wood_splinter"], 1.15, 0.02, rate=0.80)
+    _mix_sample(y, samples["foley_armor_step"], 0.85, 0.05, rate=0.68)
+    _mix_sample(y, samples["foley_wood_splinter"], 0.75, 0.14, rate=1.18)
+    y += _sub_impact(dur, 172.0, 29.0, decay=4.4) * 1.38
+    t = np.arange(len(y), dtype=np.float64) / SR
+    gravel = _bandpass(_rng(seed).standard_normal(len(y)), 320.0, 3400.0) * np.exp(-t * 4.8) * 0.65
+    y += gravel
+    y = _convolve_reverb(y, wet=0.34, ir_sec=0.85, seed=seed + 103)
+    return _soft_clip_fade(y)
+
+
 # cue_id -> (asset_prefix, variants, render_fn, rel_to_hit_lu, spatial, concurrency, use)
 # Calibrated so combat impacts (parry_clang, poise_break, execution_hit, awaken, reactions) sit at or above
 # SW_SFX_HitHeavy_01 (-3.19 dBFS peak / -23.58 dBFS RMS) while staying safely below -1.0 dBTP with zero limiting.
@@ -446,6 +601,32 @@ FOLEY_3A_CUES: dict[str, tuple[str, int, Callable, float, str, dict, str]] = {
                     "Instant Dual Weapon-Set swap (Key X)"),
     "prop_smash": ("SW_SFX_PropSmash", 3, _render_prop_smash, 12.5, "3d", {"max": 4, "rule": "oldest", "minRetriggerMs": 40},
                    "Destructible barrel, crate, urn, or barricade shatter"),
+    # Wave 2 — Abyss Labyrinth 2.0, Ember Tower Meta-Hub & Boss Unique Proc SFX
+    # Calibrated so every cue's exported peak sits squarely in -2.5 .. -3.5 dBFS with 0.0 dB limiting.
+    "sfx_labyrinth_rift_enter": ("SW_SFX_LabyrinthRiftEnter", 1, _render_labyrinth_rift_enter, 14.4, "2d",
+                                 {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
+                                 "Entering the Abyss Labyrinth obsidian rift portal"),
+    "sfx_boon_pick": ("SW_SFX_BoonPick", 1, _render_boon_pick, 16.4, "2d",
+                      {"max": 2, "rule": "oldest", "minRetriggerMs": 120},
+                      "Selecting a Patron Run Boon from the Hades 3-card altar"),
+    "sfx_cursed_floor_gong": ("SW_SFX_CursedFloorGong", 1, _render_cursed_floor_gong, 12.9, "2d",
+                              {"max": 1, "rule": "oldest", "minRetriggerMs": 300},
+                              "Entering a Cursed Blood-Moon / Modifier Labyrinth floor"),
+    "sfx_tower_upgrade": ("SW_SFX_TowerUpgrade", 1, _render_tower_upgrade, 14.7, "2d",
+                          {"max": 2, "rule": "oldest", "minRetriggerMs": 150},
+                          "Restoring or upgrading an Ember Tower Sanctuary wing"),
+    "sfx_tower_blessing": ("SW_SFX_TowerBlessing", 1, _render_tower_blessing, 13.1, "2d",
+                           {"max": 2, "rule": "oldest", "minRetriggerMs": 150},
+                           "Activating an Ember Tower Altar sanctuary blessing"),
+    "sfx_unique_emberbrand": ("SW_SFX_UniqueEmberbrand", 1, _render_unique_emberbrand, 14.8, "3d",
+                              {"max": 3, "rule": "oldest", "minRetriggerMs": 60},
+                              "Valdras Emberbrand blazing greatsword fire wave proc"),
+    "sfx_unique_bell_toll": ("SW_SFX_UniqueBellToll", 1, _render_unique_bell_toll, 16.2, "3d",
+                             {"max": 3, "rule": "oldest", "minRetriggerMs": 80},
+                             "Corpseherd Bell Staff breach-violet harmonic shockwave toll"),
+    "sfx_unique_grave_cleave": ("SW_SFX_UniqueGraveCleave", 1, _render_unique_grave_cleave, 13.0, "3d",
+                                {"max": 3, "rule": "oldest", "minRetriggerMs": 60},
+                                "Pitwarden Spade Axe fractured earth/bone eruption cleave"),
 }
 
 
@@ -631,3 +812,162 @@ STEM_ENTRIES = [
     {"key": "march_stem_choir", "asset": "SW_MUS_MarchStem_Choir", "stem": "Choir", "targetLufs": -17.5,
      "use": "Interactive 4-stem March combat music: boss stagger / Class Awakening dramatic choir"},
 ]
+
+
+def render_labyrinth_stems() -> dict[str, np.ndarray]:
+    """Wave 2: 4 sample-synchronized seamless 32.0 s stereo Abyss Labyrinth adaptive combat stems (C# Phrygian, 120 BPM)."""
+    t = np.arange(STEM_FRAMES, dtype=np.float64) / SR
+    beat_sec = 60.0 / STEM_BPM  # 0.5 s
+    bar_sec = beat_sec * 4.0    # 2.0 s
+
+    # --- 1. Ambient Stem: Subterranean C#1/C#2 obsidian drone, hollow cavern wind, crystalline pings ---
+    amb = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    for midi, amp, pan, lfo_cycles in (
+        (37, 0.38, -0.18, 2),   # C#2
+        (44, 0.24, 0.20, 3),    # G#2
+        (49, 0.18, -0.24, 4),   # C#3
+        (52, 0.14, 0.26, 2),    # E3 (minor 3rd)
+        (50, 0.08, 0.05, 1),    # D3 (Phrygian b2 tension)
+    ):
+        f = _periodic_phase_hz(_midi_hz(midi))
+        swell = 0.62 + 0.38 * np.sin(2 * math.pi * lfo_cycles * t / STEM_SECONDS)
+        wave = (np.sin(2 * math.pi * f * t) + 0.32 * np.sin(4 * math.pi * f * t) + 0.14 * np.sin(6 * math.pi * f * t)) * swell * amp
+        gl = math.cos((pan + 1.0) * math.pi * 0.25)
+        gr = math.sin((pan + 1.0) * math.pi * 0.25)
+        amb[0] += wave * gl
+        amb[1] += wave * gr
+    # Circular FFT subterranean cavern draft (zero seam discontinuity)
+    r = _rng(4001)
+    w_raw = r.standard_normal(STEM_FRAMES)
+    freqs_fft = np.fft.rfftfreq(STEM_FRAMES, 1.0 / SR)
+    bp_mask = np.exp(-0.5 * ((freqs_fft - 340.0) / 160.0) ** 2) * (freqs_fft > 90.0)
+    wind_l = np.fft.irfft(np.fft.rfft(w_raw) * bp_mask, n=STEM_FRAMES)
+    wind_l /= (np.std(wind_l) + 1e-9)
+    wind_mod = 0.5 + 0.5 * np.sin(2 * math.pi * 3.0 * t / STEM_SECONDS)
+    amb[0] += wind_l * wind_mod * 0.08
+    amb[1] += np.roll(wind_l, 1800) * wind_mod * 0.08
+    # Distant subterranean crystal chimes every 4 bars
+    for bar_i, midi in ((1, 73), (5, 76), (9, 74), (13, 80)):
+        n_ch = int(1.6 * SR)
+        tc = np.arange(n_ch, dtype=np.float64) / SR
+        hz = _midi_hz(midi)
+        chime = (np.sin(2 * math.pi * hz * tc) + 0.3 * np.sin(4 * math.pi * hz * tc)) * (1.0 - np.exp(-tc * 60.0)) * np.exp(-tc * 2.4)
+        _place_wrapped(amb, chime * 0.12, int(bar_i * bar_sec * SR), pan=-0.35 if bar_i % 4 == 1 else 0.35)
+    amb = _circular_convolve_stereo(amb, wet=0.40, ir_sec=1.6, seed=4011)
+
+    # --- 2. Tension Stem: C# Phrygian pulsing obsidian cello & muted horn syncopated ostinato ---
+    ten = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    roots = [37, 37, 38, 37, 37, 35, 33, 32, 37, 38, 40, 38, 42, 38, 35, 32]
+    for bar, root in enumerate(roots):
+        for eighth in range(8):
+            start_s = int((bar * bar_sec + eighth * (beat_sec * 0.5)) * SR)
+            vel = 1.0 if eighth in (0, 2, 5, 7) else 0.52
+            dur = 0.21
+            n_note = int(dur * SR)
+            tn = np.arange(n_note, dtype=np.float64) / SR
+            step = 12 if eighth == 5 else (7 if eighth == 7 else 0)
+            hz = _midi_hz(root + step)
+            saw = np.tanh(2.4 * (np.sin(2 * math.pi * hz * tn) + 0.52 * np.sin(4 * math.pi * hz * tn) + 0.32 * np.sin(6 * math.pi * hz * tn)))
+            env = (1.0 - np.exp(-tn * 105.0)) * np.exp(-tn * 10.2)
+            note = _lowpass(saw * env, 920.0 + 480.0 * vel) * vel * 0.40
+            _place_wrapped(ten, note, start_s, pan=-0.26 if eighth % 2 == 0 else 0.26)
+    ten = _circular_convolve_stereo(ten, wet=0.30, ir_sec=1.25, seed=4022)
+
+    # --- 3. Percussion Stem: Heavy subterranean obsidian drums, chain clanks & Cursed/Warden war anvil ---
+    perc = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    samples = ensure_foley_samples()
+    drum_lo = _sub_impact(0.58, 92.0, 31.0, decay=5.0)
+    drum_hi = _sub_impact(0.42, 138.0, 46.0, decay=6.8)
+    r_p = _rng(4033)
+    snare_n = int(0.17 * SR)
+    ts = np.arange(snare_n, dtype=np.float64) / SR
+    snare = (_bandpass(r_p.standard_normal(snare_n), 850.0, 5000.0) * np.exp(-ts * 25.0) * 0.68
+             + np.sin(2 * math.pi * 175.0 * ts) * np.exp(-ts * 30.0) * 0.42)
+    anvil = samples["foley_steel_clang"][: int(0.28 * SR)] * 0.38
+
+    for bar in range(STEM_BARS):
+        base = bar * bar_sec
+        for b_off, drum, gain, pan in (
+            (0.0, drum_lo, 0.98, 0.0),
+            (0.50, drum_hi, 0.55, -0.22),
+            (1.25, drum_lo, 0.82, 0.14),
+            (2.00, drum_hi, 0.86, 0.20),
+            (2.75, drum_lo, 0.78, -0.15),
+            (3.25, drum_hi, 0.66, 0.18),
+            (3.50, drum_lo, 0.88, 0.0),
+        ):
+            _place_wrapped(perc, drum * gain, int((base + b_off * beat_sec) * SR), pan=pan)
+        for sb, sg in ((1.0, 0.62), (3.0, 0.72), (3.75, 0.46 if bar % 2 == 1 else 0.22)):
+            _place_wrapped(perc, snare * sg, int((base + sb * beat_sec) * SR), pan=-0.14)
+        if bar % 2 == 0:
+            _place_wrapped(perc, anvil, int((base + 1.5 * beat_sec) * SR), pan=0.32)
+    perc = _circular_convolve_stereo(perc, wet=0.28, ir_sec=1.05, seed=4039)
+
+    # --- 4. Choir Stem: Haunting Abyss Labyrinth gothic choir chanting C#m-D-F#m-G#7 ---
+    choir = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    phrases = [
+        (0, (49, 56, 61, 64)),   # C#m
+        (2, (50, 57, 62, 66)),   # D (Phrygian bII tension)
+        (4, (49, 56, 61, 64)),   # C#m
+        (6, (47, 54, 59, 62)),   # Bm
+        (8, (54, 61, 66, 69)),   # F#m
+        (10, (50, 57, 62, 66)),  # D
+        (12, (45, 52, 57, 61)),  # A
+        (14, (44, 51, 56, 60)),  # G# major dominant resolve back to C#m
+    ]
+    formants = [(430.0, 820.0, 2320.0), (540.0, 940.0, 2480.0)]
+    for idx, (bar_start, notes) in enumerate(phrases):
+        dur = bar_sec * 1.92
+        n_ph = int(dur * SR)
+        tp = np.arange(n_ph, dtype=np.float64) / SR
+        env = (1.0 - np.exp(-tp * 3.6)) * (1.0 - np.exp(-(dur - tp) * 4.4))
+        f1, f2, f3 = formants[idx % 2]
+        for vi, midi in enumerate(notes):
+            hz = _midi_hz(midi)
+            vib = 1.0 + 0.0055 * np.sin(2 * math.pi * (4.6 + vi * 0.35) * tp)
+            sig = np.zeros(n_ph, dtype=np.float64)
+            for det in (-0.0032, 0.0, 0.0032):
+                ph = 2 * math.pi * hz * (1.0 + det) * np.cumsum(vib) / SR
+                sig += (np.sin(ph) + 0.65 * np.sin(2 * ph) + 0.45 * np.sin(3 * ph) + 0.25 * np.sin(4 * ph))
+            voiced = (_bandpass(sig, f1 * 0.78, f1 * 1.25) * 0.85
+                      + _bandpass(sig, f2 * 0.80, f2 * 1.22) * 0.55
+                      + _bandpass(sig, f3 * 0.85, f3 * 1.18) * 0.22)
+            pan = -0.45 + 0.30 * vi
+            _place_wrapped(choir, voiced * env * 0.16, int(bar_start * bar_sec * SR), pan=pan)
+    choir = _circular_convolve_stereo(choir, wet=0.42, ir_sec=1.65, seed=4044)
+
+    freqs_hp = np.fft.rfftfreq(STEM_FRAMES, 1.0 / SR)
+    hp_mask = (freqs_hp >= 24.0).astype(np.float64)
+    # 8 ms smooth zero-crossing micro-taper at loop boundaries so Vorbis MDCT introduces zero seam discontinuity
+    edge_n = int(0.008 * SR)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0.0, math.pi, edge_n))
+    out = {}
+    for key, buf in (
+        ("labyrinth_stem_ambient", amb),
+        ("labyrinth_stem_tension", ten),
+        ("labyrinth_stem_percussion", perc),
+        ("labyrinth_stem_choir", choir),
+    ):
+        c0 = np.fft.irfft(np.fft.rfft(buf[0]) * hp_mask, n=STEM_FRAMES)
+        c1 = np.fft.irfft(np.fft.rfft(buf[1]) * hp_mask, n=STEM_FRAMES)
+        if key == "labyrinth_stem_ambient":
+            c0[:edge_n] *= ramp
+            c0[-edge_n:] *= ramp[::-1]
+            c1[:edge_n] *= ramp
+            c1[-edge_n:] *= ramp[::-1]
+        out[key] = np.stack([c0, c1], axis=0)
+    return out
+
+
+LABYRINTH_STEM_ENTRIES = [
+    {"key": "labyrinth_stem_ambient", "asset": "SW_MUS_LabyrinthStem_Ambient", "stem": "Ambient", "targetLufs": -19.0,
+     "use": "Interactive 4-stem Abyss Labyrinth adaptive music: obsidian cavern ambient bed"},
+    {"key": "labyrinth_stem_tension", "asset": "SW_MUS_LabyrinthStem_Tension", "stem": "Tension", "targetLufs": -18.0,
+     "use": "Interactive 4-stem Abyss Labyrinth adaptive music: floor combat / Cursed tension ostinato"},
+    {"key": "labyrinth_stem_percussion", "asset": "SW_MUS_LabyrinthStem_Percussion", "stem": "Percussion", "targetLufs": -17.0,
+     "use": "Interactive 4-stem Abyss Labyrinth adaptive music: Cursed & Warden Boss war drums"},
+    {"key": "labyrinth_stem_choir", "asset": "SW_MUS_LabyrinthStem_Choir", "stem": "Choir", "targetLufs": -17.5,
+     "use": "Interactive 4-stem Abyss Labyrinth adaptive music: Warden Boss & Cursed Blood-Moon choir"},
+]
+
+ALL_STEM_ENTRIES = STEM_ENTRIES + LABYRINTH_STEM_ENTRIES
