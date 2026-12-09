@@ -1339,54 +1339,79 @@ namespace AbyssItemTooltip
 
 			if (LegDef != nullptr && !LegDef->procId.empty())
 			{
-				const FLinearColor BossCrimson = FAbyssUiStyle::Rgb(0xd9382a);
-				const FLinearColor BossGold = FAbyssUiStyle::Rgb(0xffd25a);
-				const FLinearColor ProcAmber = FAbyssUiStyle::Rgb(0xff9c3a);
+				const bool bChapter2Proc = (LegDef->procId == "eclipse_howl" || LegDef->procId == "cantor_choir_ring");
+				const FLinearColor BossAccent = bChapter2Proc ? FAbyssUiStyle::Rgb(0x9b6eff) : FAbyssUiStyle::Rgb(0xd9382a);
+				const FLinearColor BossTitleCol = bChapter2Proc ? FAbyssUiStyle::Rgb(0xd8ccff) : FAbyssUiStyle::Rgb(0xffd25a);
+				const FLinearColor ProcBodyCol = bChapter2Proc ? FAbyssUiStyle::Rgb(0xb8e6ff) : FAbyssUiStyle::Rgb(0xff9c3a);
 				const FString ProcKey = FString(TEXT("ui.unique.proc.")) + AbyssText::ToFString(LegDef->procId);
 				const FString ProcTitle = Ctx->HasKey(AbyssText::ToStd(ProcKey))
 					? Ctx->LocStr(AbyssText::ToStd(ProcKey))
 					: AbyssText::ToFString(LegDef->procId);
-				FString HeaderLine = FString::Printf(TEXT("\x2605 ACTIVE BOSS PROC \x00B7 %s"), *ProcTitle);
-				if (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
-				{
-					HeaderLine = FString::Printf(TEXT("\x2605 \x9996\x9886\x4E13\x5C5E\x7279\x6548 \x00B7 %s"), *ProcTitle);
-				}
+				const bool bZh = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En);
+				FString HeaderLine = bZh
+					? FString::Printf(TEXT("\x2605 \x9996\x9886\x4E13\x5C5E\x7279\x6548 \x00B7 %s"), *ProcTitle)
+					: FString::Printf(TEXT("\x2605 ACTIVE BOSS PROC \x00B7 %s"), *ProcTitle);
 
 				TSharedRef<SVerticalBox> ProcBox = SNew(SVerticalBox);
 				ProcBox->AddSlot()
 					.AutoHeight()
 					[
-						AbyssUi::Label(*Ctx, FText::AsCultureInvariant(HeaderLine), 11.f, BossGold, true, 1, Wrap - 18.f)
+						AbyssUi::Label(*Ctx, FText::AsCultureInvariant(HeaderLine), 11.f, BossTitleCol, true, 1, Wrap - 18.f)
 					];
+				if (LegDef->procId == "eclipse_howl")
+				{
+					const FString TriggerTag = bZh
+						? TEXT("\x89E6\x53D1: \x5904\x51B3 / \x84C4\x529B\x91CD\x51FB \x00B7 \x8680\x6708\x9EEF\x94F6\x65B0\x661F (+25% \x653B\x901F/\x79FB\x901F)")
+						: TEXT("Trigger: Execution / Charged Heavy \x00B7 Eclipse Nova (+25% ASPD/MoveSpeed)");
+					ProcBox->AddSlot()
+						.AutoHeight()
+						.Padding(FMargin(0.f, 2.f, 0.f, 0.f))
+						[
+							AbyssUi::Label(*Ctx, FText::AsCultureInvariant(TriggerTag), 10.f, FAbyssUiStyle::Rgb(0xc7a8ff), true, 1, Wrap - 18.f)
+						];
+				}
+				else if (LegDef->procId == "cantor_choir_ring")
+				{
+					const FString TriggerTag = bZh
+						? TEXT("\x89E6\x53D1: \x7CBE\x51C6\x5F39\x53CD / \x8FDE\x51FB\x7B2C\x0033\x6BB5 \x00B7 \x7EF3\x6797\x5408\x5531\x5149\x73AF (\x5965\x672F + \x51B0\x7F13)")
+						: TEXT("Trigger: Timed Parry / Combo Hit 3 \x00B7 Hanged Choir Ring (Arcane + Chill)");
+					ProcBox->AddSlot()
+						.AutoHeight()
+						.Padding(FMargin(0.f, 2.f, 0.f, 0.f))
+						[
+							AbyssUi::Label(*Ctx, FText::AsCultureInvariant(TriggerTag), 10.f, FAbyssUiStyle::Rgb(0xa4e2d8), true, 1, Wrap - 18.f)
+						];
+				}
 				ProcBox->AddSlot()
 					.AutoHeight()
 					.Padding(FMargin(0.f, 3.f, 0.f, 0.f))
 					[
-						AbyssUi::Label(*Ctx, FText::AsCultureInvariant(Effect), 12.f, ProcAmber, false, 1, Wrap - 18.f)
+						AbyssUi::Label(*Ctx, FText::AsCultureInvariant(Effect), 12.f, ProcBodyCol, false, 1, Wrap - 18.f)
 					];
 				if (!LegDef->sourceBoss.empty())
 				{
 					FString BossLabel = Ctx->MonsterName(LegDef->sourceBoss);
 					if (LegDef->sourceBoss == "labyrinth_warden")
 					{
-						BossLabel = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
+						BossLabel = bZh
 							? TEXT("\x6DF1\x6E0A\x5178\x72F1\x5B98")
 							: TEXT("Abyss Labyrinth Warden");
 					}
 					else if (LegDef->sourceBoss == "labyrinth_cursed_warden")
 					{
-						BossLabel = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
+						BossLabel = bZh
 							? TEXT("\x8BC5\x5492\x5178\x72F1\x5B98")
 							: TEXT("Cursed Labyrinth Warden");
 					}
-					const FString SourceLine = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
+					const FString SourceLine = bZh
 						? FString::Printf(TEXT("\x6765\x6E90: %s"), *BossLabel)
 						: FString::Printf(TEXT("Boss Unique \x00B7 %s"), *BossLabel);
 					ProcBox->AddSlot()
 						.AutoHeight()
 						.Padding(FMargin(0.f, 3.f, 0.f, 0.f))
 						[
-							AbyssUi::Label(*Ctx, FText::AsCultureInvariant(SourceLine), 10.f, FAbyssUiStyle::Rgb(0xf07a68), true, 1, Wrap - 18.f)
+							AbyssUi::Label(*Ctx, FText::AsCultureInvariant(SourceLine), 10.f,
+								bChapter2Proc ? FAbyssUiStyle::Rgb(0xc4b0ff) : FAbyssUiStyle::Rgb(0xf07a68), true, 1, Wrap - 18.f)
 						];
 				}
 				Lines->AddSlot()
@@ -1394,7 +1419,7 @@ namespace AbyssItemTooltip
 					.Padding(FMargin(0.f, 6.f, 0.f, 2.f))
 					[
 						SNew(SAbyssCardFrame, Ctx)
-						.Accent(BossCrimson)
+						.Accent(BossAccent)
 						.Padding(FMargin(8.f, 6.f))
 						.Kind(1)
 						[

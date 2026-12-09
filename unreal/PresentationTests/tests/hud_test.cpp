@@ -128,7 +128,7 @@ TEST_SUITE("hud")
 		CHECK(Buffer.empty());
 	}
 
-	TEST_CASE("boss bar: every boss of Chapters 2-5 has no phase table, so its bar has no tick")
+	TEST_CASE("boss bar: Valdras (Ch1) and Volgan (Ch2) carry phase ticks; Chapters 3-5 bosses have none")
 	{
 		const abyss::DataStore& Data = audio_test::Data();
 		int Bosses = 0;
@@ -143,11 +143,11 @@ TEST_SUITE("hud")
 			++Bosses;
 			const bool bTicks = !AbyssHudRules::BossPhaseTicks(0, ThresholdsOf(*Def)).empty();
 			CAPTURE(Intro.monsterId);
-			CHECK(bTicks == (Intro.monsterId == "valdras"));
+			CHECK(bTicks == (Intro.monsterId == "valdras" || Intro.monsterId == "volgan"));
 			WithTicks += bTicks ? 1 : 0;
 		}
 		CHECK(Bosses >= 5);
-		CHECK(WithTicks == 1);
+		CHECK(WithTicks == 2);
 	}
 
 	TEST_CASE("status row: the six web statuses in today's colours and order; Ashnumb last, with its stacks")

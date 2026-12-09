@@ -193,6 +193,11 @@ namespace AbyssAutoTest
 				Options.Scenario = abyss::AutoPilotScenario::Smoke;
 				Options.bWave3Showcase = true;
 			}
+			else if (ScenarioText == TEXT("wave4"))
+			{
+				Options.Scenario = abyss::AutoPilotScenario::Smoke;
+				Options.bWave4Showcase = true;
+			}
 			else
 			{
 				abyss::AutoPilotScenario Parsed = abyss::AutoPilotScenario::Smoke;
@@ -202,7 +207,7 @@ namespace AbyssAutoTest
 				}
 				else
 				{
-					Options.Problems.Add(FString::Printf(TEXT("unknown scenario '%s' (-abyssautotest=smoke|chapter|wave2|wave3)"), *ScenarioText));
+					Options.Problems.Add(FString::Printf(TEXT("unknown scenario '%s' (-abyssautotest=smoke|chapter|wave2|wave3|wave4)"), *ScenarioText));
 				}
 			}
 		}
@@ -1117,6 +1122,11 @@ public:
 				TickWave3Showcase(Snap, Now);
 				return;
 			}
+			if (Options.bWave4Showcase)
+			{
+				TickWave4Showcase(Snap, Now);
+				return;
+			}
 			FrameShots(Snap, Now);
 			for (int32 Guard = 0; Guard < 32 && !bPilotFinished; ++Guard)
 			{
@@ -1760,6 +1770,218 @@ private:
 		}
 	}
 
+	void TickWave4Showcase(const abyss::Snapshot& Snap, double Now)
+	{
+		UAbyssGameInstance* GI = GetAbyssGameInstance();
+		if (GI == nullptr)
+		{
+			return;
+		}
+		if (Snap.cinematic || Snap.storyBusy)
+		{
+			GI->Submit(abyss::CmdStorySkip{});
+			return;
+		}
+
+		// Step 0: Unseal Chapter 2 (`rf_chapter_dawn`), boost hero survivability & enter `twilight_forest` near Root Barrow Gate.
+		if (Wave4Step == 0)
+		{
+			GI->Submit(abyss::CmdDebug{ "addGold", "", 8000.0, {} });
+			GI->Submit(abyss::CmdDebug{ "addExp", "", 60000.0, {} });
+			GI->Submit(abyss::CmdDebug{ "setFlag", "rf_chapter_dawn", 0.0, {} });
+			GI->Submit(abyss::CmdDebug{ "enterZone", "twilight_forest", 0.0, abyss::Vec2{ 78.0, 92.2 } });
+			Wave4Step = 1;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 1: Wait for `twilight_forest` build, locate `entrance_hw_barrow`, frame Root Barrow Gate + Cantor + HangedOne.
+		if (Wave4Step == 1)
+		{
+			if (Snap.zone.mapId != "twilight_forest" || Now - Wave4StepAt < 1.8)
+			{
+				return;
+			}
+			abyss::Vec2 GatePos{ 79.0, 95.0 };
+			for (const abyss::WorldMarkerView& Marker : Snap.markers)
+			{
+				if (Marker.kind == abyss::MarkerKind::SubDungeonEntrance && Marker.key == "entrance_hw_barrow")
+				{
+					GatePos = Marker.pos;
+					break;
+				}
+			}
+			GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, abyss::Vec2{ GatePos.x - 2.6, GatePos.y + 1.2 } });
+			GI->Submit(abyss::CmdDebug{ "spawnMonster", "miniboss_cantor", 0.0, abyss::Vec2{ GatePos.x - 1.2, GatePos.y + 3.4 } });
+			GI->Submit(abyss::CmdDebug{ "spawnMonster", "hanged_one", 1.0, abyss::Vec2{ GatePos.x - 4.4, GatePos.y - 0.6 } });
+			if (UWorld* World = GI->GetWorld())
+			{
+				if (UAbyssWorldBuilder* WB = UAbyssWorldBuilder::Get(World))
+				{
+					if (AAbyssCameraRig* Rig = WB->GetCameraRig())
+					{
+						Rig->SetZoomFactor(0.95f);
+					}
+				}
+			}
+			Wave4Step = 2;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 2: Settle moonlight canopy haze & capture Shot 1 (`w4_hanging_wood_barrow.png`).
+		if (Wave4Step == 2)
+		{
+			if (Now - Wave4StepAt < 1.6)
+			{
+				return;
+			}
+			Wave4ShotIdx = QueueNamedShot(TEXT("screenshots/w4_hanging_wood_barrow.png"), TEXT("w4_hanging_wood_barrow"),
+				TEXT("Hanging Wood moonlight canopy, Root Barrow Gate, Cantor and Hanged"), Now + 0.25);
+			Wave4Step = 3;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 3: Wait for Shot 1, then move to Gallows-Oak (`volgan` at 90,90) and push Volgan into Act 3 Eclipse!
+		if (Wave4Step == 3)
+		{
+			if (!ShotDone(Wave4ShotIdx) && Now - Wave4StepAt < 15.0)
+			{
+				return;
+			}
+			abyss::Vec2 VolganPos{ 90.0, 90.0 };
+			bool bFoundVolgan = false;
+			for (const abyss::MonsterView& M : Snap.monsters)
+			{
+				if (M.alive && M.defId == "volgan")
+				{
+					VolganPos = M.pos;
+					bFoundVolgan = true;
+					break;
+				}
+			}
+			if (!bFoundVolgan)
+			{
+				GI->Submit(abyss::CmdDebug{ "spawnMonster", "volgan", 0.0, VolganPos });
+			}
+			GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, abyss::Vec2{ VolganPos.x + 2.4, VolganPos.y + 2.0 } });
+			Wave4Step = 4;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 4: Engage Volgan & drop Volgan to 24% HP so Phases 1..4 -> Act 3 Eclipse & Boss Bar activate organically.
+		if (Wave4Step == 4)
+		{
+			if (Now - Wave4StepAt < 0.7)
+			{
+				return;
+			}
+			GI->Submit(abyss::CmdDebug{ "setMonsterHpPct", "volgan", 0.24, {} });
+			if (UWorld* World = GI->GetWorld())
+			{
+				if (UAbyssWorldBuilder* WB = UAbyssWorldBuilder::Get(World))
+				{
+					if (AAbyssCameraRig* Rig = WB->GetCameraRig())
+					{
+						Rig->SetZoomFactor(0.94f);
+					}
+				}
+			}
+			Wave4Step = 5;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 5: Wait for Eclipse darkening blend & Boss Bar fade-in, refresh Eclipse Moon Ring VFX, capture Shot 2.
+		if (Wave4Step == 5)
+		{
+			if ((!Snap.eclipse.active || !Snap.bossBar.show) && Now - Wave4StepAt < 4.5)
+			{
+				// Nudge Volgan once if boss bar or eclipse hasn't triggered yet.
+				if (Now - Wave4StepAt > 1.2)
+				{
+					GI->Submit(abyss::CmdDebug{ "setMonsterHpPct", "volgan", 0.22, {} });
+				}
+				return;
+			}
+			if (Now - Wave4StepAt < 2.2)
+			{
+				return;
+			}
+			if (UWorld* World = GI->GetWorld())
+			{
+				if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(World))
+				{
+					const UAbyssWorldBuilder* WB = UAbyssWorldBuilder::Get(World);
+					const abyss::Vec2 Center = Snap.eclipse.active ? Snap.eclipse.center : Snap.hero.pos;
+					const FVector CenterW(Center.x * 100.0, Center.y * 100.0,
+						WB ? WB->GetGroundHeight(Center.x * 100.0, Center.y * 100.0) : 0.0);
+					const float RadiusCm = static_cast<float>(FMath::Max(6.0, Snap.eclipse.radius) * 100.0);
+					Vfx->SpawnChapter2Fx(FName(TEXT("volgan_eclipse")), CenterW, FVector::ForwardVector, RadiusCm);
+				}
+			}
+			Wave4ShotIdx = QueueNamedShot(TEXT("screenshots/w4_volgan_eclipse_boss.png"), TEXT("w4_volgan_eclipse_boss"),
+				TEXT("Volgan Act 3 Eclipse Darkening, hero lantern, moon ring and boss bar"), Now + 0.30);
+			Wave4Step = 6;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 6: Wait for Shot 2, grant both Ch2 Boss Uniques, set `hw_chapter_dawn` to unseal Ch3-5 & open World Map!
+		if (Wave4Step == 6)
+		{
+			if (!ShotDone(Wave4ShotIdx) && Now - Wave4StepAt < 15.0)
+			{
+				return;
+			}
+			GI->Submit(abyss::CmdDebug{ "killAll", "", 0.0, {} });
+			GI->Submit(abyss::CmdDebug{ "setFlag", "hw_chapter_dawn", 0.0, {} });
+			GI->Submit(abyss::CmdDebug{ "giveUnique", "leg_volgan_moonfang", 19.0, {} });
+			GI->Submit(abyss::CmdDebug{ "giveUnique", "leg_cantor_lantern", 17.0, {} });
+			GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, abyss::Vec2{ 18.0, 52.0 } });
+			if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+			{
+				Ui->OpenPanelById(abyss::PanelId::WorldMap);
+			}
+			Wave4Step = 7;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 7: Wait for cleansed `hangwood_dawn` + World Map refresh, capture Shot 3 (`w4_ch2_unique_worldmap.png`).
+		if (Wave4Step == 7)
+		{
+			if (Now - Wave4StepAt < 1.8)
+			{
+				return;
+			}
+			Wave4ShotIdx = QueueNamedShot(TEXT("screenshots/w4_ch2_unique_worldmap.png"), TEXT("w4_ch2_unique_worldmap"),
+				TEXT("World Map showing unlocked Chapter 2 Hanging Wood and Chapters 3-5"), Now + 0.25);
+			Wave4Step = 8;
+			Wave4StepAt = Now;
+			return;
+		}
+
+		// Step 8: Finish cleanly!
+		if (Wave4Step == 8)
+		{
+			if (!ShotDone(Wave4ShotIdx) && Now - Wave4StepAt < 15.0)
+			{
+				return;
+			}
+			if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+			{
+				Ui->ClosePanelById(abyss::PanelId::WorldMap);
+			}
+			bPilotFinished = true;
+			EnterPhase(EAbyssAutoTestPhase::Ending, Now);
+			AddMilestone(TEXT("wave4Showcase"), TEXT("Wave 4 Chapter 2 Hanging Wood, Volgan Eclipse and World Map captures complete"), Now);
+			Wave4Step = 9;
+		}
+	}
+
 	/** Queues a screenshot WITH the UI. Returns its index, or INDEX_NONE when nothing renders (-nullrhi). */
 	int32 QueueShot(const FString& Tag, const FString& Caption, double DueSeconds, bool bReleaseHold)
 	{
@@ -2067,7 +2289,7 @@ private:
 
 	bool ScenarioCompleted() const
 	{
-		if (Options.bWave2Showcase || Options.bWave3Showcase)
+		if (Options.bWave2Showcase || Options.bWave3Showcase || Options.bWave4Showcase)
 		{
 			return bPilotFinished;
 		}
@@ -3290,6 +3512,9 @@ private:
 	double Wave3StepAt = 0.0;
 	int32 Wave3ShotIdx = INDEX_NONE;
 	abyss::Vec2 Wave3CampPos;
+	int32 Wave4Step = 0;
+	double Wave4StepAt = 0.0;
+	int32 Wave4ShotIdx = INDEX_NONE;
 	int64 TotalEvLogLines = 0;
 	int32 ShotTagFrames = 0;
 	// the frame being sampled (set from the router's OnFrame and events, cleared by CloseFrame)

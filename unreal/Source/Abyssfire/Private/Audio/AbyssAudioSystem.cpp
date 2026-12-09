@@ -334,6 +334,8 @@ void UAbyssAudioSystem::Initialize(FSubsystemCollectionBase& Collection)
 	Router.On<abyss::EvLabyrinthFloorCleared>().AddUObject(this, &UAbyssAudioSystem::HandleLabyrinthFloorCleared);
 	Router.On<abyss::EvLabyrinthRunEnded>().AddUObject(this, &UAbyssAudioSystem::HandleLabyrinthRunEnded);
 	Router.On<abyss::EvEmberTowerUpdated>().AddUObject(this, &UAbyssAudioSystem::HandleEmberTowerUpdated);
+	// Wave 4: Chapter 2 Hanging Wood Hanged overhead ambush drop SFX.
+	Router.On<abyss::EvMonsterAmbushDrop>().AddUObject(this, &UAbyssAudioSystem::HandleMonsterAmbushDrop);
 	Router.OnFrame.AddUObject(this, &UAbyssAudioSystem::HandleFrame);
 	Router.OnSessionStarted.AddUObject(this, &UAbyssAudioSystem::HandleSessionStarted);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssAudioSystem::HandleSessionEnded);
@@ -3053,16 +3055,54 @@ void UAbyssAudioSystem::PlayEncounterStinger(abyss::EntityId Entity, std::string
 
 void UAbyssAudioSystem::HandleMonsterPhase(const abyss::EvMonsterPhase& Event)
 {
-	if (!bReady || !Remake.IsValid() || bSuspended || Event.entity == abyss::kNoEntity)
+	if (!bReady || bSuspended || Event.entity == abyss::kNoEntity)
 	{
 		return;
 	}
 	const FName DefName = DefNameOfEntity(Event.entity);
 	const std::string DefId = DefName.IsNone() ? std::string() : AbyssText::ToStd(DefName.ToString());
+	// Wave 4: Chapter 2 Volgan 3-Act Boss phase SFX & adaptive 4-stem hangwood_eclipse music escalation.
+	if (DefId == "volgan")
+	{
+		if (Event.reset)
+		{
+			SetEclipseMusicPhase(0);
+		}
+		else
+		{
+			SetEclipseMusicPhase(Event.phase);
+			const FVector2D Tile = EntityTile(Event.entity);
+			if (Event.phase == 1)
+			{
+				PlayWave4Cue(FName(TEXT("sfx_volgan_chain_snap")), Tile);
+				PlayWave4Cue(FName(TEXT("sfx_volgan_howl")), Tile);
+			}
+			else if (Event.phase == 2 || Event.phase == 3)
+			{
+				PlayWave4Cue(FName(TEXT("sfx_volgan_howl")), Tile);
+			}
+			else if (Event.phase >= 4)
+			{
+				PlayWave4Cue(FName(TEXT("sfx_volgan_eclipse")), Tile);
+			}
+		}
+	}
+	if (!Remake.IsValid())
+	{
+		return;
+	}
 	if (const AbyssMusicRules::Stinger* Stinger = AbyssMusicRules::PhaseStinger(Remake->Director, DefId, Event.phase,
 			Event.stinger, Event.reset))
 	{
 		PlayStinger(AbyssAudioSystemPrivate::ToName(Stinger->asset), Stinger->duckDb, Stinger->duckInSec, Stinger->duckOutSec);
+	}
+}
+
+void UAbyssAudioSystem::HandleMonsterAmbushDrop(const abyss::EvMonsterAmbushDrop& Event)
+{
+	if (bReady && !bSuspended)
+	{
+		PlayWave4Cue(FName(TEXT("sfx_hanged_drop")), FVector2D(Event.pos.x, Event.pos.y));
 	}
 }
 

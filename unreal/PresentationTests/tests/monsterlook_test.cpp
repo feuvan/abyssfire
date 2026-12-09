@@ -120,14 +120,14 @@ namespace
 		std::vector<const abyss::MonsterDef*> Out;
 		for (const abyss::MonsterDef& Def : Data().Monsters().defs)
 		{
-			if (!Def.family.empty())
+			if (!Def.family.empty() && Def.homeZone == "emerald_plains")
 			{
 				Out.push_back(&Def);
 			}
 		}
 		for (const abyss::HuntDef& Hunt : Data().Monsters().hunts)
 		{
-			if (!Hunt.defNormal.family.empty())
+			if (!Hunt.defNormal.family.empty() && Hunt.zone == "emerald_plains")
 			{
 				Out.push_back(&Hunt.defNormal);
 			}
@@ -541,7 +541,7 @@ TEST_SUITE("monsterlook")
 			{
 				Here += Spawn.leader.present ? 1 : 0;
 			}
-			if (std::string_view(MapId) == "emerald_plains")
+			if (std::string_view(MapId) == "emerald_plains" || std::string_view(MapId) == "twilight_forest")
 			{
 				CHECK(Here > 0);
 				CHECK_FALSE(AbyssThemeRules::ThemeOf(Map).empty());

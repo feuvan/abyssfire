@@ -412,6 +412,8 @@ void UAbyssWorldBuilder::BindEvents()
 	Router.On<abyss::EvBreachSealed>().AddUObject(this, &UAbyssWorldBuilder::HandleBreachSealed);
 	Router.On<abyss::EvBreachCollapsed>().AddUObject(this, &UAbyssWorldBuilder::HandleBreachCollapsed);
 	Router.On<abyss::EvArmorTierChanged>().AddUObject(this, &UAbyssWorldBuilder::HandleArmorTierChanged);
+	// Wave 4: Chapter 2 Hanging Wood overhead ambush drop-in (`hanged_one`).
+	Router.On<abyss::EvMonsterAmbushDrop>().AddUObject(this, &UAbyssWorldBuilder::HandleMonsterAmbushDrop);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssWorldBuilder::HandleSessionEnded);
 	SettingsHandle = GameInstance->OnSettingsChanged.AddUObject(this, &UAbyssWorldBuilder::ApplySettings);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
@@ -737,6 +739,15 @@ void UAbyssWorldBuilder::BuildZone(const abyss::Snapshot& Snap)
 		ZoneActor->Destroy();
 		ZoneActor = nullptr;
 	}
+	bEclipseVisualActive = false;
+	EclipseVisualPhase = 0;
+	EclipseVisualCenter = FVector::ZeroVector;
+	EclipseVisualRadiusCm = 0.f;
+	bRootBarrowGateSynced = false;
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetEclipseMusicPhase(0);
+	}
 	Assets->BeginZone();
 
 	FActorSpawnParameters Params;
@@ -756,10 +767,13 @@ void UAbyssWorldBuilder::BuildZone(const abyss::Snapshot& Snap)
 	ZoneActor->BuildZone(Snap, *Data, *Assets, Quality);
 	bLabyrinthBoonPedestalPlaced = false;
 	SyncedBreachFissures.Reset();
+	bRootBarrowGateSynced = false;
 	// Wave 2: synchronize Ember Tower wings or Labyrinth visual + adaptive music context on zone build.
 	SyncWave2Presentation(Snap, /*bForce*/ true);
 	// Wave 3: synchronize Breach Fissure props, storm haze, Breach music overlay & Hero Visual Armor Tier on zone build.
 	SyncWave3Presentation(Snap, /*bForce*/ true);
+	// Wave 4: synchronize Chapter 2 Volgan Eclipse darkening, Root Barrow Gate (`entrance_hw_barrow`) & Eclipse 4-stem music.
+	SyncWave4Presentation(Snap, /*bForce*/ true);
 	// U4: the set pieces' audio emitter spots (Ashwheat's barred doors knock from their knock sockets). The audio system
 	// cleared the last zone's on EvZone{Exited}; its EvZone{Entered} handler runs after this build.
 	BindAudioCues();
@@ -919,6 +933,15 @@ void UAbyssWorldBuilder::ClearZone()
 		ZoneActor->ClearZone();
 		ZoneActor->Destroy();
 		ZoneActor = nullptr;
+	}
+	bEclipseVisualActive = false;
+	EclipseVisualPhase = 0;
+	EclipseVisualCenter = FVector::ZeroVector;
+	EclipseVisualRadiusCm = 0.f;
+	bRootBarrowGateSynced = false;
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetEclipseMusicPhase(0);
 	}
 	Tracks.Reset();
 	HitSlots.Reset();
@@ -1835,7 +1858,8 @@ void UAbyssWorldBuilder::ReconcileMarkers(const abyss::Snapshot& Snap)
 	for (const abyss::WorldMarkerView& Marker : Snap.markers)
 	{
 		if (Marker.id == abyss::kNoEntity || Marker.kind == abyss::MarkerKind::Exit || Marker.kind == abyss::MarkerKind::Camp
-			|| Marker.kind == abyss::MarkerKind::StoryDecoration || Marker.kind == abyss::MarkerKind::BreachFissure)
+			|| Marker.kind == abyss::MarkerKind::StoryDecoration || Marker.kind == abyss::MarkerKind::BreachFissure
+			|| Marker.kind == abyss::MarkerKind::SubDungeonEntrance)
 		{
 			continue;
 		}
@@ -2572,6 +2596,7 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 	UpdateZoneMood(Snap);
 	SyncWave2Presentation(Snap, /*bForce*/ false);
 	SyncWave3Presentation(Snap, /*bForce*/ false);
+	SyncWave4Presentation(Snap, /*bForce*/ false);
 	if (ZoneActor != nullptr)
 	{
 		if (ZoneActor->IsBreachStormActive())
@@ -3762,6 +3787,81 @@ void UAbyssWorldBuilder::SyncWave3Presentation(const abyss::Snapshot& Snap, bool
 	}
 }
 
+void UAbyssWorldBuilder::HandleMonsterAmbushDrop(const abyss::EvMonsterAmbushDrop& Event)
+{
+	if (AAbyssCharacterActor* Actor = FindCharacter(Event.entity))
+	{
+		Actor->TriggerAmbushDrop();
+	}
+}
+
+void UAbyssWorldBuilder::SyncWave4Presentation(const abyss::Snapshot& Snap, bool bForce)
+{
+	// 1. Sync Root Barrow Gate prop (`SM_Prop_RootBarrowGate`) for `entrance_hw_barrow` SubDungeonEntrance marker.
+	if (ZoneActor != nullptr)
+	{
+		for (const abyss::WorldMarkerView& Marker : Snap.markers)
+		{
+			if (Marker.kind == abyss::MarkerKind::SubDungeonEntrance && Marker.key == "entrance_hw_barrow")
+			{
+				if (bForce || !bRootBarrowGateSynced || bRootBarrowGateSealed != Marker.sealed)
+				{
+					SpawnOrUpdateRootBarrowGate(GroundAt(Marker.pos), Marker.sealed);
+					bRootBarrowGateSynced = true;
+					bRootBarrowGateSealed = Marker.sealed;
+				}
+				break;
+			}
+		}
+	}
+
+	// 2. Sync Volgan Act-3 Eclipse darkening (`Snapshot::eclipse`), Hero lantern focus & 4-stem Eclipse music phase.
+	const bool bEclipseActive = Snap.eclipse.active;
+	const int32 DesiredPhase = (Snap.eclipse.volganEntity != abyss::kNoEntity || bEclipseActive)
+		? FMath::Max(0, Snap.eclipse.volganPhase)
+		: 0;
+	const FVector CenterWorld = bEclipseActive ? GroundAt(Snap.eclipse.center) : FVector::ZeroVector;
+	const float RadiusCm = bEclipseActive
+		? static_cast<float>(FMath::Max(1.0, Snap.eclipse.radius) * AbyssUnits::TileUU)
+		: 0.f;
+	const bool bEnteredEclipse = !bEclipseVisualActive && bEclipseActive;
+
+	const bool bArenaChanged = bForce
+		|| (bEclipseActive != bEclipseVisualActive)
+		|| (bEclipseActive && (!EclipseVisualCenter.Equals(CenterWorld, 4.0)
+			|| !FMath::IsNearlyEqual(EclipseVisualRadiusCm, RadiusCm, 8.f)));
+
+	if (bArenaChanged)
+	{
+		SetEclipseArenaState(bEclipseActive, CenterWorld, RadiusCm);
+		EclipseVisualCenter = CenterWorld;
+		EclipseVisualRadiusCm = RadiusCm;
+	}
+
+	if (bEnteredEclipse)
+	{
+		if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+		{
+			Vfx->SpawnChapter2Fx(FName(TEXT("volgan_eclipse")), CenterWorld, FVector::ForwardVector, RadiusCm);
+		}
+		if (CameraRig != nullptr)
+		{
+			CameraRig->Flash(FLinearColor(0.38f, 0.22f, 0.72f), 360.f, 0.22f);
+		}
+	}
+
+	if (bForce || DesiredPhase != EclipseVisualPhase || bEclipseActive != bEclipseVisualActive)
+	{
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			Audio->SetEclipseMusicPhase(DesiredPhase);
+		}
+	}
+
+	bEclipseVisualActive = bEclipseActive;
+	EclipseVisualPhase = DesiredPhase;
+}
+
 void UAbyssWorldBuilder::HandlePet(const abyss::EvPet& Event)
 {
 	// Evolution changes the beast's look (beast_<id>_e<stage>): rebuild its actor in place.
@@ -3847,6 +3947,15 @@ void UAbyssWorldBuilder::HandleSessionEnded()
 		ZoneActor->ClearZone();
 		ZoneActor->Destroy();
 		ZoneActor = nullptr;
+	}
+	bEclipseVisualActive = false;
+	EclipseVisualPhase = 0;
+	EclipseVisualCenter = FVector::ZeroVector;
+	EclipseVisualRadiusCm = 0.f;
+	bRootBarrowGateSynced = false;
+	if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+	{
+		Audio->SetEclipseMusicPhase(0);
 	}
 	UpdateGradeCollection(nullptr);   // U6: a graded zone's ambient never outlives the session (the menu draws ungraded)
 	EndSubDungeonVisit();

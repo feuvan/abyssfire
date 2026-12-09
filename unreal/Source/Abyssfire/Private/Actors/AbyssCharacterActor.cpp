@@ -202,14 +202,15 @@ namespace AbyssCharacterPrivate
 		return Name;
 	}
 
-	/** The ash twin of a slot's master (M_AF_Toon -> M_AF_Toon_Ash, M_AF_Outline -> M_AF_Outline_Ash), else nullptr. */
+	/** The ash twin of a slot's master (M_AF_Toon / M_AF_StylizedPBR -> M_AF_Toon_Ash, M_AF_Outline -> M_AF_Outline_Ash), else nullptr. */
 	UMaterialInterface* AshTwinFor(UMaterialInterface* Material, UMaterialInterface* ToonAsh, UMaterialInterface* InkAsh)
 	{
 		static const FName ToonName(TEXT("M_AF_Toon"));
+		static const FName StylizedPbrName(TEXT("M_AF_StylizedPBR"));
 		static const FName OutlineName(TEXT("M_AF_Outline"));
 		const UMaterial* Base = Material != nullptr ? Material->GetBaseMaterial() : nullptr;
 		const FName BaseName = Base != nullptr ? Base->GetFName() : NAME_None;
-		return BaseName == ToonName ? ToonAsh : (BaseName == OutlineName ? InkAsh : nullptr);
+		return (BaseName == ToonName || BaseName == StylizedPbrName) ? ToonAsh : (BaseName == OutlineName ? InkAsh : nullptr);
 	}
 
 	/**
@@ -488,6 +489,7 @@ bool AAbyssCharacterActor::InitCharacter(const FAbyssCharacterSetup& Setup, UAby
 void AAbyssCharacterActor::WarmAshnumbBand(bool bCastShadow)
 {
 	static const FName ToonName(TEXT("M_AF_Toon"));
+	static const FName StylizedPbrName(TEXT("M_AF_StylizedPBR"));
 	USkeletalMesh* HeroMesh = Body != nullptr ? Body->GetSkeletalMeshAsset() : nullptr;
 	if (EntityKind != abyss::EntityKind::Hero || AshnumbMaster == nullptr || HeroMesh == nullptr)
 	{
@@ -504,13 +506,14 @@ void AAbyssCharacterActor::WarmAshnumbBand(bool bCastShadow)
 		return;   // already warmed for this body
 	}
 	BandWarm->SetSkeletalMeshAsset(HeroMesh);
-	// The slots UpdateAshnumbBand converts (M_AF_Toon) on the band twin; every other slot keeps the body's material.
+	// The slots UpdateAshnumbBand converts (M_AF_Toon / M_AF_StylizedPBR) on the band twin; every other slot keeps the body's material.
 	const int32 NumSlots = Body->GetNumMaterials();
 	for (int32 Slot = 0; Slot < NumSlots; ++Slot)
 	{
 		UMaterialInterface* Material = Body->GetMaterial(Slot);
 		const UMaterial* Base = Material != nullptr ? Material->GetBaseMaterial() : nullptr;
-		BandWarm->SetMaterial(Slot, Base != nullptr && Base->GetFName() == ToonName ? AshnumbMaster.Get() : Material);
+		const bool bMatchesBody = Base != nullptr && (Base->GetFName() == ToonName || Base->GetFName() == StylizedPbrName);
+		BandWarm->SetMaterial(Slot, bMatchesBody ? AshnumbMaster.Get() : Material);
 	}
 	if (bCreate)
 	{
@@ -1816,6 +1819,7 @@ bool AAbyssCharacterActor::UpdateAshnumbBand(int32 Stacks, bool bAllowed)
 	if (!bBandApplied)
 	{
 		static const FName ToonName(TEXT("M_AF_Toon"));
+		static const FName StylizedPbrName(TEXT("M_AF_StylizedPBR"));
 		static const FName HeightName(TEXT("BandHeightCm"));
 		BandSlots.Reset();
 		BandMaterials.Reset();
@@ -1824,7 +1828,7 @@ bool AAbyssCharacterActor::UpdateAshnumbBand(int32 Stacks, bool bAllowed)
 		{
 			UMaterialInterface* Material = Body->GetMaterial(Slot);
 			const UMaterial* Base = Material != nullptr ? Material->GetBaseMaterial() : nullptr;
-			if (Base == nullptr || Base->GetFName() != ToonName)
+			if (Base == nullptr || (Base->GetFName() != ToonName && Base->GetFName() != StylizedPbrName))
 			{
 				continue;
 			}

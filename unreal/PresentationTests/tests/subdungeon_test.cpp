@@ -1002,7 +1002,9 @@ TEST_SUITE("subdungeon")
 		CHECK(AbyssAmbienceRules::BedThemeNames(Data().FindMap("emerald_plains"), "plains", Styles())
 			== std::vector<std::string>{ "march" });
 		CHECK(AbyssAmbienceRules::BedThemeNames(Data().FindMap("twilight_forest"), "forest", Styles())
-			== std::vector<std::string>{ "forest" });
+			== std::vector<std::string>{ "hangwood", "march" });
+		CHECK(AbyssAmbienceRules::BedThemeNames(Data().FindMap("anvil_mountains"), "mountain", Styles())
+			== std::vector<std::string>{ "mountain" });
 		CHECK(AbyssAmbienceRules::BedThemeNames(nullptr, "abyss", nullptr) == std::vector<std::string>{ "abyss" });
 		// S7 as shipped: the kill and the explore are done in the Pit, the quest is the surface's
 		const abyss::QuestDef* Quest = Data().FindQuest("q_rf_the_pit");

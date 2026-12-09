@@ -102,8 +102,8 @@ TEST_SUITE("minimap")
 			CHECK_FALSE(IsGreen(P.Tile[static_cast<size_t>(Tile)]));
 			CHECK(P.Tile[static_cast<size_t>(Tile)] != WebPalette().Tile[static_cast<size_t>(Tile)]);
 		}
-		// the other zones have no presentation theme: the web colours, as before
-		for (const char* Id : { "twilight_forest", "anvil_mountains", "scorching_desert", "abyss_rift", "ember_tower" })
+		// the unthemed zones (Chapters 3-5, Ember Tower) have no presentation theme: the web colours, as before
+		for (const char* Id : { "anvil_mountains", "scorching_desert", "abyss_rift", "ember_tower" })
 		{
 			const std::string IdName(Id);
 			CAPTURE(IdName);

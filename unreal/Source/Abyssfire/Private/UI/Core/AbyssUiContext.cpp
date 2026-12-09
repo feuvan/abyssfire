@@ -795,6 +795,10 @@ const FSlateBrush* FAbyssUiContext::Portrait(const std::string& ArtId) const
 			return AssetPortrait;
 		}
 	}
+	if (const FSlateBrush* DirectPortrait = TextureBrush(FName(*(TEXT("portrait_") + Stripped.ToLower())), false))
+	{
+		return DirectPortrait;
+	}
 	return TextureBrush(FName(TEXT("T_UI_Emblem_Generic")));
 }
 

@@ -638,8 +638,8 @@ void SAbyssBossBar::Construct(const FArguments& InArgs, const TSharedRef<FAbyssU
 	ChildSlot
 	[
 		SNew(SBox)
-		.WidthOverride(600.f)
-		.HeightOverride(76.f)
+		.WidthOverride(680.f)
+		.HeightOverride(86.f)
 	];
 }
 
@@ -668,32 +668,104 @@ int32 SAbyssBossBar::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	Faded.BlendColorAndOpacityTint(FLinearColor(1.f, 1.f, 1.f, Alpha));
 	FAbyssPainter P(AllottedGeometry, OutDrawElements, LayerId, Faded, Ctx->Style());
 	const FAbyssHudState& S = *State;
-	const FVector2D Size(560.0, 14.0);
-	const FVector2D Center(AllottedGeometry.GetLocalSize().X * 0.5, 40.0);
+	const bool bIsVolgan = (S.BossDefId == "volgan");
+	const bool bEclipse = bIsVolgan && (S.bBossEclipseActive || S.BossPhase >= 4);
+	const FSlateBrush* BossPortrait = nullptr;
+	if (bIsVolgan)
+	{
+		BossPortrait = Ctx->TextureBrush(FName(TEXT("portrait_volgan")), false);
+		if (BossPortrait == nullptr && !S.BossArtId.empty())
+		{
+			BossPortrait = Ctx->Portrait(S.BossArtId);
+		}
+	}
+	const FVector2D Size(540.0, 14.0);
+	const double BarCenterX = AllottedGeometry.GetLocalSize().X * 0.5 + (BossPortrait != nullptr ? 28.0 : 0.0);
+	const FVector2D Center(BarCenterX, 44.0);
 	const FVector2D Pos = Center - Size * 0.5;
-	// name 18 px serif above, epithet 12 px below
-	P.TextCentered(Center - FVector2D(0.0, 20.0), S.BossName, Ctx->Style().Serif(18.f, true, 2), FAbyssUiStyle::Rgb(0xffe2a8));
+	const FLinearColor BorderColor = bEclipse ? FAbyssUiStyle::Rgb(0x9b6eff) : FAbyssUiStyle::Rgb(0xc9a45a);
+	const FLinearColor FillColor = bEclipse ? FAbyssUiStyle::Rgb(0x6e24b8) : FAbyssUiStyle::Rgb(0xb3121e);
+	const FLinearColor ShineColor = bEclipse ? FAbyssUiStyle::Rgb(0xd0b0ff) : FAbyssUiStyle::Rgb(0xff6a5a);
+
+	// Boss portrait medallion (`portrait_volgan` for Volgan) to the left of the HP bar
+	if (BossPortrait != nullptr)
+	{
+		const double PortraitSz = 56.0;
+		const FVector2D PortraitPos(Pos.X - PortraitSz - 14.0, Center.Y - PortraitSz * 0.5);
+		P.RoundBox(PortraitPos - FVector2D(3.0, 3.0), FVector2D(PortraitSz + 6.0, PortraitSz + 6.0),
+			FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0x090710), 0.94f), 6.f, BorderColor, 2.f);
+		P.Brush(PortraitPos, FVector2D(PortraitSz, PortraitSz), BossPortrait);
+		P.RoundBox(PortraitPos, FVector2D(PortraitSz, PortraitSz), FLinearColor::Transparent, 4.f,
+			FAbyssUiStyle::WithAlpha(BorderColor, 0.7f), 1.f);
+	}
+
+	// name 18 px serif above, Act/Phase badge at right, epithet 12 px below
+	P.TextCentered(Center - FVector2D(0.0, 22.0), S.BossName, Ctx->Style().Serif(18.f, true, 2),
+		bEclipse ? FAbyssUiStyle::Rgb(0xe8dcff) : FAbyssUiStyle::Rgb(0xffe2a8));
+	if (bIsVolgan || !S.BossPhaseTicks.empty())
+	{
+		const abyss::DataStore* Data = Ctx->GetData();
+		const bool bZh = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En);
+		FString PhaseBadge;
+		FLinearColor BadgeBg = FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0x1a1410), 0.9f);
+		FLinearColor BadgeBorder = FAbyssUiStyle::Rgb(0xc9a45a);
+		FLinearColor BadgeText = FAbyssUiStyle::Rgb(0xffe2a8);
+		if (bIsVolgan)
+		{
+			if (bEclipse)
+			{
+				PhaseBadge = bZh ? TEXT("\x7B2C\x4E09\x5E55 \x00B7 \x8680\x6708") : TEXT("ACT III \x00B7 ECLIPSE");
+				BadgeBg = FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0x1b102e), 0.94f);
+				BadgeBorder = FAbyssUiStyle::Rgb(0xa47cff);
+				BadgeText = FAbyssUiStyle::Rgb(0xefe6ff);
+			}
+			else if (S.BossPhase >= 1)
+			{
+				PhaseBadge = bZh ? TEXT("\x7B2C\x4E8C\x5E55 \x00B7 \x65AD\x94FE") : TEXT("ACT II \x00B7 CHAIN BREAK");
+				BadgeBg = FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0x281210), 0.92f);
+				BadgeBorder = FAbyssUiStyle::Rgb(0xe87a38);
+				BadgeText = FAbyssUiStyle::Rgb(0xffd2a4);
+			}
+			else
+			{
+				PhaseBadge = bZh ? TEXT("\x7B2C\x4E00\x5E55 \x00B7 \x9501\x94FE") : TEXT("ACT I \x00B7 THE CHAIN");
+			}
+		}
+		else
+		{
+			PhaseBadge = bZh
+				? FString::Printf(TEXT("\x9636\x6BB5 %d"), S.BossPhase + 1)
+				: FString::Printf(TEXT("PHASE %d"), S.BossPhase + 1);
+		}
+		const FSlateFontInfo BadgeFont = Ctx->Style().Body(10.f, true, 1);
+		const FVector2D BadgeTextSz = FAbyssPainter::Measure(PhaseBadge, BadgeFont);
+		const FVector2D BadgeSz(BadgeTextSz.X + 14.0, 18.0);
+		const FVector2D BadgePos(Pos.X + Size.X - BadgeSz.X + 4.0, Pos.Y - 25.0);
+		P.RoundBox(BadgePos, BadgeSz, BadgeBg, 3.f, BadgeBorder, 1.f);
+		P.TextCentered(BadgePos + BadgeSz * 0.5, PhaseBadge, BadgeFont, BadgeText);
+	}
 	P.Box(Pos - FVector2D(4.0, 4.0), Size + FVector2D(8.0, 8.0), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0x0a0604), 0.9f));
-	P.Box(Pos, Size, FAbyssUiStyle::Rgb(0x2a0606));
+	P.Box(Pos, Size, bEclipse ? FAbyssUiStyle::Rgb(0x160a26) : FAbyssUiStyle::Rgb(0x2a0606));
 	const double FillW = Size.X * ShownFraction;
-	P.Box(Pos, FVector2D(FillW, Size.Y), FAbyssUiStyle::Rgb(0xb3121e));
-	P.Box(Pos, FVector2D(FillW, Size.Y / 3.0), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xff6a5a), 0.35f));
-	P.RoundBox(Pos - FVector2D(4.0, 4.0), Size + FVector2D(8.0, 8.0), FLinearColor::Transparent, 1.f, FAbyssUiStyle::Rgb(0xc9a45a), 2.f);
-	P.Diamond(FVector2D(Pos.X - 6.0, Center.Y), 12.f, FAbyssUiStyle::Rgb(0xc9a45a));
-	P.Diamond(FVector2D(Pos.X + Size.X + 6.0, Center.Y), 12.f, FAbyssUiStyle::Rgb(0xc9a45a));
+	P.Box(Pos, FVector2D(FillW, Size.Y), FillColor);
+	P.Box(Pos, FVector2D(FillW, Size.Y / 3.0), FAbyssUiStyle::WithAlpha(ShineColor, 0.35f));
+	P.RoundBox(Pos - FVector2D(4.0, 4.0), Size + FVector2D(8.0, 8.0), FLinearColor::Transparent, 1.f, BorderColor, 2.f);
+	P.Diamond(FVector2D(Pos.X - 6.0, Center.Y), 12.f, BorderColor);
+	P.Diamond(FVector2D(Pos.X + Size.X + 6.0, Center.Y), 12.f, BorderColor);
 	// 2G stage H (K4): a tick per phase threshold of the boss's table, the entered rows dimmed (AbyssHudRules); a boss
 	// without a phase table (every boss of Chapters 2-5) has none.
 	for (const AbyssHudRules::FPhaseTick& PhaseTick : S.BossPhaseTicks)
 	{
 		const double X = Pos.X + Size.X * PhaseTick.Fraction;
-		const FLinearColor TickColor = FAbyssUiStyle::WithAlpha(PhaseTick.bPassed ? FAbyssUiStyle::Rgb(0xc9a45a)
+		const FLinearColor TickColor = FAbyssUiStyle::WithAlpha(PhaseTick.bPassed ? BorderColor
 			: FAbyssUiStyle::Rgb(0xffe2a8), AbyssHudRules::TickAlpha(PhaseTick.bPassed));
 		P.Box(FVector2D(X - 1.0, Pos.Y - 3.0), FVector2D(2.0, Size.Y + 6.0), TickColor);
 		P.Diamond(FVector2D(X, Pos.Y - 6.0), 6.f, TickColor);
 	}
 	if (!S.BossEpithet.IsEmpty())
 	{
-		P.TextCentered(Center + FVector2D(0.0, 22.0), S.BossEpithet, Ctx->Style().Serif(12.f, false, 1), FAbyssUiStyle::Rgb(0xd9b98a));
+		P.TextCentered(Center + FVector2D(0.0, 22.0), S.BossEpithet, Ctx->Style().Serif(12.f, false, 1),
+			bEclipse ? FAbyssUiStyle::Rgb(0xc6b4e8) : FAbyssUiStyle::Rgb(0xd9b98a));
 	}
 	return P.Layer;
 }

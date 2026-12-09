@@ -624,4 +624,6 @@ private:
 	float EclipseOutsideFactor = 0.f;
 	int32 RootBarrowGateSlot = INDEX_NONE;
 	bool bRootBarrowGateSealed = true;
+	bool bSunAtmosphereLightSet = false;
+	bool bSunAtmosphereLightEnabled = false;
 };

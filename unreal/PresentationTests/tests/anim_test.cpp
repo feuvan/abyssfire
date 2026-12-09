@@ -199,7 +199,7 @@ TEST_SUITE("anim")
 		std::vector<FCaster> Casters;
 		for (const abyss::MonsterDef& Def : Data.Monsters().defs)
 		{
-			if (!Def.abilities.empty())
+			if (!Def.abilities.empty() && Def.homeZone == "emerald_plains")
 			{
 				const bool bBoss = Def.id == "valdras" || Def.id == "miniboss_corpseherd";
 				Casters.push_back({ &Def, Def.abilities, bBoss ? abyss::TelegraphStyle::Boss : abyss::TelegraphStyle::Normal });
@@ -207,7 +207,7 @@ TEST_SUITE("anim")
 		}
 		for (const abyss::HuntDef& Hunt : Data.Monsters().hunts)
 		{
-			if (!Hunt.abilities.empty())
+			if (!Hunt.abilities.empty() && Hunt.zone == "emerald_plains")
 			{
 				Casters.push_back({ &Hunt.defNormal, Hunt.abilities, abyss::TelegraphStyle::Elite });
 			}

@@ -5027,6 +5027,7 @@
   "SK_Mon_Cantor": {
    "anims": [],
    "baseRig": "SK_Mon_RisenFootman",
+   "blobShadowRadiusCm": 48.0,
    "bones": 43,
    "boundsCm": {
     "max": [
@@ -5043,7 +5044,12 @@
    "category": "Monsters",
    "clipLibrary": "SK_Mon_Corpseherd",
    "fbx": "Monsters/SK_Mon_Cantor.fbx",
-   "gameIds": [],
+   "gameIds": [
+    "monster_miniboss_cantor",
+    "monster_cantor",
+    "miniboss_cantor",
+    "monster_sub_rootbound"
+   ],
    "heightCm": 194.7,
    "kind": "SkeletalMesh",
    "lods": [
@@ -6917,7 +6923,8 @@
     }
    },
    "gameIds": [
-    "monster_dead_standard_bearer"
+    "monster_dead_standard_bearer",
+    "monster_lamp_warden"
    ],
    "heightCm": 178.0,
    "inkGate": {
@@ -10353,6 +10360,7 @@
   "SK_Mon_HangedOne": {
    "anims": [],
    "baseRig": "SK_Mon_RisenFootman",
+   "blobShadowRadiusCm": 44.0,
    "bones": 43,
    "boundsCm": {
     "max": [
@@ -10369,7 +10377,11 @@
    "category": "Monsters",
    "clipLibrary": "SK_Mon_RisenFootman",
    "fbx": "Monsters/SK_Mon_HangedOne.fbx",
-   "gameIds": [],
+   "gameIds": [
+    "monster_hanged_one",
+    "hanged_one",
+    "monster_fenbound"
+   ],
    "heightCm": 178.5,
    "kind": "SkeletalMesh",
    "lods": [
@@ -10965,7 +10977,8 @@
     }
    },
    "gameIds": [
-    "monster_moon_hound"
+    "monster_moon_hound",
+    "monster_hound_packleader"
    ],
    "heightCm": 79.0,
    "inkGate": {
@@ -11595,7 +11608,8 @@
     }
    },
    "gameIds": [
-    "monster_oath_zealot"
+    "monster_oath_zealot",
+    "monster_moonsick"
    ],
    "heightCm": 175.0,
    "inkGate": {
@@ -13004,7 +13018,8 @@
     }
    },
    "gameIds": [
-    "monster_risen_arbalest"
+    "monster_risen_arbalest",
+    "monster_lamp_netter"
    ],
    "heightCm": 176.0,
    "inkGate": {
@@ -15993,6 +16008,7 @@
   "SK_Mon_Volgan": {
    "anims": [],
    "baseRig": "SK_Mon_MoonHound",
+   "blobShadowRadiusCm": 72.0,
    "bones": 36,
    "boundsCm": {
     "max": [
@@ -16009,7 +16025,10 @@
    "category": "Monsters",
    "clipLibrary": "SK_Mon_MoonHound",
    "fbx": "Monsters/SK_Mon_Volgan.fbx",
-   "gameIds": [],
+   "gameIds": [
+    "monster_volgan",
+    "volgan"
+   ],
    "heightCm": 101.2,
    "kind": "SkeletalMesh",
    "lods": [
@@ -16071,6 +16090,7 @@
     },
     "size": 2048
    },
+   "portrait": "UI/Portraits/portrait_volgan.png",
    "previews": [
     "../Previews/SK_Mon_Volgan/preview.png"
    ],
