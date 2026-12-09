@@ -43,6 +43,7 @@
 #include "Framework/AbyssUnits.h"
 #include "World/AbyssArtManifest.h"
 #include "World/AbyssAssetLibrary.h"
+#include "World/AbyssBreachPresentationRules.h"
 #include "World/AbyssLabyrinthPresentationRules.h"
 #include "World/AbyssSetPieces.h"
 #include "World/AbyssQualityRules.h"
@@ -463,6 +464,14 @@ void AAbyssZoneActor::ClearZone()
 	SpecialPropLights.Reset();
 	WingVisualSlots.Reset();
 	LabyrinthPropSlots.Reset();
+	BreachPropSlots.Reset();
+	bBreachStormActive = false;
+	BreachStormCenter = FVector::ZeroVector;
+	BreachStormRadiusCm = 900.f;
+	BreachInstabilityTier = 1;
+	BreachProximity = 0.f;
+	BreachPulseClockSec = 0.0;
+	AppliedBreachPulseScale = 1.f;
 	ZoneMapId.clear();
 	AtmospherePulseClockSec = 0.0;
 	AppliedPulseScale = 1.f;
@@ -510,6 +519,8 @@ void AAbyssZoneActor::BuildZone(const abyss::Snapshot& Snap, const abyss::DataSt
 	CameraYawDeg = Shading.CameraYawDeg;
 	DirToLight = Shading.DirToLight;
 	RimColor = Shading.RimColor;
+	BaseMoodRimColor = Shading.RimColor;
+	BaseWave2RimColor = Shading.RimColor;
 
 	// Emissive bloom strength of the reviewed hero art (manifest fx.bloom; the visor / blade emissive regions).
 	ArtBloomStrength = 0.f;
@@ -2049,14 +2060,31 @@ void AAbyssZoneActor::ApplyFog()
 	// UE's height fog: transmittance = 2^(-ln2 x FogDensity / 1000 x height term x cm along the ray past the start),
 	// capped at FogMaxOpacity. Desktop Epic (Tier 3) additionally enables 3D Volumetric Fog tuned per zone mood so
 	// hearthfires, spell lights, Breach Rim violet uplight, and Pit lamps cast real volumetric light shafts through ash.
+	FLinearColor EffectiveFogColor = Mood.FogColor;
+	float EffectiveFogDensity = Mood.FogDensity;
+	float EffectiveFogMaxOpacity = Mood.FogMaxOpacity;
+	const AbyssBreachPresentationRules::FBreachStormBlend BreachStorm =
+		AbyssBreachPresentationRules::EvaluateBreachStormAtmosphere(bBreachStormActive, BreachInstabilityTier, BreachProximity);
+	if (BreachStorm.bActive && BreachStorm.BlendWeight > 0.f)
+	{
+		const FLinearColor StormFogColor = AbyssWorldUtil::ColorFromRgb(BreachStorm.StormFogColorRgb);
+		EffectiveFogColor = FMath::Lerp(EffectiveFogColor, StormFogColor, BreachStorm.BlendWeight * 0.65f);
+		EffectiveFogDensity = FMath::Min(
+			FMath::Lerp(EffectiveFogDensity, BreachStorm.FogDensityTarget, BreachStorm.BlendWeight),
+			AbyssBreachPresentationRules::MaxBreachFogDensity);
+		EffectiveFogMaxOpacity = FMath::Min(
+			FMath::Lerp(EffectiveFogMaxOpacity, BreachStorm.FogMaxOpacityTarget, BreachStorm.BlendWeight),
+			AbyssBreachPresentationRules::MaxBreachFogOpacity);
+	}
+
 	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
-	const bool bOn = AppliedFogMode != 0 && ((Mood.FogMaxOpacity > 0.f && Mood.FogDensity > 0.f) || bVolumetric);
+	const bool bOn = AppliedFogMode != 0 && ((EffectiveFogMaxOpacity > 0.f && EffectiveFogDensity > 0.f) || bVolumetric);
 	HeightFog->SetVisibility(bOn);
-	HeightFog->SetFogInscatteringColor(Mood.FogColor);
-	HeightFog->SetFogMaxOpacity(Mood.FogMaxOpacity);
-	HeightFog->SetFogDensity(Mood.FogDensity * FogDensityToUE * FMath::Max(0.f, AppliedFogScale));
+	HeightFog->SetFogInscatteringColor(EffectiveFogColor);
+	HeightFog->SetFogMaxOpacity(EffectiveFogMaxOpacity);
+	HeightFog->SetFogDensity(EffectiveFogDensity * FogDensityToUE * FMath::Max(0.f, AppliedFogScale));
 	HeightFog->SetFogHeightFalloff(FogHeightFalloff);
-	HeightFog->SetDirectionalInscatteringColor(bVolumetric ? (Mood.FogColor * 0.25f) : FLinearColor::Black);
+	HeightFog->SetDirectionalInscatteringColor(bVolumetric ? (EffectiveFogColor * 0.25f) : FLinearColor::Black);
 	HeightFog->SetVolumetricFog(bOn && bVolumetric);
 	if (bOn && bVolumetric)
 	{
@@ -2065,8 +2093,8 @@ void AAbyssZoneActor::ApplyFog()
 		const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
 			AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
 		// Lift mood fog color slightly into an albedo suited for dynamic light shafts through ash / mist.
-		FLinearColor ScatterAlbedo = FMath::Lerp(Mood.FogColor, FLinearColor(0.72f, 0.70f, 0.68f, 1.f), 0.45f);
-		FLinearColor EmissiveLift = Mood.FogColor * 0.008f;
+		FLinearColor ScatterAlbedo = FMath::Lerp(EffectiveFogColor, FLinearColor(0.72f, 0.70f, 0.68f, 1.f), 0.45f);
+		FLinearColor EmissiveLift = EffectiveFogColor * 0.008f;
 		float ScatteringDistribution = 0.35f;
 		float ExtinctionScale = 1.25f;
 		if (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
@@ -2100,6 +2128,24 @@ void AAbyssZoneActor::ApplyFog()
 			EmissiveLift = FLinearColor(0.004f, 0.005f, 0.007f, 1.f);
 			ScatteringDistribution = 0.42f;
 			ExtinctionScale = 1.75f;
+		}
+		// Wave 3: non-destructive Breach storm volumetric haze blend (calibrated so ground visibility stays crisp).
+		if (BreachStorm.bActive && BreachStorm.BlendWeight > 0.f)
+		{
+			const FLinearColor StormAlbedo = AbyssWorldUtil::ColorFromRgb(BreachStorm.VolumetricAlbedoRgb);
+			const FLinearColor StormEmissive(BreachStorm.VolumetricEmissiveRgb[0], BreachStorm.VolumetricEmissiveRgb[1],
+				BreachStorm.VolumetricEmissiveRgb[2], 1.f);
+			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, StormAlbedo, BreachStorm.BlendWeight * 0.72f);
+			EmissiveLift = FMath::Lerp(EmissiveLift, StormEmissive, BreachStorm.BlendWeight);
+			EmissiveLift.R = FMath::Min(EmissiveLift.R, AbyssBreachPresentationRules::MaxBreachVolumetricEmissive);
+			EmissiveLift.G = FMath::Min(EmissiveLift.G, AbyssBreachPresentationRules::MaxBreachVolumetricEmissive);
+			EmissiveLift.B = FMath::Min(EmissiveLift.B, AbyssBreachPresentationRules::MaxBreachVolumetricEmissive);
+			ScatteringDistribution = FMath::Clamp(
+				FMath::Lerp(ScatteringDistribution, BreachStorm.VolumetricScatteringDistribution, BreachStorm.BlendWeight),
+				0.25f, AbyssBreachPresentationRules::MaxBreachScatteringDistribution);
+			ExtinctionScale = FMath::Min(
+				FMath::Lerp(ExtinctionScale, BreachStorm.VolumetricExtinctionScale, BreachStorm.BlendWeight),
+				AbyssBreachPresentationRules::MaxBreachExtinctionScale);
 		}
 		HeightFog->SetVolumetricFogScatteringDistribution(ScatteringDistribution);
 		HeightFog->SetVolumetricFogAlbedo(ScatterAlbedo.ToFColor(/*bSRGB*/ true));
@@ -2669,6 +2715,10 @@ void AAbyssZoneActor::ApplyWave2Atmosphere(bool bLive)
 
 	ApplyFog();
 	ApplySkyLight();
+	if (bBreachStormActive)
+	{
+		ApplyBreachRimOverlay();
+	}
 	if (bLive)
 	{
 		ApplyPostProcess();
@@ -2697,27 +2747,41 @@ void AAbyssZoneActor::SetLabyrinthVisualState(bool bInLabyrinth, bool bCursed, F
 
 void AAbyssZoneActor::TickAtmosphere(float DeltaSec)
 {
-	if (DeltaSec <= 0.f || !bLabyrinthActive || !bLabyrinthCursed)
+	if (DeltaSec <= 0.f)
 	{
 		return;
 	}
-	AtmospherePulseClockSec += static_cast<double>(DeltaSec);
-	const std::string ModStd = LabyrinthCursedModifier.IsNone()
-		? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
-	const AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Atmo =
-		AbyssLabyrinthPresentationRules::EvaluateAtmosphere(
-			AbyssLabyrinthPresentationRules::EZoneMoodProfile::LabyrinthCursed, ModStd, LabyrinthFloorNumber);
-	const float Pulse = AbyssLabyrinthPresentationRules::EvaluatePulseScale(Atmo, AtmospherePulseClockSec);
-	if (FMath::Abs(Pulse - AppliedPulseScale) < 0.005f)
+	if (bLabyrinthActive && bLabyrinthCursed)
 	{
-		return;
+		AtmospherePulseClockSec += static_cast<double>(DeltaSec);
+		const std::string ModStd = LabyrinthCursedModifier.IsNone()
+			? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
+		const AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Atmo =
+			AbyssLabyrinthPresentationRules::EvaluateAtmosphere(
+				AbyssLabyrinthPresentationRules::EZoneMoodProfile::LabyrinthCursed, ModStd, LabyrinthFloorNumber);
+		const float Pulse = AbyssLabyrinthPresentationRules::EvaluatePulseScale(Atmo, AtmospherePulseClockSec);
+		if (FMath::Abs(Pulse - AppliedPulseScale) >= 0.005f)
+		{
+			AppliedPulseScale = Pulse;
+			if (Sun != nullptr)
+			{
+				Sun->SetIntensity(UE_PI * Atmo.KeyLightIntensityScale * Pulse);
+			}
+			RimColor = (BaseWave2RimColor * Pulse).GetClamped(0.f, 2.5f);
+		}
 	}
-	AppliedPulseScale = Pulse;
-	if (Sun != nullptr)
+	if (bBreachStormActive)
 	{
-		Sun->SetIntensity(UE_PI * Atmo.KeyLightIntensityScale * Pulse);
+		BreachPulseClockSec += static_cast<double>(DeltaSec);
+		const AbyssBreachPresentationRules::FBreachStormBlend Storm =
+			AbyssBreachPresentationRules::EvaluateBreachStormAtmosphere(true, BreachInstabilityTier, BreachProximity);
+		const float Pulse = AbyssBreachPresentationRules::EvaluateBreachPulseScale(Storm, BreachPulseClockSec);
+		if (FMath::Abs(Pulse - AppliedBreachPulseScale) >= 0.005f)
+		{
+			AppliedBreachPulseScale = Pulse;
+			ApplyBreachRimOverlay();
+		}
 	}
-	RimColor = (BaseWave2RimColor * Pulse).GetClamped(0.f, 2.5f);
 }
 
 UStaticMesh* AAbyssZoneActor::ResolveSpecialPropMesh(FName PrimaryAssetName, TConstArrayView<FName> FallbackGameIds,
@@ -2953,6 +3017,187 @@ void AAbyssZoneActor::SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& Wo
 		LightComp->SetIntensity(CalibratedCd);
 		LightComp->SetAttenuationRadius(Desc->AccentLightRadiusCm);
 		LightComp->SetVolumetricScatteringIntensity(bVolumetric ? 2.2f : 0.f);
+		LightComp->SetVisibility(true);
+	}
+}
+
+// =====================================================================================================================
+// Wave 3: Dynamic Breach Fissure Atmosphere & World Props
+// =====================================================================================================================
+
+void AAbyssZoneActor::ApplyBreachRimOverlay()
+{
+	const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
+		AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
+	const FLinearColor BaseRim = (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
+		? (BaseWave2RimColor * AppliedPulseScale)
+		: BaseMoodRimColor;
+
+	if (!bBreachStormActive)
+	{
+		RimColor = BaseRim.GetClamped(0.f, 2.5f);
+		return;
+	}
+	const AbyssBreachPresentationRules::FBreachStormBlend Storm =
+		AbyssBreachPresentationRules::EvaluateBreachStormAtmosphere(true, BreachInstabilityTier, BreachProximity);
+	if (!Storm.bActive || Storm.RimTintWeight <= 0.f)
+	{
+		RimColor = BaseRim.GetClamped(0.f, 2.5f);
+		return;
+	}
+	const FLinearColor StormRim = AbyssWorldUtil::ColorFromRgb(Storm.RimLightTintRgb);
+	RimColor = (FMath::Lerp(BaseRim, StormRim, Storm.RimTintWeight) * AppliedBreachPulseScale).GetClamped(0.f, 2.5f);
+}
+
+void AAbyssZoneActor::SetBreachStormState(bool bActive, const FVector& WorldPos, float RadiusCm, int32 InstabilityTier)
+{
+	const int32 ClampedTier = AbyssBreachPresentationRules::ClampInstabilityTier(InstabilityTier);
+	const float SafeRadiusCm = FMath::Max(100.f, RadiusCm);
+	const bool bWasActive = bBreachStormActive;
+	const bool bChanged = (bBreachStormActive != bActive)
+		|| (bActive && (!BreachStormCenter.Equals(WorldPos, 1.0)
+			|| !FMath::IsNearlyEqual(BreachStormRadiusCm, SafeRadiusCm, 1.f)
+			|| BreachInstabilityTier != ClampedTier));
+
+	bBreachStormActive = bActive;
+	if (bActive)
+	{
+		BreachStormCenter = WorldPos;
+		BreachStormRadiusCm = SafeRadiusCm;
+		BreachInstabilityTier = ClampedTier;
+		if (!bWasActive)
+		{
+			BreachProximity = 1.f;
+			BreachPulseClockSec = 0.0;
+			AppliedBreachPulseScale = 1.f;
+		}
+	}
+	else
+	{
+		BreachProximity = 0.f;
+		BreachPulseClockSec = 0.0;
+		AppliedBreachPulseScale = 1.f;
+	}
+
+	if (!bChanged)
+	{
+		return;
+	}
+
+	// Refresh active Breach fissure prop lights to reflect the updated InstabilityTier Candela (60..130 cd).
+	for (const TPair<int32, FBreachPropSlot>& Entry : BreachPropSlots)
+	{
+		if (Entry.Value.bActive && SpecialPropLights.IsValidIndex(Entry.Value.SlotIndex)
+			&& SpecialPropLights[Entry.Value.SlotIndex] != nullptr)
+		{
+			const float CalibratedCd = AbyssBreachPresentationRules::EvaluateBreachPropLightCd(true, BreachInstabilityTier);
+			SpecialPropLights[Entry.Value.SlotIndex]->SetIntensity(CalibratedCd);
+		}
+	}
+
+	ApplyFog();
+	ApplyBreachRimOverlay();
+	UE_LOG(LogAbyss, Log, TEXT("Zone Breach storm state: active=%d tier=%d radiusCm=%.0f"),
+		bBreachStormActive ? 1 : 0, BreachInstabilityTier, BreachStormRadiusCm);
+}
+
+void AAbyssZoneActor::UpdateBreachProximity(const FVector& HeroWorldPos)
+{
+	if (!bBreachStormActive)
+	{
+		return;
+	}
+	const float NewProx = AbyssBreachPresentationRules::ComputeProximityFalloff(
+		HeroWorldPos.X, HeroWorldPos.Y,
+		BreachStormCenter.X, BreachStormCenter.Y,
+		static_cast<double>(BreachStormRadiusCm));
+	if (FMath::Abs(NewProx - BreachProximity) < 0.015f)
+	{
+		return;
+	}
+	BreachProximity = NewProx;
+	ApplyFog();
+	ApplyBreachRimOverlay();
+}
+
+void AAbyssZoneActor::SpawnOrUpdateBreachFissureProp(int32 FissureId, const FVector& WorldPos, bool bActive)
+{
+	if (SceneRoot == nullptr)
+	{
+		return;
+	}
+	const AbyssBreachPresentationRules::FBreachPropDescriptor& Desc =
+		AbyssBreachPresentationRules::BreachFissurePropDescriptor;
+	const bool bDesktopShadows = !QualityProfile.bMobile && QualityProfile.Tier >= 2;
+	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+
+	int32 SlotIndex = INDEX_NONE;
+	if (FBreachPropSlot* Existing = BreachPropSlots.Find(FissureId))
+	{
+		SlotIndex = Existing->SlotIndex;
+		Existing->bActive = bActive;
+	}
+	else
+	{
+		SlotIndex = SpecialPropMeshes.Num();
+		UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+		MeshComp->SetMobility(EComponentMobility::Movable);
+		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		MeshComp->SetGenerateOverlapEvents(false);
+		MeshComp->SetCanEverAffectNavigation(false);
+		MeshComp->SetCastShadow(bDesktopShadows);
+		MeshComp->SetupAttachment(SceneRoot);
+		MeshComp->RegisterComponent();
+
+		UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
+		LightComp->SetMobility(EComponentMobility::Movable);
+		LightComp->SetIntensityUnits(ELightUnits::Candelas);
+		LightComp->bUseInverseSquaredFalloff = true;
+		LightComp->SetSourceRadius(22.f);
+		LightComp->SetSoftSourceRadius(36.f);
+		LightComp->SetCastShadows(false);
+		LightComp->SetCastVolumetricShadow(false);
+		LightComp->SetupAttachment(SceneRoot);
+		LightComp->RegisterComponent();
+
+		SpecialPropMeshes.Add(MeshComp);
+		SpecialPropLights.Add(LightComp);
+		BreachPropSlots.Add(FissureId, FBreachPropSlot{ SlotIndex, bActive });
+	}
+
+	if (SpecialPropMeshes.IsValidIndex(SlotIndex) && SpecialPropMeshes[SlotIndex] != nullptr)
+	{
+		UStaticMeshComponent* MeshComp = SpecialPropMeshes[SlotIndex].Get();
+		if (MeshComp->GetStaticMesh() == nullptr)
+		{
+			const FName PrimaryAsset(*AbyssText::ToFString(Desc.AssetName));
+			const FName Fallbacks[] = {
+				FName(*AbyssText::ToFString(Desc.FallbackGameIds[0])),
+				FName(*AbyssText::ToFString(Desc.FallbackGameIds[1])),
+				FName(*AbyssText::ToFString(Desc.FallbackGameIds[2])),
+			};
+			const FString EngineFallback = AbyssText::ToFString(Desc.EngineFallbackMeshPath);
+			if (UStaticMesh* Mesh = ResolveSpecialPropMesh(PrimaryAsset, Fallbacks, *EngineFallback))
+			{
+				MeshComp->SetStaticMesh(Mesh);
+			}
+		}
+		const float PropScale = bActive ? Desc.ActiveScale : Desc.DormantScale;
+		MeshComp->SetWorldLocationAndRotation(WorldPos, FRotator(0.f, MeshYawOffsetDeg, 0.f));
+		MeshComp->SetWorldScale3D(FVector(PropScale));
+		MeshComp->SetVisibility(MeshComp->GetStaticMesh() != nullptr);
+	}
+	if (SpecialPropLights.IsValidIndex(SlotIndex) && SpecialPropLights[SlotIndex] != nullptr)
+	{
+		UPointLightComponent* LightComp = SpecialPropLights[SlotIndex].Get();
+		const float CalibratedCd = AbyssBreachPresentationRules::EvaluateBreachPropLightCd(bActive, BreachInstabilityTier);
+		const uint32 LightRgb = bActive ? Desc.ActiveLightRgb : Desc.DormantLightRgb;
+		const float LightRadiusCm = bActive ? Desc.ActiveLightRadiusCm : Desc.DormantLightRadiusCm;
+		LightComp->SetWorldLocation(WorldPos + FVector(0.0, 0.0, static_cast<double>(Desc.LightHeightCm)));
+		LightComp->SetLightColor(AbyssWorldUtil::ColorFromRgb(LightRgb), /*bSRGB*/ true);
+		LightComp->SetIntensity(CalibratedCd);
+		LightComp->SetAttenuationRadius(LightRadiusCm);
+		LightComp->SetVolumetricScatteringIntensity(bVolumetric ? (bActive ? 2.4f : 1.4f) : 0.f);
 		LightComp->SetVisibility(true);
 	}
 }

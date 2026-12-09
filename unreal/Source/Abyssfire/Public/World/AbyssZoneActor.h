@@ -280,6 +280,18 @@ public:
 	FName GetLabyrinthCursedModifier() const { return LabyrinthCursedModifier; }
 	int32 GetLabyrinthFloorNumber() const { return LabyrinthFloorNumber; }
 
+	// ---- Wave 3: Dynamic Breach Fissure atmosphere & world props ----
+	/** Activates or updates the crimson-violet Breach storm volumetric haze & rim tint around WorldPos. */
+	void SetBreachStormState(bool bActive, const FVector& WorldPos, float RadiusCm, int32 InstabilityTier);
+	/** Places, updates, or toggles active/dormant visual state of a Breach Fissure rift prop (`SM_Prop_BreachFissureRift`). */
+	void SpawnOrUpdateBreachFissureProp(int32 FissureId, const FVector& WorldPos, bool bActive);
+	/** Updates proximity falloff `0..1` for an active Breach storm from the hero's world position. */
+	void UpdateBreachProximity(const FVector& HeroWorldPos);
+	bool IsBreachStormActive() const { return bBreachStormActive; }
+	int32 GetBreachInstabilityTier() const { return BreachInstabilityTier; }
+	FVector GetBreachStormCenter() const { return BreachStormCenter; }
+	float GetBreachStormRadiusCm() const { return BreachStormRadiusCm; }
+
 private:
 	struct FOccluder
 	{
@@ -391,6 +403,8 @@ private:
 		const TCHAR* EngineFallbackPath) const;
 	/** Wave 2: places Ember Tower's central Labyrinth Rift Gate & baseline wing pedestals on zone build. */
 	void EnsureEmberTowerDefaultProps();
+	/** Wave 3: applies non-destructive Breach storm rim tint on top of the active zone/Wave 2 base rim color. */
+	void ApplyBreachRimOverlay();
 	FVector GroundPoint(double TileX, double TileY) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
@@ -551,4 +565,20 @@ private:
 	FLinearColor BaseWave2RimColor = FLinearColor(1.f, 0.925f, 0.784f);
 	TMap<FName, int32> WingVisualSlots;
 	TMap<FName, int32> LabyrinthPropSlots;
+
+	// Wave 3: Dynamic Breach Fissure atmosphere & world prop state
+	struct FBreachPropSlot
+	{
+		int32 SlotIndex = INDEX_NONE;
+		bool bActive = false;
+	};
+	bool bBreachStormActive = false;
+	FVector BreachStormCenter = FVector::ZeroVector;
+	float BreachStormRadiusCm = 900.f;
+	int32 BreachInstabilityTier = 1;
+	float BreachProximity = 0.f;
+	double BreachPulseClockSec = 0.0;
+	float AppliedBreachPulseScale = 1.f;
+	FLinearColor BaseMoodRimColor = FLinearColor(1.f, 0.925f, 0.784f);
+	TMap<int32, FBreachPropSlot> BreachPropSlots;
 };

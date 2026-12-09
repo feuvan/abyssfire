@@ -46,6 +46,7 @@ class UMaterialInterface;
 class UPoseableMeshComponent;
 class UPrimitiveComponent;
 class USceneComponent;
+class USkeletalMesh;
 class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -215,6 +216,13 @@ public:
 	// ---- world builder hooks ----
 	/** Hero equipment (I6): mesh per hand socket; nullptr = the class default attachment of that socket. */
 	void SetWeaponMeshes(UStaticMesh* MainHand, FName MainSocket, UStaticMesh* OffHand, FName OffSocket);
+	/**
+	 * Wave 3: swaps the hero's body skeletal mesh to Armor Tier 1..3 (`SK_Hero_<Class>{,_T2,_T3}` sharing `SKEL_Human`),
+	 * preserving `UAbyssAnimInstance` playback phase and syncing `RimBody`, `BandWarm`, and dodge-ghost copies without
+	 * crashing if optional tier assets are missing (safe fallback to Tier 1).
+	 */
+	void SetArmorVisualTier(int32 NewTier);
+	int32 GetArmorVisualTier() const { return ArmorVisualTier; }
 	/** Elite state can change on respawn-in-place (affix re-roll). Marker: the crown (default) or the Wave 2 sigil. */
 	void SetElite(bool bInElite, const TArray<FLinearColor>& AffixColors, UStaticMesh* CrownMesh, UStaticMesh* AuraMesh,
 		UMaterialInterface* AuraMaterial, const FAbyssEliteMarker& Marker = FAbyssEliteMarker());
@@ -500,6 +508,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> DefaultOffHand;
+
+	/** Wave 3: cached base Tier 1 hero skeletal mesh for instant safe fallback when T2/T3 assets are absent. */
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMesh> BaseTier1Mesh;
+
+	int32 ArmorVisualTier = 1;
 
 	TArray<FAbyssArtClip> ArtClips;
 	FAbyssArtFx ArtFx;
