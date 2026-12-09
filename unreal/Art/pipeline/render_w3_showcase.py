@@ -149,9 +149,9 @@ def render_3d_scene(out_path: Path, samples: int = 26) -> None:
     w2.build_labyrinth_obsidian_floor()
     setup_w3_lighting_and_camera()
 
-    # Center-back towering Breach Fissure Rift Obelisk
+    # Center-back towering Breach Fissure Rift Obelisk (native +Z upright)
     base.import_glb_and_place(
-        "Props/SM_Prop_BreachFissureRift.fbx", (0.0, 0.90, 0.0), (-90, 0, 8), 1.02,
+        "Props/SM_Prop_BreachFissureRift.fbx", (0.0, 0.90, 0.0), (0, 0, 8), 1.02,
         base.build_flagship_pbr_mat("SM_Prop_BreachFissureRift"),
     )
 

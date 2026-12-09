@@ -1604,7 +1604,6 @@ private:
 		if (Wave3Step == 0)
 		{
 			Wave3CampPos = Snap.hero.pos;
-			GI->Submit(abyss::CmdDebug{ "addExp", "", 8000.0, {} });
 			GI->Submit(abyss::CmdDebug{ "addGold", "", 5000.0, {} });
 			GI->Submit(abyss::CmdDebug{ "addBreachShards", "", 24.0, {} });
 
@@ -1674,7 +1673,7 @@ private:
 		}
 		if (Wave3Step == 2)
 		{
-			if (Now - Wave3StepAt < 1.8)
+			if (Now - Wave3StepAt < 0.85)
 			{
 				return;
 			}
@@ -1689,7 +1688,7 @@ private:
 				}
 			}
 			Wave3ShotIdx = QueueNamedShot(TEXT("screenshots/w3_breach_incursion_combat.png"), TEXT("w3_breach_incursion_combat"),
-				TEXT("Active Breach Fissure Incursion with storm haze, rift prop and HUD"), Now + 0.35);
+				TEXT("Active Breach Fissure Incursion with storm haze, rift prop and HUD"), Now + 0.25);
 			Wave3Step = 3;
 			Wave3StepAt = Now;
 			return;
