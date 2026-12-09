@@ -44,6 +44,7 @@
 #include "World/AbyssArtManifest.h"
 #include "World/AbyssAssetLibrary.h"
 #include "World/AbyssBreachPresentationRules.h"
+#include "World/AbyssChapter2PresentationRules.h"
 #include "World/AbyssLabyrinthPresentationRules.h"
 #include "World/AbyssSetPieces.h"
 #include "World/AbyssQualityRules.h"
@@ -462,6 +463,11 @@ void AAbyssZoneActor::ClearZone()
 		}
 	}
 	SpecialPropLights.Reset();
+	if (EclipseLanternLight != nullptr)
+	{
+		EclipseLanternLight->DestroyComponent();
+		EclipseLanternLight = nullptr;
+	}
 	WingVisualSlots.Reset();
 	LabyrinthPropSlots.Reset();
 	BreachPropSlots.Reset();
@@ -472,6 +478,20 @@ void AAbyssZoneActor::ClearZone()
 	BreachProximity = 0.f;
 	BreachPulseClockSec = 0.0;
 	AppliedBreachPulseScale = 1.f;
+	BaseAtmosphereSunColor = FLinearColor::White;
+	BaseAtmosphereAmbientFill = FLinearColor(0.55f, 0.55f, 0.6f);
+	BaseAtmosphereSunIntensityScale = 1.f;
+	BaseAtmosphereVignetteAlpha = 0.f;
+	ActiveMoodDominant = abyss::MapTheme::Plains;
+	bHasActiveMoodDominant = false;
+	bEclipseArenaActive = false;
+	EclipseArenaCenter = FVector::ZeroVector;
+	EclipseArenaRadiusCm = 1000.f;
+	EclipseLanternFocusPos = FVector::ZeroVector;
+	EclipseBlendAlpha = 0.f;
+	EclipseOutsideFactor = 0.f;
+	RootBarrowGateSlot = INDEX_NONE;
+	bRootBarrowGateSealed = true;
 	ZoneMapId.clear();
 	AtmospherePulseClockSec = 0.0;
 	AppliedPulseScale = 1.f;
@@ -1614,6 +1634,11 @@ void AAbyssZoneActor::UpdateMood(const abyss::Snapshot& Snap, const abyss::DataS
 		}
 	}
 
+	// Wave 4: record State.Dominant before ApplyMoodDef so ResolveActiveChapter2MoodProfile() always sees the
+	// current mood on frame 1 and on instant dawn/cleanse transitions (hangwood -> hangwood_dawn, barrow -> barrow_cleansed).
+	ActiveMoodDominant = State.Dominant;
+	bHasActiveMoodDominant = true;
+
 	AbyssThemeRules::FMoodState Applied;
 	Applied.Base = AppliedMoodBase;
 	Applied.Region = AppliedMoodRegion;
@@ -1708,6 +1733,10 @@ void AAbyssZoneActor::ApplyMoodDef(const abyss::ZoneMoodDef& MoodDef, bool bLive
 	Mood.FogColor = AbyssWorldUtil::ColorFromRgb(MoodDef.fogColor);
 	Mood.FogMaxOpacity = static_cast<float>(FMath::Clamp(MoodDef.fogMaxOpacity, 0.0, 1.0));
 	Mood.FogDensity = static_cast<float>(FMath::Max(0.0, MoodDef.fogDensity));
+	BaseAtmosphereSunColor = SunColor;
+	BaseAtmosphereAmbientFill = AmbientFill;
+	BaseAtmosphereSunIntensityScale = 1.f;
+	BaseAtmosphereVignetteAlpha = Mood.VignetteAlpha;
 	ApplyWave2Atmosphere(bLive);
 }
 
@@ -1993,6 +2022,17 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 					AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Wave2Profile, ModStd, LabyrinthFloorNumber);
 				SunVolScatter = Atmo.SunVolumetricScattering;
 			}
+			else
+			{
+				const AbyssChapter2PresentationRules::EChapter2MoodProfile Ch2Profile =
+					static_cast<AbyssChapter2PresentationRules::EChapter2MoodProfile>(ResolveActiveChapter2MoodProfile());
+				if (Ch2Profile != AbyssChapter2PresentationRules::EChapter2MoodProfile::Default)
+				{
+					const AbyssChapter2PresentationRules::FChapter2AtmosphereProfile Ch2Atmo =
+						AbyssChapter2PresentationRules::EvaluateChapter2Atmosphere(Ch2Profile);
+					SunVolScatter = Ch2Atmo.SunVolumetricScattering;
+				}
+			}
 		}
 		Sun->SetVolumetricScatteringIntensity(SunVolScatter);
 		Sun->SetCastVolumetricShadow(bVolumetricSun);
@@ -2076,6 +2116,20 @@ void AAbyssZoneActor::ApplyFog()
 			FMath::Lerp(EffectiveFogMaxOpacity, BreachStorm.FogMaxOpacityTarget, BreachStorm.BlendWeight),
 			AbyssBreachPresentationRules::MaxBreachFogOpacity);
 	}
+	const AbyssChapter2PresentationRules::FEclipseArenaAtmosphere EclipseAtmo =
+		AbyssChapter2PresentationRules::EvaluateEclipseArenaAtmosphere(
+			bEclipseArenaActive, EclipseBlendAlpha, EclipseArenaRadiusCm, EclipseOutsideFactor);
+	if (EclipseAtmo.bActive && EclipseAtmo.BlendAlpha > 0.f)
+	{
+		const FLinearColor EclipseFog = AbyssWorldUtil::ColorFromRgb(EclipseAtmo.EclipseFogColorRgb);
+		EffectiveFogColor = FMath::Lerp(EffectiveFogColor, EclipseFog, EclipseAtmo.BlendAlpha * 0.85f);
+		EffectiveFogDensity = FMath::Min(
+			FMath::Lerp(EffectiveFogDensity, EclipseAtmo.FogDensityTarget, EclipseAtmo.BlendAlpha),
+			AbyssChapter2PresentationRules::MaxChapter2FogDensity);
+		EffectiveFogMaxOpacity = FMath::Min(
+			FMath::Lerp(EffectiveFogMaxOpacity, EclipseAtmo.FogMaxOpacityTarget, EclipseAtmo.BlendAlpha),
+			AbyssChapter2PresentationRules::MaxChapter2FogOpacity);
+	}
 
 	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
 	const bool bOn = AppliedFogMode != 0 && ((EffectiveFogMaxOpacity > 0.f && EffectiveFogDensity > 0.f) || bVolumetric);
@@ -2113,6 +2167,20 @@ void AAbyssZoneActor::ApplyFog()
 			ScatteringDistribution = FMath::Clamp(Atmo.VolumetricScatteringDistribution, 0.25f, 0.60f);
 			ExtinctionScale = FMath::Min(Atmo.VolumetricExtinctionScale, 1.10f);
 		}
+		else if (const AbyssChapter2PresentationRules::EChapter2MoodProfile Ch2Profile =
+				static_cast<AbyssChapter2PresentationRules::EChapter2MoodProfile>(ResolveActiveChapter2MoodProfile());
+			Ch2Profile != AbyssChapter2PresentationRules::EChapter2MoodProfile::Default)
+		{
+			const AbyssChapter2PresentationRules::FChapter2AtmosphereProfile Ch2Atmo =
+				AbyssChapter2PresentationRules::EvaluateChapter2Atmosphere(Ch2Profile);
+			ScatterAlbedo = AbyssWorldUtil::ColorFromRgb(Ch2Atmo.VolumetricAlbedoRgb);
+			EmissiveLift = FLinearColor(Ch2Atmo.VolumetricEmissiveRgb[0], Ch2Atmo.VolumetricEmissiveRgb[1],
+				Ch2Atmo.VolumetricEmissiveRgb[2], 1.f);
+			ScatteringDistribution = FMath::Clamp(Ch2Atmo.VolumetricScatteringDistribution, 0.20f,
+				AbyssChapter2PresentationRules::MaxChapter2ScatteringDistribution);
+			ExtinctionScale = FMath::Min(Ch2Atmo.VolumetricExtinctionScale,
+				AbyssChapter2PresentationRules::MaxChapter2ExtinctionScale);
+		}
 		else if (bBreachMood)
 		{
 			// Breach Rim / Void: cool violet uplight scattering through drifting ash.
@@ -2147,6 +2215,24 @@ void AAbyssZoneActor::ApplyFog()
 				FMath::Lerp(ExtinctionScale, BreachStorm.VolumetricExtinctionScale, BreachStorm.BlendWeight),
 				AbyssBreachPresentationRules::MaxBreachExtinctionScale);
 		}
+		// Wave 4: non-destructive Volgan Act-3 Eclipse pitch-indigo volumetric shroud (calibrated for crisp ring clarity).
+		if (EclipseAtmo.bActive && EclipseAtmo.BlendAlpha > 0.f)
+		{
+			const FLinearColor EclipseAlbedo = AbyssWorldUtil::ColorFromRgb(EclipseAtmo.EclipseVolumetricAlbedoRgb);
+			const FLinearColor EclipseEmissive(EclipseAtmo.EclipseVolumetricEmissiveRgb[0],
+				EclipseAtmo.EclipseVolumetricEmissiveRgb[1], EclipseAtmo.EclipseVolumetricEmissiveRgb[2], 1.f);
+			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, EclipseAlbedo, EclipseAtmo.BlendAlpha * 0.80f);
+			EmissiveLift = FMath::Lerp(EmissiveLift, EclipseEmissive, EclipseAtmo.BlendAlpha);
+			EmissiveLift.R = FMath::Min(EmissiveLift.R, AbyssChapter2PresentationRules::MaxChapter2VolumetricEmissive);
+			EmissiveLift.G = FMath::Min(EmissiveLift.G, AbyssChapter2PresentationRules::MaxChapter2VolumetricEmissive);
+			EmissiveLift.B = FMath::Min(EmissiveLift.B, AbyssChapter2PresentationRules::MaxChapter2VolumetricEmissive);
+			ScatteringDistribution = FMath::Clamp(
+				FMath::Lerp(ScatteringDistribution, EclipseAtmo.VolumetricScatteringDistribution, EclipseAtmo.BlendAlpha),
+				0.20f, AbyssChapter2PresentationRules::MaxChapter2ScatteringDistribution);
+			ExtinctionScale = FMath::Min(
+				FMath::Lerp(ExtinctionScale, EclipseAtmo.VolumetricExtinctionScale, EclipseAtmo.BlendAlpha),
+				AbyssChapter2PresentationRules::MaxChapter2ExtinctionScale);
+		}
 		HeightFog->SetVolumetricFogScatteringDistribution(ScatteringDistribution);
 		HeightFog->SetVolumetricFogAlbedo(ScatterAlbedo.ToFColor(/*bSRGB*/ true));
 		HeightFog->SetVolumetricFogEmissive(EmissiveLift);
@@ -2169,8 +2255,18 @@ void AAbyssZoneActor::ApplySkyLight()
 			? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
 		Wave2Atmo = AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Wave2Profile, ModStd, LabyrinthFloorNumber);
 	}
+	const AbyssChapter2PresentationRules::EChapter2MoodProfile Ch2Profile = bHasWave2Atmo
+		? AbyssChapter2PresentationRules::EChapter2MoodProfile::Default
+		: static_cast<AbyssChapter2PresentationRules::EChapter2MoodProfile>(ResolveActiveChapter2MoodProfile());
+	const bool bHasCh2Atmo = Ch2Profile != AbyssChapter2PresentationRules::EChapter2MoodProfile::Default;
+	AbyssChapter2PresentationRules::FChapter2AtmosphereProfile Ch2Atmo;
+	if (bHasCh2Atmo)
+	{
+		Ch2Atmo = AbyssChapter2PresentationRules::EvaluateChapter2Atmosphere(Ch2Profile);
+	}
 	const bool bUseSkyAtmo = !QualityProfile.bMobile && !bDarkSubDungeon
-		&& (!bHasWave2Atmo || Wave2Atmo.bEnableSkyAtmosphere);
+		&& (!bHasWave2Atmo || Wave2Atmo.bEnableSkyAtmosphere)
+		&& (!bHasCh2Atmo || Ch2Atmo.bEnableSkyAtmosphere);
 	if (Sun != nullptr)
 	{
 		// Only feed Sun into SkyAtmosphere transmittance on Epic (Tier 3) where Lumen + Volumetric Fog are active;
@@ -2198,6 +2294,24 @@ void AAbyssZoneActor::ApplySkyLight()
 		SkyTint = AbyssWorldUtil::ColorFromRgb(Wave2Atmo.SkyTintRgb).GetClamped(0.18f, 1.0f);
 		GroundBounce = AbyssWorldUtil::ColorFromRgb(Wave2Atmo.GroundBounceRgb).GetClamped(0.08f, 0.55f);
 		BaseIntensity = bNextGenDesktop ? (Wave2Atmo.SkyIntensity * 1.12f) : Wave2Atmo.SkyIntensity;
+	}
+	else if (bHasCh2Atmo)
+	{
+		SkyTint = AbyssWorldUtil::ColorFromRgb(Ch2Atmo.SkyTintRgb).GetClamped(0.14f, 1.0f);
+		GroundBounce = AbyssWorldUtil::ColorFromRgb(Ch2Atmo.GroundBounceRgb).GetClamped(0.06f, 0.55f);
+		BaseIntensity = bNextGenDesktop ? (Ch2Atmo.SkyIntensity * 1.08f) : Ch2Atmo.SkyIntensity;
+	}
+
+	const AbyssChapter2PresentationRules::FEclipseArenaAtmosphere EclipseAtmo =
+		AbyssChapter2PresentationRules::EvaluateEclipseArenaAtmosphere(
+			bEclipseArenaActive, EclipseBlendAlpha, EclipseArenaRadiusCm, EclipseOutsideFactor);
+	if (EclipseAtmo.bActive && EclipseAtmo.BlendAlpha > 0.f)
+	{
+		const FLinearColor EclipseSky = AbyssWorldUtil::ColorFromRgb(EclipseAtmo.EclipseSkyTintRgb);
+		const FLinearColor EclipseBounce = AbyssWorldUtil::ColorFromRgb(EclipseAtmo.EclipseGroundBounceRgb);
+		SkyTint = FMath::Lerp(SkyTint, EclipseSky, EclipseAtmo.BlendAlpha * 0.85f).GetClamped(0.04f, 1.0f);
+		GroundBounce = FMath::Lerp(GroundBounce, EclipseBounce, EclipseAtmo.BlendAlpha * 0.85f).GetClamped(0.02f, 0.55f);
+		BaseIntensity = FMath::Max(0.06f, BaseIntensity * EclipseAtmo.SkyIntensityMul);
 	}
 
 	SkyLight->SkyDistanceThreshold = bUseSkyAtmo ? 150000.f : 600.f;
@@ -2704,18 +2818,27 @@ void AAbyssZoneActor::ApplyWave2Atmosphere(bool bLive)
 		Mood.Saturation = Atmo.Saturation;
 
 		AppliedPulseScale = AbyssLabyrinthPresentationRules::EvaluatePulseScale(Atmo, AtmospherePulseClockSec);
+		BaseAtmosphereSunColor = SunColor;
+		BaseAtmosphereAmbientFill = AmbientFill;
+		BaseAtmosphereSunIntensityScale = FMath::Max(1.08f, Atmo.KeyLightIntensityScale) * AppliedPulseScale;
+		BaseAtmosphereVignetteAlpha = Mood.VignetteAlpha;
 		if (Sun != nullptr)
 		{
 			Sun->SetLightFColor(KeyBytes);
-			Sun->SetIntensity(UE_PI * FMath::Max(1.08f, Atmo.KeyLightIntensityScale) * AppliedPulseScale);
+			Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale);
 			const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
 			Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? FMath::Min(Atmo.SunVolumetricScattering, 1.45f) : 0.f);
 		}
 	}
+	else
+	{
+		ApplyChapter2Atmosphere(/*bLive*/ false);
+	}
 
+	ApplyEclipseAtmosphere(/*bLive*/ false);
 	ApplyFog();
 	ApplySkyLight();
-	if (bBreachStormActive)
+	if (bBreachStormActive || EclipseBlendAlpha > 0.f)
 	{
 		ApplyBreachRimOverlay();
 	}
@@ -2780,6 +2903,17 @@ void AAbyssZoneActor::TickAtmosphere(float DeltaSec)
 		{
 			AppliedBreachPulseScale = Pulse;
 			ApplyBreachRimOverlay();
+		}
+	}
+	if (bEclipseArenaActive || EclipseBlendAlpha > 0.f)
+	{
+		const float NextAlpha = AbyssChapter2PresentationRules::StepEclipseBlendAlpha(
+			EclipseBlendAlpha, bEclipseArenaActive, DeltaSec);
+		if (FMath::Abs(NextAlpha - EclipseBlendAlpha) >= 0.005f
+			|| (NextAlpha != EclipseBlendAlpha && (NextAlpha <= 0.f || NextAlpha >= 1.f)))
+		{
+			EclipseBlendAlpha = NextAlpha;
+			ApplyEclipseAtmosphere(/*bLive*/ true);
 		}
 	}
 }
@@ -3029,24 +3163,30 @@ void AAbyssZoneActor::ApplyBreachRimOverlay()
 {
 	const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
 		AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
-	const FLinearColor BaseRim = (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
+	FLinearColor EffectiveRim = (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
 		? (BaseWave2RimColor * AppliedPulseScale)
 		: BaseMoodRimColor;
 
-	if (!bBreachStormActive)
+	if (bBreachStormActive)
 	{
-		RimColor = BaseRim.GetClamped(0.f, 2.5f);
-		return;
+		const AbyssBreachPresentationRules::FBreachStormBlend Storm =
+			AbyssBreachPresentationRules::EvaluateBreachStormAtmosphere(true, BreachInstabilityTier, BreachProximity);
+		if (Storm.bActive && Storm.RimTintWeight > 0.f)
+		{
+			const FLinearColor StormRim = AbyssWorldUtil::ColorFromRgb(Storm.RimLightTintRgb);
+			EffectiveRim = FMath::Lerp(EffectiveRim, StormRim, Storm.RimTintWeight) * AppliedBreachPulseScale;
+		}
 	}
-	const AbyssBreachPresentationRules::FBreachStormBlend Storm =
-		AbyssBreachPresentationRules::EvaluateBreachStormAtmosphere(true, BreachInstabilityTier, BreachProximity);
-	if (!Storm.bActive || Storm.RimTintWeight <= 0.f)
+
+	const AbyssChapter2PresentationRules::FEclipseArenaAtmosphere EclipseAtmo =
+		AbyssChapter2PresentationRules::EvaluateEclipseArenaAtmosphere(
+			bEclipseArenaActive, EclipseBlendAlpha, EclipseArenaRadiusCm, EclipseOutsideFactor);
+	if (EclipseAtmo.bActive && EclipseAtmo.BlendAlpha > 0.f)
 	{
-		RimColor = BaseRim.GetClamped(0.f, 2.5f);
-		return;
+		const FLinearColor EclipseRim = AbyssWorldUtil::ColorFromRgb(EclipseAtmo.EclipseRimRgb);
+		EffectiveRim = FMath::Lerp(EffectiveRim, EclipseRim, EclipseAtmo.BlendAlpha * 0.72f);
 	}
-	const FLinearColor StormRim = AbyssWorldUtil::ColorFromRgb(Storm.RimLightTintRgb);
-	RimColor = (FMath::Lerp(BaseRim, StormRim, Storm.RimTintWeight) * AppliedBreachPulseScale).GetClamped(0.f, 2.5f);
+	RimColor = EffectiveRim.GetClamped(0.f, 2.5f);
 }
 
 void AAbyssZoneActor::SetBreachStormState(bool bActive, const FVector& WorldPos, float RadiusCm, int32 InstabilityTier)
@@ -3198,6 +3338,311 @@ void AAbyssZoneActor::SpawnOrUpdateBreachFissureProp(int32 FissureId, const FVec
 		LightComp->SetIntensity(CalibratedCd);
 		LightComp->SetAttenuationRadius(LightRadiusCm);
 		LightComp->SetVolumetricScatteringIntensity(bVolumetric ? (bActive ? 2.4f : 1.4f) : 0.f);
+		LightComp->SetVisibility(true);
+	}
+}
+
+// =====================================================================================================================
+// Wave 4: Chapter 2 Hanging Wood, Root Barrow, Volgan Act-3 Eclipse Darkening & Root Barrow Gate
+// =====================================================================================================================
+
+uint8 AAbyssZoneActor::ResolveActiveChapter2MoodProfile() const
+{
+	using namespace AbyssChapter2PresentationRules;
+	if (bLabyrinthActive || AbyssThemeRules::IsEmberTowerZone(ZoneMapId))
+	{
+		return static_cast<uint8>(EChapter2MoodProfile::Default);
+	}
+
+	// Prefer the active resolved mood theme recorded before ApplyMoodDef (supports frame 1 dawn/cleanse loads,
+	// gallows_oak region, hangwood_dawn, and barrow_cleansed transitions without one-frame lag).
+	const abyss::MapTheme ActiveTheme = bHasActiveMoodDominant ? ActiveMoodDominant : Theme;
+	switch (ActiveTheme)
+	{
+	case abyss::MapTheme::Hangwood:       return static_cast<uint8>(EChapter2MoodProfile::Hangwood);
+	case abyss::MapTheme::HangwoodDawn:   return static_cast<uint8>(EChapter2MoodProfile::HangwoodDawn);
+	case abyss::MapTheme::GallowsOak:     return static_cast<uint8>(EChapter2MoodProfile::GallowsOak);
+	case abyss::MapTheme::Barrow:         return static_cast<uint8>(EChapter2MoodProfile::Barrow);
+	case abyss::MapTheme::BarrowCleansed: return static_cast<uint8>(EChapter2MoodProfile::BarrowCleansed);
+	default: break;
+	}
+
+	const bool bCleansed = SubDungeonState.IsValid() && SubDungeonState->Alpha >= 0.5;
+	return static_cast<uint8>(ResolveChapter2MoodProfile(ZoneMapId, bCleansed, /*bInGallowsOakRegion*/ false));
+}
+
+void AAbyssZoneActor::ApplyChapter2Atmosphere(bool bLive)
+{
+	using namespace AbyssChapter2PresentationRules;
+	const EChapter2MoodProfile Profile = static_cast<EChapter2MoodProfile>(ResolveActiveChapter2MoodProfile());
+	if (Profile == EChapter2MoodProfile::Default)
+	{
+		return;
+	}
+	const FChapter2AtmosphereProfile Atmo = EvaluateChapter2Atmosphere(Profile);
+
+	FColor KeyBytes = AbyssWorldUtil::ColorFromRgb(Atmo.KeyLightRgb).ToFColor(/*bSRGB*/ true);
+	KeyBytes.A = 255;
+	SunColor = FLinearColor(KeyBytes);
+	AmbientFill = AbyssWorldUtil::ColorFromRgb(Atmo.AmbientFillRgb);
+	BaseMoodRimColor = AbyssWorldUtil::ColorFromRgb(Atmo.RimLightRgb);
+	RimColor = BaseMoodRimColor;
+
+	Mood.FogColor = AbyssWorldUtil::ColorFromRgb(Atmo.FogColorRgb);
+	Mood.FogDensity = FMath::Min(Atmo.FogDensity, MaxChapter2FogDensity);
+	Mood.FogMaxOpacity = FMath::Min(Atmo.FogMaxOpacity, MaxChapter2FogOpacity);
+	Mood.VignetteAlpha = Atmo.VignetteAlpha;
+	Mood.Contrast = Atmo.Contrast;
+	Mood.Saturation = Atmo.Saturation;
+
+	BaseAtmosphereSunColor = SunColor;
+	BaseAtmosphereAmbientFill = AmbientFill;
+	BaseAtmosphereSunIntensityScale = Atmo.KeyLightIntensityScale;
+	BaseAtmosphereVignetteAlpha = Mood.VignetteAlpha;
+
+	if (Sun != nullptr)
+	{
+		Sun->SetLightFColor(KeyBytes);
+		Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale);
+		const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+		Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? FMath::Min(Atmo.SunVolumetricScattering, 1.45f) : 0.f);
+	}
+
+	if (bLive)
+	{
+		ApplyEclipseAtmosphere(/*bLive*/ false);
+		ApplyFog();
+		ApplySkyLight();
+		ApplyBreachRimOverlay();
+		ApplyPostProcess();
+	}
+}
+
+void AAbyssZoneActor::ApplyEclipseAtmosphere(bool bLive)
+{
+	using namespace AbyssChapter2PresentationRules;
+	const FEclipseArenaAtmosphere EclipseAtmo = EvaluateEclipseArenaAtmosphere(
+		bEclipseArenaActive, EclipseBlendAlpha, EclipseArenaRadiusCm, EclipseOutsideFactor);
+
+	if (EclipseAtmo.bActive && EclipseAtmo.BlendAlpha > 0.f)
+	{
+		const FLinearColor EclipseKey = AbyssWorldUtil::ColorFromRgb(EclipseAtmo.EclipseKeyRgb);
+		FColor KeyBytes = FMath::Lerp(BaseAtmosphereSunColor, EclipseKey, EclipseAtmo.BlendAlpha * 0.80f).ToFColor(/*bSRGB*/ true);
+		KeyBytes.A = 255;
+		SunColor = FLinearColor(KeyBytes);
+		AmbientFill = (BaseAtmosphereAmbientFill * EclipseAtmo.AmbientFillMul).GetClamped(0.04f, 1.0f);
+		Mood.VignetteAlpha = FMath::Lerp(BaseAtmosphereVignetteAlpha, EclipseAtmo.VignetteTarget, EclipseAtmo.BlendAlpha);
+
+		if (Sun != nullptr)
+		{
+			Sun->SetLightFColor(KeyBytes);
+			Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale * EclipseAtmo.DirectionalIntensityMul);
+		}
+
+		// Hero / arena-center personal lantern light (`85 cd` at full eclipse, strictly <= 140 cd)
+		if (EclipseLanternLight == nullptr && SceneRoot != nullptr)
+		{
+			EclipseLanternLight = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
+			EclipseLanternLight->SetMobility(EComponentMobility::Movable);
+			EclipseLanternLight->SetIntensityUnits(ELightUnits::Candelas);
+			EclipseLanternLight->bUseInverseSquaredFalloff = true;
+			EclipseLanternLight->SetSourceRadius(24.f);
+			EclipseLanternLight->SetSoftSourceRadius(44.f);
+			EclipseLanternLight->SetCastShadows(false);
+			EclipseLanternLight->SetCastVolumetricShadow(false);
+			EclipseLanternLight->SetupAttachment(SceneRoot);
+			EclipseLanternLight->RegisterComponent();
+		}
+		if (EclipseLanternLight != nullptr)
+		{
+			const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+			const float CalibratedCd = ClampEclipseLanternCandela(EclipseAtmo.LanternIntensityCd);
+			EclipseLanternLight->SetWorldLocation(
+				EclipseLanternFocusPos + FVector(0.0, 0.0, static_cast<double>(EclipseAtmo.LanternHeightCm)));
+			EclipseLanternLight->SetLightColor(AbyssWorldUtil::ColorFromRgb(EclipseAtmo.LanternColorRgb), /*bSRGB*/ true);
+			EclipseLanternLight->SetIntensity(CalibratedCd);
+			EclipseLanternLight->SetAttenuationRadius(EclipseAtmo.LanternRadiusCm);
+			EclipseLanternLight->SetVolumetricScatteringIntensity(bVolumetric ? 2.0f : 0.f);
+			EclipseLanternLight->SetVisibility(CalibratedCd > 0.01f);
+		}
+	}
+	else
+	{
+		// Cleanly restore base directional/ambient/vignette & extinguish personal eclipse lantern
+		FColor KeyBytes = BaseAtmosphereSunColor.ToFColor(/*bSRGB*/ true);
+		KeyBytes.A = 255;
+		SunColor = FLinearColor(KeyBytes);
+		AmbientFill = BaseAtmosphereAmbientFill;
+		Mood.VignetteAlpha = BaseAtmosphereVignetteAlpha;
+		if (Sun != nullptr)
+		{
+			Sun->SetLightFColor(KeyBytes);
+			Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale);
+		}
+		if (EclipseLanternLight != nullptr)
+		{
+			EclipseLanternLight->SetIntensity(0.f);
+			EclipseLanternLight->SetVisibility(false);
+		}
+	}
+
+	if (bLive)
+	{
+		ApplyFog();
+		ApplySkyLight();
+		ApplyBreachRimOverlay();
+		ApplyPostProcess();
+	}
+}
+
+void AAbyssZoneActor::SetEclipseArenaState(bool bActive, const FVector& CenterWorld, float RadiusCm)
+{
+	const float SafeRadiusCm = FMath::Max(100.f, RadiusCm);
+	const bool bWasActive = bEclipseArenaActive;
+	const bool bChanged = (bEclipseArenaActive != bActive)
+		|| (bActive && (!EclipseArenaCenter.Equals(CenterWorld, 1.0)
+			|| !FMath::IsNearlyEqual(EclipseArenaRadiusCm, SafeRadiusCm, 1.f)));
+
+	bEclipseArenaActive = bActive;
+	if (bActive)
+	{
+		EclipseArenaCenter = CenterWorld;
+		EclipseArenaRadiusCm = SafeRadiusCm;
+		if (!bWasActive)
+		{
+			EclipseLanternFocusPos = CenterWorld;
+			EclipseOutsideFactor = 0.f;
+			// Begin smooth darkening immediately; TickAtmosphere smoothly ramps EclipseBlendAlpha to 1.0.
+			EclipseBlendAlpha = FMath::Max(EclipseBlendAlpha, 0.15f);
+		}
+	}
+	else
+	{
+		// Clean immediate reset on bActive=false (and ClearZone).
+		EclipseBlendAlpha = 0.f;
+		EclipseOutsideFactor = 0.f;
+		EclipseArenaCenter = FVector::ZeroVector;
+		EclipseLanternFocusPos = FVector::ZeroVector;
+		if (EclipseLanternLight != nullptr)
+		{
+			EclipseLanternLight->SetIntensity(0.f);
+			EclipseLanternLight->SetVisibility(false);
+		}
+	}
+
+	if (!bChanged && !bWasActive)
+	{
+		return;
+	}
+
+	ApplyEclipseAtmosphere(/*bLive*/ true);
+	UE_LOG(LogAbyss, Log, TEXT("Zone Volgan Eclipse arena state: active=%d radiusCm=%.0f blend=%.2f"),
+		bEclipseArenaActive ? 1 : 0, EclipseArenaRadiusCm, EclipseBlendAlpha);
+}
+
+void AAbyssZoneActor::UpdateEclipseLanternFocus(const FVector& HeroWorldPos)
+{
+	if (!bEclipseArenaActive)
+	{
+		return;
+	}
+	EclipseLanternFocusPos = HeroWorldPos;
+	if (EclipseLanternLight != nullptr && EclipseLanternLight->IsVisible())
+	{
+		EclipseLanternLight->SetWorldLocation(
+			EclipseLanternFocusPos + FVector(0.0, 0.0, static_cast<double>(
+				AbyssChapter2PresentationRules::FEclipseArenaAtmosphere().LanternHeightCm)));
+	}
+	const float NewOutside = AbyssChapter2PresentationRules::EvaluateEclipseRingOutsideFactor(
+		HeroWorldPos.X, HeroWorldPos.Y,
+		EclipseArenaCenter.X, EclipseArenaCenter.Y,
+		static_cast<double>(EclipseArenaRadiusCm));
+	if (FMath::Abs(NewOutside - EclipseOutsideFactor) >= 0.015f)
+	{
+		EclipseOutsideFactor = NewOutside;
+		ApplyEclipseAtmosphere(/*bLive*/ true);
+	}
+}
+
+void AAbyssZoneActor::SpawnOrUpdateRootBarrowGate(const FVector& WorldPos, bool bSealed)
+{
+	if (SceneRoot == nullptr)
+	{
+		return;
+	}
+	const AbyssChapter2PresentationRules::FRootBarrowGateDescriptor& Desc =
+		AbyssChapter2PresentationRules::RootBarrowGateDescriptor;
+	const bool bDesktopShadows = !QualityProfile.bMobile && QualityProfile.Tier >= 2;
+	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+	bRootBarrowGateSealed = bSealed;
+
+	int32 SlotIndex = RootBarrowGateSlot;
+	if (SlotIndex == INDEX_NONE || !SpecialPropMeshes.IsValidIndex(SlotIndex))
+	{
+		SlotIndex = SpecialPropMeshes.Num();
+		UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+		MeshComp->SetMobility(EComponentMobility::Movable);
+		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		MeshComp->SetGenerateOverlapEvents(false);
+		MeshComp->SetCanEverAffectNavigation(false);
+		MeshComp->SetCastShadow(bDesktopShadows);
+		MeshComp->SetupAttachment(SceneRoot);
+		MeshComp->RegisterComponent();
+
+		UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
+		LightComp->SetMobility(EComponentMobility::Movable);
+		LightComp->SetIntensityUnits(ELightUnits::Candelas);
+		LightComp->bUseInverseSquaredFalloff = true;
+		LightComp->SetSourceRadius(20.f);
+		LightComp->SetSoftSourceRadius(34.f);
+		LightComp->SetCastShadows(false);
+		LightComp->SetCastVolumetricShadow(false);
+		LightComp->SetupAttachment(SceneRoot);
+		LightComp->RegisterComponent();
+
+		SpecialPropMeshes.Add(MeshComp);
+		SpecialPropLights.Add(LightComp);
+		RootBarrowGateSlot = SlotIndex;
+	}
+
+	UStaticMeshComponent* GateMeshComp = SpecialPropMeshes.IsValidIndex(SlotIndex) ? SpecialPropMeshes[SlotIndex].Get() : nullptr;
+	if (GateMeshComp != nullptr)
+	{
+		if (GateMeshComp->GetStaticMesh() == nullptr)
+		{
+			const FName PrimaryAsset(*AbyssText::ToFString(Desc.AssetName));
+			const FName Fallbacks[] = {
+				FName(*AbyssText::ToFString(Desc.FallbackGameIds[0])),
+				FName(*AbyssText::ToFString(Desc.FallbackGameIds[1])),
+				FName(*AbyssText::ToFString(Desc.FallbackGameIds[2])),
+			};
+			const FString EngineFallback = AbyssText::ToFString(Desc.EngineFallbackMeshPath);
+			if (UStaticMesh* Mesh = ResolveSpecialPropMesh(PrimaryAsset, Fallbacks, *EngineFallback))
+			{
+				GateMeshComp->SetStaticMesh(Mesh);
+			}
+		}
+		const float PropScale = bSealed ? Desc.SealedScale : Desc.UnsealedScale;
+		GateMeshComp->SetWorldLocationAndRotation(WorldPos, FRotator(0.f, MeshYawOffsetDeg, 0.f));
+		GateMeshComp->SetWorldScale3D(FVector(PropScale));
+		GateMeshComp->SetVisibility(GateMeshComp->GetStaticMesh() != nullptr);
+	}
+
+	if (SpecialPropLights.IsValidIndex(SlotIndex) && SpecialPropLights[SlotIndex] != nullptr)
+	{
+		UPointLightComponent* LightComp = SpecialPropLights[SlotIndex].Get();
+		const float CalibratedCd = AbyssChapter2PresentationRules::EvaluateRootBarrowGateLightCd(bSealed);
+		const uint32 LightRgb = bSealed ? Desc.SealedLightRgb : Desc.UnsealedLightRgb;
+		const float LightRadiusCm = bSealed ? Desc.SealedLightRadiusCm : Desc.UnsealedLightRadiusCm;
+		const FName SealSocket(*AbyssText::ToFString(Desc.SealSocketName));
+		const FVector LightPos = (GateMeshComp != nullptr && GateMeshComp->DoesSocketExist(SealSocket))
+			? GateMeshComp->GetSocketLocation(SealSocket)
+			: (WorldPos + FVector(0.0, 0.0, static_cast<double>(Desc.LightHeightCm)));
+		LightComp->SetWorldLocation(LightPos);
+		LightComp->SetLightColor(AbyssWorldUtil::ColorFromRgb(LightRgb), /*bSRGB*/ true);
+		LightComp->SetIntensity(CalibratedCd);
+		LightComp->SetAttenuationRadius(LightRadiusCm);
+		LightComp->SetVolumetricScatteringIntensity(bVolumetric ? (bSealed ? 1.3f : 2.1f) : 0.f);
 		LightComp->SetVisibility(true);
 	}
 }

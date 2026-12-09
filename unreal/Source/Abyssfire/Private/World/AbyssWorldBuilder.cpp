@@ -2578,6 +2578,10 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 		{
 			ZoneActor->UpdateBreachProximity(GroundAt(Snap.hero.pos));
 		}
+		if (ZoneActor->IsEclipseArenaActive())
+		{
+			ZoneActor->UpdateEclipseLanternFocus(GroundAt(Snap.hero.pos));
+		}
 		ZoneActor->TickAtmosphere(RealDelta);
 	}
 	UpdateGradeCollection(&Snap);
@@ -3930,6 +3934,22 @@ void UAbyssWorldBuilder::SetHeroArmorVisualTier(int32 NewTier)
 	if (TObjectPtr<AAbyssCharacterActor>* HeroPtr = Characters.Find(abyss::kHeroEntityId); HeroPtr != nullptr && *HeroPtr != nullptr)
 	{
 		(*HeroPtr)->SetArmorVisualTier(NewTier);
+	}
+}
+
+void UAbyssWorldBuilder::SetEclipseArenaState(bool bActive, const FVector& CenterWorld, float RadiusCm)
+{
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->SetEclipseArenaState(bActive, CenterWorld, RadiusCm);
+	}
+}
+
+void UAbyssWorldBuilder::SpawnOrUpdateRootBarrowGate(const FVector& WorldPos, bool bSealed)
+{
+	if (ZoneActor != nullptr)
+	{
+		ZoneActor->SpawnOrUpdateRootBarrowGate(WorldPos, bSealed);
 	}
 }
 
