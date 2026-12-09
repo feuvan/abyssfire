@@ -111,6 +111,11 @@ struct HeroView {
   double awakenedRemainingMs = 0;
   bool dodgeRolling = false;
   EntityId executableTarget = kNoEntity;
+  // Wave 3: Visual Armor Tier Progression (Tier 1..3) & Breach Shards (appended).
+  int32_t armorVisualTier = 1;
+  int32_t armorUnlockedTier = 1;
+  int32_t armorCosmeticTier = 0;
+  int32_t breachShards = 0;
 };
 
 struct MonsterView {
@@ -335,9 +340,13 @@ enum class MarkerKind : uint8_t {
   // shows its sealed line (K1), `target` = its sub-dungeon, `enterable` = the interact action goes in, `cleansed` =
   // that sub-dungeon's cleansed flag is set.
   SubDungeonEntrance,
+  // Wave 3 (appended): a Breach Fissure world marker (`id` = dedicated fissure entity id, `key` = fissureId string,
+  // `armed` = dormant & interactable, `sealed` = already sealed).
+  BreachFissure,
 };
 ABYSS_ENUM_STRINGS(MarkerKind, "gatherNode", "clue", "questItemPickup", "lorePickup", "hiddenReward", "soulEcho",
-                   "escortNpc", "defendTarget", "eventProp", "storyDecoration", "exit", "camp", "subDungeonEntrance")
+                   "escortNpc", "defendTarget", "eventProp", "storyDecoration", "exit", "camp", "subDungeonEntrance",
+                   "breachFissure")
 
 struct WorldMarkerView {
   EntityId id = kNoEntity;  // kNoEntity for static markers (exits, camps, story decor, sub-dungeon entrances)
@@ -477,6 +486,22 @@ struct HomesteadSnapshot {
   double blessingRemainingMs = 0;
 };
 
+// Wave 3: Dynamic Breach Fissure Incursion snapshot.
+struct BreachSnapshot {
+  bool active = false;
+  int32_t fissureId = 0;
+  Vec2 pos;
+  double radius = 0.0;
+  int32_t wave = 0;
+  int32_t maxWaves = 3;
+  int32_t monstersRemaining = 0;
+  double timeRemainingMs = 0.0;
+  double totalDurationMs = 0.0;
+  int32_t instabilityTier = 1;
+  int32_t totalSealed = 0;
+  int32_t breachShards = 0;
+};
+
 struct ABYSS_API Snapshot {
   // ---- clock / flow ----
   double simNowMs = 0;
@@ -544,6 +569,8 @@ struct ABYSS_API Snapshot {
   // Wave 2: Abyss Labyrinth 2.0 & Ember Tower Meta-Hub views (appended).
   LabyrinthSnapshot labyrinth;
   HomesteadSnapshot homesteadView;
+  // Wave 3: Dynamic Breach Fissure Incursion view (appended).
+  BreachSnapshot breach;
 
   // Clears the per-step vectors (keeps capacity). `monsters` / `npcs` are not cleared: MonsterSystem / ZoneRuntime
   // FillSnapshot resize them and assign EVERY field of each reused view (a new MonsterView / NpcView field must be set

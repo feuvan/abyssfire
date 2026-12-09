@@ -25,6 +25,7 @@ import type { DialogueTree } from '../../../../../src/data/types';
 import { CHAPTER_CONFIG } from '../../../../GameData/config';
 import { EPIC_RENDER_QUALITY } from '../../../../GameData/combat3a';
 import { LABYRINTH_2_CONFIG } from '../../../../GameData/labyrinth2';
+import { BREACH_INCURSION_CONFIG } from '../../../../GameData/breach3';
 import { assert, assertSource, plain, type TableResult } from '../util';
 import { noteConfig, overrideById, overrideEntries, requireTableFeature, withholdRemakeFields } from '../remake';
 import { AllQuests } from '../../../../../src/data/quests/all_quests';
@@ -660,6 +661,15 @@ export function exportWorld(): TableResult[] {
       source: ['unreal/GameData/labyrinth2.ts'],
       data: plain(LABYRINTH_2_CONFIG) as Record<string, unknown>,
       counts: { boons: LABYRINTH_2_CONFIG.boons.length, curses: LABYRINTH_2_CONFIG.curses.length },
+    },
+    {
+      file: 'breach_incursions.json',
+      source: ['unreal/GameData/breach3.ts'],
+      data: plain(BREACH_INCURSION_CONFIG) as unknown as Record<string, unknown>,
+      counts: {
+        zones: BREACH_INCURSION_CONFIG.zones.length,
+        fissures: BREACH_INCURSION_CONFIG.zones.reduce((n, z) => n + z.fissures.length, 0),
+      },
     },
     {
       file: 'render_quality.json',

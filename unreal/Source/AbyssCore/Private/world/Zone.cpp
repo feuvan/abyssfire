@@ -21,6 +21,7 @@
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
 #include "abyss/story/StoryDirector.h"
+#include "abyss/world/BreachIncursion.h"
 #include "abyss/world/CampLayout.h"
 #include "abyss/world/Labyrinth.h"
 #include "abyss/world/Locomotion.h"
@@ -350,6 +351,13 @@ bool ZoneRuntime::ResolveTarget(const InteractTarget& t, Vec2& pos, double& rang
       range = std::sqrt(zone_impl::kZoneSubDungeonRangeSq);
       return true;
     }
+    case InteractKind::BreachFissure: {
+      const BreachFissure* f = ctx_.sys.breach != nullptr ? ctx_.sys.breach->FindByEntity(t.id) : nullptr;
+      if (f == nullptr || f->sealed || f->active || ctx_.sys.breach->IsActive()) return false;
+      pos = f->pos;
+      range = ctx_.data.BreachIncursions().interactRangeTiles;
+      return true;
+    }
     default:
       return false;
   }
@@ -458,6 +466,14 @@ InteractTarget ZoneRuntime::FindInteractTarget() const {
       consider(InteractKind::EventPuzzle, e.prop, e.propPos, wc.puzzleRadiusSq, std::string(EnumName(e.type)));
     }
   }
+  if (ctx_.sys.breach != nullptr && !ctx_.sys.breach->IsActive()) {
+    const double breachR = ctx_.data.BreachIncursions().interactRangeTiles;
+    const double breachRSq = breachR * breachR;
+    for (const BreachFissure& f : ctx_.sys.breach->Fissures()) {
+      if (f.sealed || f.active) continue;
+      consider(InteractKind::BreachFissure, f.entityId, f.pos, breachRSq, std::to_string(f.fissureId));
+    }
+  }
   return best;
 }
 
@@ -487,6 +503,8 @@ bool ZoneRuntime::ActOn(const InteractTarget& t) {
       }
       return EnterSubDungeon(*e);
     }
+    case InteractKind::BreachFissure:
+      return ctx_.sys.breach != nullptr && ctx_.sys.breach->TriggerByEntity(t.id);
     default:
       return false;
   }
@@ -549,6 +567,8 @@ bool ZoneRuntime::InteractWith(EntityId target) {
     t.kind = InteractKind::HiddenReward;
   } else if (ctx_.sys.randomEvents != nullptr && ctx_.sys.randomEvents->FindByProp(target) != nullptr) {
     t.kind = InteractKind::EventPuzzle;  // event props (puzzle, merchant) share the 2-tile prop range
+  } else if (ctx_.sys.breach != nullptr && ctx_.sys.breach->FindByEntity(target) != nullptr) {
+    t.kind = InteractKind::BreachFissure;
   } else {
     return false;
   }
@@ -631,6 +651,19 @@ void ZoneRuntime::OnPointerPress(Vec2 tile, PointerButton button, int32_t pointe
       InteractTarget t;
       t.kind = InteractKind::EventPuzzle;
       t.id = e.prop;
+      if (ActOrWalk(t)) return;
+      break;
+    }
+  }
+  // Wave 3: dormant Breach Fissure click -> walk-then-open.
+  if (ctx_.sys.breach != nullptr && !ctx_.sys.breach->IsActive()) {
+    for (const BreachFissure& f : ctx_.sys.breach->Fissures()) {
+      if (f.sealed || f.active || !inBox(f.pos)) continue;
+      InteractTarget t;
+      t.kind = InteractKind::BreachFissure;
+      t.id = f.entityId;
+      t.pos = f.pos;
+      t.key = std::to_string(f.fissureId);
       if (ActOrWalk(t)) return;
       break;
     }

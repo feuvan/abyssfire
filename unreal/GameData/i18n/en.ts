@@ -8,6 +8,7 @@ import { CH1_WORLD_STRINGS, localeColumn } from './ch1World';
 import { CH2_WORLD_STRINGS } from './ch2World';
 import { COMBAT_3A_STRINGS } from './combat3aStrings';
 import { WAVE2_STRINGS } from './wave2Strings';
+import { WAVE3_STRINGS } from './wave3Strings';
 
 const en: Readonly<Record<string, string>> = {
   ...localeColumn(CH1_WORLD_STRINGS, 1),
@@ -17,6 +18,7 @@ const en: Readonly<Record<string, string>> = {
   ...localeColumn(CH2_WORLD_STRINGS, 1),
   ...localeColumn(COMBAT_3A_STRINGS, 1),
   ...localeColumn(WAVE2_STRINGS, 1),
+  ...localeColumn(WAVE3_STRINGS, 1),
 };
 
 export default en;

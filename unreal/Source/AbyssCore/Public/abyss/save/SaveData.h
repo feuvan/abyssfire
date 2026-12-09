@@ -163,6 +163,11 @@ struct SaveData {
   std::vector<std::pair<std::string, uint8_t>> skillMorphs;  // {skillId, 1=BranchA | 2=BranchB}
   // ---- Wave 2 Save v6: Abyss Labyrinth 2.0 meta-progression & boss unique first-kills ----
   LabyrinthMeta labyrinth;
+  // ---- Wave 3 Save v6 optional fields: Breach Incursions & Visual Armor Tiers ----
+  int32_t breachShards = 0;
+  int32_t totalBreachesSealed = 0;
+  int32_t armorUnlockedTier = 1;
+  int32_t armorCosmeticTier = 0;
 };
 
 }  // namespace abyss

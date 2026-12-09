@@ -335,4 +335,58 @@ void LoadLabyrinth2File(const JNode& r, Labyrinth2Tables& out) {
   }
 }
 
+void LoadBreachIncursionsFile(const JNode& r, BreachIncursionTables& out) {
+  out = BreachIncursionTables{};
+  out.durationMs = r.Num("durationMs", 60000.0);
+  out.radiusTiles = r.Num("radiusTiles", 9.0);
+  out.interactRangeTiles = r.Num("interactRangeTiles", 3.5);
+  out.maxWaves = r.Int("maxWaves", 3);
+  out.campExclusionMarginTiles = r.Num("campExclusionMarginTiles", 4.0);
+  out.bossExclusionRadiusTiles = r.Num("bossExclusionRadiusTiles", 14.0);
+  out.wave2HazardIntervalMs = r.Num("wave2HazardIntervalMs", 4500.0);
+  out.wave3HazardIntervalMs = r.Num("wave3HazardIntervalMs", 3600.0);
+  out.hazardRadiusTiles = r.Num("hazardRadiusTiles", 2.3);
+  out.hazardDurationMs = r.Num("hazardDurationMs", 4200.0);
+  out.instabilityTier2Points = r.Int("instabilityTier2Points", 4);
+  out.instabilityTier3Points = r.Int("instabilityTier3Points", 8);
+  out.sealEmbersMin = r.Int("sealEmbersMin", 8);
+  out.sealEmbersMax = r.Int("sealEmbersMax", 20);
+  out.sealBaseEmbers = r.Int("sealBaseEmbers", 8);
+  out.sealEmbersPerInstability = r.Int("sealEmbersPerInstability", 3);
+  out.sealShardsMin = r.Int("sealShardsMin", 3);
+  out.sealShardsMax = r.Int("sealShardsMax", 8);
+  out.sealBaseShards = r.Int("sealBaseShards", 2);
+  out.sealShardsPerInstability = r.Int("sealShardsPerInstability", 2);
+  out.sealMagicFindBase = r.Num("sealMagicFindBase", 60.0);
+  out.sealMagicFindPerInstability = r.Num("sealMagicFindPerInstability", 25.0);
+  out.collapseEmbersPerWave = r.Int("collapseEmbersPerWave", 2);
+  out.collapseShardsPerWave = r.Int("collapseShardsPerWave", 1);
+  if (const JNode at = r.Child("armorTiers"); at.Exists()) {
+    out.armorTiers.tier2ShardCost = at.Int("tier2ShardCost", 5);
+    out.armorTiers.tier3ShardCost = at.Int("tier3ShardCost", 12);
+    out.armorTiers.tier2RareMinLevel = at.Int("tier2RareMinLevel", 6);
+    out.armorTiers.tier2MagicPieceCount = at.Int("tier2MagicPieceCount", 2);
+    out.armorTiers.tier3LegendaryMinLevel = at.Int("tier3LegendaryMinLevel", 9);
+    out.armorTiers.tier3HighRareMinLevel = at.Int("tier3HighRareMinLevel", 9);
+    out.armorTiers.tier3HighRarePieceCount = at.Int("tier3HighRarePieceCount", 2);
+    out.armorTiers.tier3SingleRareMinLevel = at.Int("tier3SingleRareMinLevel", 15);
+  }
+  for (const JNode& z : r.Items("zones")) {
+    BreachZoneDef d;
+    d.zoneId = z.Str("zoneId");
+    for (const JNode& f : z.Items("fissures")) {
+      d.fissures.push_back(f.AsTile());
+    }
+    d.wave1Pool = z.StrList("wave1Pool");
+    d.wave2Pool = z.StrList("wave2Pool");
+    d.wave3EscortPool = z.StrList("wave3EscortPool", true);
+    d.championId = z.Str("championId");
+    d.wave1Count = z.Int("wave1Count", 4);
+    d.wave2Count = z.Int("wave2Count", 5);
+    d.wave3EscortCount = z.Int("wave3EscortCount", 2);
+    d.zoneLevelBonus = z.Int("zoneLevelBonus", 0);
+    out.zones.push_back(std::move(d));
+  }
+}
+
 }  // namespace abyss::dataload
