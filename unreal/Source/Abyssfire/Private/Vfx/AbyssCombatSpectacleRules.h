@@ -1,15 +1,19 @@
-// Pure UE-free rules for 3A combat spectacle systems: shadow-casting dynamic spell light pool, Niagara asset routing,
-// and fractured physics debris trajectories (tested outside UE alongside PresentationTests).
+// Pure UE-free rules for 3A combat spectacle systems: shadow-casting dynamic spell light pool, Niagara asset routing
+// (aligned with asset-forge's /Game/Abyssfire/VFX/Niagara/NS_* build), and fractured physics debris trajectories.
 #pragma once
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <string_view>
 
 namespace AbyssCombatSpectacleRules
 {
 	inline constexpr int PoolLightCount = 12;
 	inline constexpr int ShadowCastingLightCount = 6;
+	/** Rank hysteresis: an active shadow-casting light keeps shadows until rank > 8 or hold >= 250 ms. */
+	inline constexpr int ShadowHysteresisRank = 8;
+	inline constexpr float ShadowMinHoldSec = 0.25f;
 	inline constexpr float VolumetricScatteringIntensity = 2.5f;
 
 	inline constexpr int DebrisMaxChunks = 48;
@@ -113,22 +117,74 @@ namespace AbyssCombatSpectacleRules
 		return 1.f - T * T * (3.f - 2.f * T);
 	}
 
-	/** Maps logical combat/world VFX keys to Niagara asset names under /Game/Abyssfire/VFX/Niagara/. */
+	/**
+	 * Maps logical combat/world VFX keys to exact cooked Niagara asset names under /Game/Abyssfire/VFX/Niagara/
+	 * matching asset-forge's ue/niagara_fx.py contract.
+	 */
 	inline std::string_view ResolveNiagaraAssetName(std::string_view LogicalKey)
 	{
-		if (LogicalKey == "hit.crit")        return "NS_Hit_Crit";
-		if (LogicalKey == "hit.kill")        return "NS_Hit_Kill";
-		if (LogicalKey == "hit.parry")       return "NS_Parry_Clash";
-		if (LogicalKey == "skill.fire")      return "NS_Skill_Fire";
-		if (LogicalKey == "skill.cold")      return "NS_Skill_Frost";
-		if (LogicalKey == "skill.lightning") return "NS_Skill_Lightning";
-		if (LogicalKey == "skill.poison")    return "NS_Skill_Poison";
-		if (LogicalKey == "skill.arcane")    return "NS_Skill_Arcane";
-		if (LogicalKey == "skill.physical")  return "NS_Skill_Physical";
-		if (LogicalKey == "loot.legendary")  return "NS_Loot_Legendary";
-		if (LogicalKey == "loot.set")        return "NS_Loot_Set";
-		if (LogicalKey == "hero.awaken")     return "NS_Hero_Awaken";
-		if (LogicalKey == "hero.levelup")    return "NS_Hero_LevelUp";
+		// Weapon trails (attached to weapon_r during hero Attack/Signature swings)
+		if (LogicalKey == "trail.ember" || LogicalKey == "trail.fire" || LogicalKey == "trail.warrior")
+			return "NS_WeaponTrail_Ember";
+		if (LogicalKey == "trail.frost" || LogicalKey == "trail.cold" || LogicalKey == "trail.ice" || LogicalKey == "trail.mage")
+			return "NS_WeaponTrail_Frost";
+		if (LogicalKey == "trail.shadow" || LogicalKey == "trail.arcane" || LogicalKey == "trail.poison" || LogicalKey == "trail.rogue")
+			return "NS_WeaponTrail_Shadow";
+
+		// Combat impacts, parries, and elemental reactions
+		if (LogicalKey == "hit.parry")                                            return "NS_ParryClash";
+		if (LogicalKey == "reaction.shatter" || LogicalKey == "skill.cold"
+			|| LogicalKey == "skill.ice")                                         return "NS_ShatterIce";
+		if (LogicalKey == "reaction.detonate" || LogicalKey == "skill.fire"
+			|| LogicalKey == "hit.crit" || LogicalKey == "hit.kill")              return "NS_DetonateFire";
+		if (LogicalKey == "reaction.overload" || LogicalKey == "skill.lightning") return "NS_OverloadArc";
+		if (LogicalKey == "skill.arcane" || LogicalKey == "skill.poison")         return "NS_OverloadArc";
+		if (LogicalKey == "skill.physical")                                       return "NS_ParryClash";
+
+		// Awakening & level-up spectacle
+		if (LogicalKey == "hero.awaken" || LogicalKey == "hero.levelup")          return "NS_Awakening_Burst";
+
+		// Loot pillar beams
+		if (LogicalKey == "loot.legendary")                                       return "NS_LootBeam_Legendary";
+		if (LogicalKey == "loot.set")                                             return "NS_LootBeam_Set";
+		if (LogicalKey == "loot.rare")                                            return "NS_LootBeam_Rare";
 		return {};
+	}
+
+	/**
+	 * Converts snake_case / prefixed prop ids (e.g. "tar_cask", "prop_ash_urn", "barrel") into the PascalCase stem
+	 * used by asset-forge's /Game/Abyssfire/Meshes/Destructibles/SM_Frac_<PascalCase>_<0..3>.
+	 */
+	inline std::string PropIdToDebrisStem(std::string_view RawPropId)
+	{
+		if (RawPropId.size() > 5 && RawPropId.substr(0, 5) == "prop_")
+		{
+			RawPropId.remove_prefix(5);
+		}
+		else if (RawPropId.size() > 6 && RawPropId.substr(0, 6) == "decor_")
+		{
+			RawPropId.remove_prefix(6);
+		}
+		std::string Out;
+		Out.reserve(RawPropId.size());
+		bool bUpperNext = true;
+		for (const char C : RawPropId)
+		{
+			if (C == '_' || C == '-' || C == ' ' || C == '.')
+			{
+				bUpperNext = true;
+				continue;
+			}
+			if (bUpperNext && C >= 'a' && C <= 'z')
+			{
+				Out.push_back(static_cast<char>(C - 'a' + 'A'));
+			}
+			else
+			{
+				Out.push_back(C);
+			}
+			bUpperNext = false;
+		}
+		return Out;
 	}
 }

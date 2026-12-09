@@ -246,6 +246,14 @@ void UAbyssVfxSystem::Deinitialize()
 	DebrisMeshCache.Reset();
 	MissingDebrisMeshes.Reset();
 	FallbackDebrisCube = nullptr;
+	FallbackDebrisMaterial = nullptr;
+	if (IsValid(HeroWeaponTrailComp))
+	{
+		HeroWeaponTrailComp->Deactivate();
+		HeroWeaponTrailComp->DestroyComponent();
+	}
+	HeroWeaponTrailComp = nullptr;
+	ActiveHeroWeaponTrailName = NAME_None;
 	ActiveDebris.Reset();
 	PoolComponents.Reset();
 	PoolMaterials.Reset();
@@ -398,6 +406,13 @@ void UAbyssVfxSystem::ClearAll()
 			DebrisComp->SetVisibility(false);
 		}
 	}
+	if (IsValid(HeroWeaponTrailComp))
+	{
+		HeroWeaponTrailComp->Deactivate();
+		HeroWeaponTrailComp->DestroyComponent();
+	}
+	HeroWeaponTrailComp = nullptr;
+	ActiveHeroWeaponTrailName = NAME_None;
 	// Hide every instance right away (the next Render would do it too, but a zone teardown may not render again).
 	for (FPool& Pool : Pools)
 	{
@@ -2560,6 +2575,53 @@ void UAbyssVfxSystem::UpdateHeroFx(float DeltaSec, const abyss::Snapshot& Snap)
 	{
 		TrailSamples.Reset();
 	}
+
+	// ---- Niagara weapon trail ribbon attached to hero weapon_r during Attack / Signature swings ----
+	const EAbyssCharacterAction HeroAction = (bHeroVisible && !Hero->IsDying()) ? Hero->GetCurrentAction() : EAbyssCharacterAction::None;
+	const bool bWantNiagaraTrail = bHeroVisible && !Hero->IsDying()
+		&& (HeroAction == EAbyssCharacterAction::Attack || HeroAction == EAbyssCharacterAction::Signature);
+	FName WantedTrailName = NAME_None;
+	if (bWantNiagaraTrail)
+	{
+		const std::string_view TrailKey = Snap.hero.cls == abyss::ClassId::Mage ? "trail.frost"
+			: (Snap.hero.cls == abyss::ClassId::Rogue ? "trail.shadow" : "trail.ember");
+		const std::string_view AssetName = AbyssCombatSpectacleRules::ResolveNiagaraAssetName(TrailKey);
+		if (!AssetName.empty())
+		{
+			WantedTrailName = FName(*AbyssText::ToFString(AssetName));
+		}
+	}
+	if (!bWantNiagaraTrail || WantedTrailName.IsNone() || (IsValid(HeroWeaponTrailComp) && ActiveHeroWeaponTrailName != WantedTrailName))
+	{
+		if (IsValid(HeroWeaponTrailComp))
+		{
+			HeroWeaponTrailComp->Deactivate();
+		}
+		HeroWeaponTrailComp = nullptr;
+		ActiveHeroWeaponTrailName = NAME_None;
+	}
+	if (bWantNiagaraTrail && !WantedTrailName.IsNone() && !IsValid(HeroWeaponTrailComp))
+	{
+		USceneComponent* AttachTarget = nullptr;
+		FName AttachSocket = NAME_None;
+		if (USkeletalMeshComponent* HeroBody = Hero->GetBody(); HeroBody != nullptr && HeroBody->DoesSocketExist(FName(TEXT("weapon_r"))))
+		{
+			AttachTarget = HeroBody;
+			AttachSocket = FName(TEXT("weapon_r"));
+		}
+		else if (UStaticMeshComponent* MainWeapon = Hero->GetMainHandMesh())
+		{
+			AttachTarget = MainWeapon;
+		}
+		if (AttachTarget != nullptr)
+		{
+			HeroWeaponTrailComp = SpawnNiagaraAttached(WantedTrailName, AttachTarget, AttachSocket, HeroSpiritColor(&Snap), 1.f);
+			if (HeroWeaponTrailComp != nullptr)
+			{
+				ActiveHeroWeaponTrailName = WantedTrailName;
+			}
+		}
+	}
 }
 
 void UAbyssVfxSystem::EmitInstance(int32 PoolIndex, const FTransform& Transform, const FLinearColor& Color, float Alpha, float Variant,
@@ -2839,6 +2901,10 @@ void UAbyssVfxSystem::HandleLootDropped(const abyss::EvLootDropped& Event)
 	{
 		const FName Ids[] = { FName(TEXT("loot.drop.rare")), FName(TEXT("loot.drop")) };
 		PlayFirst(Ids, Context);
+		if (const std::string_view RareNs = AbyssCombatSpectacleRules::ResolveNiagaraAssetName("loot.rare"); !RareNs.empty())
+		{
+			SpawnNiagaraBurst(FName(*AbyssText::ToFString(RareNs)), Context.Origin, FRotator::ZeroRotator, Context.Color, 1.f);
+		}
 		break;
 	}
 	case abyss::ItemQuality::Legendary:
@@ -3118,6 +3184,7 @@ void UAbyssVfxSystem::UpdateDynamicLightPool(float RealDeltaSec, const abyss::Sn
 		}
 		FAbyssDynamicLightRequest& Req = FrameLights.AddDefaulted_GetRef();
 		const FVector BasePos = AnchorPosition(Light.Anchor);
+		Req.SourceKey = 0x1000000000000000ull | static_cast<uint64>(static_cast<uint32>(Light.Handle));
 		Req.Location = BasePos + FVector(0.0, 0.0, FMath::Max(65.f, Light.HeightCm));
 		Req.Color = Light.Color;
 		Req.Intensity = FMath::Clamp(Alpha * 68.f, 8.f, 85.f);
@@ -3131,6 +3198,7 @@ void UAbyssVfxSystem::UpdateDynamicLightPool(float RealDeltaSec, const abyss::Sn
 	{
 		const FProjectile& Proj = Pair.Value;
 		FAbyssDynamicLightRequest& Req = FrameLights.AddDefaulted_GetRef();
+		Req.SourceKey = 0x2000000000000000ull | static_cast<uint64>(Proj.Id);
 		Req.Location = Proj.Position + FVector(0.0, 0.0, 45.0);
 		Req.Color = Proj.bHasColor ? Proj.Color : FLinearColor(1.f, 0.55f, 0.22f, 1.f);
 		Req.Intensity = 42.f;
@@ -3148,6 +3216,7 @@ void UAbyssVfxSystem::UpdateDynamicLightPool(float RealDeltaSec, const abyss::Sn
 		}
 		FAbyssDynamicLightRequest& Req = FrameLights.AddDefaulted_GetRef();
 		const FVector DropPos = TileToGround(Drop.pos + Drop.visualOffset);
+		Req.SourceKey = 0x3000000000000000ull | static_cast<uint64>(Drop.id);
 		Req.Location = DropPos + FVector(0.0, 0.0, 150.0);
 		Req.Color = AbyssVfxSystemPrivate::QualityColor(Drop.quality);
 		Req.Intensity = 52.f;
@@ -3246,24 +3315,30 @@ UStaticMesh* UAbyssVfxSystem::LoadDebrisChunkMesh(FName PropId, int32 VariantInd
 {
 	if (!PropId.IsNone())
 	{
-		const FName MeshName(*FString::Printf(TEXT("SM_Frac_%s_%02d"), *PropId.ToString(), VariantIndex));
-		if (const TObjectPtr<UStaticMesh>* Cached = DebrisMeshCache.Find(MeshName))
+		// Match asset-forge's PascalCase + unpadded index naming: SM_Frac_{Barrel,TarCask,Crate,AshUrn,BoneCairn,Barricade}_{0..3}.
+		const std::string StemStd = AbyssCombatSpectacleRules::PropIdToDebrisStem(AbyssText::ToStd(PropId.ToString()));
+		if (!StemStd.empty())
 		{
-			return Cached->Get();
-		}
-		if (!MissingDebrisMeshes.Contains(MeshName))
-		{
-			const FString PackagePath = FString::Printf(TEXT("/Game/Abyssfire/Meshes/Destructibles/%s"), *MeshName.ToString());
-			if (FPackageName::DoesPackageExist(PackagePath))
+			const FString Stem = AbyssText::ToFString(StemStd);
+			const FName MeshName(*FString::Printf(TEXT("SM_Frac_%s_%d"), *Stem, VariantIndex));
+			if (const TObjectPtr<UStaticMesh>* Cached = DebrisMeshCache.Find(MeshName))
 			{
-				const FString ObjectPath = FString::Printf(TEXT("%s.%s"), *PackagePath, *MeshName.ToString());
-				if (UStaticMesh* Loaded = LoadObject<UStaticMesh>(nullptr, *ObjectPath))
-				{
-					DebrisMeshCache.Add(MeshName, Loaded);
-					return Loaded;
-				}
+				return Cached->Get();
 			}
-			MissingDebrisMeshes.Add(MeshName);
+			if (!MissingDebrisMeshes.Contains(MeshName))
+			{
+				const FString PackagePath = FString::Printf(TEXT("/Game/Abyssfire/Meshes/Destructibles/%s"), *MeshName.ToString());
+				if (FPackageName::DoesPackageExist(PackagePath))
+				{
+					const FString ObjectPath = FString::Printf(TEXT("%s.%s"), *PackagePath, *MeshName.ToString());
+					if (UStaticMesh* Loaded = LoadObject<UStaticMesh>(nullptr, *ObjectPath))
+					{
+						DebrisMeshCache.Add(MeshName, Loaded);
+						return Loaded;
+					}
+				}
+				MissingDebrisMeshes.Add(MeshName);
+			}
 		}
 	}
 	if (FallbackDebrisCube == nullptr)
@@ -3354,6 +3429,28 @@ void UAbyssVfxSystem::SpawnFracturedDebris(FName PropId, const FVector& WorldPos
 		}
 		const bool bUsingFallback = (ChunkMesh == FallbackDebrisCube.Get());
 		Comp->SetStaticMesh(ChunkMesh);
+		if (bUsingFallback)
+		{
+			if (FallbackDebrisMaterial == nullptr)
+			{
+				if (UAbyssAssetLibrary* Assets = UAbyssAssetLibrary::Get(this))
+				{
+					FallbackDebrisMaterial = Assets->LoadMaterial(TEXT("MI_AF_Toon_Props_March"));
+					if (FallbackDebrisMaterial == nullptr)
+					{
+						FallbackDebrisMaterial = Assets->LoadMaterial(TEXT("M_AF_Toon"));
+					}
+				}
+			}
+			if (FallbackDebrisMaterial != nullptr)
+			{
+				Comp->SetMaterial(0, FallbackDebrisMaterial.Get());
+			}
+		}
+		else
+		{
+			Comp->EmptyOverrideMaterials();
+		}
 		Comp->SetCastShadow(bCastShadow);
 
 		FDebrisChunk& Chunk = ActiveDebris.AddDefaulted_GetRef();
