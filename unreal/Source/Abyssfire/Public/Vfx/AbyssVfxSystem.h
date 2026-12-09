@@ -196,6 +196,12 @@ public:
 	/** Spawns Abyss Labyrinth Rift Portal vortex Niagara + Candela light + ISM fallback. */
 	void SpawnLabyrinthRiftFx(const FVector& WorldPos);
 
+	// ---- Wave 3: Dynamic Breach Fissure & Hero Visual Armor Tier Forge VFX ----
+	/** Spawns Breach Niagara (`breach_open`, `breach_wave`, `breach_seal`, `breach_collapse`, `armor_tier_forge`) + Candela light + ISM fallback + Wave 3 SFX. */
+	void SpawnBreachFx(FName BreachFxKind, const FVector& WorldPos, float RadiusCm = 0.f);
+	/** Spawns Hero Armor Tier Forge Niagara (`NS_AF_ArmorTierForge`) + per-tier Molten Amber / Sovereign Gold-Ember Candela light + ISM fallback + SFX. */
+	void SpawnArmorTierForgeFx(const FVector& WorldPos, int32 NewTier);
+
 	const FAbyssVfxLibrary& GetLibrary() const { return Library; }
 	int32 GetLiveParticleCount() const { return Particles.Num(); }
 	FAbyssVfxBudgetStats GetBudgetStats() const;

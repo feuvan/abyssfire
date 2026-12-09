@@ -34,6 +34,7 @@
 #include "abyss/data/MapData.h"
 #include "abyss/data/SkillData.h"
 
+#include "Actors/AbyssArmorTierRules.h"
 #include "Actors/AbyssCharacterActor.h"
 #include "Actors/AbyssMonsterLookRules.h"
 #include "Actors/AbyssPropActor.h"
@@ -50,6 +51,7 @@
 #include "Vfx/AbyssUniqueVfxRules.h"
 #include "Vfx/AbyssVfxBudgetRules.h"
 #include "World/AbyssAssetLibrary.h"
+#include "World/AbyssBreachPresentationRules.h"
 
 static TAutoConsoleVariable<float> CVarAbyssCharLightGain(
 	TEXT("abyss.CharLightGain"),
@@ -3772,5 +3774,129 @@ void UAbyssVfxSystem::HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& 
 		SpawnNiagaraBurst(FName(TEXT("NS_AF_BoonAcquire")), HeroPos + FVector(0.0, 0.0, 45.0), FRotator::ZeroRotator, EmberGold, 1.0f);
 		SpawnDynamicSpellLight(HeroPos + FVector(0.0, 0.0, 130.0), EmberGold,
 			AbyssUniqueVfxRules::ClampCandela(98.f), 560.f, 0.03f, 0.12f, 0.40f, /*bPreferShadows*/ true);
+	}
+}
+
+// =====================================================================================================================
+// Wave 3: Dynamic Breach Fissure & Hero Visual Armor Tier Forge VFX
+// =====================================================================================================================
+
+void UAbyssVfxSystem::SpawnBreachFx(FName BreachFxKind, const FVector& WorldPos, float RadiusCm)
+{
+	const std::string KindStd = BreachFxKind.IsNone() ? std::string() : AbyssText::ToStd(BreachFxKind.ToString());
+	const AbyssBreachPresentationRules::FBreachVfxSpec* Spec = AbyssBreachPresentationRules::FindBreachVfxSpec(KindStd);
+	if (Spec == nullptr)
+	{
+		Spec = &AbyssBreachPresentationRules::BreachVfxSpecs[0];
+	}
+
+	const FLinearColor Color(Spec->ColorLinearRgb[0], Spec->ColorLinearRgb[1], Spec->ColorLinearRgb[2], 1.f);
+	const float EffectiveRadius = RadiusCm > 1.f ? RadiusCm : Spec->DefaultRadiusCm;
+	const float NiagaraScale = AbyssBreachPresentationRules::ComputeBreachBurstScale(*Spec, EffectiveRadius);
+	const FVector FxPos = WorldPos + FVector(0.0, 0.0, 75.0);
+
+	// 1. Cooked Niagara GPU burst, with graceful ISM/particle recipe fallback when uncooked.
+	const FName SystemName(*AbyssText::ToFString(Spec->NiagaraAssetName));
+	UNiagaraComponent* Spawned = SpawnNiagaraBurst(SystemName, FxPos, FRotator::ZeroRotator, Color, NiagaraScale);
+	if (Spawned == nullptr)
+	{
+		FAbyssVfxContext Context;
+		Context.Origin = Context.Point = Context.Target = WorldPos;
+		Context.RadiusCm = EffectiveRadius;
+		Context.bBig = true;
+		Context.bHasColor = true;
+		Context.Color = Color;
+		const FName FallbackIds[] = {
+			FName(*AbyssText::ToFString(Spec->FallbackRecipes[0])),
+			FName(*AbyssText::ToFString(Spec->FallbackRecipes[1])),
+			FName(TEXT("exit.portal")),
+		};
+		PlayFirst(FallbackIds, Context);
+	}
+
+	// 2. Candela-calibrated dynamic spell light (strictly clamped 50..135 cd <= 150 cd).
+	const float CalibratedCd = AbyssBreachPresentationRules::ClampVfxCandela(Spec->LightIntensityCd);
+	const float LightRadius = FMath::Max(Spec->LightRadiusCm, EffectiveRadius * 1.25f);
+	SpawnDynamicSpellLight(WorldPos + FVector(0.0, 0.0, 140.0), Color, CalibratedCd, LightRadius,
+		Spec->LightAttackSec, Spec->LightHoldSec, Spec->LightDecaySec, /*bPreferShadows*/ true);
+
+	// 3. Camera shake & radial impulse kick.
+	if (Spec->CameraShakeIntensity > 0.f)
+	{
+		RequestShake(Spec->CameraShakeDurationMs, Spec->CameraShakeIntensity);
+	}
+	if (Spec->CameraKickCm > 0.f)
+	{
+		FVector2D KickDir(1.0, 0.0);
+		FVector HeroPos = FVector::ZeroVector;
+		if (EntityGround(abyss::kHeroEntityId, HeroPos))
+		{
+			const FVector2D Delta(HeroPos.X - WorldPos.X, HeroPos.Y - WorldPos.Y);
+			if (!Delta.IsNearlyZero())
+			{
+				KickDir = Delta.GetSafeNormal();
+			}
+		}
+		OnDirectionalKick.Broadcast(KickDir, Spec->CameraKickCm, Spec->CameraKickDurationSec);
+	}
+
+	// 4. Associated Wave 3 SFX cue.
+	if (!Spec->SfxCueId.empty())
+	{
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			const FVector2D TilePos(WorldPos.X / AbyssUnits::TileUU, WorldPos.Y / AbyssUnits::TileUU);
+			Audio->PlayWave3Cue(FName(*AbyssText::ToFString(Spec->SfxCueId)), TilePos);
+		}
+	}
+}
+
+void UAbyssVfxSystem::SpawnArmorTierForgeFx(const FVector& WorldPos, int32 NewTier)
+{
+	const AbyssArmorTierRules::FArmorTierFlashSpec& Flash = AbyssArmorTierRules::ResolveArmorTierFlash(NewTier);
+	const AbyssBreachPresentationRules::FBreachVfxSpec* ForgeSpec =
+		AbyssBreachPresentationRules::FindBreachVfxSpec("armor_tier_forge");
+
+	if (Flash.bTriggerForgeFx)
+	{
+		const FLinearColor Color(Flash.FlashColorLinearRgb[0], Flash.FlashColorLinearRgb[1], Flash.FlashColorLinearRgb[2], 1.f);
+		const FVector FxPos = WorldPos + FVector(0.0, 0.0, 55.0);
+		const FName SystemName = ForgeSpec != nullptr
+			? FName(*AbyssText::ToFString(ForgeSpec->NiagaraAssetName))
+			: FName(TEXT("NS_AF_ArmorTierForge"));
+		UNiagaraComponent* Spawned = SpawnNiagaraBurst(SystemName, FxPos, FRotator::ZeroRotator, Color, Flash.NiagaraScale);
+		if (Spawned == nullptr)
+		{
+			FAbyssVfxContext Context;
+			Context.Origin = Context.Point = Context.Target = WorldPos;
+			Context.RadiusCm = ForgeSpec != nullptr ? ForgeSpec->DefaultRadiusCm : 240.f;
+			Context.bBig = true;
+			Context.bHasColor = true;
+			Context.Color = Color;
+			const FName FallbackIds[] = {
+				FName(TEXT("hero.levelup")),
+				FName(TEXT("hero.resonance")),
+			};
+			PlayFirst(FallbackIds, Context);
+		}
+
+		const float CalibratedCd = AbyssArmorTierRules::ClampArmorLightCandela(Flash.LightIntensityCd);
+		if (CalibratedCd > 0.f && Flash.LightRadiusCm > 0.f)
+		{
+			SpawnDynamicSpellLight(WorldPos + FVector(0.0, 0.0, 125.0), Color, CalibratedCd, Flash.LightRadiusCm,
+				Flash.LightAttackSec, Flash.LightHoldSec, Flash.LightDecaySec, /*bPreferShadows*/ true);
+		}
+		if (Flash.CameraShakeIntensity > 0.f)
+		{
+			RequestShake(Flash.CameraShakeDurationMs, Flash.CameraShakeIntensity);
+		}
+	}
+
+	if (!Flash.SfxCueId.empty())
+	{
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			Audio->PlayWave3UiCue(FName(*AbyssText::ToFString(Flash.SfxCueId)));
+		}
 	}
 }

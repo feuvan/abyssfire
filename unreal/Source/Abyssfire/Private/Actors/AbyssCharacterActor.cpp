@@ -26,6 +26,7 @@
 #include "abyss/data/CombatData.h"
 
 #include "Actors/AbyssAnimActionRules.h"
+#include "Actors/AbyssArmorTierRules.h"
 #include "Actors/AbyssCorpseRules.h"
 #include "Actors/AbyssMonsterLookRules.h"
 #include "Anim/AbyssAnimInstance.h"
@@ -322,6 +323,8 @@ bool AAbyssCharacterActor::InitCharacter(const FAbyssCharacterSetup& Setup, UAby
 
 	const float AssetScale = FMath::Max(0.01f, Art->Scale) * VisualScale;
 	BodyScale = AssetScale;
+	BaseTier1Mesh = Mesh;
+	ArmorVisualTier = AbyssArmorTierRules::MinArmorTier;
 	Body->SetSkeletalMeshAsset(Mesh);
 	Body->SetRelativeRotation(FRotator(0.f, MeshYawOffsetDeg, 0.f));
 	Body->SetRelativeScale3D(FVector(AssetScale));
@@ -2031,6 +2034,172 @@ void AAbyssCharacterActor::SetExtraItems(const TArray<TPair<UStaticMesh*, FName>
 void AAbyssCharacterActor::OnHeroRespawned()
 {
 	ResetPresentation();
+}
+
+void AAbyssCharacterActor::SetArmorVisualTier(int32 NewTier)
+{
+	if (!bHasArt || Body == nullptr || EntityKind != abyss::EntityKind::Hero)
+	{
+		return;
+	}
+	const int32 ClampedTier = AbyssArmorTierRules::ClampArmorTier(NewTier);
+	AbyssArmorTierRules::FArmorTierMeshSpec Spec;
+	const std::string DefStd = AbyssText::ToStd(DefId);
+	bool bResolved = AbyssArmorTierRules::ResolveArmorTierMesh(DefStd, ClampedTier, Spec);
+	if (!bResolved && !ArtName.IsNone())
+	{
+		const std::string ArtStd = AbyssText::ToStd(ArtName.ToString());
+		bResolved = AbyssArmorTierRules::ResolveArmorTierMesh(ArtStd, ClampedTier, Spec);
+	}
+	if (!bResolved)
+	{
+		return;
+	}
+
+	USkeletalMesh* TierMesh = nullptr;
+	if (ClampedTier == AbyssArmorTierRules::MinArmorTier && BaseTier1Mesh != nullptr)
+	{
+		TierMesh = BaseTier1Mesh.Get();
+	}
+	else if (UAbyssAssetLibrary* Assets = UAbyssAssetLibrary::Get(this))
+	{
+		const FName PrimaryAssetName(*AbyssText::ToFString(Spec.PrimaryAssetName));
+		if (const FAbyssArtAsset* ManifestAsset = Assets->GetManifest().FindAsset(PrimaryAssetName))
+		{
+			if (ManifestAsset->IsSkeletal())
+			{
+				TierMesh = Assets->LoadSkeletalMesh(*ManifestAsset);
+			}
+		}
+		if (TierMesh == nullptr)
+		{
+			const FString Folder = AbyssText::ToFString(Spec.ContentFolder);
+			const FSoftObjectPath DirectPath = FAbyssArtManifest::MakeObjectPath(*Folder, PrimaryAssetName);
+			if (DirectPath.ResolveObject() != nullptr || Assets->DoesAssetExist(DirectPath))
+			{
+				TierMesh = Cast<USkeletalMesh>(Assets->LoadObjectAt(DirectPath, USkeletalMesh::StaticClass()));
+			}
+		}
+		if (TierMesh == nullptr && ClampedTier > AbyssArmorTierRules::MinArmorTier)
+		{
+			// Safe fallback to base Tier 1 mesh if optional T2/T3 asset is not yet cooked or present.
+			TierMesh = BaseTier1Mesh.Get();
+			if (TierMesh == nullptr && !Spec.FallbackAssetName.empty())
+			{
+				const FName FallbackName(*AbyssText::ToFString(Spec.FallbackAssetName));
+				if (const FAbyssArtAsset* FallbackAsset = Assets->GetManifest().FindAsset(FallbackName))
+				{
+					if (FallbackAsset->IsSkeletal())
+					{
+						TierMesh = Assets->LoadSkeletalMesh(*FallbackAsset);
+					}
+				}
+			}
+		}
+	}
+	else
+	{
+		TierMesh = BaseTier1Mesh.Get();
+	}
+
+	if (TierMesh == nullptr)
+	{
+		return;
+	}
+
+	const bool bTierChanged = (ClampedTier != ArmorVisualTier);
+	ArmorVisualTier = ClampedTier;
+
+	if (Body->GetSkeletalMeshAsset() != TierMesh)
+	{
+		// Detach mesh-slot material overrides before swapping so slot indices match the new mesh cleanly.
+		ClearAshnumbBand();
+		bBandNoSlots = false;
+		if (bAshApplied)
+		{
+			ClearAshLook();
+		}
+
+		// Snapshot live UAbyssAnimInstance playback phase so shared SKEL_Human animation continues seamlessly.
+		UAbyssAnimInstance* PrevAnim = GetAnim();
+		UAnimSequence* PrevSeq = PrevAnim != nullptr ? PrevAnim->GetCurrentSequence() : nullptr;
+		const float PrevTime = PrevAnim != nullptr ? PrevAnim->GetCurrentTime() : 0.f;
+		const float PrevRate = PrevAnim != nullptr ? PrevAnim->GetPlayRate() : 1.f;
+		const bool bPrevFrozen = PrevAnim != nullptr && PrevAnim->IsFrozen();
+
+		Body->SetSkeletalMeshAsset(TierMesh);
+
+		UAbyssAnimInstance* PostAnim = GetAnim();
+		if (PostAnim == nullptr)
+		{
+			Body->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+			Body->SetAnimInstanceClass(UAbyssAnimInstance::StaticClass());
+			PostAnim = GetAnim();
+		}
+		if (PostAnim != nullptr && (PostAnim != PrevAnim || (PrevSeq != nullptr && PostAnim->GetCurrentSequence() == nullptr)))
+		{
+			if (PostAnim != PrevAnim)
+			{
+				PostAnim->OnNotify.AddUObject(this, &AAbyssCharacterActor::HandleAnimNotify);
+			}
+			if (PrevSeq != nullptr)
+			{
+				bool bLoop = (ActionState.Action == EAbyssCharacterAction::None);
+				TConstArrayView<FAbyssArtNotify> Notifies;
+				for (const FAbyssArtClip& Clip : ArtClips)
+				{
+					if (const TObjectPtr<UAnimSequence>* Found = Clips.Find(Clip.Name); Found != nullptr && Found->Get() == PrevSeq)
+					{
+						bLoop = Clip.bLoop;
+						Notifies = Clip.Notifies;
+						break;
+					}
+				}
+				PostAnim->Play(PrevSeq, bLoop, PrevRate, /*BlendSec*/ 0.f, PrevTime, Notifies);
+			}
+			PostAnim->SetFrozen(bPrevFrozen);
+		}
+
+		// Sync dependent skeletal copies (selection rim, Ashnumb pipeline warm-up copy, and dodge afterimage ghosts).
+		if (RimBody != nullptr)
+		{
+			SyncRimBody();
+		}
+		WarmAshnumbBand(Body->CastShadow != 0);
+		for (UPoseableMeshComponent* Ghost : Afterimages)
+		{
+			if (Ghost != nullptr && Ghost->GetSkinnedAsset() != TierMesh)
+			{
+				UMaterialInterface* SavedGhostMat = Ghost->GetNumMaterials() > 0 ? Ghost->GetMaterial(0) : nullptr;
+				const bool bWasVisible = Ghost->IsVisible();
+				Ghost->SetSkinnedAssetAndUpdate(TierMesh, /*bReinitPose*/ false);
+				if (SavedGhostMat != nullptr)
+				{
+					for (int32 Slot = 0; Slot < Ghost->GetNumMaterials(); ++Slot)
+					{
+						Ghost->SetMaterial(Slot, SavedGhostMat);
+					}
+				}
+				if (bWasVisible)
+				{
+					Ghost->CopyPoseFromSkeletalComponent(Body);
+				}
+			}
+		}
+
+		bCpdDirty = true;
+		ApplyCpdTo(Body);
+	}
+
+	if (bTierChanged)
+	{
+		const AbyssArmorTierRules::FArmorTierFlashSpec& Flash = AbyssArmorTierRules::ResolveArmorTierFlash(ClampedTier);
+		if (Flash.BodyFlashDurationSec > 0.f)
+		{
+			FlashTotalSec = FMath::Max(FlashTotalSec, Flash.BodyFlashDurationSec);
+			FlashRemainingSec = FMath::Max(FlashRemainingSec, Flash.BodyFlashDurationSec);
+		}
+	}
 }
 
 void AAbyssCharacterActor::SetWeaponMeshes(UStaticMesh* MainHand, FName MainSocket, UStaticMesh* OffHand, FName OffSocket)
