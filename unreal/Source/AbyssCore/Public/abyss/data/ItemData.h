@@ -124,12 +124,25 @@ struct LegendaryDef {
   std::string id;
   std::string baseId;
   std::string name, nameEn;
+  std::string icon;
+  std::string procId;      // Wave 2 bespoke boss unique combat proc id ("" = none)
+  std::string sourceBoss;  // Wave 2 source boss id ("" = generic world/dungeon drop)
   std::vector<FixedAffixDef> fixedAffixes;
   std::string specialEffect;  // C11: applied as an item stat when it names an EquipStats key with a combat consumer
   bool hasSpecialEffectValue = false;
   double specialEffectValue = 0;
   std::string specialEffectDescription;
   bool dungeonExclusive = false;
+  bool bossExclusive = false;  // Wave 2: excluded from generic random base-id legendary lookup
+};
+
+struct BossUniqueDropDef {
+  std::string bossId;       // monster def id, or "labyrinth_warden" / "labyrinth_cursed_warden"
+  std::string legendaryId;  // LegendaryDef::id
+  double dropChance = 0.35;
+  bool guaranteedFirstKill = false;
+  bool requiresCursed = false;
+  int32_t minFloor = 0;
 };
 
 // economy.json (loot 11-12, I9).
@@ -286,6 +299,7 @@ struct ABYSS_API ItemTables {
   std::vector<SetDef> sets;  // overworld then dungeon
   std::vector<SetPieceBase> setPieceBases;
   std::vector<LegendaryDef> legendaries;  // overworld first
+  std::vector<BossUniqueDropDef> uniqueDrops;  // Wave 2 bespoke boss unique drop rules
   std::vector<std::string> appliedSpecialEffects;  // C11
   EconomyDef economy;
   LootRulesDef loot;

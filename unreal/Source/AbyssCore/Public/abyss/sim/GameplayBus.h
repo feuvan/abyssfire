@@ -55,6 +55,8 @@ struct MonsterKilledMsg {
   // objectives, the cleanse, achievements' counters) and pays nothing: no Spirit, exp, gold (no Loot draw), kill heal,
   // pet exp, embers or loot.
   bool spent = false;
+  // Wave 2: Abyssal Warden Boss killed inside Abyss Labyrinth 2.0.
+  bool isLabyrinthWarden = false;
 };
 
 // A monster started chasing the hero: Idle / Patrol / Returning -> Chase (aggro range, provoke M2, taunt, ambush spawn).

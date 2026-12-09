@@ -54,6 +54,7 @@ void SimImpl::BuildSystems(ClassId cls) {
   petCompanion = std::make_unique<PetCompanion>(ctx);
   randomEvents = std::make_unique<RandomEventSystem>(ctx);
   audio = std::make_unique<AudioDirector>(ctx);
+  labyrinth = std::make_unique<LabyrinthSystem>(ctx);
 
   SimSystems& s = ctx.sys;
   s.hero = hero.get();
@@ -80,6 +81,7 @@ void SimImpl::BuildSystems(ClassId cls) {
   s.petCompanion = petCompanion.get();
   s.randomEvents = randomEvents.get();
   s.audio = audio.get();
+  s.labyrinth = labyrinth.get();
 
   pets->SetBuildingLevelSource([this](std::string_view id) { return homestead->BuildingLevel(id); });
   pets->SetAwaySource([this](std::string_view id) { return homestead->IsPetAway(id); });
@@ -324,6 +326,7 @@ void SimImpl::Update(double dtMs) {
   questWorld->Tick(dtMs);
   story->Tick(dtMs);
   homestead->Tick(dtMs);
+  labyrinth->Tick(dtMs);
   // session
   session.playTimeMs += dtMs;
   if (config.autosaveIntervalMs > 0 && clock.NowMs() >= session.nextAutosaveAtMs) {

@@ -24,6 +24,7 @@ import { AllMaps } from '../../../../../src/data/maps';
 import type { DialogueTree } from '../../../../../src/data/types';
 import { CHAPTER_CONFIG } from '../../../../GameData/config';
 import { EPIC_RENDER_QUALITY } from '../../../../GameData/combat3a';
+import { LABYRINTH_2_CONFIG } from '../../../../GameData/labyrinth2';
 import { assert, assertSource, plain, type TableResult } from '../util';
 import { noteConfig, overrideById, overrideEntries, requireTableFeature, withholdRemakeFields } from '../remake';
 import { AllQuests } from '../../../../../src/data/quests/all_quests';
@@ -653,6 +654,12 @@ export function exportWorld(): TableResult[] {
       data: { boons: plain(BOONS), boonRarityWeight: plain(BOON_RARITY_WEIGHT), curses: plain(CURSES), floorThemes: plain(FLOOR_THEMES),
         tierBaseLevel: TIER_BASE_LEVEL, tierLevelStep: TIER_LEVEL_STEP },
       counts: { boons: BOONS.length, curses: CURSES.length, floorThemes: FLOOR_THEMES.length },
+    },
+    {
+      file: 'labyrinth_2.json',
+      source: ['unreal/GameData/labyrinth2.ts'],
+      data: plain(LABYRINTH_2_CONFIG) as Record<string, unknown>,
+      counts: { boons: LABYRINTH_2_CONFIG.boons.length, curses: LABYRINTH_2_CONFIG.curses.length },
     },
     {
       file: 'render_quality.json',

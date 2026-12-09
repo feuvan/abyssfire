@@ -8,6 +8,7 @@
 
 #include "abyss/base/Log.h"
 #include "abyss/base/StrUtil.h"
+#include "abyss/items/LootGen.h"
 
 namespace abyss {
 
@@ -227,10 +228,37 @@ void SimImpl::ApplyCommand(const Command& cmd) {
               rewards->ChangeGold(static_cast<int64_t>(c.value), GoldReason::Debug);
             } else if (c.op == "addExp") {
               rewards->GrantExp(static_cast<int64_t>(c.value), ExpSource::Debug);
+            } else if (c.op == "unlockLabyrinth") {
+              labyrinth->DebugUnlock();
+            } else if (c.op == "unlockTower") {
+              homestead->DebugUnlockTower();
+            } else if (c.op == "addEmbers") {
+              homestead->MutableTower().AddEmbers(static_cast<int32_t>(c.value));
+            } else if (c.op == "grantBoon") {
+              labyrinth->DebugGrantBoon(c.arg, c.value > 0 ? static_cast<int32_t>(c.value) : 1);
+            } else if (c.op == "giveUnique") {
+              const LootContext lc{&data, &rng.Get(RngStream::Loot), &inventory->Uids(), true};
+              const int32_t lv = c.value > 0 ? static_cast<int32_t>(c.value) : hero->Level();
+              if (std::optional<ItemInstance> it = CreateLegendaryItem(lc, c.arg, lv); it.has_value()) {
+                rewards->GrantItem(*it, OverflowPolicy::Stash, ItemSource::Debug);
+              }
             } else {
               LogWarning("CmdDebug: unknown op " + c.op);
             }
           },
+          // ---- Wave 2: Ember Tower Meta-Hub & Abyss Labyrinth 2.0 ----
+          [this](const CmdEnterEmberTower&) { EnterEmberTower(); },
+          [this](const CmdLeaveEmberTower&) { LeaveEmberTower(); },
+          [this](const CmdHomesteadUpgrade& c) { homestead->UpgradeBuilding(c.buildingId); },
+          [this](const CmdHomesteadHarvest&) { homestead->HarvestGarden(); },
+          [this](const CmdHomesteadCombineGem& c) { homestead->CombineGem(c.gemId); },
+          [this](const CmdHomesteadSendExpedition& c) { homestead->SendExpedition(c.petId, c.optionId); },
+          [this](const CmdHomesteadClaimExpedition&) { homestead->ClaimExpedition(); },
+          [this](const CmdHomesteadBuyBlessing& c) { homestead->BuyBlessing(c.blessingId); },
+          [this](const CmdLabyrinthEnter& c) { EnterLabyrinth(c.cursed); },
+          [this](const CmdLabyrinthPickBoon& c) { labyrinth->PickBoon(c.choiceIndex); },
+          [this](const CmdLabyrinthDescend& c) { DescendLabyrinth(c.cursed); },
+          [this](const CmdLabyrinthExtract&) { ExtractLabyrinth(); },
       },
       cmd);
 }

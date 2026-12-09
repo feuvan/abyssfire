@@ -35,6 +35,7 @@
 #include "abyss/pets/PetSystem.h"
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
+#include "abyss/world/Labyrinth.h"
 #include "abyss/world/Locomotion.h"
 #include "abyss/world/Zone.h"
 
@@ -419,6 +420,21 @@ HitWeight CombatSystem::DamageMonster(const MonsterHitRequest& r) {
 void CombatSystem::HurtHero(double amount, bool crit, bool tick, DamageType element, EntityId source, bool melee,
                             HitWeight weight, double attackerStopMs) {
   Hero& hero = *ctx_.sys.hero;
+  // Wave 2 Boon: breach_cursed_greed incoming damage penalty (+15%/20%/25%).
+  if (ctx_.sys.labyrinth != nullptr) {
+    const double incMul = ctx_.sys.labyrinth->IncomingDamageMul();
+    if (incMul > 1.0) amount = std::floor(amount * incMul + 1e-9);
+  }
+  // Wave 2 Boon: frost_shatter_echo frost barrier absorbs incoming damage before HP loss.
+  if (action_.frostBarrier > 0.0) {
+    if (ctx_.Now() > action_.frostBarrierUntilMs) {
+      action_.frostBarrier = 0.0;
+    } else if (amount > 0.0) {
+      const double absorbed = (std::min)(action_.frostBarrier, amount);
+      action_.frostBarrier -= absorbed;
+      amount -= absorbed;
+    }
+  }
   hero.ApplyDamage(amount);
   const HitFeedbackTable& t = ctx_.data.Combat().hitFeedback;
   EvHit hit;
@@ -466,6 +482,8 @@ void CombatSystem::HurtHero(double amount, bool crit, bool tick, DamageType elem
 bool CombatSystem::TryDeathSave() {
   Hero& hero = *ctx_.sys.hero;
   const double now = ctx_.Now();
+  // Wave 2 Boss Unique: leg_warden_ashring (ash_phoenix_pulse) fatal-damage defiance!
+  if (HasEquippedLegendary("leg_warden_ashring") && FireUniqueAshPhoenixPulse(true)) return true;
   if (!(ctx_.equip.Get(Stat::DeathSave) > 0) || now < hero.deathSaveReadyAtMs) return false;
   const double hp = std::floor(hero.MaxHp() * kCombatDeathSaveHpFraction);
   hero.SetHp(hp);
@@ -531,8 +549,9 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
       }
     }
     const bool hasRiposte = hero.Buffs().Has(BuffStat::Riposte);
-    const DamageResult r =
-        CalculateDamage(Rules(), attacker, defender, in, h.forceCrit || hasRiposte, ctx_.Rand(RngStream::Combat));
+    const bool hasSwapStrike = hero.Buffs().Has(BuffStat::SwapStrike);
+    const DamageResult r = CalculateDamage(Rules(), attacker, defender, in,
+                                           h.forceCrit || hasRiposte || hasSwapStrike, ctx_.Rand(RngStream::Combat));
     hit.effect = shared ? h.ground->effect : kNoEntity;
     hit.target = h.target;
     if (r.isDodged) {  // C1 / FIX Q9: a dodged hit applies nothing (a ground effect: for its whole duration)
@@ -556,6 +575,7 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
     if (shared) groundRolls_.push_back(hit);
     ConsumeCritBonus();
     if (hasRiposte) hero.Buffs().RemoveStat(BuffStat::Riposte);
+    if (hasSwapStrike) hero.Buffs().RemoveStat(BuffStat::SwapStrike);
     out.statusDamage = hit.total;
   } else {
     if (roll->dodged) {  // missed on its first tick (MISS shown then)
@@ -643,6 +663,43 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
         const double kbDist = h.isHeavy ? c3a.physics.heavyKnockbackTiles
                                         : c3a.physics.knockbackBaseTiles * (1.0 + kbStat / 100.0);
         ApplyHeroKnockback(h.target, req.from, kbDist, static_cast<double>(amount), poiseDmg);
+      }
+    }
+    // Wave 2 Crit Procs: breach_chain_lightning boon + leg_corpseherd_bell unique.
+    if (hit.crit && !action_.procGuard) {
+      if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("breach_chain_lightning") > 0) {
+        action_.procGuard = true;
+        const int32_t maxArcs = (std::max)(2, static_cast<int32_t>(std::round(
+                                                  ctx_.sys.labyrinth->BoonValue("breach_chain_lightning"))));
+        const double arcDmg = (std::max)(
+            1.0, std::floor(static_cast<double>(amount) * ctx_.sys.labyrinth->BoonSecondary("breach_chain_lightning")));
+        std::vector<EntityId> nearby;
+        ms->QueryAlive(targetPos, 4.5, nearby);
+        int32_t arced = 0;
+        for (EntityId nid : nearby) {
+          if (nid == h.target || arced >= maxArcs) continue;
+          const MonsterInstance* nm = ms->Find(nid);
+          if (nm == nullptr || !nm->IsAlive()) continue;
+          MonsterHitRequest arcReq;
+          arcReq.monster = nid;
+          arcReq.amount = arcDmg;
+          arcReq.hasFrom = true;
+          arcReq.from = targetPos;
+          arcReq.attacker = kHeroEntityId;
+          arcReq.source = KillSource::HeroSkill;
+          arcReq.element = DamageType::Lightning;
+          arcReq.skillId = "breach_chain_lightning";
+          arcReq.impactColor = 0x60a5fa;
+          arcReq.impactBurst = true;
+          DamageMonster(arcReq);
+          ++arced;
+        }
+        PlaceElementalSurface(SurfaceKind::Electrified, targetPos, 2.2, 4500.0, 0.0, kHeroEntityId,
+                              "breach_chain_lightning");
+        action_.procGuard = false;
+      }
+      if (HasEquippedLegendary("leg_corpseherd_bell")) {
+        FireUniqueBellTollEcho(targetPos);
       }
     }
   }
@@ -797,6 +854,7 @@ void CombatSystem::OnMonsterBoltArrived(const Projectile& p) {
     rip.source = kHeroEntityId;
     hero.Buffs().RefreshTagged(rip);
     ctx_.events.Emit(EvParry{p.spec.source, hero.Position(), true, 0.0, g.gained});
+    OnParryTriggered(p.spec.source, ref.dir);
     EvFloatingText ft;
     ft.kind = FloatingTextKind::Custom;
     ft.anchor = kHeroEntityId;
@@ -843,6 +901,7 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
     rip.source = kHeroEntityId;
     hero.Buffs().RefreshTagged(rip);
     ctx_.events.Emit(EvParry{monsterId, hero.Position(), false, poiseDmg, g.gained});
+    OnParryTriggered(monsterId, action_.parryAimDir);
     EvFloatingText ft;
     ft.kind = FloatingTextKind::Custom;
     ft.anchor = kHeroEntityId;
@@ -883,6 +942,7 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
       ctx_.clock.StartDilation(c3a.dodgeRoll.slowMoTimeScale, c3a.dodgeRoll.slowMoDurationMs);
       ctx_.events.Emit(EvSlowMotion{c3a.dodgeRoll.slowMoTimeScale, c3a.dodgeRoll.slowMoDurationMs});
       ctx_.events.Emit(EvPerfectDodge{monsterId, hero.Position(), g.gained, c3a.dodgeRoll.perfectCdrMs});
+      OnPerfectDodgeTriggered(monsterId);
       EvFloatingText ft;
       ft.kind = FloatingTextKind::Custom;
       ft.anchor = kHeroEntityId;
@@ -922,6 +982,7 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
         dmg = after;
         ctx_.events.Emit(EvBlock{kHeroEntityId, monsterId, m->pos, after, blockedAmt});
         EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+        OnShieldBlockTriggered(monsterId);
       }
     }
   }
@@ -1665,6 +1726,10 @@ void CombatSystem::ResolveOnDeath(const PendingOnDeath& e) {
     }
   }
   BurnCorpsesIfFire(e.type, d.shape, e.origin, e.dir, e.source);
+  if (e.label == "curse.cursed_volatile_ash") {
+    PlaceElementalSurface(SurfaceKind::Fire, e.origin, d.shape.radius, 4000.0,
+                          (std::max)(8.0, std::floor(e.damage * 0.25)), e.source, e.label);
+  }
 }
 
 // =====================================================================================================================
@@ -1697,7 +1762,9 @@ void CombatSystem::KillHero(HeroDeathCause cause) {
   ctx_.events.Log(MakeLoc("sys.player.death"), LogType::System);
   // handlePlayerDied: statuses cleared, death penalty / soul echo, flash + text, respawn timer.
   if (ctx_.sys.status != nullptr) ctx_.sys.status->ClearEntity(kHeroEntityId);
-  if (ctx_.sys.soulEcho != nullptr) ctx_.sys.soulEcho->OnHeroDied(pos, InDungeonZone());
+  // Wave 2: death inside Abyss Labyrinth keeps all loot & gold (no SoulEcho penalty) and banks 50% run embers on respawn.
+  const bool inLab = ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->InLabyrinthZone();
+  if (ctx_.sys.soulEcho != nullptr && !inLab) ctx_.sys.soulEcho->OnHeroDied(pos, InDungeonZone());
   ctx_.events.Emit(EvCameraFlash{0xffffff, 80, 0.6});
   ctx_.events.Emit(EvBanner{BannerKind::Death, MakeLoc("zone.death.text"), LocText{}});
   ctx_.bus.Publish(HeroDiedMsg{pos});
@@ -1721,9 +1788,10 @@ void CombatSystem::Respawn(bool parentZoneRestart) {
   ZoneRuntime* zone = ctx_.sys.zone;
   if (parentZoneRestart && zone != nullptr && zone->HasZone() && !ctx_.session.transitioning &&
       DungeonRespawnTarget(parentMap, parentCamp)) {
-    // scene.restart into the parent zone at its camps[0] with full HP / MP (world 9.5): the hero waits where it fell
-    // until the zone change places it; the parent zone's entry autosave stands in for the web's create() autosave.
-    // (A labyrinth run would end 'fallen' here; the core has no labyrinth run yet - later milestone.)
+    // Wave 2: death inside Abyss Labyrinth ends the run cleanly, keeping 50% run embers & all loot/gold.
+    if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->InLabyrinthZone()) {
+      ctx_.sys.labyrinth->OnHeroDiedInLabyrinth();
+    }
     if (ctx_.sys.locomotion != nullptr) ctx_.sys.locomotion->Stop();
     SetTargetInternal(kNoEntity, false);
     hero.lastAttackMs = 0;
@@ -1753,6 +1821,7 @@ void CombatSystem::Respawn(bool parentZoneRestart) {
 bool CombatSystem::InDungeonZone() const {
   const std::string& zoneId = ctx_.session.currentMap;
   if (zoneId.empty()) return false;
+  if (zoneId == ctx_.data.Labyrinth2().zoneId) return true;
   if (ctx_.data.World().FindSubDungeon(zoneId) != nullptr) return true;
   return zoneId.rfind(kCombatLabyrinthFloorPrefix, 0) == 0;
 }
@@ -1762,7 +1831,14 @@ bool CombatSystem::InDungeonZone() const {
 bool CombatSystem::DungeonRespawnTarget(std::string& mapId, Vec2& pos) const {
   const std::string& zoneId = ctx_.session.currentMap;
   if (zoneId.empty()) return false;
-  if (const SubDungeonDef* sd = ctx_.data.World().FindSubDungeon(zoneId)) {
+  if (zoneId == ctx_.data.Labyrinth2().zoneId) {
+    const std::string& towerId = ctx_.data.Homestead().towerZoneId;
+    if (ctx_.data.FindMap(towerId) != nullptr) {
+      mapId = towerId;
+    } else {
+      mapId = ctx_.data.World().defaultMap;
+    }
+  } else if (const SubDungeonDef* sd = ctx_.data.World().FindSubDungeon(zoneId)) {
     mapId = sd->parentZone;
   } else if (zoneId.rfind(kCombatLabyrinthFloorPrefix, 0) == 0) {
     mapId = std::string(kCombatLabyrinthParentZone);
@@ -1837,6 +1913,10 @@ void CombatSystem::OnMonsterKilled(const MonsterKilledMsg& m) {
       ft.value = healed;
       ctx_.events.Emit(ft);
     }
+  }
+  // Wave 2 Boss Unique: leg_pitwarden_spade (grave_cleave) on Hero Kill!
+  if (rewards && m.killer == kHeroEntityId && HasEquippedLegendary("leg_pitwarden_spade")) {
+    FireUniqueGraveCleave(m.pos);
   }
   if (rewards) {
     EvFloatingText ftExp;
@@ -3130,6 +3210,13 @@ bool CombatSystem::RequestDodge(Vec2 requestedDir) {
   ctx_.events.Emit(anim);
   ctx_.events.Emit(EvDodgeStarted{dodge_.CooldownMs(), dodge_.InvulnerabilityMs(), from, dest});
   EmitSfx(ctx_.data.Audio().rules.dodgeStarted, from, kHeroEntityId);
+  // Wave 2 Boon: breach_poison_roll -> dodge-roll leaves a Poison Miasma trail.
+  if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("breach_poison_roll") > 0) {
+    const double dps = (std::max)(8.0, std::floor(hero.Derived().baseDamage *
+                                                  ctx_.sys.labyrinth->BoonValue("breach_poison_roll")));
+    const double rad = ctx_.sys.labyrinth->BoonSecondary("breach_poison_roll");
+    PlaceElementalSurface(SurfaceKind::PoisonMiasma, from, rad, 5000.0, dps, kHeroEntityId, "breach_poison_roll");
+  }
   return true;
 }
 
@@ -3708,6 +3795,10 @@ Combatant CombatSystem::HeroCombatant() const {
   if (c.eq == nullptr) c.eq = &ctx_.equip;
   if (c.buffs == nullptr) c.buffs = &hero.Buffs();
   c.extraCritPercent = hero.Buffs().RawSum(BuffStat::CritBonus) * 100.0;  // FIX Q18
+  // Wave 2 Boon: breach_cursed_greed outgoing damage multiplier (+35%/55%/75%).
+  if (ctx_.sys.labyrinth != nullptr) {
+    c.outgoingMultiplier *= ctx_.sys.labyrinth->OutgoingDamageMul();
+  }
   return c;
 }
 

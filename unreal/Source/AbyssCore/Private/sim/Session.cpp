@@ -83,6 +83,19 @@ bool SessionState::SetGuardianSlain(std::string_view subDungeonId) {
   return true;
 }
 
+bool SessionState::HasBossFirstKilled(std::string_view key) const {
+  return std::binary_search(labyrinth.bossesFirstKilled.begin(), labyrinth.bossesFirstKilled.end(), key, std::less<>());
+}
+
+bool SessionState::MarkBossFirstKilled(std::string_view key) {
+  if (key.empty()) return false;
+  auto& list = labyrinth.bossesFirstKilled;
+  const auto it = std::lower_bound(list.begin(), list.end(), key, std::less<>());
+  if (it != list.end() && *it == key) return false;
+  list.insert(it, std::string(key));
+  return true;
+}
+
 bool PermanentRewardsState::Claimed(std::string_view questId, Difficulty d) const {
   return std::any_of(claimed.begin(), claimed.end(),
                      [&](const PermanentRewardClaim& c) { return c.questId == questId && c.difficulty == d; });

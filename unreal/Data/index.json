@@ -119,21 +119,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 2875},
-      "bytes": 238199,
-      "sha256": "9b567d6b5854e3cc0fb3385cb207dce7e8c8f62b863c96aa2ba9ba4f1ed50e72"
+      "counts": {"keys": 2998},
+      "bytes": 247738,
+      "sha256": "71358ccc0e12ef5db0d102b020db6d00edcd72f6760afc5aad299716d3d38355"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 2874},
-      "bytes": 230148,
-      "sha256": "dcc7cb0527c063da896a7b888df7d5a8e1a351b55beb5541716a19f2e1987427"
+      "counts": {"keys": 2997},
+      "bytes": 239520,
+      "sha256": "aab1015dd4df941031de802336f39ead1609086fc54af252bf4252cb5dd3bd7b"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 2874},
-      "bytes": 230315,
-      "sha256": "bab3aeebf50720306af5b297768001d7075b4aa8d089d325956b897e70c08bc4"
+      "counts": {"keys": 2997},
+      "bytes": 239687,
+      "sha256": "d151f46e158ed92c3092d4b7f6af20f9bd4b31a07f175f901fa54eb6968f9f48"
     },
     {
       "file": "item_bases.json",
@@ -150,10 +150,16 @@
       "sha256": "c10a5ea4a69a1614313a61058916aff002f23bb5aff08adc641985394ecbe298"
     },
     {
+      "file": "labyrinth_2.json",
+      "counts": {"boons": 15, "curses": 6},
+      "bytes": 8918,
+      "sha256": "177043a8e5280d1c8613b9cf117c06c297570b1a1f6f4699b840c29bce052e5a"
+    },
+    {
       "file": "legendaries.json",
-      "counts": {"legendaries": 11, "overworld": 9, "dungeon": 2},
-      "bytes": 7541,
-      "sha256": "242fbda58cc37e776e22c511ccab0f3de84fffe17cd0282d3c8a73bdb6b064d1"
+      "counts": {"legendaries": 17, "overworld": 13, "dungeon": 4, "bossUniques": 6},
+      "bytes": 14698,
+      "sha256": "000d26a9308f751e88bce7175a557534d9df22a1c118bb3066a5c800bd53171e"
     },
     {
       "file": "loot_rules.json",

@@ -176,8 +176,12 @@ TEST_CASE("item tables") {
   CHECK(it.suffixes.size() == 39);
   CHECK(it.FindAffix("pre_sharp")->kind == AffixKind::Prefix);
   CHECK(it.sets.size() == 6);
-  CHECK(it.legendaries.size() == 11);
+  CHECK(it.legendaries.size() == 17);
+  CHECK(it.uniqueDrops.size() == 6);
   CHECK(it.FindLegendaryForBase("w_demon_blade")->id == "leg_soulreaver");
+  CHECK(it.FindLegendaryForBase("w_broad_sword")->id == "leg_grief");  // boss-exclusive uniques excluded from generic base lookup
+  CHECK(test::RealData().Labyrinth2().boons.size() == 15);
+  CHECK(test::RealData().Labyrinth2().curses.size() == 6);
   CHECK(it.economy.buyPriceMultiplier == 3);
   CHECK(it.economy.sellQualityMultiplier[EnumIndex(ItemQuality::Rare)] == 2.5);
   CHECK(it.economy.bagCapacity == 100);

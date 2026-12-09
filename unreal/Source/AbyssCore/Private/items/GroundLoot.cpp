@@ -17,6 +17,7 @@
 #include "abyss/pets/PetSystem.h"
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
+#include "abyss/world/Labyrinth.h"
 
 namespace abyss {
 
@@ -131,13 +132,15 @@ double GroundLootSystem::LootLuck() const {
             ctx_.sys.homestead->BlessingStats().Get(Stat::MagicFind);
   }
   if (ctx_.sys.pets != nullptr) luck += ctx_.sys.pets->Bonuses().Get(Stat::MagicFind);
+  if (ctx_.sys.labyrinth != nullptr) luck += ctx_.sys.labyrinth->MagicFindBonus();
   return luck;
 }
 
 void GroundLootSystem::OnMonsterKilled(const MonsterKilledMsg& m) {
   if (ctx_.sys.inventory == nullptr) return;
   const LootRulesDef& l = ctx_.data.Items().loot;
-  const LootContext lc{&ctx_.data, &ctx_.Rand(RngStream::Loot), &ctx_.sys.inventory->Uids()};
+  const bool inLabyrinth = ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->InLabyrinthZone();
+  const LootContext lc{&ctx_.data, &ctx_.Rand(RngStream::Loot), &ctx_.sys.inventory->Uids(), inLabyrinth};
   // Ley fruit (pets 18): rand < (elite ? 0.12 : 0.015) -> createItem(c_ley_fruit, hero level, normal) on the ground.
   if (lc.rng->Roll(m.elite ? l.leyFruitChanceElite : l.leyFruitChanceOther)) {
     const int32_t heroLevel = ctx_.sys.hero != nullptr ? ctx_.sys.hero->Level() : 1;
@@ -168,6 +171,35 @@ void GroundLootSystem::OnMonsterKilled(const MonsterKilledMsg& m) {
     std::optional<ItemInstance> item = GenerateEquipment(lc, m.level, m.guaranteedLoot);
     if (item.has_value()) Drop(std::move(*item), m.pos);
   }
+  // Wave 2: Bespoke Boss Unique lootTable drops (first-kill guaranteed on Valdras/Corpseherd/Pitwarden, repeatable
+  // rolls on Labyrinth Wardens with Cursed uniqueDropBonus).
+  const LabyrinthSystem* lab = ctx_.sys.labyrinth;
+  const double cursedBonus = lab != nullptr ? lab->UniqueDropChanceBonus() : 0.0;
+  for (const BossUniqueDropDef& u : ctx_.data.Items().uniqueDrops) {
+    bool matches = (u.bossId == m.defId);
+    if (!matches && m.isLabyrinthWarden && lab != nullptr && lab->IsActive()) {
+      if (u.bossId == "labyrinth_warden" && lab->CurrentFloor() >= u.minFloor) {
+        matches = true;
+      } else if (u.bossId == "labyrinth_cursed_warden" && lab->IsCursed() && lab->CurrentFloor() >= u.minFloor) {
+        matches = true;
+      }
+    }
+    if (!matches) continue;
+    if (u.requiresCursed && !(lab != nullptr && lab->IsActive() && lab->IsCursed())) continue;
+    const std::string fkKey = StrCat(u.bossId, ":", u.legendaryId);
+    bool shouldDrop = false;
+    if (u.guaranteedFirstKill && !ctx_.session.HasBossFirstKilled(fkKey)) {
+      ctx_.session.MarkBossFirstKilled(fkKey);
+      shouldDrop = true;
+    } else {
+      const double chance = Clamp(u.dropChance + cursedBonus, 0.0, 1.0);
+      shouldDrop = lc.rng->Roll(chance);
+    }
+    if (shouldDrop) {
+      std::optional<ItemInstance> uniq = CreateLegendaryItem(lc, u.legendaryId, m.level);
+      if (uniq.has_value()) Drop(std::move(*uniq), m.pos);
+    }
+  }
 }
 
 void GroundLootSystem::Tick() {
@@ -180,8 +212,10 @@ void GroundLootSystem::Tick() {
     const PotionDrop p = potions_[i];
     if (DistSq(pos, p.pos) > l.pickupRadiusSq) continue;
     if (p.kind == PotionKind::Hp) {
-      hero->Heal(p.amount);
-      ctx_.events.Log(MakeLoc("zone.combat.restoreHp", {{"amount", ToStr(p.amount)}}), LogType::Combat);
+      const double healMul = ctx_.sys.labyrinth != nullptr ? ctx_.sys.labyrinth->PotionHealMultiplier() : 1.0;
+      const int32_t eff = (std::max)(1, static_cast<int32_t>(std::floor(static_cast<double>(p.amount) * healMul)));
+      hero->Heal(eff);
+      ctx_.events.Log(MakeLoc("zone.combat.restoreHp", {{"amount", ToStr(eff)}}), LogType::Combat);
     } else {
       hero->RestoreMana(p.amount);
       ctx_.events.Log(MakeLoc("zone.combat.restoreMana", {{"amount", ToStr(p.amount)}}), LogType::Info);

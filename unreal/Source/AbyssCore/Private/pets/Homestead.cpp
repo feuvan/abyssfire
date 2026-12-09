@@ -22,6 +22,7 @@
 #include "abyss/save/SaveData.h"
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
+#include "abyss/world/Labyrinth.h"
 
 namespace abyss {
 
@@ -261,12 +262,36 @@ std::vector<std::string> HomesteadTower::SyncUnlocks(std::span<const std::string
   return fresh;
 }
 
-bool HomesteadTower::TowerUnlocked() const { return HsContains(turnedIn_, t_->towerUnlockQuest); }
+bool HomesteadTower::TowerUnlocked() const {
+  if (debugTowerUnlocked_) return true;
+  if (HsContains(turnedIn_, t_->towerUnlockQuest)) return true;
+  if (wave2Unlocks_) {
+    if (labyrinthDepth_ >= 1) return true;
+    const BuildingDef* garden = t_->FindBuilding(kHsHerbGarden);
+    if (garden != nullptr && !garden->unlockQuest.empty() && HsContains(turnedIn_, garden->unlockQuest)) return true;
+  }
+  return false;
+}
 
 bool HomesteadTower::IsBuildingUnlocked(std::string_view buildingId) const {
   const BuildingDef* def = t_->FindBuilding(buildingId);
   if (def == nullptr) return false;
-  return def->unlockQuest.empty() || HsContains(turnedIn_, def->unlockQuest);
+  if (def->unlockQuest.empty() || HsContains(turnedIn_, def->unlockQuest)) return true;
+  if (!wave2Unlocks_) return false;
+  // Wave 2 wing unlock paths (in addition to original quest unlocks):
+  // - herb_garden: Chapter 1 completion quest (herb_garden.unlockQuest from homestead.json)
+  // - gem_workshop & altar: Chapter 1 completion quest OR Labyrinth Floor 1 clear
+  // - pet_house & training_ground: Chapter 1 completion quest OR Labyrinth Floor 2 clear
+  const BuildingDef* garden = t_->FindBuilding(kHsHerbGarden);
+  const bool ch1Done =
+      garden != nullptr && !garden->unlockQuest.empty() && HsContains(turnedIn_, garden->unlockQuest);
+  if (buildingId == kHsGemWorkshop || buildingId == kHsAltar) {
+    return ch1Done || labyrinthDepth_ >= 1;
+  }
+  if (buildingId == "pet_house" || buildingId == kHsTrainingGround) {
+    return ch1Done || labyrinthDepth_ >= 2;
+  }
+  return false;
 }
 
 int32_t HomesteadTower::AddEmbers(int32_t n) {
@@ -444,13 +469,17 @@ void HomesteadTower::Reset() {
   expedition_.reset();
   blessing_.reset();
   towerReturn_.reset();
+  labyrinthDepth_ = 0;
+  debugTowerUnlocked_ = false;
 }
 
 // =====================================================================================================================
 // HomesteadSystem (runtime)
 // =====================================================================================================================
 
-HomesteadSystem::HomesteadSystem(SimContext& ctx) : ctx_(ctx), tower_(ctx.data.Homestead()) {}
+HomesteadSystem::HomesteadSystem(SimContext& ctx) : ctx_(ctx), tower_(ctx.data.Homestead()) {
+  tower_.SetWave2Unlocks(!TowerHidden());
+}
 
 StatBag HomesteadSystem::TotalBonuses() const {
   StatBag out = tower_.BuildingBonuses();
@@ -469,12 +498,19 @@ std::vector<std::string> HomesteadSystem::TurnedInQuests() const {
 }
 
 std::vector<std::string> HomesteadSystem::SyncUnlocks() {
+  tower_.SetWave2Unlocks(!TowerHidden());
+  tower_.SetLabyrinthDepth(ctx_.session.labyrinth.deepestFloor);
   const std::vector<std::string> done = TurnedInQuests();
   return tower_.SyncUnlocks(done);
 }
 
 void HomesteadSystem::OnMonsterKilled(const MonsterKilledMsg& m) {
-  const int32_t n = tower_.AddEmbers(EmbersForKill(ctx_.data.Homestead(), m.elite, m.isMiniBoss, m.eliteAffixCount));
+  int32_t rawEmbers = EmbersForKill(ctx_.data.Homestead(), m.elite, m.isMiniBoss, m.eliteAffixCount);
+  if (rawEmbers > 0 && ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->InLabyrinthZone()) {
+    rawEmbers = (std::max)(1, static_cast<int32_t>(std::round(static_cast<double>(rawEmbers) *
+                                                              ctx_.sys.labyrinth->EmberMultiplier())));
+  }
+  const int32_t n = tower_.AddEmbers(rawEmbers);
   if (n > 0) ctx_.events.Emit(EvEmbersGained{n, m.pos, true});  // the +N float is shown in Ch1 too (OQ10)
   tower_.OnKillGarden(ctx_.Rand(RngStream::Pets));
   if (tower_.OnKillExpedition()) ctx_.events.Log(MakeLoc("homestead.log.expeditionBack"), LogType::System);
@@ -496,9 +532,11 @@ void HomesteadSystem::OnQuestTurnedIn(const QuestTurnedInMsg& m) {
   for (const std::string& id : fresh) {
     ctx_.events.Log(MakeLoc("homestead.log.wingUnlocked", {HsBuildingNameArg(ctx_.data, t.FindBuilding(id), id)}),
                     LogType::System);
+    ctx_.events.Emit(EvEmberTowerUpdated{"unlock", id, tower_.BuildingLevel(id), tower_.Embers()});
   }
-  if (!wasOpen && m.questId == t.towerUnlockQuest && tower_.TowerUnlocked()) {
+  if (!wasOpen && tower_.TowerUnlocked()) {
     ctx_.events.Log(MakeLoc("homestead.log.towerUnlocked"), LogType::System);
+    ctx_.events.Emit(EvEmberTowerUpdated{"unlockTower", t.towerZoneId, 1, tower_.Embers()});
   }
 }
 
@@ -526,6 +564,22 @@ void HomesteadSystem::OnEnterTower() {
   }
 }
 
+void HomesteadSystem::OnLabyrinthProgress() {
+  const std::vector<std::string> fresh = SyncUnlocks();
+  if (TowerHidden()) return;
+  const HomesteadTables& t = ctx_.data.Homestead();
+  for (const std::string& id : fresh) {
+    ctx_.events.Log(MakeLoc("homestead.log.wingUnlocked", {HsBuildingNameArg(ctx_.data, t.FindBuilding(id), id)}),
+                    LogType::System);
+    ctx_.events.Emit(EvEmberTowerUpdated{"unlock", id, tower_.BuildingLevel(id), tower_.Embers()});
+  }
+}
+
+void HomesteadSystem::DebugUnlockTower() {
+  tower_.SetDebugTowerUnlocked(true);
+  SyncUnlocks();
+}
+
 bool HomesteadSystem::GrantItem(std::string_view baseId) {
   if (ctx_.sys.inventory == nullptr) return false;
   InventorySystem& inv = *ctx_.sys.inventory;
@@ -548,9 +602,12 @@ bool HomesteadSystem::UpgradeBuilding(std::string_view buildingId) {
     ctx_.sys.hero->SpendGold(gold);
   }
   const BuildingDef* def = ctx_.data.Homestead().FindBuilding(buildingId);
+  const int32_t newLv = tower_.BuildingLevel(buildingId);
   ctx_.events.Log(MakeLoc("sys.homestead.buildingUpgrade", {HsBuildingNameArg(ctx_.data, def, buildingId),
-                                                             {"level", ToStr(tower_.BuildingLevel(buildingId))}}),
+                                                             {"level", ToStr(newLv)}}),
                   LogType::System);
+  ctx_.events.Emit(EvEmberTowerUpdated{"upgrade", std::string(buildingId), newLv, tower_.Embers()});
+  ctx_.bus.Publish(EquipStatsDirtyMsg{});
   return true;
 }
 
@@ -575,6 +632,7 @@ int32_t HomesteadSystem::HarvestGarden() {
   if (taken > 0) {
     ctx_.events.Log(MakeLoc("homestead.log.harvested", {{"n", ToStr(taken)}}), LogType::Loot);
     ctx_.events.Emit(EvInventoryChanged{});
+    ctx_.events.Emit(EvEmberTowerUpdated{"harvest", std::string(kHsHerbGarden), taken, tower_.Embers()});
   }
   return taken;
 }
@@ -615,6 +673,7 @@ bool HomesteadSystem::CombineGem(std::string_view gemId) {
   ctx_.events.Log(MakeLoc("homestead.log.gemCombined", {KeyArg("name", StrCat("data.item.", next, ".name"))}),
                   LogType::Loot);
   ctx_.events.Emit(EvInventoryChanged{});
+  ctx_.events.Emit(EvEmberTowerUpdated{"combineGem", next, tower_.BuildingLevel(kHsGemWorkshop), tower_.Embers()});
   return true;
 }
 
@@ -624,6 +683,8 @@ bool HomesteadSystem::SendExpedition(std::string_view petId, std::string_view op
   for (const PetInstance& p : ctx_.sys.pets->Owned()) owned.push_back(p.petId);
   if (!tower_.SendExpedition(petId, optionId, owned, ctx_.sys.pets->ActiveId())) return false;
   ctx_.events.Log(MakeLoc("homestead.log.expeditionSent"), LogType::System);
+  ctx_.events.Emit(EvEmberTowerUpdated{"sendExpedition", std::string(petId), tower_.BuildingLevel(kHsTrainingGround),
+                                       tower_.Embers()});
   return true;
 }
 
@@ -643,6 +704,8 @@ bool HomesteadSystem::ClaimExpedition() {
                           {{"embers", ToStr(c->reward.embers)}, {"gold", ToStrI64(c->reward.gold)}}),
                   LogType::Loot);
   ctx_.events.Emit(EvInventoryChanged{});
+  ctx_.events.Emit(EvEmberTowerUpdated{"claimExpedition", c->petId, tower_.BuildingLevel(kHsTrainingGround),
+                                       tower_.Embers()});
   return true;
 }
 
@@ -650,11 +713,50 @@ bool HomesteadSystem::BuyBlessing(std::string_view blessingId) {
   if (!InTower() || !tower_.BuyBlessing(blessingId)) return false;
   ctx_.events.Log(MakeLoc("homestead.log.blessed", {KeyArg("name", StrCat("homestead.blessing.", blessingId, ".name"))}),
                   LogType::System);
+  ctx_.events.Emit(EvEmberTowerUpdated{"buyBlessing", std::string(blessingId), tower_.BuildingLevel(kHsAltar),
+                                       tower_.Embers()});
   ctx_.bus.Publish(EquipStatsDirtyMsg{});
   return true;
 }
 
-void HomesteadSystem::FillSnapshot(Snapshot& out) const { out.homestead = &tower_; }
+void HomesteadSystem::FillSnapshot(Snapshot& out) const {
+  out.homestead = &tower_;
+  HomesteadSnapshot& hv = out.homesteadView;
+  hv = HomesteadSnapshot{};
+  hv.towerUnlocked = !TowerHidden() && tower_.TowerUnlocked();
+  hv.inTower = InTower();
+  hv.embers = tower_.Embers();
+  const int64_t heroGold = ctx_.sys.hero != nullptr ? ctx_.sys.hero->Gold() : 0;
+  for (const BuildingDef& b : ctx_.data.Homestead().buildings) {
+    HomesteadWingView w;
+    w.id = b.id;
+    w.nameKey = StrCat("data.homestead.", b.id, ".name");
+    w.unlocked = tower_.IsBuildingUnlocked(b.id);
+    w.level = tower_.BuildingLevel(b.id);
+    w.maxLevel = b.maxLevel;
+    BuildingLevelCost cost;
+    if (tower_.UpgradeCost(b.id, cost)) {
+      w.upgradeGoldCost = cost.gold;
+      w.upgradeEmberCost = cost.embers;
+    }
+    w.canUpgrade = tower_.CanUpgrade(b.id, heroGold);
+    hv.wings.push_back(std::move(w));
+  }
+  hv.gardenStock = tower_.GardenStockCount();
+  hv.gardenMaxStock = GardenCapacity(ctx_.data.Homestead(), tower_.BuildingLevel(kHsHerbGarden));
+  if (const std::optional<ExpeditionState>& ex = tower_.Expedition(); ex.has_value()) {
+    hv.expeditionActive = true;
+    hv.expeditionComplete = tower_.ExpeditionDone();
+    hv.expeditionPetId = ex->petId;
+    hv.expeditionOptionId = ex->optionId;
+    hv.expeditionRemainingMs = ex->remainingMs;
+  }
+  if (const std::optional<BlessingState>& bl = tower_.Blessing(); bl.has_value()) {
+    hv.blessingActive = true;
+    hv.blessingId = bl->id;
+    hv.blessingRemainingMs = bl->remainingMs;
+  }
+}
 
 void HomesteadSystem::WriteSave(SaveData& out) const { tower_.WriteSave(out.homestead); }
 

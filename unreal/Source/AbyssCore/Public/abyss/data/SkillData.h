@@ -31,10 +31,12 @@ enum class BuffStat : uint8_t {
   Riposte,
   Awakened,
   ShieldGuard,
+  // Wave 2 Labyrinth 2.0 buffs (appended).
+  SwapStrike,
 };
 ABYSS_ENUM_STRINGS(BuffStat, "damageReduction", "defenseBonus", "damageBonus", "attackSpeed", "poisonDamage",
                    "stealthDamage", "manaShield", "damageAmplify", "critBonus", "slowEffect", "taunted", "riposte",
-                   "awakened", "shieldGuard")
+                   "awakened", "shieldGuard", "swapStrike")
 
 // releaseSkill branch (classes 9.5) - exporter field derived.execKind.
 enum class SkillExecKind : uint8_t { Teleport, ShadowStep, DeathMark, SlowTrap, Buff, Aoe, Single };
