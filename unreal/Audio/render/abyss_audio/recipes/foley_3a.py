@@ -684,6 +684,153 @@ def _render_armor_tier_equip(v: int, samples: dict[str, np.ndarray], seed: int) 
     return _soft_clip_fade(y)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Wave 4 — 6 Hybrid-Foley 3A Chapter 2 Hanging Wood, Volgan Eclipse Boss & Boss Unique SFX Cues
+# ---------------------------------------------------------------------------------------------------------------------
+def _render_volgan_chain_snap(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.45
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    # Straining iron tension rattle -> massive snapped chain crack -> heavy shackle cascade & sub release
+    _mix_sample(y, samples["foley_steel_clang"], 0.95, 0.0, rate=0.92)
+    _mix_sample(y, samples["foley_bow_snap"], 0.90, 0.02, rate=0.78)
+    _mix_sample(y, samples["foley_steel_clang"], 0.78, 0.09, rate=1.28)
+    _mix_sample(y, samples["foley_steel_clang"], 0.65, 0.21, rate=1.46)
+    _mix_sample(y, samples["foley_armor_step"], 0.75, 0.16, rate=0.74)
+    y += _sub_impact(dur, 185.0, 32.0, decay=4.2) * 1.25
+    y += _modal_bank(
+        dur, 620.0,
+        [1.0, 1.62, 2.48, 3.85, 5.42, 7.10],
+        [0.80, 0.62, 0.85, 0.52, 0.40, 0.28],
+        [3.6, 4.4, 3.9, 6.2, 7.8, 10.5],
+        seed=seed, strike_noise=0.52,
+    ) * 0.68
+    whip = _bandpass(_rng(seed + 7).standard_normal(len(y)), 1600.0, 9200.0) * np.exp(-t * 14.0) * 0.62
+    y += whip
+    y = _convolve_reverb(y, wet=0.34, ir_sec=0.92, seed=seed + 137)
+    return _soft_clip_fade(y)
+
+
+def _render_volgan_howl(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 2.05
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    r = _rng(seed)
+    # Feral spectral dire-wolf howl: pitched rising-then-falling formant vocal sweep + chest snarl + eclipse shimmer
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.55, 0.0, rate=0.56)
+    y += _sub_impact(dur, 128.0, 34.0, decay=2.1) * 0.82
+    # Pitch contour: 155 Hz -> peaks 355 Hz around 0.65s -> mournful descent to 195 Hz
+    f_contour = 155.0 + 205.0 * np.sin(math.pi * np.clip(t / 1.55, 0.0, 1.0)) ** 1.15 - 35.0 * np.clip((t - 1.2) / 0.85, 0.0, 1.0)
+    vib = 1.0 + 0.012 * np.sin(2.0 * math.pi * 5.8 * t) * np.clip(t / 0.4, 0.0, 1.0)
+    ph = 2.0 * math.pi * np.cumsum(f_contour * vib) / SR
+    glottal = np.tanh(2.1 * (np.sin(ph) + 0.62 * np.sin(2.0 * ph) + 0.38 * np.sin(3.0 * ph) + 0.22 * np.sin(4.0 * ph)))
+    env = (1.0 - np.exp(-t * 7.5)) * np.exp(-np.maximum(0.0, t - 0.95) * 2.4)
+    # Wolf "oo -> aw -> oo" vocal tract formants
+    howl = (_bandpass(glottal, 360.0, 680.0) * 0.95
+            + _bandpass(glottal, 820.0, 1450.0) * 0.62
+            + _bandpass(glottal, 2100.0, 3200.0) * 0.26) * env
+    # Sub-octave feral growl & cold night breath
+    growl_ph = 2.0 * math.pi * np.cumsum(f_contour * 0.5) / SR
+    growl = np.tanh(2.6 * np.sin(growl_ph)) * (0.65 + 0.35 * np.sin(2.0 * math.pi * 24.0 * t)) * env * 0.34
+    breath = _bandpass(r.standard_normal(len(y)), 520.0, 3400.0) * env * 0.28
+    y += howl * 0.88 + growl + breath
+    y = _convolve_reverb(y, wet=0.44, ir_sec=1.35, seed=seed + 139)
+    return _soft_clip_fade(y, tail_fade_sec=0.08)
+
+
+def _render_volgan_eclipse(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 2.20
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    r = _rng(seed)
+    # Apocalyptic Act-3 Eclipse darkening: vacuum suck-in -> deep seismic sub-drop -> silver glass shatter & dark B-Phrygian chord
+    _mix_sample(y, samples["foley_ice_shatter"], 0.78, 0.16, rate=0.68)
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.85, 0.0, rate=0.52)
+    y += _sub_impact(dur, 138.0, 26.0, decay=1.85) * 1.40
+    # Dark B-Phrygian eclipse brass/choir chord (B1, F#2, C3 b2 tension, B2, D3, F#3)
+    env = (1.0 - np.exp(-t * 5.2)) * np.exp(-t * 1.25)
+    fm = np.sin(2.0 * math.pi * 4.5 * t) * 1.1
+    chord = sum(
+        (0.50 / (i + 1) ** 0.45) * np.sin(2.0 * math.pi * f * t + fm * (0.15 + 0.10 * i))
+        for i, f in enumerate((61.74, 92.50, 123.47, 130.81, 146.83, 185.00, 246.94))
+    )
+    vacuum = _bandpass(r.standard_normal(len(y)), 140.0, 2400.0) * (np.sin(math.pi * np.clip(t / 0.85, 0.0, 1.0)) ** 1.4) * np.exp(-t * 1.4)
+    y += chord * env * 0.56 + vacuum * 0.58
+    y = _convolve_reverb(y, wet=0.46, ir_sec=1.40, seed=seed + 149)
+    return _soft_clip_fade(y, tail_fade_sec=0.09)
+
+
+def _render_hanged_drop(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.05
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    r = _rng(seed)
+    # Taut hemp rope creak & snap (0..0.14s) -> falling canopy whoosh (0.08..0.34s) -> heavy wet root-earth ambush slam (0.30s)
+    _mix_sample(y, samples["foley_bow_snap"], 0.88, 0.0, rate=0.72)
+    _mix_sample(y, samples["foley_wood_splinter"], 0.82, 0.28, rate=0.84)
+    _mix_sample(y, samples["foley_armor_step"], 1.15, 0.30, rate=0.66)
+    # Canopy whoosh downward pitch sweep
+    whoosh_env = np.exp(-((t - 0.19) / 0.09) ** 2)
+    whoosh = _bandpass(r.standard_normal(len(y)), 320.0, 3200.0) * whoosh_env * 0.78
+    # Landing sub-thud at t=0.30s
+    thud = _sub_impact(dur - 0.29, 162.0, 34.0, decay=8.5) * 1.32
+    s0 = int(0.29 * SR)
+    y[s0 : s0 + len(thud)] += thud
+    y += whoosh
+    y = _convolve_reverb(y, wet=0.28, ir_sec=0.65, seed=seed + 151)
+    return _soft_clip_fade(y)
+
+
+def _render_unique_eclipse_howl(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.50
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    # Volgan's Moonfang proc: razor silver-blade cleave + condensed spectral eclipse wolf-howl shockwave
+    _mix_sample(y, samples["foley_steel_clang"], 0.90, 0.0, rate=1.18)
+    _mix_sample(y, samples["foley_ice_shatter"], 0.62, 0.03, rate=1.12)
+    y += _sub_impact(dur, 182.0, 33.0, decay=3.6) * 1.25
+    # Condensed high-impact arcane howl overtone sweep
+    f_sw = 220.0 + 210.0 * np.sin(math.pi * np.clip(t / 0.95, 0.0, 1.0)) ** 1.1
+    ph = 2.0 * math.pi * np.cumsum(f_sw) / SR
+    howl = _bandpass(np.tanh(2.0 * (np.sin(ph) + 0.5 * np.sin(2.0 * ph) + 0.3 * np.sin(3.0 * ph))), 420.0, 2600.0)
+    env = (1.0 - np.exp(-t * 22.0)) * np.exp(-t * 2.5)
+    ring = sum(
+        (0.32 / (i + 1) ** 0.45) * np.sin(2.0 * math.pi * f * t)
+        for i, f in enumerate((246.94, 369.99, 493.88, 587.33, 739.99))
+    ) * env
+    y += howl * env * 0.68 + ring * 0.48
+    y = _convolve_reverb(y, wet=0.38, ir_sec=1.05, seed=seed + 157)
+    return _soft_clip_fade(y)
+
+
+def _render_unique_cantor_choir(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.75
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    # Cantor's Lantern proc: pierced brass censer chime + luminous moonlight-violet gothic choir ring
+    _mix_sample(y, samples["foley_steel_clang"], 0.68, 0.0, rate=1.42)
+    y += _sub_impact(dur, 148.0, 42.0, decay=3.8) * 0.85
+    # Brass censer modal bell harmonics (B3=246.94)
+    y += _modal_bank(
+        dur, 246.94,
+        [1.0, 1.498, 2.0, 2.996, 3.82, 5.12],
+        [0.85, 0.62, 0.72, 0.48, 0.32, 0.22],
+        [1.9, 2.4, 2.8, 3.8, 4.9, 6.5],
+        seed=seed, strike_noise=0.32,
+    ) * 0.66
+    # Luminous formant choir swell (Bm9: B3, D4, F#4, A4, C#5)
+    env = (1.0 - np.exp(-t * 9.0)) * np.exp(-t * 1.75)
+    choir_sig = np.zeros(len(y), dtype=np.float64)
+    for i, hz in enumerate((246.94, 293.66, 369.99, 440.0, 554.37)):
+        vib = 1.0 + 0.006 * np.sin(2.0 * math.pi * (4.8 + i * 0.3) * t)
+        ph = 2.0 * math.pi * hz * np.cumsum(vib) / SR
+        choir_sig += (0.55 / (i + 1) ** 0.35) * (np.sin(ph) + 0.55 * np.sin(2.0 * ph) + 0.3 * np.sin(3.0 * ph))
+    choir_v = _bandpass(choir_sig, 420.0, 1100.0) * 0.75 + _bandpass(choir_sig, 1400.0, 2600.0) * 0.35
+    y += choir_v * env * 0.62
+    y = _convolve_reverb(y, wet=0.42, ir_sec=1.20, seed=seed + 163)
+    return _soft_clip_fade(y)
+
+
 # cue_id -> (asset_prefix, variants, render_fn, rel_to_hit_lu, spatial, concurrency, use)
 # Calibrated so combat impacts (parry_clang, poise_break, execution_hit, awaken, reactions) sit at or above
 # SW_SFX_HitHeavy_01 (-3.19 dBFS peak / -23.58 dBFS RMS) while staying safely below -1.0 dBTP with zero limiting.
@@ -753,6 +900,26 @@ FOLEY_3A_CUES: dict[str, tuple[str, int, Callable, float, str, dict, str]] = {
     "sfx_armor_tier_equip": ("SW_SFX_ArmorTierEquip", 1, _render_armor_tier_equip, 14.6, "2d",
                              {"max": 2, "rule": "oldest", "minRetriggerMs": 120},
                              "Forged Hero Armor Tier 2-3 progression clasp and ember chime"),
+    # Wave 4 — Chapter 2 Hanging Wood, Volgan Eclipse Boss & Boss Unique Proc SFX
+    # Calibrated so every cue's exported peak sits strictly in -2.5 .. -3.5 dBFS with 0.0 dB limiting.
+    "sfx_volgan_chain_snap": ("SW_SFX_VolganChainSnap", 1, _render_volgan_chain_snap, 17.55, "3d",
+                              {"max": 2, "rule": "oldest", "minRetriggerMs": 150},
+                              "Volgan Act-2 iron tether chain shattering free"),
+    "sfx_volgan_howl": ("SW_SFX_VolganHowl", 1, _render_volgan_howl, 17.95, "3d",
+                        {"max": 2, "rule": "oldest", "minRetriggerMs": 200},
+                        "Volgan feral spectral eclipse howl summoning pack"),
+    "sfx_volgan_eclipse": ("SW_SFX_VolganEclipse", 1, _render_volgan_eclipse, 12.55, "2d",
+                           {"max": 1, "rule": "oldest", "minRetriggerMs": 300},
+                           "Volgan Act-3 Eclipse Arena darkening implosion"),
+    "sfx_hanged_drop": ("SW_SFX_HangedDrop", 1, _render_hanged_drop, 14.60, "3d",
+                        {"max": 4, "rule": "oldest", "minRetriggerMs": 60},
+                        "The Hanged snapping from canopy rope into ground ambush"),
+    "sfx_unique_eclipse_howl": ("SW_SFX_UniqueEclipseHowl", 1, _render_unique_eclipse_howl, 14.40, "3d",
+                                {"max": 3, "rule": "oldest", "minRetriggerMs": 80},
+                                "Volgan's Moonfang unique arcane eclipse shockwave burst"),
+    "sfx_unique_cantor_choir": ("SW_SFX_UniqueCantorChoir", 1, _render_unique_cantor_choir, 16.12, "3d",
+                                {"max": 3, "rule": "oldest", "minRetriggerMs": 80},
+                                "Cantor's Lantern unique luminous moonlight-violet choir ring"),
 }
 
 
@@ -1096,4 +1263,167 @@ LABYRINTH_STEM_ENTRIES = [
      "use": "Interactive 4-stem Abyss Labyrinth adaptive music: Warden Boss & Cursed Blood-Moon choir"},
 ]
 
-ALL_STEM_ENTRIES = STEM_ENTRIES + LABYRINTH_STEM_ENTRIES
+
+def render_hangwood_stems() -> dict[str, np.ndarray]:
+    """Wave 4: 4 sample-synchronized seamless 32.0 s stereo Hanging Wood & Volgan Eclipse stems (B Phrygian, 120 BPM)."""
+    t = np.arange(STEM_FRAMES, dtype=np.float64) / SR
+    beat_sec = 60.0 / STEM_BPM  # 0.5 s
+    bar_sec = beat_sec * 4.0    # 2.0 s
+
+    # --- 1. Ambient Stem: Nocturnal B1/B2 bowed forest drone, cold hemlock canopy wind, silver moon-seal chimes ---
+    amb = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    for midi, amp, pan, lfo_cycles in (
+        (35, 0.38, -0.20, 2),   # B1
+        (42, 0.24,  0.22, 3),   # F#2
+        (47, 0.18, -0.25, 4),   # B2
+        (50, 0.14,  0.24, 2),   # D3 (minor 3rd)
+        (48, 0.08,  0.04, 1),   # C3 (Phrygian b2 eclipse dread)
+    ):
+        f = _periodic_phase_hz(_midi_hz(midi))
+        swell = 0.62 + 0.38 * np.sin(2.0 * math.pi * lfo_cycles * t / STEM_SECONDS)
+        wave = (np.sin(2.0 * math.pi * f * t) + 0.30 * np.sin(4.0 * math.pi * f * t) + 0.12 * np.sin(6.0 * math.pi * f * t)) * swell * amp
+        gl = math.cos((pan + 1.0) * math.pi * 0.25)
+        gr = math.sin((pan + 1.0) * math.pi * 0.25)
+        amb[0] += wave * gl
+        amb[1] += wave * gr
+    # Periodic circularly filtered cold hemlock canopy wind (zero seam discontinuity)
+    r = _rng(5001)
+    w_raw = r.standard_normal(STEM_FRAMES)
+    freqs_fft = np.fft.rfftfreq(STEM_FRAMES, 1.0 / SR)
+    bp_mask = np.exp(-0.5 * ((freqs_fft - 410.0) / 185.0) ** 2) * (freqs_fft > 110.0)
+    wind_l = np.fft.irfft(np.fft.rfft(w_raw) * bp_mask, n=STEM_FRAMES)
+    wind_l /= (np.std(wind_l) + 1e-9)
+    wind_mod = 0.5 + 0.5 * np.sin(2.0 * math.pi * 2.0 * t / STEM_SECONDS)
+    amb[0] += wind_l * wind_mod * 0.09
+    amb[1] += np.roll(wind_l, 1650) * wind_mod * 0.09
+    # Distant silver moon-chimes every 4 bars
+    for bar_i, midi in ((0, 71), (4, 74), (8, 72), (12, 78)):
+        n_ch = int(1.8 * SR)
+        tc = np.arange(n_ch, dtype=np.float64) / SR
+        hz = _midi_hz(midi)
+        chime = (np.sin(2.0 * math.pi * hz * tc) + 0.28 * np.sin(4.0 * math.pi * hz * tc)) * (1.0 - np.exp(-tc * 55.0)) * np.exp(-tc * 2.1)
+        _place_wrapped(amb, chime * 0.13, int((bar_i + 0.5) * bar_sec * SR), pan=-0.32 if bar_i % 8 == 0 else 0.32)
+    amb = _circular_convolve_stereo(amb, wet=0.42, ir_sec=1.6, seed=5011)
+
+    # --- 2. Tension Stem: Volgan Phase-1 prowling B-Phrygian low cello ostinato + iron chain-link accents ---
+    ten = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    samples = ensure_foley_samples()
+    chain_tick = samples["foley_steel_clang"][: int(0.14 * SR)] * 0.18
+    # 16-bar B Phrygian progression: B - B - C - B | B - A - G - F# (x2)
+    roots = [35, 35, 36, 35, 35, 33, 31, 30, 35, 36, 38, 36, 40, 36, 33, 30]
+    for bar, root in enumerate(roots):
+        for eighth in range(8):
+            start_s = int((bar * bar_sec + eighth * (beat_sec * 0.5)) * SR)
+            vel = 1.0 if eighth in (0, 3, 5, 7) else 0.54
+            dur = 0.21
+            n_note = int(dur * SR)
+            tn = np.arange(n_note, dtype=np.float64) / SR
+            step = 12 if eighth == 5 else (7 if eighth == 3 else 0)
+            hz = _midi_hz(root + step)
+            saw = np.tanh(2.3 * (np.sin(2.0 * math.pi * hz * tn) + 0.52 * np.sin(4.0 * math.pi * hz * tn) + 0.30 * np.sin(6.0 * math.pi * hz * tn)))
+            env = (1.0 - np.exp(-tn * 98.0)) * np.exp(-tn * 9.8)
+            note = _lowpass(saw * env, 940.0 + 460.0 * vel) * vel * 0.41
+            _place_wrapped(ten, note, start_s, pan=-0.24 if eighth % 2 == 0 else 0.24)
+        # Subtle taut iron chain clink on beat 4 of alternating bars
+        if bar % 2 == 1:
+            _place_wrapped(ten, chain_tick, int((bar * bar_sec + 3.0 * beat_sec) * SR), pan=0.28)
+    ten = _circular_convolve_stereo(ten, wet=0.30, ir_sec=1.25, seed=5022)
+
+    # --- 3. Percussion Stem: Phase-2 Chain-Break primal hunting war drums & iron shackle clangs ---
+    perc = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    drum_lo = _sub_impact(0.56, 94.0, 30.0, decay=5.0)
+    drum_hi = _sub_impact(0.40, 142.0, 48.0, decay=7.0)
+    r_p = _rng(5033)
+    snare_n = int(0.16 * SR)
+    ts = np.arange(snare_n, dtype=np.float64) / SR
+    snare = (_bandpass(r_p.standard_normal(snare_n), 920.0, 5400.0) * np.exp(-ts * 26.0) * 0.66
+             + np.sin(2.0 * math.pi * 190.0 * ts) * np.exp(-ts * 32.0) * 0.40)
+    shackle = samples["foley_steel_clang"][: int(0.24 * SR)] * 0.36
+
+    for bar in range(STEM_BARS):
+        base = bar * bar_sec
+        # Driving feral wolf-hunt triplet-inflected taiko pulse
+        for b_off, drum, gain, pan in (
+            (0.00, drum_lo, 0.98,  0.00),
+            (0.50, drum_hi, 0.60, -0.24),
+            (1.00, drum_lo, 0.80,  0.12),
+            (1.75, drum_hi, 0.72, -0.18),
+            (2.00, drum_lo, 0.90,  0.05),
+            (2.75, drum_hi, 0.68,  0.22),
+            (3.25, drum_lo, 0.84, -0.10),
+            (3.50, drum_hi, 0.74,  0.16),
+        ):
+            _place_wrapped(perc, drum * gain, int((base + b_off * beat_sec) * SR), pan=pan)
+        for sb, sg in ((1.0, 0.60), (3.0, 0.70), (3.75, 0.48 if bar % 2 == 1 else 0.24)):
+            _place_wrapped(perc, snare * sg, int((base + sb * beat_sec) * SR), pan=-0.12)
+        if bar % 2 == 0:
+            _place_wrapped(perc, shackle, int((base + 2.5 * beat_sec) * SR), pan=0.34)
+    perc = _circular_convolve_stereo(perc, wet=0.28, ir_sec=1.05, seed=5039)
+
+    # --- 4. Choir Stem: Act-3/4 Eclipse dark gothic choir chanting B-Phrygian eclipse litany ---
+    choir = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    phrases = [
+        (0,  (47, 54, 59, 62)),   # Bm
+        (2,  (48, 55, 60, 64)),   # C (Phrygian bII eclipse dread)
+        (4,  (47, 54, 59, 62)),   # Bm
+        (6,  (45, 52, 57, 60)),   # Am
+        (8,  (52, 59, 64, 67)),   # Em
+        (10, (48, 55, 60, 64)),   # C
+        (12, (43, 50, 55, 59)),   # G
+        (14, (42, 49, 54, 58)),   # F# major dominant resolve back to Bm
+    ]
+    formants = [(410.0, 790.0, 2280.0), (520.0, 910.0, 2440.0)]
+    for idx, (bar_start, notes) in enumerate(phrases):
+        dur = bar_sec * 1.92
+        n_ph = int(dur * SR)
+        tp = np.arange(n_ph, dtype=np.float64) / SR
+        env = (1.0 - np.exp(-tp * 3.6)) * (1.0 - np.exp(-(dur - tp) * 4.4))
+        f1, f2, f3 = formants[idx % 2]
+        for vi, midi in enumerate(notes):
+            hz = _midi_hz(midi)
+            vib = 1.0 + 0.0055 * np.sin(2.0 * math.pi * (4.7 + vi * 0.32) * tp)
+            sig = np.zeros(n_ph, dtype=np.float64)
+            for det in (-0.0032, 0.0, 0.0032):
+                ph = 2.0 * math.pi * hz * (1.0 + det) * np.cumsum(vib) / SR
+                sig += (np.sin(ph) + 0.65 * np.sin(2.0 * ph) + 0.45 * np.sin(3.0 * ph) + 0.25 * np.sin(4.0 * ph))
+            voiced = (_bandpass(sig, f1 * 0.78, f1 * 1.25) * 0.85
+                      + _bandpass(sig, f2 * 0.80, f2 * 1.22) * 0.55
+                      + _bandpass(sig, f3 * 0.85, f3 * 1.18) * 0.22)
+            pan = -0.45 + 0.30 * vi
+            _place_wrapped(choir, voiced * env * 0.16, int(bar_start * bar_sec * SR), pan=pan)
+    choir = _circular_convolve_stereo(choir, wet=0.42, ir_sec=1.65, seed=5044)
+
+    freqs_hp = np.fft.rfftfreq(STEM_FRAMES, 1.0 / SR)
+    hp_mask = (freqs_hp >= 24.0).astype(np.float64)
+    edge_n = int(0.008 * SR)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0.0, math.pi, edge_n))
+    out = {}
+    for key, buf in (
+        ("hangwood_stem_ambient", amb),
+        ("hangwood_stem_tension", ten),
+        ("hangwood_stem_percussion", perc),
+        ("hangwood_stem_choir", choir),
+    ):
+        c0 = np.fft.irfft(np.fft.rfft(buf[0]) * hp_mask, n=STEM_FRAMES)
+        c1 = np.fft.irfft(np.fft.rfft(buf[1]) * hp_mask, n=STEM_FRAMES)
+        if key == "hangwood_stem_ambient":
+            c0[:edge_n] *= ramp
+            c0[-edge_n:] *= ramp[::-1]
+            c1[:edge_n] *= ramp
+            c1[-edge_n:] *= ramp[::-1]
+        out[key] = np.stack([c0, c1], axis=0)
+    return out
+
+
+HANGWOOD_STEM_ENTRIES = [
+    {"key": "hangwood_stem_ambient", "asset": "SW_MUS_HangwoodStem_Ambient", "stem": "Ambient", "targetLufs": -19.0,
+     "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: nocturnal canopy & moon-chime ambient bed"},
+    {"key": "hangwood_stem_tension", "asset": "SW_MUS_HangwoodStem_Tension", "stem": "Tension", "targetLufs": -18.0,
+     "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Phase-1 tethered prowling ostinato"},
+    {"key": "hangwood_stem_percussion", "asset": "SW_MUS_HangwoodStem_Percussion", "stem": "Percussion", "targetLufs": -17.0,
+     "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Phase-2 chain-break hunting drums"},
+    {"key": "hangwood_stem_choir", "asset": "SW_MUS_HangwoodStem_Choir", "stem": "Choir", "targetLufs": -17.5,
+     "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Act-3/4 Eclipse dark cathedral choir"},
+]
+
+ALL_STEM_ENTRIES = STEM_ENTRIES + LABYRINTH_STEM_ENTRIES + HANGWOOD_STEM_ENTRIES

@@ -89,6 +89,11 @@ NIAGARA_SYSTEMS: tuple[NiagaraSystemSpec, ...] = (
     NiagaraSystemSpec("NS_AF_BreachWavePulse", "burst", "#A632E8", "#E6284C", "T_FX_Spark", "T_FX_CurlNoise_512", 96, 0.95),
     NiagaraSystemSpec("NS_AF_BreachSealBurst", "flipbook", "#FFD058", "#B456FF", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 120, 1.50, (8, 8)),
     NiagaraSystemSpec("NS_AF_ArmorTierForge", "beam", "#FFAE34", "#FFF4C4", "T_FX_Beam", "T_FX_CurlNoise_512", 84, 1.40),
+    # Wave 4 — Chapter 2 Hanging Wood, Volgan Eclipse Boss & Boss Unique GPU VFX
+    NiagaraSystemSpec("NS_AF_EclipseMoonRing", "flipbook", "#8C52FF", "#D8E4F8", "T_FX_Flipbook_Lightning_8x8", "T_FX_CurlNoise_512", 96, 2.20, (8, 8)),
+    NiagaraSystemSpec("NS_AF_MoonbitePool", "flipbook", "#6A34CC", "#B8D8F2", "T_FX_Flipbook_Ice_8x8", "T_FX_CurlNoise_512", 64, 1.85, (8, 8)),
+    NiagaraSystemSpec("NS_AF_Unique_EclipseHowl", "burst", "#9E4EFF", "#E8EEFF", "T_FX_Spark", "T_FX_CurlNoise_512", 104, 1.05),
+    NiagaraSystemSpec("NS_AF_Unique_CantorChoir", "beam", "#B48CFF", "#EFF4FF", "T_FX_Beam", "T_FX_CurlNoise_512", 80, 1.30),
 )
 
 
