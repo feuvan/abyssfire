@@ -133,9 +133,29 @@
     "relativeToHitLu": 15.5,
     "gainDb": -1.41
    },
+   "foley3a:sfx_armor_tier_equip": {
+    "relativeToHitLu": 14.6,
+    "gainDb": -0.34
+   },
    "foley3a:sfx_boon_pick": {
     "relativeToHitLu": 16.4,
     "gainDb": -0.42
+   },
+   "foley3a:sfx_breach_collapse": {
+    "relativeToHitLu": 12.65,
+    "gainDb": -0.59
+   },
+   "foley3a:sfx_breach_open": {
+    "relativeToHitLu": 11.3,
+    "gainDb": -0.21
+   },
+   "foley3a:sfx_breach_seal": {
+    "relativeToHitLu": 13.9,
+    "gainDb": -0.22
+   },
+   "foley3a:sfx_breach_wave": {
+    "relativeToHitLu": 13.85,
+    "gainDb": -0.12
    },
    "foley3a:sfx_cursed_floor_gong": {
     "relativeToHitLu": 12.9,
@@ -1617,6 +1637,96 @@
    "gain": 1.0,
    "loop": false,
    "use": "Pitwarden Spade Axe fractured earth/bone eruption cleave",
+   "decision": "3A"
+  },
+  "sfx_breach_open": {
+   "assets": [
+    "SW_SFX_BreachOpen"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "3d",
+   "concurrency": {
+    "max": 2,
+    "rule": "oldest",
+    "minRetriggerMs": 200
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Breach Fissure dimensional rift tearing open in the world",
+   "decision": "3A"
+  },
+  "sfx_breach_wave": {
+   "assets": [
+    "SW_SFX_BreachWave"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "2d",
+   "concurrency": {
+    "max": 2,
+    "rule": "oldest",
+    "minRetriggerMs": 200
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Breach Fissure escalating incursion wave pulse",
+   "decision": "3A"
+  },
+  "sfx_breach_seal": {
+   "assets": [
+    "SW_SFX_BreachSeal"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "2d",
+   "concurrency": {
+    "max": 1,
+    "rule": "oldest",
+    "minRetriggerMs": 250
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Breach Fissure sealed with golden-violet reward implosion burst",
+   "decision": "3A"
+  },
+  "sfx_breach_collapse": {
+   "assets": [
+    "SW_SFX_BreachCollapse"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "2d",
+   "concurrency": {
+    "max": 1,
+    "rule": "oldest",
+    "minRetriggerMs": 250
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Breach Fissure unstable collapse upon incursion timer expiry",
+   "decision": "3A"
+  },
+  "sfx_armor_tier_equip": {
+   "assets": [
+    "SW_SFX_ArmorTierEquip"
+   ],
+   "variants": 1,
+   "families": [],
+   "bus": "combat",
+   "spatial": "2d",
+   "concurrency": {
+    "max": 2,
+    "rule": "oldest",
+    "minRetriggerMs": 120
+   },
+   "gain": 1.0,
+   "loop": false,
+   "use": "Forged Hero Armor Tier 2-3 progression clasp and ember chime",
    "decision": "3A"
   }
  },
@@ -4084,6 +4194,37 @@
    "recipe": "anvil",
    "source": "src/systems/audio/SFXEngine.ts:90-114"
   },
+  "SW_SFX_ArmorTierEquip": {
+   "file": "SFX/SW_SFX_ArmorTierEquip.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_ArmorTierEquip.SW_SFX_ArmorTierEquip",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.342,
+   "limiterGainReductionDb": 0.0,
+   "frames": 55199,
+   "lengthSec": 1.15,
+   "peakDbfs": -3.02,
+   "truePeakDbtp": -3.02,
+   "rmsDbfs": -18.4,
+   "lufs": -19.03,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -14.61,
+   "bytes": 18269,
+   "sha256": "8ef4d7c09cfda02ae473f96ac093cee68f83adbd4e61019b0555fba2c1a34c02",
+   "cue": "sfx_armor_tier_equip",
+   "variant": 1,
+   "seed": 1118592356,
+   "recipe": "foley3a:sfx_armor_tier_equip",
+   "a7": "foley3a",
+   "relativeToHitLu": 14.6,
+   "use": "Forged Hero Armor Tier 2-3 progression clasp and ember chime",
+   "decision": "3A"
+  },
   "SW_SFX_Awaken_Mage": {
    "file": "SFX/SW_SFX_Awaken_Mage.ogg",
    "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_Awaken_Mage.SW_SFX_Awaken_Mage",
@@ -4678,6 +4819,130 @@
    "a7": "foley3a",
    "relativeToHitLu": 16.4,
    "use": "Selecting a Patron Run Boon from the Hades 3-card altar",
+   "decision": "3A"
+  },
+  "SW_SFX_BreachCollapse": {
+   "file": "SFX/SW_SFX_BreachCollapse.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_BreachCollapse.SW_SFX_BreachCollapse",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.587,
+   "limiterGainReductionDb": 0.0,
+   "frames": 67200,
+   "lengthSec": 1.4,
+   "peakDbfs": -3.42,
+   "truePeakDbtp": -3.4,
+   "rmsDbfs": -17.72,
+   "lufs": -19.65,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -16.63,
+   "bytes": 19131,
+   "sha256": "1d4228dfd6403612b6f6560401029bd10a9e2710af2647d15cbd0e2f39babe8e",
+   "cue": "sfx_breach_collapse",
+   "variant": 1,
+   "seed": 3627513949,
+   "recipe": "foley3a:sfx_breach_collapse",
+   "a7": "foley3a",
+   "relativeToHitLu": 12.65,
+   "use": "Breach Fissure unstable collapse upon incursion timer expiry",
+   "decision": "3A"
+  },
+  "SW_SFX_BreachOpen": {
+   "file": "SFX/SW_SFX_BreachOpen.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_BreachOpen.SW_SFX_BreachOpen",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.215,
+   "limiterGainReductionDb": 0.0,
+   "frames": 76800,
+   "lengthSec": 1.6,
+   "peakDbfs": -3.29,
+   "truePeakDbtp": -3.29,
+   "rmsDbfs": -17.26,
+   "lufs": -21.75,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -18.04,
+   "bytes": 23033,
+   "sha256": "a8312d80b51afab461d49ace6076662aac58f881a5bdb22c87767952bcf18402",
+   "cue": "sfx_breach_open",
+   "variant": 1,
+   "seed": 1528071057,
+   "recipe": "foley3a:sfx_breach_open",
+   "a7": "foley3a",
+   "relativeToHitLu": 11.3,
+   "use": "Breach Fissure dimensional rift tearing open in the world",
+   "decision": "3A"
+  },
+  "SW_SFX_BreachSeal": {
+   "file": "SFX/SW_SFX_BreachSeal.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_BreachSeal.SW_SFX_BreachSeal",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.225,
+   "limiterGainReductionDb": 0.0,
+   "frames": 79200,
+   "lengthSec": 1.65,
+   "peakDbfs": -3.07,
+   "truePeakDbtp": -3.06,
+   "rmsDbfs": -16.6,
+   "lufs": -19.04,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -15.32,
+   "bytes": 22186,
+   "sha256": "61951652ebf77bd84ec6d4d8df75377e6b93b41127e2b8e5d6323d8f137b2fe9",
+   "cue": "sfx_breach_seal",
+   "variant": 1,
+   "seed": 3511987717,
+   "recipe": "foley3a:sfx_breach_seal",
+   "a7": "foley3a",
+   "relativeToHitLu": 13.9,
+   "use": "Breach Fissure sealed with golden-violet reward implosion burst",
+   "decision": "3A"
+  },
+  "SW_SFX_BreachWave": {
+   "file": "SFX/SW_SFX_BreachWave.ogg",
+   "ue": "/Game/Abyssfire/Audio/SFX/SW_SFX_BreachWave.SW_SFX_BreachWave",
+   "kind": "sfx",
+   "channels": 1,
+   "sampleRate": 48000,
+   "loop": false,
+   "loopStartSample": 0,
+   "loopEndSample": 0,
+   "gain": 1.0,
+   "masterGainDb": -0.124,
+   "limiterGainReductionDb": 0.0,
+   "frames": 60000,
+   "lengthSec": 1.25,
+   "peakDbfs": -3.03,
+   "truePeakDbtp": -3.03,
+   "rmsDbfs": -16.37,
+   "lufs": -19.39,
+   "shortTermMaxLufs": null,
+   "momentaryMaxLufs": -15.38,
+   "bytes": 18846,
+   "sha256": "72fa5725390f1d1dda878a469b8de8619221bafc742490b9971b054f17e8de29",
+   "cue": "sfx_breach_wave",
+   "variant": 1,
+   "seed": 627092924,
+   "recipe": "foley3a:sfx_breach_wave",
+   "a7": "foley3a",
+   "relativeToHitLu": 13.85,
+   "use": "Breach Fissure escalating incursion wave pulse",
    "decision": "3A"
   },
   "SW_SFX_Click": {

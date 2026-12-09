@@ -131,6 +131,17 @@ FLAGSHIP_SPECS: dict[str, dict[str, Any]] = {
             {"name": "tip", "locCm": [0.0, -124.0, 0.0], "rotDeg": [0, 0, 0]},
         ],
     },
+    "SM_Prop_BreachFissureRift": {
+        "kind": "StaticMesh",
+        "category": "Props",
+        "palette": "Props_March",
+        "outlineClass": "interactive",
+        "targetTris": 3400,
+        "sockets": [
+            {"name": "fx_core", "locCm": [0.0, 0.0, 148.0], "rotDeg": [0, 0, 0]},
+            {"name": "fx_crown", "locCm": [0.0, 0.0, 272.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
 }
 
 FBX_SETTINGS = dict(
