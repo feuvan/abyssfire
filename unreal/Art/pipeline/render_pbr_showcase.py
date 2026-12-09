@@ -55,28 +55,14 @@ def build_palette_pbr_mat(family: str) -> bpy.types.Material:
     if orm_path.is_file():
         tex_orm = nt.nodes.new("ShaderNodeTexImage")
         tex_orm.image = _load_image(orm_path, "Non-Color")
+        tex_orm.interpolation = "Closest"
         sep = nt.nodes.new("ShaderNodeSeparateColor")
         nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
-        # Multiply AO into BaseColor subtly
-        mix_ao = nt.nodes.new("ShaderNodeMix")
-        mix_ao.data_type = "RGBA"
-        mix_ao.blend_type = "MULTIPLY"
-        mix_ao.inputs["Factor"].default_value = 0.65
-        nt.links.new(tex_bc.outputs["Color"], mix_ao.inputs["A"])
-        nt.links.new(sep.outputs["Red"], mix_ao.inputs["B"])
-        nt.links.new(mix_ao.outputs["Result"], bsdf.inputs["Base Color"])
+        nt.links.new(tex_bc.outputs["Color"], bsdf.inputs["Base Color"])
         nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
         nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
     else:
         nt.links.new(tex_bc.outputs["Color"], bsdf.inputs["Base Color"])
-
-    if n_path.is_file():
-        tex_n = nt.nodes.new("ShaderNodeTexImage")
-        tex_n.image = _load_image(n_path, "Non-Color")
-        nmap = nt.nodes.new("ShaderNodeNormalMap")
-        nmap.inputs["Strength"].default_value = 0.85
-        nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
-        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
     if p_path.is_file():
         tex_p = nt.nodes.new("ShaderNodeTexImage")
@@ -126,15 +112,26 @@ def build_flagship_pbr_mat(asset_id: str) -> bpy.types.Material:
 
     tex_n = nt.nodes.new("ShaderNodeTexImage")
     tex_n.image = _load_image(TEX_DIR / f"{prefix}_N.png", "Non-Color")
+    # DirectX Y-down -> OpenGL Y-up invert green for Cycles preview
+    sep_n = nt.nodes.new("ShaderNodeSeparateColor")
+    inv_g = nt.nodes.new("ShaderNodeMath")
+    inv_g.operation = "SUBTRACT"
+    inv_g.inputs[0].default_value = 1.0
+    comb_n = nt.nodes.new("ShaderNodeCombineColor")
+    nt.links.new(tex_n.outputs["Color"], sep_n.inputs["Color"])
+    nt.links.new(sep_n.outputs["Red"], comb_n.inputs["Red"])
+    nt.links.new(sep_n.outputs["Green"], inv_g.inputs[1])
+    nt.links.new(inv_g.outputs["Value"], comb_n.inputs["Green"])
+    nt.links.new(sep_n.outputs["Blue"], comb_n.inputs["Blue"])
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nmap.inputs["Strength"].default_value = 1.0
-    nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(comb_n.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
     tex_e = nt.nodes.new("ShaderNodeTexImage")
     tex_e.image = _load_image(TEX_DIR / f"{prefix}_E.png", "sRGB")
     nt.links.new(tex_e.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 2.8
+    bsdf.inputs["Emission Strength"].default_value = 2.2
     return mat
 
 
@@ -207,19 +204,29 @@ def build_flagstone_floor() -> None:
     mix_ao = nt.nodes.new("ShaderNodeMix")
     mix_ao.data_type = "RGBA"
     mix_ao.blend_type = "MULTIPLY"
-    mix_ao.inputs["Factor"].default_value = 0.85
-    nt.links.new(bc.outputs["Color"], mix_ao.inputs["A"])
-    nt.links.new(sep.outputs["Red"], mix_ao.inputs["B"])
-    nt.links.new(mix_ao.outputs["Result"], bsdf.inputs["Base Color"])
+    mix_ao.inputs[0].default_value = 0.85
+    nt.links.new(bc.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(sep.outputs["Red"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
     nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
     nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
 
     nm_tex = nt.nodes.new("ShaderNodeTexImage")
     nm_tex.image = _load_image(Path(f"{prefix}_N.png"), "Non-Color")
     nt.links.new(mp.outputs["Vector"], nm_tex.inputs["Vector"])
+    sep_fn = nt.nodes.new("ShaderNodeSeparateColor")
+    inv_fg = nt.nodes.new("ShaderNodeMath")
+    inv_fg.operation = "SUBTRACT"
+    inv_fg.inputs[0].default_value = 1.0
+    comb_fn = nt.nodes.new("ShaderNodeCombineColor")
+    nt.links.new(nm_tex.outputs["Color"], sep_fn.inputs["Color"])
+    nt.links.new(sep_fn.outputs["Red"], comb_fn.inputs["Red"])
+    nt.links.new(sep_fn.outputs["Green"], inv_fg.inputs[1])
+    nt.links.new(inv_fg.outputs["Value"], comb_fn.inputs["Green"])
+    nt.links.new(sep_fn.outputs["Blue"], comb_fn.inputs["Blue"])
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nmap.inputs["Strength"].default_value = 1.4
-    nt.links.new(nm_tex.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(comb_fn.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
     floor.data.materials.append(mat)
@@ -278,10 +285,17 @@ def import_glb_and_place(
     anchor.scale = (scale, scale, scale)
     for r in roots:
         r.parent = anchor
+    ink_mat = build_ink_outline_mat()
     for o in added:
         if o.type == "MESH":
-            o.data.materials.clear()
-            o.data.materials.append(mat)
+            for idx in range(len(o.data.materials)):
+                mname = o.data.materials[idx].name if o.data.materials[idx] else ""
+                if idx == 1 or "Outline" in mname:
+                    o.data.materials[idx] = ink_mat
+                else:
+                    o.data.materials[idx] = mat
+            if not o.data.materials:
+                o.data.materials.append(mat)
             for p in o.data.polygons:
                 p.use_smooth = True
     return added

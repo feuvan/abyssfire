@@ -115,6 +115,7 @@ T_DEFAULT_GLOW = "T_AF_FX_DefaultGlow"
 T_DEFAULT_NORMAL = "T_AF_Default_Normal"
 T_DEFAULT_ORM = "T_AF_Default_ORM"
 T_DEFAULT_HEIGHT = "T_AF_Default_Height"
+T_DEFAULT_BLACK = "T_AF_Default_Black"
 
 SM_FX_QUAD = "SM_FX_Quad"
 

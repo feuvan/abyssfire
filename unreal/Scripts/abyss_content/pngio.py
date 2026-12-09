@@ -204,4 +204,6 @@ def default_textures(default_folder: str, fx_folder: str, shadow_amt: float = 0.
                          solid_rgba(4, 4, (255, byte(0.82), 0, 255)), False, "mask"),
         GeneratedTexture(paths.T_DEFAULT_HEIGHT, default_folder, f"{paths.T_DEFAULT_HEIGHT}.png", 4, 4,
                          solid_rgba(4, 4, (128, 128, 128, 255)), False, "mask"),
+        GeneratedTexture(paths.T_DEFAULT_BLACK, default_folder, f"{paths.T_DEFAULT_BLACK}.png", 4, 4,
+                         solid_rgba(4, 4, (0, 0, 0, 255)), True, "palette_bc"),
     ]

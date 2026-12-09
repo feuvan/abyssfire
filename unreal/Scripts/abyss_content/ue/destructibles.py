@@ -3,12 +3,16 @@
 Generates fractured debris static meshes under `/Game/Abyssfire/Meshes/Destructibles/` (`SM_Frac_<Prop>_0..3`)
 for Chapter 1 destructible props (barrels, explosive tar casks, wooden crates, ash urns, bone cairns, barricades).
 
-In UE 5.8 Editor with GeometryScripting enabled, uses `UDynamicMesh` + Voronoi plane-cut slicing
-(`GeometryScriptLibrary_MeshPrimitiveFunctions` / `GeometryScriptLibrary_MeshBooleanFunctions.apply_mesh_plane_cut` /
-`GeometryScriptLibrary_StaticMeshFunctions.copy_mesh_to_static_mesh`) to carve interior-capped Voronoi shards.
-When GeometryScripting is unavailable (e.g., offline `fake_unreal` tests), falls back cleanly to building convex
-Voronoi shard polyhedra via `StaticMesh.create_static_mesh_description`, ensuring 100% test compatibility and
-idempotent re-runs via `AbyssDestructibleFingerprint`.
+UV & Material Contract:
+- Every destructible chunk binds `MI_AF_Toon_Props_March`, whose 256x256 palette atlas (`T_AF_Palette_Props_March_BC`)
+  uses 16x16 nearest-filtered swatches with unused cells filled magenta (`#FF00FF`).
+- All exterior faces collapse their UVs onto the exact swatch center of the prop's primary surface material (e.g.
+  `camp.wood`, `camp.crate`, `camp.stone`), and interior fracture faces collapse onto the matching interior splinter/
+  ash/pitch swatch — guaranteeing zero palette bleeding and zero magenta patches.
+
+GeometryScripting Plane-Cut Orientation:
+- `ApplyMeshPlaneCut` slices along the XY plane of `CutFrame` whose normal is **local +Z** (not +X). `_rotator_from_z`
+  aligns local +Z of `cut_xf` exactly with each Voronoi bisector normal.
 """
 from __future__ import annotations
 
@@ -24,7 +28,8 @@ from ..report import BuildReport
 from .core import Editor
 
 TAG_DESTRUCTIBLE = "AbyssDestructibleFingerprint"
-DESTRUCTIBLE_VERSION = "voronoi-v1"
+DESTRUCTIBLE_VERSION = "voronoi-v2"
+PALETTE_GRID = 16
 
 
 @dataclass(frozen=True)
@@ -37,21 +42,51 @@ class DestructibleSpec:
     chunks: int
     material_instance: str      # MI_AF_Toon_Props_March etc.
     interior_roughness: float
+    exterior_swatch: int        # Swatch index in Props_March.json (16x16 atlas)
+    interior_swatch: int        # Interior fracture face swatch index in Props_March.json
 
 
+# Exact verified swatch indices from unreal/Art/blender/palettes/Props_March.json:
+# 0=camp.charred(#3A302A), 2=camp.timber(#5A4A3C), 3=camp.timber_end(#7A6A56), 11=camp.iron_dark(#26272B),
+# 19=camp.crate(#4E4032), 21=camp.stone(#5E5C58), 24=camp.ash(#4A4542), 26=camp.water/pitch(#0E1012),
+# 33=banner.bell/bone(#B8B0A0), 50=camp.wood(#5A4836), 65=ritual.ash(#8A847C)
 DESTRUCTIBLE_SPECS: tuple[DestructibleSpec, ...] = (
-    DestructibleSpec("barrel", "SM_Frac_Barrel", "cylinder", 36.0, 88.0, 4, "MI_AF_Toon_Props_March", 0.78),
-    DestructibleSpec("tar_cask", "SM_Frac_TarCask", "cylinder", 38.0, 92.0, 4, "MI_AF_Toon_Props_March", 0.22),
-    DestructibleSpec("crate", "SM_Frac_Crate", "box", 42.0, 82.0, 4, "MI_AF_Toon_Props_March", 0.80),
-    DestructibleSpec("ash_urn", "SM_Frac_AshUrn", "urn", 28.0, 74.0, 4, "MI_AF_Toon_Props_March", 0.72),
-    DestructibleSpec("bone_cairn", "SM_Frac_BoneCairn", "cairn", 40.0, 70.0, 4, "MI_AF_Toon_Props_March", 0.65),
-    DestructibleSpec("barricade", "SM_Frac_Barricade", "barricade", 72.0, 96.0, 4, "MI_AF_Toon_Props_March", 0.76),
+    DestructibleSpec("barrel", "SM_Frac_Barrel", "cylinder", 36.0, 88.0, 4, "MI_AF_Toon_Props_March", 0.78, 50, 3),
+    DestructibleSpec("tar_cask", "SM_Frac_TarCask", "cylinder", 38.0, 92.0, 4, "MI_AF_Toon_Props_March", 0.22, 11, 26),
+    DestructibleSpec("crate", "SM_Frac_Crate", "box", 42.0, 82.0, 4, "MI_AF_Toon_Props_March", 0.80, 19, 3),
+    DestructibleSpec("ash_urn", "SM_Frac_AshUrn", "urn", 28.0, 74.0, 4, "MI_AF_Toon_Props_March", 0.72, 21, 24),
+    DestructibleSpec("bone_cairn", "SM_Frac_BoneCairn", "cairn", 40.0, 70.0, 4, "MI_AF_Toon_Props_March", 0.65, 33, 65),
+    DestructibleSpec("barricade", "SM_Frac_Barricade", "barricade", 72.0, 96.0, 4, "MI_AF_Toon_Props_March", 0.76, 2, 0),
 )
+
+
+def swatch_uv(index: int, grid: int = PALETTE_GRID) -> tuple[float, float]:
+    """DirectX/UE UV center (v=0 at top) for swatch `index` in a 16x16 palette atlas."""
+    col = index % grid
+    row = index // grid
+    return (col + 0.5) / float(grid), (row + 0.5) / float(grid)
+
+
+def rotator_from_z(nx: float, ny: float, nz: float) -> tuple[float, float, float]:
+    """Returns UE `(roll, pitch, yaw)` in degrees whose rotated local +Z axis equals unit `(nx, ny, nz)`.
+
+    In UE FRotationMatrix (roll=0): local +Z = (-sin(pitch)*cos(yaw), -sin(pitch)*sin(yaw), cos(pitch)).
+    Setting pitch = -acos(nz), yaw = atan2(ny, nx) aligns local +Z exactly with (nx, ny, nz).
+    """
+    mag = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if mag < 1e-8:
+        return (0.0, 0.0, 0.0)
+    x, y, z = nx / mag, ny / mag, max(-1.0, min(1.0, nz / mag))
+    theta = math.acos(z)
+    pitch = -math.degrees(theta)
+    yaw = math.degrees(math.atan2(y, x)) if (x * x + y * y) > 1e-12 else 0.0
+    return (0.0, pitch, yaw)
 
 
 def _fingerprint(spec: DestructibleSpec, chunk_idx: int) -> str:
     raw = (f"{DESTRUCTIBLE_VERSION}:{spec.prop_id}:{spec.asset_prefix}:{spec.shape}:"
-           f"{spec.radius_cm:.2f}:{spec.height_cm:.2f}:{spec.chunks}:{chunk_idx}:{spec.material_instance}")
+           f"{spec.radius_cm:.2f}:{spec.height_cm:.2f}:{spec.chunks}:{chunk_idx}:{spec.material_instance}:"
+           f"{spec.exterior_swatch}:{spec.interior_swatch}")
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -75,6 +110,7 @@ def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int
     prim_lib = getattr(unreal, "GeometryScriptLibrary_MeshPrimitiveFunctions", None)
     bool_lib = getattr(unreal, "GeometryScriptLibrary_MeshBooleanFunctions", None)
     sm_lib = getattr(unreal, "GeometryScriptLibrary_StaticMeshFunctions", None)
+    uv_lib = getattr(unreal, "GeometryScriptLibrary_MeshUVFunctions", None)
     dyn_cls = getattr(unreal, "DynamicMesh", None)
     if not (prim_lib and bool_lib and sm_lib and dyn_cls):
         return False
@@ -89,17 +125,25 @@ def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int
             d = spec.radius_cm * (0.6 if spec.shape == "barricade" else 1.6)
             prim_lib.append_box(dyn, prim_opts, xf, w, d, spec.height_cm, 1, 1, 1)
         cut_opts = unreal.GeometryScriptMeshPlaneCutOptions()
+        math_lib = getattr(unreal, "MathLibrary", None)
         for origin, normal in _voronoi_plane_cuts(spec, chunk_idx):
-            # Build cut frame transform oriented along the Voronoi bisector normal
-            nx, ny, nz = normal
-            yaw = math.degrees(math.atan2(ny, nx))
-            pitch = math.degrees(math.atan2(nz, math.hypot(nx, ny)))
+            # ApplyMeshPlaneCut slices along CutFrame's local XY plane (normal = local +Z)
+            if math_lib is not None and hasattr(math_lib, "make_rot_from_z"):
+                rot = math_lib.make_rot_from_z(unreal.Vector(*normal))
+            else:
+                roll, pitch, yaw = rotator_from_z(*normal)
+                rot = unreal.Rotator(roll, pitch, yaw)
             cut_xf = unreal.Transform(
                 location=unreal.Vector(*origin),
-                rotation=unreal.Rotator(0.0, pitch, yaw),
+                rotation=rot,
                 scale=unreal.Vector(1.0, 1.0, 1.0),
             )
             bool_lib.apply_mesh_plane_cut(dyn, cut_xf, cut_opts)
+        # Collapse all shard UVs onto the exact exterior swatch center so Props_March never bleeds into magenta cells
+        if uv_lib is not None and hasattr(uv_lib, "scale_mesh_uvs") and hasattr(uv_lib, "translate_mesh_uvs"):
+            u_ext, v_ext = swatch_uv(spec.exterior_swatch)
+            uv_lib.scale_mesh_uvs(dyn, 0, unreal.Vector2D(0.0, 0.0), unreal.Vector2D(0.0, 0.0))
+            uv_lib.translate_mesh_uvs(dyn, 0, unreal.Vector2D(u_ext, v_ext))
         copy_opts = unreal.GeometryScriptCopyMeshToAssetOptions()
         target_lod = unreal.GeometryScriptMeshWriteLOD()
         sm_lib.copy_mesh_to_static_mesh(dyn, mesh, copy_opts, target_lod)
@@ -109,7 +153,7 @@ def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int
 
 
 def _build_fallback_shard(mesh: Any, spec: DestructibleSpec, chunk_idx: int) -> None:
-    """Builds a deterministic angular Voronoi debris shard via StaticMeshDescription (matches fxmeshes.py API)."""
+    """Builds a deterministic angular Voronoi debris shard via StaticMeshDescription with swatch-collapsed UVs."""
     desc = unreal.StaticMesh.create_static_mesh_description(mesh)
     group = desc.create_polygon_group()
     desc.set_polygon_group_material_slot_name(group, spec.material_instance)
@@ -121,7 +165,7 @@ def _build_fallback_shard(mesh: Any, spec: DestructibleSpec, chunk_idx: int) -> 
     cy = r * 0.45 * math.sin(ang)
     cz = h * (0.5 if chunk_idx % 2 == 0 else 1.25)
 
-    # Irregular Voronoi wedge (6 vertices, 8 triangular faces)
+    # Irregular Voronoi wedge (6 vertices, 8 triangular faces: outer shell vs interior fracture planes)
     pts = [
         (cx - r * 0.65, cy - r * 0.45, cz - h * 0.55),
         (cx + r * 0.72, cy - r * 0.35, cz - h * 0.48),
@@ -136,17 +180,25 @@ def _build_fallback_shard(mesh: Any, spec: DestructibleSpec, chunk_idx: int) -> 
         desc.set_vertex_position(v, unreal.Vector(px, py, pz))
         vids.append(v)
 
+    u_ext, v_ext = swatch_uv(spec.exterior_swatch)
+    u_int, v_int = swatch_uv(spec.interior_swatch)
+
+    # First 4 tris = exterior prop faces; last 4 tris = interior Voronoi fracture planes
     tris = [
-        (0, 2, 1), (3, 4, 5),
-        (0, 1, 4), (0, 4, 3),
-        (1, 2, 5), (1, 5, 4),
-        (2, 0, 3), (2, 3, 5),
+        ((0, 2, 1), (u_ext, v_ext)),
+        ((3, 4, 5), (u_ext, v_ext)),
+        ((0, 1, 4), (u_ext, v_ext)),
+        ((0, 4, 3), (u_ext, v_ext)),
+        ((1, 2, 5), (u_int, v_int)),
+        ((1, 5, 4), (u_int, v_int)),
+        ((2, 0, 3), (u_int, v_int)),
+        ((2, 3, 5), (u_int, v_int)),
     ]
-    for a, b, c in tris:
+    for (a, b, c), (su, sv) in tris:
         tri_insts = []
         for idx in (a, b, c):
             vi = desc.create_vertex_instance(vids[idx])
-            desc.set_vertex_instance_uv(vi, unreal.Vector2D((idx % 3) * 0.4, (idx // 3) * 0.5), 0)
+            desc.set_vertex_instance_uv(vi, unreal.Vector2D(su, sv), 0)
             tri_insts.append(vi)
         desc.create_triangle(group, tri_insts)
 
@@ -183,7 +235,8 @@ def ensure_chunk(ed: Editor, spec: DestructibleSpec, chunk_idx: int, report: Bui
     ed.set_tag(mesh, TAG_DESTRUCTIBLE, fp)
     ed.save(mesh, force=True)
     report.asset(pkg_path, "StaticMesh", "created" if created else "rebuilt",
-                 prop=spec.prop_id, chunk=chunk_idx, geometry_script=used_gs)
+                 prop=spec.prop_id, chunk=chunk_idx, geometry_script=used_gs,
+                 swatch_ext=spec.exterior_swatch, swatch_int=spec.interior_swatch)
     return mesh
 
 

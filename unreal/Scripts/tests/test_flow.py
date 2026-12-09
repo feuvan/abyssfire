@@ -321,16 +321,18 @@ class FlowTest(unittest.TestCase):
         interpolated = {name for name, mat in masters()
                         if any(type(e).__name__ == "MaterialExpressionVertexInterpolator"
                                and e._props["_links"]["VS"][0] in pre_skinned_uses(mat) for e in mat._expressions)}
-        self.assertEqual(interpolated, {paths.M_TOON_ASH, paths.M_OUTLINE_ASH, paths.M_TOON_ASHNUMB})
+        expected_ps = {paths.M_TOON, paths.M_STYLIZED_PBR, paths.M_TOON_FOLIAGE,
+                       paths.M_TOON_ASH, paths.M_OUTLINE_ASH, paths.M_TOON_ASHNUMB}
+        self.assertEqual(interpolated, expected_ps)
         wind_only = {name for name, mat in masters() if pre_skinned_uses(mat)} - interpolated
         self.assertTrue(wind_only, "no WPO-only PreSkinnedPosition (the foliage wind) left to exempt")
-        # the review's graph (the position wired straight into the Custom nodes) fails the rule on all three masters
+        # the review's graph (the position wired straight into the Custom nodes) fails the rule on every PS master
         with mock.patch.object(mats, "_pre_skinned_position_ps",
                                lambda g: g.node("MaterialExpressionPreSkinnedPosition")):
             report = self.run_build("--only", "materials", "--force-materials")
         self.assertTrue(report.ok, "\n".join(report.errors))
         leaked = {name for name, mat in masters() if fake_unreal.vertex_only_leaks(mat)}
-        self.assertEqual(leaked, {paths.M_TOON_ASH, paths.M_OUTLINE_ASH, paths.M_TOON_ASHNUMB})
+        self.assertEqual(leaked, expected_ps)
 
     def test_force_materials_rebuilds_only_materials(self):
         self.assertTrue(self.run_build("--skip", "audio").ok)

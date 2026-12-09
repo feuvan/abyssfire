@@ -884,12 +884,19 @@ def build_manifest(assets: dict, levels: dict, cue_table: dict, music_entries: l
             elif e["kind"] == "stem":
                 music[e["key"]].update({"use": e["use"], "stem": e["stem"], "decision": "3A"})
     stem_assets = {st["stem"]: st["asset"] for st in foley_3a.STEM_ENTRIES if st["asset"] in assets}
+    march_stem_tracks = ("march_drones", "red_field", "siege", "boss_ch1")
+    if len(stem_assets) == len(foley_3a.STEM_ENTRIES):
+        stems_lower = {k.lower(): v for k, v in stem_assets.items()}
+        for tkey in march_stem_tracks:
+            if tkey in music and music[tkey].get("loop", False):
+                music[tkey]["stems"] = dict(stems_lower)
     music_stems = {
         "march": {
             "bpm": foley_3a.STEM_BPM,
             "bars": foley_3a.STEM_BARS,
             "lengthSec": foley_3a.STEM_SECONDS,
             "frames": foley_3a.STEM_FRAMES,
+            "tracks": [k for k in march_stem_tracks if k in music and music[k].get("loop", False)],
             "stems": stem_assets,
         }
     } if len(stem_assets) == len(foley_3a.STEM_ENTRIES) else {}

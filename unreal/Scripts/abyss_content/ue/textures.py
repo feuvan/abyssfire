@@ -52,13 +52,11 @@ def settings_for(kind: str, width: int = 0, height: int = 0) -> dict[str, Any]:
         "filter": enum("TextureFilter", "TF_TRILINEAR"),
         "mip_gen_settings": enum("TextureMipGenSettings", "TMGS_FROM_TEXTURE_GROUP"),
     }
-    high_res = max(int(width), int(height)) >= 512
     if kind == "palette_bc":
-        if high_res:
-            return {"srgb": True, "compression_settings": enum("TextureCompressionSettings", "TC_DEFAULT"),
-                    "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD"), **pbr_filter}
         return {"srgb": True, "compression_settings": enum("TextureCompressionSettings", "TC_EDITOR_ICON"), **exact}
-    if kind in ("palette_p", "data"):
+    if kind == "palette_n":
+        return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_NORMALMAP"), **exact}
+    if kind in ("palette_p", "palette_orm", "data"):
         return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_VECTOR_DISPLACEMENTMAP"),
                 **exact}
     if kind in ("ui_icon", "ui_portrait"):

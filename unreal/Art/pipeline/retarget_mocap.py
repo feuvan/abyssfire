@@ -506,7 +506,7 @@ def generate_all_3a_clips(update_manifest: bool = True) -> dict[str, int]:
     if update_manifest:
         tmp = MANIFEST_PATH.with_suffix(".json.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(manifest, f, indent=2, sort_keys=True, ensure_ascii=False)
+            json.dump(manifest, f, indent=1, sort_keys=True, ensure_ascii=True)
             f.write("\n")
         os.replace(tmp, MANIFEST_PATH)
         print(f"[retarget_mocap] Updated manifest.json: {counts}")

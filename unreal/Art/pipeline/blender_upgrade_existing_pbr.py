@@ -134,15 +134,21 @@ def _build_micro_library(cell_px: int) -> dict[str, tuple[np.ndarray, np.ndarray
 
 
 def upgrade_palette_family(family: str, pal_json: dict[str, Any], atlas_px: int, micro_libs: dict[int, dict[str, Any]]) -> dict[str, Any]:
+    """Generates collapsed-UV-safe palette PBR atlases matching the exact 256x256 16x16 swatch layout:
+    - T_AF_Palette_<Family>_N: exact flat tangent normal (128, 128, 255) so collapsed-UV faces never get random tilts
+      in degenerate tangent frames (real micro-normal detail on palette meshes comes from world-space triplanar detail
+      normals in M_AF_StylizedPBR).
+    - T_AF_Palette_<Family>_ORM: uniform per swatch cell (R=AO=255, G=semantic Roughness, B=semantic Metallic) so
+      nearest-filtered center-texel lookups are exact and artifact-free.
+    """
     grid = int(pal_json.get("grid", 16))
+    atlas_px = 256  # exact palette swatch atlas layout (16x16 swatches of 16px, TF_NEAREST, NO_MIPMAPS)
     cell = atlas_px // grid
-    if cell not in micro_libs:
-        micro_libs[cell] = _build_micro_library(cell)
-    lib = micro_libs[cell]
 
-    # Default neutral tangent normal [128, 128, 255] and neutral matte ORM [230, 210, 0]
+    # Exact flat tangent normal [128, 128, 255] everywhere
     norm_atlas = np.full((atlas_px, atlas_px, 3), (128, 128, 255), dtype=np.uint8)
-    orm_atlas = np.full((atlas_px, atlas_px, 3), (230, 210, 0), dtype=np.uint8)
+    # Default uniform matte ORM [AO=255 (1.0), Roughness=209 (0.82), Metallic=0]
+    orm_atlas = np.full((atlas_px, atlas_px, 3), (255, 209, 0), dtype=np.uint8)
 
     stats = {"metallicSwatches": 0, "glossySwatches": 0, "totalSwatches": 0}
     for sw in pal_json.get("swatches", []):
@@ -151,21 +157,11 @@ def upgrade_palette_family(family: str, pal_json: dict[str, Any], atlas_px: int,
         if row >= grid or col >= grid:
             continue
         names = list(sw.get("names") or [])
-        m, r, kind, _ = classify_swatch(names, str(sw.get("hex", "#808080")), float(sw.get("e", 0.0)), float(sw.get("l", 0.3)))
-        n_tile, ao_tile, r_var = lib[kind]
+        m, r, _kind, _ = classify_swatch(names, str(sw.get("hex", "#808080")), float(sw.get("e", 0.0)), float(sw.get("l", 0.3)))
         y0, x0 = row * cell, col * cell
-        norm_atlas[y0 : y0 + cell, x0 : x0 + cell] = n_tile
-        r_map = np.clip(r + r_var, 0.08, 0.98)
-        m_map = np.full((cell, cell), m, dtype=np.float32)
-        orm_tile = np.stack(
-            [
-                np.clip(ao_tile * 255.0 + 0.5, 0, 255),
-                np.clip(r_map * 255.0 + 0.5, 0, 255),
-                np.clip(m_map * 255.0 + 0.5, 0, 255),
-            ],
-            axis=-1,
-        ).astype(np.uint8)
-        orm_atlas[y0 : y0 + cell, x0 : x0 + cell] = orm_tile
+        r_u8 = int(np.clip(round(r * 255.0), 20, 250))
+        m_u8 = int(np.clip(round(m * 255.0), 0, 255))
+        orm_atlas[y0 : y0 + cell, x0 : x0 + cell] = (255, r_u8, m_u8)
         stats["totalSwatches"] += 1
         if m >= 0.5:
             stats["metallicSwatches"] += 1
@@ -180,12 +176,14 @@ def upgrade_palette_family(family: str, pal_json: dict[str, Any], atlas_px: int,
     Image.fromarray(norm_atlas, mode="RGB").save(n_path, optimize=True)
     Image.fromarray(orm_atlas, mode="RGB").save(orm_path, optimize=True)
     return {
-        "normal": {"name": n_name, "file": f"Textures/{n_name}.png", "srgb": False, "atlasPx": atlas_px},
+        "normal": {"name": n_name, "file": f"Textures/{n_name}.png", "srgb": False, "atlasPx": atlas_px, "filter": "nearest", "mips": False},
         "orm": {
             "name": orm_name,
             "file": f"Textures/{orm_name}.png",
             "srgb": False,
             "atlasPx": atlas_px,
+            "filter": "nearest",
+            "mips": False,
             "channels": {"r": "ao", "g": "roughness", "b": "metallic"},
         },
         "pbrStats": stats,
