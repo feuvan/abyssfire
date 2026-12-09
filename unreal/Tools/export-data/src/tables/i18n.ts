@@ -100,6 +100,7 @@ const PORT_STRINGS: Record<string, { 'zh-CN': string; en: string; decision: stri
   'ui.settings.feel': { 'zh-CN': '游戏', en: 'Gameplay', decision: 'U9' },
   'ui.settings.cameraShake': { 'zh-CN': '镜头震动', en: 'Camera shake', decision: 'U9' },
   'ui.settings.damageNumbers': { 'zh-CN': '伤害数字', en: 'Damage numbers', decision: 'U9' },
+  'ui.settings.classicClickToMove': { 'zh-CN': '经典点击移动', en: 'Classic Click-to-Move', decision: '3A' },
   'ui.settings.on': { 'zh-CN': '开', en: 'On', decision: 'U9' },
   'ui.settings.off': { 'zh-CN': '关', en: 'Off', decision: 'U9' },
   'ui.settings.defaults': { 'zh-CN': '恢复默认', en: 'Restore defaults', decision: 'U9' },

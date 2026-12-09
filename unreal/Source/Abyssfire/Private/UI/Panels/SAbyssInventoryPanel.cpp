@@ -190,10 +190,65 @@ void SAbyssInventoryPanel::BuildPaperDoll(const TSharedRef<SCanvas>& Canvas, con
 			.Justification(ETextJustify::Center)
 		];
 	}
+	// 3A Action-RPG dual weapon set: Secondary Weapon2 / Offhand2 + Swap [X] button (under the paper doll).
+	{
+		const int32 ActiveSet = Inventory.ActiveWeaponSet();
+		const FString SwapLabel = ActiveSet == 1 ? TEXT("II \x2194 I [X]") : TEXT("I \x2194 II [X]");
+		auto AddSecondarySlot = [&](bool bOffhand, double SlotX)
+		{
+			const abyss::ItemInstance* Item = bOffhand ? Inventory.SecondaryOffhand() : Inventory.SecondaryWeapon();
+			FAbyssSlotItem Entry;
+			Entry.bCompare = false;
+			Entry.GhostSlot = bOffhand ? abyss::EquipSlot::Offhand : abyss::EquipSlot::Weapon;
+			if (Item != nullptr)
+			{
+				Entry.Item = *Item;
+				Entry.SocketsFilled = static_cast<int32>(Item->sockets.size());
+				Entry.SocketsMax = abyss::ItemSocketCapacity(*Item, Data);
+			}
+			const bool bHasItem = Item != nullptr;
+			Canvas->AddSlot().Position(FVector2D(SlotX, 330.0)).Size(FVector2D(40.0, 40.0))
+			[
+				SNew(SAbyssItemSlot, Context)
+				.SlotSize(40.f)
+				.Entry(Entry)
+				.OnClicked_Lambda([this, Context, bOffhand, bHasItem](const FVector2D&)
+				{
+					if (bHasItem && !bDying)
+					{
+						Context->Submit(abyss::CmdUnequipSecondary{ bOffhand });
+					}
+				})
+			];
+			Canvas->AddSlot().Position(FVector2D(SlotX - 10.0, 371.0)).Size(FVector2D(60.0, 14.0))
+			[
+				SNew(STextBlock)
+				.Text(FText::AsCultureInvariant(Ctx->NameOr(
+					bOffhand ? "ui.inventory.slot.offhand" : "ui.inventory.slot.weapon",
+					bOffhand ? "Offhand" : "Weapon") + TEXT(" II")))
+				.Font(Ctx->Style().Body(9.f, false, 1))
+				.ColorAndOpacity(FSlateColor(C.Muted))
+				.Justification(ETextJustify::Center)
+			];
+		};
+		AddSecondarySlot(/*bOffhand*/ false, 34.0);
+		Canvas->AddSlot().Position(FVector2D(92.0, 337.0)).Size(FVector2D(88.0, 26.0))
+		[
+			SNew(SAbyssButton, Context)
+			.Text(FText::AsCultureInvariant(SwapLabel))
+			.Kind(EAbyssButtonKind::Secondary)
+			.FontPx(11.f)
+			.Width(88.f)
+			.Height(26.f)
+			.IsEnabled(!bDying)
+			.OnClicked_Lambda([Context]() { Context->Submit(abyss::CmdSwapWeaponSet{}); })
+		];
+		AddSecondarySlot(/*bOffhand*/ true, 198.0);
+	}
 	// under the doll: divider, coin + gold, hint
-	Canvas->AddSlot().Position(FVector2D(22.0, 336.0)).Size(FVector2D(228.0, 12.0))[AbyssUi::Divider(Context, 228.f, true)];
+	Canvas->AddSlot().Position(FVector2D(22.0, 388.0)).Size(FVector2D(228.0, 10.0))[AbyssUi::Divider(Context, 228.f, true)];
 	const FString Gold = FAbyssUiContext::Int(Snap.hero.gold);
-	Canvas->AddSlot().Position(FVector2D(22.0, 352.0)).Size(FVector2D(228.0, 22.0))
+	Canvas->AddSlot().Position(FVector2D(22.0, 400.0)).Size(FVector2D(228.0, 20.0))
 	[
 		SNew(SAbyssCanvas, Context, [Gold, Context](FAbyssPainter& P, const FVector2D& Size)
 		{
@@ -204,9 +259,9 @@ void SAbyssInventoryPanel::BuildPaperDoll(const TSharedRef<SCanvas>& Canvas, con
 			P.Text(FVector2D(X + 20.0, Size.Y * 0.5 - TextSize.Y * 0.5), Gold, Font, FAbyssUiStyle::Rgb(0xffd35a));
 		})
 	];
-	Canvas->AddSlot().Position(FVector2D(22.0, 378.0)).Size(FVector2D(228.0, 40.0))
+	Canvas->AddSlot().Position(FVector2D(22.0, 422.0)).Size(FVector2D(228.0, 24.0))
 	[
-		AbyssUi::Label(*Ctx, Ctx->LocOr("ui.inventory.equipHint", TEXT("Click a worn item to unequip it or socket gems")), 10.f, C.Muted, false, 1, 226.f)
+		AbyssUi::Label(*Ctx, Ctx->LocOr("ui.inventory.equipHint", TEXT("Click a worn item to unequip it or socket gems")), 9.5f, C.Muted, false, 1, 226.f)
 	];
 }
 
@@ -380,6 +435,13 @@ void SAbyssInventoryPanel::OnBagItemClicked(const abyss::ItemInstance& Item, con
 	{
 		Actions.Add(MakeTuple(Ctx->LocOr("ui.context.equip", TEXT("Equip")), EAbyssButtonKind::Primary,
 			TFunction<void()>([Context, Uid]() { Context->Submit(abyss::CmdEquip{ Uid }); })));
+		if (const abyss::ItemBaseDef* Base = Data->FindItemBase(Item.baseId);
+			Base != nullptr && Base->hasSlot && (Base->slot == abyss::EquipSlot::Weapon || Base->slot == abyss::EquipSlot::Offhand))
+		{
+			const bool bOffhand = Base->slot == abyss::EquipSlot::Offhand;
+			Actions.Add(MakeTuple(Ctx->LocOr("ui.combat3a.weaponSet2", TEXT("Set II")), EAbyssButtonKind::Secondary,
+				TFunction<void()>([Context, Uid, bOffhand]() { Context->Submit(abyss::CmdEquipSecondary{ Uid, bOffhand }); })));
+		}
 	}
 	else if (AbyssInventory_IsConsumable(*Data, Item, Effect) && Effect != abyss::ConsumableEffect::None)
 	{

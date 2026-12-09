@@ -34,6 +34,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/PlatformTime.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "InputCoreTypes.h"
@@ -42,6 +43,7 @@
 #include "Misc/App.h"
 #include "Widgets/SViewport.h"
 
+#include "abyss/base/Math.h"
 #include "abyss/pets/PetSystem.h"
 #include "abyss/sim/Commands.h"
 #include "abyss/sim/Snapshot.h"
@@ -76,6 +78,16 @@ namespace
 	constexpr float AbyssPcInput_TouchSlopSlate = 14.0f;
 	// Gamepad right stick Y at full deflection, in wheel notches per second (the rig clamps to W1's 0.75 .. 1.25).
 	constexpr double AbyssPcInput_ZoomStickNotchesPerSecond = 6.0;
+	// 3A RMB tap (< 220 ms) -> Parry, hold (>= 220 ms) -> Charged Heavy / Shield Guard.
+	constexpr double AbyssPcInput_RmbHoldThresholdMs = 220.0;
+	constexpr double AbyssPcInput_RmbRefreshIntervalSec = 0.14;
+	constexpr double AbyssPcInput_LmbComboRepeatSec = 0.12;
+	// 3A camera orbit speeds (MMB drag deg/px, Alt+Q/E deg/s, right-stick X deg/s).
+	constexpr double AbyssPcInput_OrbitDragDegPerPx = 0.35;
+	constexpr double AbyssPcInput_OrbitKeyDegPerSec = 120.0;
+	constexpr double AbyssPcInput_OrbitStickDegPerSec = 140.0;
+	// Tile proximity around an Exit / SubDungeonEntrance where LMB still clicks-to-walk/enter.
+	constexpr double AbyssPcInput_ExitClickRadiusTiles = 1.5;
 
 	const FIntPoint AbyssPcInput_NoTile(MIN_int32, MIN_int32);
 
@@ -87,7 +99,6 @@ namespace
 
 	// Discrete actions handled by HandleAbyssActionStarted (Started = the press edge, web JustDown semantics).
 	constexpr EAbyssInputAction AbyssPcInput_DiscreteActions[] = {
-		EAbyssInputAction::AltClick,
 		EAbyssInputAction::Back,
 		EAbyssInputAction::StoryAdvance,
 		EAbyssInputAction::StorySkip,
@@ -105,6 +116,9 @@ namespace
 		EAbyssInputAction::Interact,
 		EAbyssInputAction::PotionHp,
 		EAbyssInputAction::PotionMp,
+		EAbyssInputAction::ActivateSpirit,
+		EAbyssInputAction::SwapWeaponSet,
+		EAbyssInputAction::OrbitReset,
 		EAbyssInputAction::PanelInventory,
 		EAbyssInputAction::PanelCharacter,
 		EAbyssInputAction::PanelSkills,
@@ -162,8 +176,14 @@ void AAbyssPlayerController::SetupInputComponent()
 		EnhancedComponent->BindAction(ClickAction, ETriggerEvent::Started, this, &ThisClass::HandleAbyssClickStarted);
 		EnhancedComponent->BindAction(ClickAction, ETriggerEvent::Completed, this, &ThisClass::HandleAbyssClickCompleted);
 	}
-	// Analog actions are polled after the input tick (GetBoundActionValue): movement, wheel zoom, stick zoom.
-	for (const EAbyssInputAction ActionId : { EAbyssInputAction::Move, EAbyssInputAction::Zoom, EAbyssInputAction::ZoomStick })
+	if (const UInputAction* AltClickAction = ActionConfig->GetAction(EAbyssInputAction::AltClick))
+	{
+		EnhancedComponent->BindAction(AltClickAction, ETriggerEvent::Started, this, &ThisClass::HandleAbyssAltClickStarted);
+		EnhancedComponent->BindAction(AltClickAction, ETriggerEvent::Completed, this, &ThisClass::HandleAbyssAltClickCompleted);
+	}
+	// Analog actions are polled after the input tick (GetBoundActionValue): movement, wheel zoom, stick zoom, orbit stick.
+	for (const EAbyssInputAction ActionId : { EAbyssInputAction::Move, EAbyssInputAction::Zoom, EAbyssInputAction::ZoomStick,
+		EAbyssInputAction::OrbitStick })
 	{
 		if (const UInputAction* Action = ActionConfig->GetAction(ActionId))
 		{
@@ -192,6 +212,11 @@ void AAbyssPlayerController::InitAbyssInput()
 	AbyssWorldTouches.Reset();
 	bAbyssPinching = false;
 	bAbyssMouseHold = false;
+	bAbyssLmbAttackHold = false;
+	bAbyssRmbDown = false;
+	bAbyssRmbFromTouch = false;
+	bAbyssRmbHeavyStarted = false;
+	bAbyssMmbDragging = false;
 	ResetAbyssMovementState();
 }
 
@@ -381,8 +406,14 @@ void AAbyssPlayerController::TickAbyssInput(float DeltaTime)
 	if (!bStoryActive)
 	{
 		TickAbyssZoom(DeltaTime);
+		TickAbyssOrbitAndAimLead(*Snap, DeltaTime);
+		TickAbyssRmb(*Snap);
 		TickAbyssHolds(*Snap);
 		TickAbyssHover(*Snap);
+	}
+	else if (AAbyssCameraRig* Rig = FindAbyssCameraRig())
+	{
+		Rig->SetAimLeadOffset(FVector2D::ZeroVector, 0.f);
 	}
 }
 
@@ -434,6 +465,43 @@ void AAbyssPlayerController::TickAbyssZoom(float DeltaTime)
 
 void AAbyssPlayerController::TickAbyssHolds(const abyss::Snapshot& Snap)
 {
+	if (bAbyssLmbAttackHold)
+	{
+		if (!IsInputKeyDown(EKeys::LeftMouseButton) || Snap.inputBlocked)
+		{
+			bAbyssLmbAttackHold = false;
+		}
+		else
+		{
+			const double NowSec = FPlatformTime::Seconds();
+			if (NowSec - AbyssLmbLastAttackSec >= AbyssPcInput_LmbComboRepeatSec && IsAbyssCursorOverWorld())
+			{
+				FVector2D MousePosition;
+				if (GetAbyssMouseViewportPosition(MousePosition))
+				{
+					abyss::Vec2 GroundTile;
+					bool bHasPoint = PickAbyssGroundTile(MousePosition, Snap, GroundTile);
+					const FAbyssPickResult HoveredMonster =
+						AbyssPicking::PickMonster(*this, MousePosition, AbyssPcInput_MouseSlopSlate * GetUiDpiScale());
+					abyss::Vec2 TargetPoint = bHasPoint ? GroundTile : Snap.hero.pos;
+					if (HoveredMonster.IsValid())
+					{
+						TargetPoint = HoveredMonster.Tile;
+						bHasPoint = true;
+					}
+					abyss::Vec2 AimDir = bHasPoint ? (TargetPoint - Snap.hero.pos) : Snap.hero.facing;
+					if (AimDir.LengthSq() > 1e-12)
+					{
+						AimDir = AimDir.Normalized();
+					}
+					SubmitCommand(abyss::CmdPrimaryAttack{ AimDir, bHasPoint, TargetPoint,
+						HoveredMonster.IsValid() ? HoveredMonster.Id : abyss::kNoEntity });
+					AbyssLmbLastAttackSec = NowSec;
+				}
+			}
+		}
+	}
+
 	if (bAbyssMouseHold)
 	{
 		FVector2D MousePosition;
@@ -618,18 +686,44 @@ void AAbyssPlayerController::HandleAbyssActionStarted(EAbyssInputAction Action)
 	case EAbyssInputAction::CycleAutoLoot:
 		SubmitCommand(abyss::CmdCycleAutoLoot{});
 		return;
-	case EAbyssInputAction::AltClick:      // RMB on the world (save-ui-input 5.3 step 2; touch never has one)
-	case EAbyssInputAction::TownPortal:    // W3: the core refuses and logs (dead, busy, already at the camp)
+	case EAbyssInputAction::TownPortal:    // B (reclaimed from RMB / R): core refuses and logs when invalid
 		SubmitCommand(abyss::CmdTownPortal{});
 		return;
-	case EAbyssInputAction::Interact:      // world 7.4: nearest in-range target (FindInteractTarget)
-		SubmitCommand(abyss::CmdInteract{abyss::kNoEntity});
+	case EAbyssInputAction::Interact:      // F: Execute staggered target in range, else Interact
+		if (Snap->hero.executableTarget != abyss::kNoEntity)
+		{
+			SubmitCommand(abyss::CmdExecute{ Snap->hero.executableTarget });
+		}
+		else
+		{
+			SubmitCommand(abyss::CmdInteract{ abyss::kNoEntity });
+		}
 		return;
-	case EAbyssInputAction::PotionHp:      // I4
-		SubmitCommand(abyss::CmdUsePotion{abyss::PotionSlot::Hp});
+	case EAbyssInputAction::PotionHp:      // Q (Alt+Q orbits camera left instead of drinking)
+		if (!bFromInjection && (IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt)))
+		{
+			return;
+		}
+		SubmitCommand(abyss::CmdUsePotion{ abyss::PotionSlot::Hp });
 		return;
-	case EAbyssInputAction::PotionMp:
-		SubmitCommand(abyss::CmdUsePotion{abyss::PotionSlot::Mp});
+	case EAbyssInputAction::PotionMp:      // E (Alt+E orbits camera right instead of drinking)
+		if (!bFromInjection && (IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt)))
+		{
+			return;
+		}
+		SubmitCommand(abyss::CmdUsePotion{ abyss::PotionSlot::Mp });
+		return;
+	case EAbyssInputAction::ActivateSpirit:   // R: Active Class Awakening Ultimate
+		SubmitCommand(abyss::CmdActivateSpirit{});
+		return;
+	case EAbyssInputAction::SwapWeaponSet:    // X: Instant Dual Weapon-Set Swap (I <-> II)
+		SubmitCommand(abyss::CmdSwapWeaponSet{});
+		return;
+	case EAbyssInputAction::OrbitReset:       // Home: smoothly ease orbit back to zone home angle
+		if (AAbyssCameraRig* Rig = FindAbyssCameraRig())
+		{
+			Rig->ResetOrbitToHome();
+		}
 		return;
 	case EAbyssInputAction::PanelInventory:
 	case EAbyssInputAction::PanelCharacter:
@@ -737,7 +831,211 @@ void AAbyssPlayerController::HandleAbyssClickStarted()
 
 void AAbyssPlayerController::HandleAbyssClickCompleted()
 {
+	bAbyssLmbAttackHold = false;
 	EndAbyssMouseHold();
+}
+
+void AAbyssPlayerController::HandleAbyssAltClickStarted()
+{
+	if (!IsAbyssCursorOverWorld())
+	{
+		return;
+	}
+	BeginAbyssParryOrHeavy(EAbyssInputDevice::KeyboardMouse);
+}
+
+void AAbyssPlayerController::HandleAbyssAltClickCompleted()
+{
+	EndAbyssParryOrHeavy();
+}
+
+void AAbyssPlayerController::BeginAbyssParryOrHeavy(EAbyssInputDevice Device)
+{
+	const abyss::Snapshot* Snap = GetAbyssGameSnapshot();
+	if (Snap == nullptr || Snap->cinematic)
+	{
+		return;
+	}
+	bAbyssRmbDown = true;
+	bAbyssRmbFromTouch = Device == EAbyssInputDevice::Touch;
+	bAbyssRmbHeavyStarted = false;
+	AbyssRmbDownSec = FPlatformTime::Seconds();
+	AbyssRmbLastRefreshSec = AbyssRmbDownSec;
+}
+
+void AAbyssPlayerController::EndAbyssParryOrHeavy()
+{
+	if (!bAbyssRmbDown)
+	{
+		return;
+	}
+	const bool bWasTouch = bAbyssRmbFromTouch;
+	const bool bHeavyWasStarted = bAbyssRmbHeavyStarted;
+	const double ElapsedMs = (FPlatformTime::Seconds() - AbyssRmbDownSec) * 1000.0;
+	bAbyssRmbDown = false;
+	bAbyssRmbFromTouch = false;
+	bAbyssRmbHeavyStarted = false;
+
+	const abyss::Snapshot* Snap = GetAbyssGameSnapshot();
+	if (Snap == nullptr || Snap->cinematic)
+	{
+		return;
+	}
+	bool bHasPoint = false;
+	abyss::Vec2 CursorPoint;
+	const abyss::Vec2 AimDir = bWasTouch ? Snap->hero.facing : ComputeCursorAimDir(*Snap, bHasPoint, CursorPoint);
+	if (!bHeavyWasStarted && ElapsedMs < AbyssPcInput_RmbHoldThresholdMs)
+	{
+		SubmitCommand(abyss::CmdParry{ AimDir });
+	}
+	else
+	{
+		const double ChargeMs = FMath::Max(0.0, ElapsedMs - AbyssPcInput_RmbHoldThresholdMs);
+		SubmitCommand(abyss::CmdHeavyAttack{ /*release*/ true, ChargeMs, AimDir });
+	}
+}
+
+void AAbyssPlayerController::TickAbyssRmb(const abyss::Snapshot& Snap)
+{
+	if (!bAbyssRmbDown)
+	{
+		return;
+	}
+	if (!bAbyssRmbFromTouch && !IsInputKeyDown(EKeys::RightMouseButton))
+	{
+		EndAbyssParryOrHeavy();
+		return;
+	}
+	const double NowSec = FPlatformTime::Seconds();
+	const double ElapsedMs = (NowSec - AbyssRmbDownSec) * 1000.0;
+	if (!bAbyssRmbHeavyStarted && ElapsedMs >= AbyssPcInput_RmbHoldThresholdMs)
+	{
+		bAbyssRmbHeavyStarted = true;
+		AbyssRmbLastRefreshSec = NowSec;
+		bool bHasPoint = false;
+		abyss::Vec2 CursorPoint;
+		const abyss::Vec2 AimDir = bAbyssRmbFromTouch ? Snap.hero.facing : ComputeCursorAimDir(Snap, bHasPoint, CursorPoint);
+		SubmitCommand(abyss::CmdHeavyAttack{ /*release*/ false, 0.0, AimDir });
+	}
+	else if (bAbyssRmbHeavyStarted && (NowSec - AbyssRmbLastRefreshSec) >= AbyssPcInput_RmbRefreshIntervalSec)
+	{
+		AbyssRmbLastRefreshSec = NowSec;
+		bool bHasPoint = false;
+		abyss::Vec2 CursorPoint;
+		const abyss::Vec2 AimDir = bAbyssRmbFromTouch ? Snap.hero.facing : ComputeCursorAimDir(Snap, bHasPoint, CursorPoint);
+		SubmitCommand(abyss::CmdHeavyAttack{ /*release*/ false, 0.0, AimDir });
+	}
+}
+
+void AAbyssPlayerController::TickAbyssOrbitAndAimLead(const abyss::Snapshot& Snap, float DeltaTime)
+{
+	AAbyssCameraRig* Rig = FindAbyssCameraRig();
+	if (Rig == nullptr)
+	{
+		return;
+	}
+	const double RealDeltaSec = FMath::Min(FApp::GetDeltaTime(), 0.1);
+	double OrbitDeltaDeg = 0.0;
+
+	// 1. Middle-mouse drag orbit
+	if (IsInputKeyDown(EKeys::MiddleMouseButton) && !Snap.inputBlocked)
+	{
+		FVector2D MousePosition;
+		if (GetAbyssMouseViewportPosition(MousePosition))
+		{
+			if (bAbyssMmbDragging)
+			{
+				OrbitDeltaDeg += (MousePosition.X - AbyssMmbLastPos.X) * AbyssPcInput_OrbitDragDegPerPx;
+			}
+			AbyssMmbLastPos = MousePosition;
+			bAbyssMmbDragging = true;
+		}
+	}
+	else
+	{
+		bAbyssMmbDragging = false;
+	}
+
+	// 2. Alt+Q / Alt+E smooth orbit
+	if (!Snap.inputBlocked && (IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt)))
+	{
+		if (IsInputKeyDown(EKeys::Q))
+		{
+			OrbitDeltaDeg -= AbyssPcInput_OrbitKeyDegPerSec * RealDeltaSec;
+		}
+		if (IsInputKeyDown(EKeys::E))
+		{
+			OrbitDeltaDeg += AbyssPcInput_OrbitKeyDegPerSec * RealDeltaSec;
+		}
+	}
+
+	// 3. Gamepad Right-Stick X orbit
+	const UEnhancedInputComponent* EnhancedComponent = Cast<UEnhancedInputComponent>(InputComponent);
+	const UAbyssInputConfig* ActionConfig = AbyssInputConfig;
+	if (!Snap.inputBlocked && EnhancedComponent != nullptr && ActionConfig != nullptr)
+	{
+		if (const UInputAction* OrbitStickAction = ActionConfig->GetAction(EAbyssInputAction::OrbitStick))
+		{
+			const float StickX = EnhancedComponent->GetBoundActionValue(OrbitStickAction).Get<float>();
+			if (!FMath::IsNearlyZero(StickX))
+			{
+				OrbitDeltaDeg += static_cast<double>(StickX) * AbyssPcInput_OrbitStickDegPerSec * RealDeltaSec;
+			}
+		}
+	}
+
+	if (!FMath::IsNearlyZero(OrbitDeltaDeg))
+	{
+		Rig->AddOrbitInput(static_cast<float>(OrbitDeltaDeg));
+	}
+
+	// 4. Continuous cursor aim-lead offset (desktop KBM over world)
+	const UAbyssInputSubsystem* InputSubsystem = GetAbyssInputSubsystem();
+	const bool bDesktopKbm = !bAbyssTouchLayout && InputSubsystem != nullptr
+		&& InputSubsystem->GetLastInputDevice() == EAbyssInputDevice::KeyboardMouse;
+	FVector2D MousePosition;
+	if (bDesktopKbm && !Snap.inputBlocked && GetAbyssMouseViewportPosition(MousePosition) && IsAbyssCursorOverWorld())
+	{
+		abyss::Vec2 GroundTile;
+		if (PickAbyssGroundTile(MousePosition, Snap, GroundTile))
+		{
+			const abyss::Vec2 Delta = GroundTile - Snap.hero.pos;
+			const double Dist = Delta.Length();
+			if (Dist > 0.25)
+			{
+				const float Strength = static_cast<float>(FMath::Clamp((Dist - 0.25) / 5.75, 0.0, 1.0));
+				Rig->SetAimLeadOffset(FVector2D(Delta.x / Dist, Delta.y / Dist), Strength);
+				return;
+			}
+		}
+	}
+	Rig->SetAimLeadOffset(FVector2D::ZeroVector, 0.f);
+}
+
+abyss::Vec2 AAbyssPlayerController::ComputeCursorAimDir(const abyss::Snapshot& Snap, bool& OutHasPoint, abyss::Vec2& OutPoint) const
+{
+	OutHasPoint = false;
+	OutPoint = Snap.hero.pos;
+	FVector2D MousePosition;
+	if (!bAbyssTouchLayout && GetAbyssMouseViewportPosition(MousePosition))
+	{
+		if (PickAbyssGroundTile(MousePosition, Snap, OutPoint))
+		{
+			OutHasPoint = true;
+			const abyss::Vec2 Delta = OutPoint - Snap.hero.pos;
+			if (Delta.LengthSq() > 1e-12)
+			{
+				return Delta.Normalized();
+			}
+		}
+	}
+	return Snap.hero.facing;
+}
+
+bool AAbyssPlayerController::IsClassicClickToMove() const
+{
+	const UAbyssGameInstance* AbyssGame = GetAbyssGameInstance();
+	return AbyssGame != nullptr && AbyssGame->GetUserSettings().bClassicClickToMove;
 }
 
 void AAbyssPlayerController::EndAbyssMouseHold()
@@ -858,6 +1156,18 @@ void AAbyssPlayerController::BeginAbyssPinch()
 
 void AAbyssPlayerController::CancelAbyssWorldPointers()
 {
+	bAbyssLmbAttackHold = false;
+	bAbyssMmbDragging = false;
+	if (bAbyssRmbDown)
+	{
+		if (bAbyssRmbHeavyStarted)
+		{
+			SubmitCommand(abyss::CmdHeavyAttack{ /*release*/ true, 0.0, abyss::Vec2() });
+		}
+		bAbyssRmbDown = false;
+		bAbyssRmbFromTouch = false;
+		bAbyssRmbHeavyStarted = false;
+	}
 	EndAbyssMouseHold();
 	for (const FAbyssWorldTouch& WorldTouch : AbyssWorldTouches)
 	{
@@ -901,25 +1211,40 @@ bool AAbyssPlayerController::PressAbyssWorld(const FVector2D& ScreenPosition, in
 		AbyssLastReleasedPointer = INDEX_NONE;   // a new press supersedes the pending release re-send
 	}
 
-	// 1. An entity under the pointer (projected bounds, web press priority; world 1.4 "substitute the actor's tile").
+	// 1. An entity under the pointer (projected bounds, smart hover priority: NPC/Loot/Prop interact as before).
+	const bool bClassic = bTouchPress || IsClassicClickToMove();
 	const float SlopPixels = (bTouchPress ? AbyssPcInput_TouchSlopSlate : AbyssPcInput_MouseSlopSlate) * GetUiDpiScale();
 	const FAbyssPickResult Pick = AbyssPicking::PickEntity(*this, ScreenPosition, SlopPixels);
 	switch (Pick.Action)
 	{
 	case EAbyssPickAction::Attack:
-		SubmitCommand(abyss::CmdAttackTarget{Pick.Id});   // C7: the core approaches to attack range
+		if (bClassic)
+		{
+			SubmitCommand(abyss::CmdAttackTarget{ Pick.Id });   // C7: classic approach to attack range
+		}
+		else
+		{
+			abyss::Vec2 AimDir = Pick.Tile - Snap->hero.pos;
+			if (AimDir.LengthSq() > 1e-12)
+			{
+				AimDir = AimDir.Normalized();
+			}
+			SubmitCommand(abyss::CmdPrimaryAttack{ AimDir, /*hasPoint*/ true, Pick.Tile, Pick.Id });
+			bAbyssLmbAttackHold = true;
+			AbyssLmbLastAttackSec = FPlatformTime::Seconds();
+		}
 		return false;
 	case EAbyssPickAction::Interact:
-		SubmitCommand(abyss::CmdInteract{Pick.Id});       // W8 / Q6: walk there, act on arrival
+		SubmitCommand(abyss::CmdInteract{ Pick.Id });       // W8 / Q6: walk there, act on arrival
 		return false;
 	case EAbyssPickAction::PickUp:
-		SubmitCommand(abyss::CmdPickUp{Pick.Id});         // I10 Q22: walk there, pick up on arrival
+		SubmitCommand(abyss::CmdPickUp{ Pick.Id });         // I10 Q22: walk there, pick up on arrival
 		return false;
 	case EAbyssPickAction::WalkTo:
 	{
 		// Proximity-only objects: a press at their tile (the core chain walks there and starts the hold).
 		const abyss::Vec2 Tile = AbyssInputMath::ClampTileToZone(Pick.Tile, Snap->zone.cols, Snap->zone.rows);
-		SubmitCommand(abyss::CmdPointerPress{Tile, abyss::PointerButton::Primary, PointerId});
+		SubmitCommand(abyss::CmdPointerPress{ Tile, abyss::PointerButton::Primary, PointerId });
 		OutHoldTile = AbyssPcInput_RoundedTile(Tile);
 		return true;
 	}
@@ -927,14 +1252,42 @@ bool AAbyssPlayerController::PressAbyssWorld(const FVector2D& ScreenPosition, in
 		break;
 	}
 
-	// 2. The ground: the core's press chain keeps the web's 1.5-tile tolerance (loot, NPC, monster, exit, then path +
-	// hold-to-move, world 7.1).
+	// 2. Ground click: clicking near an Exit or SubDungeonEntrance interacts/walks there as before; otherwise in 3A mode
+	// fire a free-aim spatial CmdPrimaryAttack toward the cursor ground tile (or Classic Click-to-Move when toggled).
 	abyss::Vec2 GroundTile;
 	if (!PickAbyssGroundTile(ScreenPosition, *Snap, GroundTile))
 	{
 		return false;
 	}
-	SubmitCommand(abyss::CmdPointerPress{GroundTile, abyss::PointerButton::Primary, PointerId});
+	if (!bClassic)
+	{
+		bool bClickedExit = false;
+		const double ExitRadiusSq = AbyssPcInput_ExitClickRadiusTiles * AbyssPcInput_ExitClickRadiusTiles;
+		for (const abyss::WorldMarkerView& Marker : Snap->markers)
+		{
+			if (Marker.kind == abyss::MarkerKind::Exit || Marker.kind == abyss::MarkerKind::SubDungeonEntrance)
+			{
+				if (abyss::DistSq(Marker.pos, GroundTile) <= ExitRadiusSq)
+				{
+					bClickedExit = true;
+					break;
+				}
+			}
+		}
+		if (!bClickedExit)
+		{
+			abyss::Vec2 AimDir = GroundTile - Snap->hero.pos;
+			if (AimDir.LengthSq() > 1e-12)
+			{
+				AimDir = AimDir.Normalized();
+			}
+			SubmitCommand(abyss::CmdPrimaryAttack{ AimDir, /*hasPoint*/ true, GroundTile, abyss::kNoEntity });
+			bAbyssLmbAttackHold = true;
+			AbyssLmbLastAttackSec = FPlatformTime::Seconds();
+			return false;
+		}
+	}
+	SubmitCommand(abyss::CmdPointerPress{ GroundTile, abyss::PointerButton::Primary, PointerId });
 	OutHoldTile = AbyssPcInput_RoundedTile(GroundTile);
 	return true;
 }
@@ -1084,7 +1437,8 @@ AAbyssCameraRig* AAbyssPlayerController::FindAbyssCameraRig()
 	}
 	if (UWorld* GameWorld = GetWorld())
 	{
-		for (TActorIterator<AAbyssCameraRig> It(GameWorld); It; ++It)
+		TActorIterator<AAbyssCameraRig> It(GameWorld);
+		if (It)
 		{
 			AbyssCameraRig = *It;
 			return *It;

@@ -83,6 +83,12 @@ SAbyssHudBottom::FLayout SAbyssHudBottom::MakeLayout(bool bTouch)
 		L.PotionCenters[0] = AbyssHudBottom_Local(322.0, 616.0);
 		L.PotionCenters[1] = AbyssHudBottom_Local(958.0, 616.0);
 		L.PotionR = 15.f;
+		// 3A Action-RPG badges: Awakening [R] and Dual Weapon-Set [I | II] side-by-side right of MP orb (clear of Combat Log).
+		L.AwakenPos = AbyssHudBottom_Local(970.0, 650.0);
+		L.AwakenSize = FVector2D(82.0, 42.0);
+		L.WeaponSwapPos = AbyssHudBottom_Local(1058.0, 650.0);
+		L.WeaponSwapSize = FVector2D(62.0, 42.0);
+		L.ComboCenter = AbyssHudBottom_Local(804.0, 642.0);
 		L.PromptCenter = AbyssHudBottom_Local(640.0, 612.0);
 		L.PortalCenter = AbyssHudBottom_Local(640.0, 586.0);
 		L.FontScale = 1.f;
@@ -152,6 +158,8 @@ void SAbyssHudBottom::RebuildLayout()
 	{
 		Widget.Reset();
 	}
+	WeaponSwapButton.Reset();
+	AwakenButton.Reset();
 	for (TSharedPtr<SWidget>& Widget : BlockAreas)
 	{
 		Widget.Reset();
@@ -226,6 +234,19 @@ void SAbyssHudBottom::RebuildLayout()
 				MakeHitArea([Context, Action]() { Context->PressAction(Action); }, [this, Slot]() { ShowPotionPopup(Slot); }, PotionButtons[Slot])
 			];
 	}
+	// 3A Action-RPG clickable Weapon-Set [I|II] swap badge & [R] Awakening Spirit button
+	HitCanvas->AddSlot()
+		.Position(Layout.WeaponSwapPos)
+		.Size(Layout.WeaponSwapSize)
+		[
+			MakeHitArea([Context]() { Context->PressAction(EAbyssInputAction::SwapWeaponSet); }, nullptr, WeaponSwapButton)
+		];
+	HitCanvas->AddSlot()
+		.Position(Layout.AwakenPos)
+		.Size(Layout.AwakenSize)
+		[
+			MakeHitArea([Context]() { Context->PressAction(EAbyssInputAction::ActivateSpirit); }, nullptr, AwakenButton)
+		];
 }
 
 void SAbyssHudBottom::ShowPotionPopup(int32 Slot)
@@ -329,6 +350,7 @@ int32 SAbyssHudBottom::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	{
 		PaintPotion(P, 0);
 		PaintPotion(P, 1);
+		PaintCombat3A(P, Now);
 	}
 	const int32 Layer = P.Layer;
 	return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, Layer + 1, InWidgetStyle, bParentEnabled);
@@ -621,6 +643,100 @@ void SAbyssHudBottom::PaintPotion(FAbyssPainter& P, int32 Slot) const
 	if (!Hint.IsEmpty())
 	{
 		P.TextCentered(Center + FVector2D(-R * 0.75, -R * 0.75), Hint, Ctx->Style().Body(9.f, true, 2), FAbyssUiStyle::Rgb(0xf0dcae));
+	}
+}
+
+void SAbyssHudBottom::PaintCombat3A(FAbyssPainter& P, double Now) const
+{
+	const FAbyssHudState& S = *State;
+	const FAbyssUiStyle& UiStyle = Ctx->Style();
+	const FAbyssUiPalette& C = UiStyle.Colors();
+
+	// 1. Dual Weapon-Set [I | II] ([X]) swap badge
+	{
+		const FVector2D Pos = Layout.WeaponSwapPos;
+		const FVector2D Size = Layout.WeaponSwapSize;
+		const bool bHovered = WeaponSwapButton.IsValid() && WeaponSwapButton->IsHovered();
+		const FLinearColor Border = bHovered ? C.GoldBright : (S.ActiveWeaponSet == 1 ? FAbyssUiStyle::Rgb(0x7ac4ff) : C.Gold);
+		P.RoundBox(Pos + FVector2D(0.0, 2.0), Size, FLinearColor(0.f, 0.f, 0.f, 0.45f), 5.f);
+		P.RoundBox(Pos, Size, FAbyssUiStyle::Rgb(0x16131a), 5.f, Border, bHovered ? 2.f : 1.4f);
+		const FString SetI = TEXT("I");
+		const FString SetII = TEXT("II");
+		const FLinearColor ColorI = S.ActiveWeaponSet == 0 ? C.GoldBright : C.Dim;
+		const FLinearColor ColorII = S.ActiveWeaponSet == 1 ? FAbyssUiStyle::Rgb(0x8be9fd) : C.Dim;
+		P.TextCentered(Pos + FVector2D(Size.X * 0.30, Size.Y * 0.36), SetI, UiStyle.Title(13.f, true, 2), ColorI);
+		P.TextCentered(Pos + FVector2D(Size.X * 0.50, Size.Y * 0.36), TEXT("|"), UiStyle.Body(11.f, false, 1), C.Muted);
+		P.TextCentered(Pos + FVector2D(Size.X * 0.72, Size.Y * 0.36), SetII, UiStyle.Title(13.f, true, 2), ColorII);
+		const FString KeyHint = Ctx->KeyHint(EAbyssInputAction::SwapWeaponSet);
+		const FString Sub = FString::Printf(TEXT("[%s]"), KeyHint.IsEmpty() ? TEXT("X") : *KeyHint);
+		P.TextCentered(Pos + FVector2D(Size.X * 0.50, Size.Y * 0.76), Sub, UiStyle.Body(9.f, true, 1), FAbyssUiStyle::Rgb(0xd0c4a8));
+	}
+
+	// 2. 3-pip Combo chain + Riposte ready glow + Heavy Charge / Shield Guard gauge
+	{
+		const FVector2D Center = Layout.ComboCenter;
+		for (int32 Pip = 0; Pip < 3; ++Pip)
+		{
+			const bool bLit = Pip < S.ComboStep;
+			const FVector2D PipPos = Center + FVector2D((Pip - 1) * 14.0, 0.0);
+			P.Diamond(PipPos, 8.f, bLit ? (Pip == 2 ? FAbyssUiStyle::Rgb(0xff6b2b) : C.GoldBright) : FAbyssUiStyle::Rgb(0x2e2a34));
+		}
+		if (S.bRiposteReady)
+		{
+			const float Pulse = static_cast<float>(0.55 + 0.45 * FMath::Sin(Now * 11.0));
+			P.RoundBox(Layout.PlatePos - FVector2D(2.0, 2.0), Layout.PlateSize + FVector2D(4.0, 4.0),
+				FLinearColor::Transparent, 8.f, FAbyssUiStyle::WithAlpha(C.GoldBright, 0.55f * Pulse), 2.5f);
+			const FString RiposteText = Ctx->LocOrStr("ui.combat3a.riposte", TEXT("Riposte Ready"));
+			P.TextCentered(FVector2D(Layout.PlatePos.X + Layout.PlateSize.X * 0.5, Layout.PlatePos.Y - 10.0),
+				RiposteText, UiStyle.Body(11.f, true, 2), FAbyssUiStyle::WithAlpha(C.GoldBright, 0.8f + 0.2f * Pulse));
+		}
+		if (S.bHeavyCharging || S.bShieldGuarding)
+		{
+			const FVector2D BarSize(124.0, 6.0);
+			const FVector2D BarPos(Layout.PlatePos.X + Layout.PlateSize.X * 0.5 - BarSize.X * 0.5, Layout.PlatePos.Y - 22.0);
+			const float Frac = S.bShieldGuarding ? 1.f : FMath::Clamp(static_cast<float>(S.HeavyChargeRatio), 0.f, 1.f);
+			const FLinearColor Fill = S.bShieldGuarding ? FAbyssUiStyle::Rgb(0x55aaff)
+				: FMath::Lerp(FAbyssUiStyle::Rgb(0xffb830), FAbyssUiStyle::Rgb(0xff4a18), Frac);
+			P.Bar(BarPos, BarSize, Frac, Fill);
+		}
+	}
+
+	// 3. Blazing clickable [R] Awakening Spirit badge/orb
+	{
+		const FVector2D Pos = Layout.AwakenPos;
+		const FVector2D Size = Layout.AwakenSize;
+		const bool bReady = S.Spirit >= FMath::Max(1.0, S.SpiritMax) - 0.5;
+		const bool bActive = S.bAwakened;
+		const bool bHovered = AwakenButton.IsValid() && AwakenButton->IsHovered();
+		const float Pulse = static_cast<float>(0.5 + 0.5 * FMath::Sin(Now * 8.0));
+		const FLinearColor AuraColor = S.Class == abyss::ClassId::Mage ? FAbyssUiStyle::Rgb(0x5eb8ff)
+			: (S.Class == abyss::ClassId::Rogue ? FAbyssUiStyle::Rgb(0xc068ff) : FAbyssUiStyle::Rgb(0xff7a28));
+		if (bReady || bActive)
+		{
+			P.RoundBox(Pos - FVector2D(3.0, 3.0), Size + FVector2D(6.0, 6.0),
+				FAbyssUiStyle::WithAlpha(AuraColor, 0.16f + 0.16f * Pulse), 7.f,
+				FAbyssUiStyle::WithAlpha(AuraColor, 0.70f + 0.30f * Pulse), 2.f);
+		}
+		const FLinearColor Fill = (bReady || bActive) ? FAbyssUiStyle::Darken(AuraColor, 0.65f) : FAbyssUiStyle::Rgb(0x16131a);
+		const FLinearColor Border = (bReady || bActive) ? (bHovered ? FLinearColor::White : AuraColor) : FAbyssUiStyle::Rgb(0x4a444f);
+		P.RoundBox(Pos, Size, Fill, 5.f, Border, (bReady || bActive) ? 1.8f : 1.2f);
+		const FString KeyHint = Ctx->KeyHint(EAbyssInputAction::ActivateSpirit);
+		const FString KeyTag = FString::Printf(TEXT("[%s]"), KeyHint.IsEmpty() ? TEXT("R") : *KeyHint);
+		FString TopLabel;
+		if (bActive)
+		{
+			TopLabel = FString::Printf(TEXT("%s %.1fs"), *KeyTag, FMath::Max(0.0, S.AwakenedRemainingMs / 1000.0));
+		}
+		else
+		{
+			const char* AwakenKey = S.Class == abyss::ClassId::Mage ? "ui.combat3a.awaken.mage"
+				: (S.Class == abyss::ClassId::Rogue ? "ui.combat3a.awaken.rogue" : "ui.combat3a.awaken.warrior");
+			const FString Title = Ctx->LocOrStr(AwakenKey, TEXT("AWAKEN"));
+			TopLabel = bReady ? FString::Printf(TEXT("%s %s"), *KeyTag, *Title.Left(4)) : FString::Printf(TEXT("%s %d%%"), *KeyTag,
+				FMath::RoundToInt(FMath::Clamp(S.Spirit / FMath::Max(1.0, S.SpiritMax), 0.0, 1.0) * 100.0));
+		}
+		P.TextCentered(Pos + Size * 0.5, TopLabel, UiStyle.Body(10.f, true, 2),
+			(bReady || bActive) ? FAbyssUiStyle::Rgb(0xfff0c8) : C.Muted);
 	}
 }
 

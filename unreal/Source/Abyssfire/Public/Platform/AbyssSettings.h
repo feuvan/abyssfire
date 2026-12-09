@@ -53,6 +53,8 @@ struct ABYSSFIRE_API FAbyssUserSettings
 	float TouchControlOpacity = 1.0f;
 	bool bCameraShake = true;
 	bool bDamageNumbers = true;
+	/** Optional Classic Click-to-Move toggle (false = 3A Free-Aim Action-ARPG LMB primary attack). */
+	bool bClassicClickToMove = false;
 	/**
 	 * Brightness 0.5..1.5 (dark remake U1; settings.json video.brightness): an exposure bias of log2(brightness) EV on the
 	 * zone's post-process (AAbyssZoneActor::SetUserExposureEv), the dark chapter's answer to too dark a screen.

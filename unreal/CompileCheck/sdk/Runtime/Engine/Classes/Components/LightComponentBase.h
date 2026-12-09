@@ -28,6 +28,9 @@ public:
 	/** Whether the light should cast shadows from dynamic objects. */
 	UPROPERTY(BlueprintReadOnly, EditAnywhere, Category = Light, AdvancedDisplay)
 	uint32 CastDynamicShadows : 1;
+	/** Whether the light shadows are computed with shadow-mapping for volumetric fog. */
+	UPROPERTY(BlueprintReadOnly, EditAnywhere, Category = Light, AdvancedDisplay)
+	uint32 bCastVolumetricShadow : 1;
 	/** Whether the light affects translucency or not. */
 	UPROPERTY(BlueprintReadOnly, EditAnywhere, Category = Light, AdvancedDisplay)
 	uint32 bAffectTranslucentLighting : 1;

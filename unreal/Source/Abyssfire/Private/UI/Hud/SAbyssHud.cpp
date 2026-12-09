@@ -253,6 +253,17 @@ void SAbyssHud::SyncHero(const abyss::Snapshot& Snap, double Now, float DeltaSec
 	S.SpiritMax = FMath::Max(1.0, Hero.spiritMax);
 	S.bResonating = Hero.resonating;
 	S.ResonanceRemainingMs = Hero.resonanceRemainingMs;
+	S.ComboStep = Hero.comboStep;
+	S.ActiveWeaponSet = Hero.activeWeaponSet;
+	S.WeaponArchetype = Hero.weaponArchetype;
+	S.bParrying = Hero.parrying;
+	S.bShieldGuarding = Hero.shieldGuarding;
+	S.bHeavyCharging = Hero.heavyCharging;
+	S.HeavyChargeRatio = Hero.heavyChargeRatio;
+	S.bRiposteReady = Hero.riposteReady;
+	S.bAwakened = Hero.awakened;
+	S.AwakenedRemainingMs = Hero.awakenedRemainingMs;
+	S.ExecutableTarget = Hero.executableTarget;
 	if (Data != nullptr)
 	{
 		S.SpiritColor = FAbyssUiStyle::Rgb(Data->Classes().spirit.For(Hero.cls).visualColor);

@@ -27,7 +27,7 @@ for comp in "${which_compilers[@]}"; do
   esac
   dir="$here/build-$comp$suffix"
   echo "=== [$comp] configure ($dir)"
-  CC="$cc" CXX="$cxx" cmake -S "$here" -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  CC="$cc" CXX="$cxx" cmake -S "$here" -B "$dir" ${generator[@]+"${generator[@]}"} -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DABYSS_SANITIZE="$sanitize" >/dev/null
   echo "=== [$comp] build"
   cmake --build "$dir" -j "$jobs"

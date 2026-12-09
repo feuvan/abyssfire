@@ -95,6 +95,7 @@ private:
 	void UpdateDynamicState(const abyss::Snapshot& Snap, const UAbyssGameInstance& GameInstance);
 	void UpdateCooldownButton(EAbyssTouchControl Control, double RemainingMs, double TotalMs, bool bBlocked);
 	void HandleControlPressed(EAbyssTouchControl Control);
+	void HandleControlReleased(EAbyssTouchControl Control);
 	FReply RouteMissedPress(const FGeometry& MyGeometry, const FPointerEvent& Event);
 	void ResetTransientState();
 

@@ -72,6 +72,7 @@
     "ui.settings.feel": "U9",
     "ui.settings.cameraShake": "U9",
     "ui.settings.damageNumbers": "U9",
+    "ui.settings.classicClickToMove": "3A",
     "ui.settings.on": "U9",
     "ui.settings.off": "U9",
     "ui.settings.defaults": "U9",
@@ -132,7 +133,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2874,
+  "keyCount": 2875,
   "strings": {
     "boot.title": "Abyssfire",
     "boot.subtitle": "A B Y S S F I R E",
@@ -2654,6 +2655,7 @@
     "ui.settings.feel": "Gameplay",
     "ui.settings.cameraShake": "Camera shake",
     "ui.settings.damageNumbers": "Damage numbers",
+    "ui.settings.classicClickToMove": "Classic Click-to-Move",
     "ui.settings.on": "On",
     "ui.settings.off": "Off",
     "ui.settings.defaults": "Restore defaults",

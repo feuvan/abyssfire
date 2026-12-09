@@ -2022,7 +2022,9 @@ void AAbyssZoneActor::ApplySkyLight()
 	const bool bUseSkyAtmo = !QualityProfile.bMobile && !bDarkSubDungeon;
 	if (Sun != nullptr)
 	{
-		Sun->SetAtmosphereSunLight(bUseSkyAtmo);
+		// Only feed Sun into SkyAtmosphere transmittance on Epic (Tier 3) where Lumen + Volumetric Fog are active;
+		// Low–High keep exact look-dev calibrated sun color without atmospheric transmittance tint shift.
+		Sun->SetAtmosphereSunLight(bNextGenDesktop && !bDarkSubDungeon);
 	}
 	if (SkyAtmosphere != nullptr)
 	{

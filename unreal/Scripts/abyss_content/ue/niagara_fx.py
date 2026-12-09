@@ -201,12 +201,42 @@ def _configure_niagara_system(sys_obj: Any, spec: NiagaraSystemSpec, fx_mi: Any 
     return notes
 
 
+def _scan_niagara_templates() -> None:
+    """Ensures plugin Niagara template systems are indexed in the Asset Registry during headless commandlet runs."""
+    helpers = getattr(unreal, "AssetRegistryHelpers", None)
+    if helpers is None:
+        return
+    try:
+        reg = helpers.get_asset_registry()
+        if reg is not None and hasattr(reg, "scan_paths_synchronous"):
+            reg.scan_paths_synchronous(["/Niagara/DefaultAssets/Templates/Systems"], True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _duplicate_from_template(ed: Editor, spec: NiagaraSystemSpec, pkg_path: str) -> tuple[Any | None, str]:
     """Duplicates the first available UE 5.8 Niagara template system into `pkg_path`."""
+    asset_tools = None
+    tools_helpers = getattr(unreal, "AssetToolsHelpers", None)
+    if tools_helpers is not None:
+        try:
+            asset_tools = tools_helpers.get_asset_tools()
+        except Exception:  # noqa: BLE001
+            asset_tools = None
+
     for tpl in TEMPLATE_CANDIDATES.get(spec.emitter_kind, TEMPLATE_CANDIDATES["burst"]):
         dup = ed.assets.duplicate_asset(tpl, pkg_path)
         if dup is not None:
             return dup, tpl
+        if asset_tools is not None:
+            src_obj = ed.load(tpl)
+            if src_obj is not None:
+                try:
+                    dup = asset_tools.duplicate_asset(spec.name, paths.NIAGARA_DIR, src_obj)
+                    if dup is not None:
+                        return dup, tpl
+                except Exception:  # noqa: BLE001
+                    pass
     return None, ""
 
 
@@ -277,6 +307,7 @@ def build_all(ed: Editor, report: BuildReport, force: bool = False) -> list[Any]
         report.note("NiagaraSystem API unavailable in this environment; skipped Niagara VFX generation")
         return []
     ed.ensure_dir(paths.NIAGARA_DIR)
+    _scan_niagara_templates()
     built: list[Any] = []
     for spec in NIAGARA_SYSTEMS:
         obj = ensure_system(ed, spec, report, force)

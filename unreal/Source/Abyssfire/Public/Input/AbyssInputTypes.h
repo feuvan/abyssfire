@@ -22,9 +22,10 @@ enum class EAbyssInputAction : uint8
 	Move,            // Axis2D, UE convention: X = screen right, Y = screen up (WASD / arrows / left stick / joystick)
 	Zoom,            // Axis1D, mouse wheel: +1 per notch = zoom in (W1)
 	ZoomStick,       // Axis1D, gamepad right stick Y (continuous zoom)
+	OrbitStick,      // Axis1D, gamepad right stick X (smooth 360 camera yaw orbit)
 	// ---- pointer ----
-	Click,           // LMB: world press / hold-to-move (world-map-nav 7.1 / 7.2)
-	AltClick,        // RMB: town portal (web parity, save-ui-input 5.3 step 2)
+	Click,           // LMB: smart interact / 3A free-aim primary attack (or Classic Click-to-Move)
+	AltClick,        // RMB: tap (< 220 ms) Parry/Deflect; hold (>= 220 ms) Charged Heavy / Shield Guard
 	// ---- flow ----
 	Back,            // Esc / Android back / gamepad Start (U4) -> IAbyssUiRoot::HandleBack
 	StoryAdvance,    // Space / Enter / LMB / pad A while a story beat plays (IMC_Story only)
@@ -40,10 +41,13 @@ enum class EAbyssInputAction : uint8
 	TargetCycle,     // "lock" (combat-feel 9.3)
 	ToggleAutoCombat,
 	CycleAutoLoot,
-	TownPortal,      // W3
-	Interact,        // world-map-nav 7.4 (nearest in-range target)
-	PotionHp,        // I4
-	PotionMp,        // I4
+	TownPortal,      // B (reclaimed from RMB / R)
+	Interact,        // F: Execute when staggered target in range, else Interact
+	PotionHp,        // Q (Alt+Q orbits camera)
+	PotionMp,        // E (Alt+E orbits camera)
+	ActivateSpirit,  // R: Active Class Awakening Ultimate
+	SwapWeaponSet,   // X: Instant Dual Weapon-Set Swap (I <-> II)
+	OrbitReset,      // Home: Smoothly return camera orbit to zone home angle
 	// ---- HUD panels (UE-owned, toggled by the UI; U6 gating in the controller) ----
 	PanelInventory,
 	PanelCharacter,

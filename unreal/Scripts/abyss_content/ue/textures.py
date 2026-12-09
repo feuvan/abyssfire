@@ -81,7 +81,10 @@ def settings_for(kind: str, width: int = 0, height: int = 0) -> dict[str, Any]:
         return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_NORMALMAP"),
                 "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD_NORMAL_MAP"), **pbr_filter}
     if kind == "mask":
-        return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_MASKS"),
+        # TC_DEFAULT + sRGB=False uses the same linear BC compression as TC_MASKS while remaining compatible with
+        # SAMPLERTYPE_LINEAR_COLOR shared across both unwrapped 2K ORM/Height maps and uncompressed TC_VECTOR_DISPLACEMENTMAP
+        # palette ORM maps on M_AF_Toon / M_AF_StylizedPBR / M_AF_Terrain.
+        return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_DEFAULT"),
                 "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD"), **pbr_filter}
     if kind == "atlas":
         return {"srgb": True, "compression_settings": enum("TextureCompressionSettings", "TC_BC7"),

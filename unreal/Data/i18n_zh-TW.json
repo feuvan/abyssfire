@@ -74,6 +74,7 @@
     "ui.settings.feel": "U9",
     "ui.settings.cameraShake": "U9",
     "ui.settings.damageNumbers": "U9",
+    "ui.settings.classicClickToMove": "3A",
     "ui.settings.on": "U9",
     "ui.settings.off": "U9",
     "ui.settings.defaults": "U9",
@@ -134,7 +135,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2873,
+  "keyCount": 2874,
   "strings": {
     "boot.title": "淵  火",
     "boot.subtitle": "A B Y S S F I R E",
@@ -2655,6 +2656,7 @@
     "ui.settings.feel": "遊戲",
     "ui.settings.cameraShake": "鏡頭震動",
     "ui.settings.damageNumbers": "傷害數字",
+    "ui.settings.classicClickToMove": "經典點擊移動",
     "ui.settings.on": "開",
     "ui.settings.off": "關",
     "ui.settings.defaults": "恢复默認",

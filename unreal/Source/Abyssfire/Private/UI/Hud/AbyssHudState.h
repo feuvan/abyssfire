@@ -99,6 +99,19 @@ struct FAbyssHudState
 	double ResonanceRemainingMs = 0.0;
 	FLinearColor SpiritColor = FLinearColor(1.f, 0.6f, 0.2f);
 
+	// 3A Action-RPG combat HUD state (Wave 1)
+	int32 ComboStep = 0;
+	int32 ActiveWeaponSet = 0;
+	abyss::WeaponArchetypeId WeaponArchetype = abyss::WeaponArchetypeId::Unarmed;
+	bool bParrying = false;
+	bool bShieldGuarding = false;
+	bool bHeavyCharging = false;
+	double HeavyChargeRatio = 0.0;
+	bool bRiposteReady = false;
+	bool bAwakened = false;
+	double AwakenedRemainingMs = 0.0;
+	abyss::EntityId ExecutableTarget = abyss::kNoEntity;
+
 	FAbyssHudSkillSlot Slots[6];
 	double DodgeRemainingMs = 0.0, DodgeTotalMs = 0.0;
 	bool bAutoCombat = false;

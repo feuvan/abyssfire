@@ -1247,7 +1247,14 @@ namespace AbyssSmoothnessRules
 	 */
 	inline bool IsBasicSwingClip(std::string_view Clip)
 	{
-		return Clip.empty() || Clip.substr(0, 6) == "Attack";
+		return Clip.empty() || Clip.substr(0, 6) == "Attack" || Clip == "Riposte" || Clip == "HeavyRelease";
+	}
+
+	inline bool IsHeroAttackContactAction(abyss::AnimAction Action)
+	{
+		return Action == abyss::AnimAction::Attack || Action == abyss::AnimAction::Attack02
+			|| Action == abyss::AnimAction::Attack03 || Action == abyss::AnimAction::Riposte
+			|| Action == abyss::AnimAction::HeavyRelease;
 	}
 
 	/**

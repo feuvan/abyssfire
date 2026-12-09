@@ -38,6 +38,7 @@ public:
 		/** Base font (CJK capable); resized per button. */
 		SLATE_ARGUMENT(FSlateFontInfo, Font)
 		SLATE_EVENT(FSimpleDelegate, OnPressed)
+		SLATE_EVENT(FSimpleDelegate, OnReleased)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -88,6 +89,7 @@ private:
 		const FLinearColor& Color) const;
 
 	FSimpleDelegate OnPressed;
+	FSimpleDelegate OnReleased;
 	FSlateBrush ShapeBrush;
 	const FSlateBrush* BackgroundBrush = nullptr;
 	const FSlateBrush* Icon = nullptr;

@@ -42,6 +42,7 @@ const TCHAR* AbyssInputActionName(EAbyssInputAction Action)
 	case EAbyssInputAction::Move: return TEXT("IA_Move");
 	case EAbyssInputAction::Zoom: return TEXT("IA_Zoom");
 	case EAbyssInputAction::ZoomStick: return TEXT("IA_ZoomStick");
+	case EAbyssInputAction::OrbitStick: return TEXT("IA_OrbitStick");
 	case EAbyssInputAction::Click: return TEXT("IA_Click");
 	case EAbyssInputAction::AltClick: return TEXT("IA_AltClick");
 	case EAbyssInputAction::Back: return TEXT("IA_Back");
@@ -61,6 +62,9 @@ const TCHAR* AbyssInputActionName(EAbyssInputAction Action)
 	case EAbyssInputAction::Interact: return TEXT("IA_Interact");
 	case EAbyssInputAction::PotionHp: return TEXT("IA_PotionHp");
 	case EAbyssInputAction::PotionMp: return TEXT("IA_PotionMp");
+	case EAbyssInputAction::ActivateSpirit: return TEXT("IA_ActivateSpirit");
+	case EAbyssInputAction::SwapWeaponSet: return TEXT("IA_SwapWeaponSet");
+	case EAbyssInputAction::OrbitReset: return TEXT("IA_OrbitReset");
 	case EAbyssInputAction::PanelInventory: return TEXT("IA_Panel_Inventory");
 	case EAbyssInputAction::PanelCharacter: return TEXT("IA_Panel_Character");
 	case EAbyssInputAction::PanelSkills: return TEXT("IA_Panel_Skills");

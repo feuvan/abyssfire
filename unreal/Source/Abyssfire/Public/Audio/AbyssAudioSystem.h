@@ -198,6 +198,15 @@ private:
 	void HandleBlock(const abyss::EvBlock& Event);
 	/** 2G (U3): a Living monster's hissed flight when it breaks (EvMonsterFlee start; sfx_deserter_flee, planned). */
 	void HandleMonsterFlee(const abyss::EvMonsterFlee& Event);
+	// ---- 3A Action-RPG foley cues (Wave 1) ----
+	void HandleParry(const abyss::EvParry& Event);
+	void HandlePoiseBroken(const abyss::EvPoiseBroken& Event);
+	void HandleExecution(const abyss::EvExecution& Event);
+	void HandleWeaponSetSwapped(const abyss::EvWeaponSetSwapped& Event);
+	void HandleSpiritUltimate(const abyss::EvSpiritUltimate& Event);
+	void HandleElementalReaction(const abyss::EvElementalReaction& Event);
+	void HandlePropDestroyed(const abyss::EvPropDestroyed& Event);
+	void HandleWallSlam(const abyss::EvWallSlam& Event);
 
 	// ---- dark remake (U7): tables, music arbitration, ambience layers, cue triggers ----
 	/** Parses the manifest's U7 sections into the remake state (once the manifest is loaded). */

@@ -309,6 +309,23 @@ void SAbyssTouchControls::RebuildLayout(const FLayoutKey& Key, float UnitScale)
 				Icon = HudIcon(TEXT("dodge"));
 				Face = Medallion;
 				break;
+			case EAbyssTouchControl::ParryHeavy:
+				Fill = AbyssTouchStyle::FromRgb(0x3a2614, 0.92f);
+				Outline = AbyssTouchStyle::FromRgb(AbyssTouchStyle::GoldBright, 0.95f);
+				Label = LocalizeOr("ui.combat3a.parry", TEXT("PARRY"));
+				Face = Medallion;
+				break;
+			case EAbyssTouchControl::Awaken:
+				Fill = AbyssTouchStyle::FromRgb(0x52200a, 0.92f);
+				Outline = AbyssTouchStyle::FromRgb(0xffb84a, 0.95f);
+				Label = TEXT("R");
+				Face = Medallion;
+				break;
+			case EAbyssTouchControl::WeaponSwap:
+				Fill = AbyssTouchStyle::FromRgb(AbyssTouchStyle::CornerFill, 0.90f);
+				Label = TEXT("I|II");
+				Face = Medallion;
+				break;
 			case EAbyssTouchControl::PotionHp:
 				Fill = AbyssTouchStyle::FromRgb(AbyssTouchStyle::PotionHpFill, 0.92f);
 				Label = LocalizeOr("sys.mobile.potion.hp", TEXT("HP"));
@@ -400,7 +417,8 @@ void SAbyssTouchControls::RebuildLayout(const FLayoutKey& Key, float UnitScale)
 				.BackgroundBrush(Face)
 				.CaptionBelowIcon(bCaption)
 				.Font(Font)
-				.OnPressed(FSimpleDelegate::CreateSP(this, &SAbyssTouchControls::HandleControlPressed, Placement.Control));
+				.OnPressed(FSimpleDelegate::CreateSP(this, &SAbyssTouchControls::HandleControlPressed, Placement.Control))
+				.OnReleased(FSimpleDelegate::CreateSP(this, &SAbyssTouchControls::HandleControlReleased, Placement.Control));
 			NewButton->SetLabel(Label);
 			NewButton->SetIcon(Icon);
 			if (Placement.Control == EAbyssTouchControl::Interact)
@@ -476,8 +494,43 @@ void SAbyssTouchControls::UpdateDynamicState(const abyss::Snapshot& Snap, const 
 		UpdateCooldownButton(Control, SlotView.cooldownRemainingMs, SlotView.cooldownTotalMs, bDead);
 	}
 
-	// ---- dodge, lock ----
+	// ---- dodge, parry/heavy, awaken, weapon swap, lock ----
 	UpdateCooldownButton(EAbyssTouchControl::Dodge, Hero.dodgeCooldownRemainingMs, Hero.dodgeCooldownMs, bDead);
+	if (const TSharedPtr<SAbyssTouchButton> ParryButton = Button(EAbyssTouchControl::ParryHeavy))
+	{
+		ParryButton->SetActive(Hero.parrying || Hero.heavyCharging || Hero.shieldGuarding || Hero.riposteReady);
+		ParryButton->SetBlocked(bDead);
+		if (Hero.heavyCharging && Hero.heavyChargeRatio > 0.0)
+		{
+			ParryButton->SetCooldown(static_cast<float>(FMath::Clamp(1.0 - Hero.heavyChargeRatio, 0.0, 1.0)), FString());
+		}
+		else
+		{
+			ParryButton->SetCooldown(0.0f, FString());
+		}
+	}
+	if (const TSharedPtr<SAbyssTouchButton> AwakenButton = Button(EAbyssTouchControl::Awaken))
+	{
+		const bool bSpiritFull = Hero.spirit >= FMath::Max(1.0, Hero.spiritMax) - 0.5;
+		AwakenButton->SetActive(bSpiritFull || Hero.awakened);
+		AwakenButton->SetDimAlpha((bSpiritFull || Hero.awakened) ? 1.0f : 0.45f);
+		AwakenButton->SetBlocked(bDead);
+		if (Hero.awakened && Hero.awakenedRemainingMs > 0.0)
+		{
+			AwakenButton->SetCooldown(static_cast<float>(FMath::Clamp(Hero.awakenedRemainingMs / 7000.0, 0.0, 1.0)),
+				AbyssInputMath::FormatCooldown(Hero.awakenedRemainingMs));
+		}
+		else
+		{
+			AwakenButton->SetCooldown(0.0f, FString());
+		}
+	}
+	if (const TSharedPtr<SAbyssTouchButton> SwapButton = Button(EAbyssTouchControl::WeaponSwap))
+	{
+		SwapButton->SetLabel(Hero.activeWeaponSet == 1 ? TEXT("II") : TEXT("I"));
+		SwapButton->SetActive(Hero.activeWeaponSet == 1);
+		SwapButton->SetBlocked(bDead);
+	}
 	if (const TSharedPtr<SAbyssTouchButton> LockButton = Button(EAbyssTouchControl::Lock))
 	{
 		LockButton->SetActive(Hero.target != abyss::kNoEntity);
@@ -513,20 +566,26 @@ void SAbyssTouchControls::UpdateDynamicState(const abyss::Snapshot& Snap, const 
 		PortalButton->SetBlocked(bDead);
 	}
 
-	// ---- context Talk / Use button (Q6) ----
+	// ---- context Talk / Use / Execute button (Q6 + 3A Execute) ----
 	if (const TSharedPtr<SAbyssTouchButton> InteractButton = Button(EAbyssTouchControl::Interact))
 	{
 		const abyss::InteractPromptView& Prompt = Snap.prompt;
 		const abyss::DataStore* Data = GameInstance.GetData();
 		const double TalkRange = Data != nullptr ? Data->World().constants.touchTalkRange : AbyssTouch_FallbackInteractRange;
-		const bool bShowInteract = !bDead && Prompt.kind != abyss::InteractKind::None
-			&& abyss::Dist(Hero.pos, Prompt.pos) <= TalkRange;
+		const bool bCanExecute = !bDead && Hero.executableTarget != abyss::kNoEntity;
+		const bool bShowInteract = bCanExecute || (!bDead && Prompt.kind != abyss::InteractKind::None
+			&& abyss::Dist(Hero.pos, Prompt.pos) <= TalkRange);
 		InteractButton->SetVisibility(bShowInteract ? EVisibility::Visible : EVisibility::Collapsed);
-		const int32 PromptKind = static_cast<int32>(Prompt.kind);
+		const int32 PromptKind = bCanExecute ? 999 : static_cast<int32>(Prompt.kind);
 		if (bShowInteract && PromptKind != LabelledPromptKind)
 		{
 			LabelledPromptKind = PromptKind;
-			switch (Prompt.kind)
+			if (bCanExecute)
+			{
+				InteractButton->SetLabel(LocalizeOr("ui.combat3a.execution", TEXT("EXECUTE!")));
+				InteractButton->SetIcon(nullptr);
+			}
+			else switch (Prompt.kind)
 			{
 			case abyss::InteractKind::Npc:
 				InteractButton->SetLabel(LocalizeOr("sys.mobile.interact.talk", TEXT("Talk")));
@@ -633,6 +692,15 @@ void SAbyssTouchControls::HandleControlPressed(EAbyssTouchControl Control)
 	case EAbyssTouchControl::Dodge:
 		Subsystem->PressAction(EAbyssInputAction::Dodge);
 		return;
+	case EAbyssTouchControl::ParryHeavy:
+		Subsystem->BeginParryOrHeavy(EAbyssInputDevice::Touch);
+		return;
+	case EAbyssTouchControl::Awaken:
+		Subsystem->PressAction(EAbyssInputAction::ActivateSpirit);
+		return;
+	case EAbyssTouchControl::WeaponSwap:
+		Subsystem->PressAction(EAbyssInputAction::SwapWeaponSet);
+		return;
 	case EAbyssTouchControl::PotionHp:
 		Subsystem->PressAction(EAbyssInputAction::PotionHp);
 		return;
@@ -679,6 +747,17 @@ void SAbyssTouchControls::HandleControlPressed(EAbyssTouchControl Control)
 		return;
 	case EAbyssTouchControl::Count:
 		return;
+	}
+}
+
+void SAbyssTouchControls::HandleControlReleased(EAbyssTouchControl Control)
+{
+	if (Control == EAbyssTouchControl::ParryHeavy)
+	{
+		if (UAbyssInputSubsystem* Subsystem = InputSubsystem.Get())
+		{
+			Subsystem->EndParryOrHeavy();
+		}
 	}
 }
 

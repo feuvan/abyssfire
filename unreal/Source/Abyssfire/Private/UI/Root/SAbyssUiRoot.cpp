@@ -583,7 +583,8 @@ void SAbyssUiRoot::HandleCoreEvent(const abyss::Event& Event, const abyss::Snaps
 		|| std::holds_alternative<abyss::EvDialogue>(Event) || std::holds_alternative<abyss::EvQuestCardOpened>(Event)
 		|| std::holds_alternative<abyss::EvHeroDied>(Event) || std::holds_alternative<abyss::EvHeroRespawned>(Event)
 		|| std::holds_alternative<abyss::EvPuzzlePrompt>(Event) || std::holds_alternative<abyss::EvHiddenAreaDiscovered>(Event)
-		|| std::holds_alternative<abyss::EvEmbersGained>(Event))
+		|| std::holds_alternative<abyss::EvEmbersGained>(Event) || std::holds_alternative<abyss::EvWeaponSetSwapped>(Event)
+		|| std::holds_alternative<abyss::EvSkillMorphChanged>(Event))
 	{
 		MarkPanelsDirty();
 	}

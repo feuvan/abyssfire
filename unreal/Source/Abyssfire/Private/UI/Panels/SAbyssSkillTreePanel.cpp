@@ -15,6 +15,7 @@
 
 #include "abyss/data/DataStore.h"
 #include "abyss/hero/Skills.h"
+#include "abyss/world/WorldState.h"
 
 #include "Framework/AbyssText.h"
 #include "Input/AbyssInputTypes.h"
@@ -50,6 +51,8 @@ namespace
 		bool bSynergy = false;
 		bool bSelected = false;
 		int32 BoundSlot = -1;
+		int32 MorphUnlockRank = 5;
+		uint8 ActiveMorph = 0;
 		FString StatsLine;
 		bool bLockLine = false;
 		FLinearColor TreeColor = FLinearColor::White;
@@ -83,6 +86,7 @@ public:
 	SLATE_BEGIN_ARGS(SAbyssSkillCard) {}
 		SLATE_EVENT(FOnAbyssSkillCardPress, OnPressed)
 		SLATE_EVENT(FSimpleDelegate, OnLearn)
+		SLATE_EVENT(FOnAbyssIndexSelected, OnSelectMorph)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiContext>& InContext, const FAbyssSkillCardData& InData)
@@ -91,6 +95,7 @@ public:
 		Data = InData;
 		OnPressed = InArgs._OnPressed;
 		const FSimpleDelegate OnLearn = InArgs._OnLearn;
+		const FOnAbyssIndexSelected OnSelectMorph = InArgs._OnSelectMorph;
 		const FAbyssUiPalette& C = InContext->Style().Colors();
 		const bool bTouch = InContext->IsTouch();
 
@@ -178,6 +183,46 @@ public:
 					.Height(bTouch ? 40.f : 26.f)
 					.IsEnabled(!InContext->IsHeroDying())
 					.OnClicked(OnLearn)
+				];
+		}
+		// 3A Action-RPG Rank-5 Skill Morph selector pills [Morph A | Morph B] on learned Lv >= 5 skills.
+		if (!Data.bPassive && Data.Level >= Data.MorphUnlockRank)
+		{
+			const float RightPad = Data.bCanInvest ? (bTouch ? 56.f : 44.f) : 10.f;
+			const uint8 CurMorph = Data.ActiveMorph;
+			Overlay->AddSlot()
+				.HAlign(HAlign_Right)
+				.VAlign(VAlign_Bottom)
+				.Padding(FMargin(0.f, 0.f, RightPad, 6.f))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.Padding(FMargin(0.f, 0.f, 4.f, 0.f))
+					[
+						SNew(SAbyssButton, InContext)
+						.Text(FText::AsCultureInvariant(TEXT("A")))
+						.Kind(CurMorph == 1 ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
+						.Selected(CurMorph == 1)
+						.FontPx(10.f)
+						.Width(28.f)
+						.Height(20.f)
+						.IsEnabled(!InContext->IsHeroDying())
+						.OnClicked_Lambda([OnSelectMorph, CurMorph]() { OnSelectMorph.ExecuteIfBound(CurMorph == 1 ? 0 : 1); })
+					]
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					[
+						SNew(SAbyssButton, InContext)
+						.Text(FText::AsCultureInvariant(TEXT("B")))
+						.Kind(CurMorph == 2 ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
+						.Selected(CurMorph == 2)
+						.FontPx(10.f)
+						.Width(28.f)
+						.Height(20.f)
+						.IsEnabled(!InContext->IsHeroDying())
+						.OnClicked_Lambda([OnSelectMorph, CurMorph]() { OnSelectMorph.ExecuteIfBound(CurMorph == 2 ? 0 : 2); })
+					]
 				];
 		}
 		ChildSlot
@@ -401,6 +446,27 @@ void SAbyssSkillTreePanel::BuildHeader(const abyss::Snapshot& Snap)
 				Points > 0 ? FAbyssUiStyle::Rgb(0xffd98a) : Ctx->Style().Colors().TextSoft, Points > 0, 1)
 		]
 	];
+	// 3A Action-RPG Respec button showing token count or gold cost
+	{
+		const int32 Tokens = Snap.permanentRewards != nullptr ? Snap.permanentRewards->respecTokens : 0;
+		const abyss::Combat3ARespecDef& RespecDef = Data.Combat().action3a.respec;
+		const int64 GoldCost = static_cast<int64>(RespecDef.baseGoldCost) + static_cast<int64>(Snap.hero.level) * static_cast<int64>(RespecDef.goldPerLevel);
+		const bool bZh = Data.Strings().Current() != abyss::LocaleId::En;
+		const FString RespecLabel = Tokens > 0
+			? FString::Printf(TEXT("%s (%d)"), bZh ? TEXT("\x6D17\x70B9") : TEXT("Respec"), Tokens)
+			: FString::Printf(TEXT("%s (%lldG)"), bZh ? TEXT("\x6D17\x70B9") : TEXT("Respec"), static_cast<long long>(GoldCost));
+		Body->AddSlot().Position(FVector2D(506.0, 36.0)).Size(FVector2D(138.0, 24.0))
+		[
+			SNew(SAbyssButton, Context)
+			.Text(FText::AsCultureInvariant(RespecLabel))
+			.Kind(EAbyssButtonKind::Ghost)
+			.FontPx(11.f)
+			.Width(138.f)
+			.Height(24.f)
+			.IsEnabled(!Ctx->IsHeroDying() && (Tokens > 0 || Snap.hero.gold >= GoldCost))
+			.OnClicked_Lambda([Context]() { Context->Submit(abyss::CmdRespec{ true, true }); })
+		];
+	}
 
 	// tabs: the class's trees in tab order, learned-skill count badges, tree colours
 	std::vector<const abyss::SkillTreeDef*> Trees;
@@ -503,6 +569,8 @@ void SAbyssSkillTreePanel::BuildCards(const abyss::Snapshot& Snap)
 		Card.TreeColor = TreeColor;
 		Card.TypeColor = FAbyssUiStyle::Rgb(Data.Classes().damageTypeColors[static_cast<size_t>(Skill.damageType)]);
 		Card.BoundSlot = Book.HotbarSlotOf(SkillIndex);
+		Card.MorphUnlockRank = Data.Combat().action3a.morph.unlockRank;
+		Card.ActiveMorph = Book.Morph(SkillIndex);
 		Card.bSelected = SkillIndex == SelectedSkill;
 		if (Level >= Card.MaxLevel)
 		{
@@ -597,6 +665,13 @@ void SAbyssSkillTreePanel::BuildCards(const abyss::Snapshot& Snap)
 				if (const TSharedPtr<SAbyssSkillTreePanel> Panel = WeakPanel.Pin())
 				{
 					Panel->OnLearnClicked(SkillIndex);
+				}
+			})
+			.OnSelectMorph_Lambda([Context, SkillIndex](int32 MorphBranch)
+			{
+				if (!Context->IsHeroDying())
+				{
+					Context->Submit(abyss::CmdSetSkillMorph{ SkillIndex, static_cast<uint8>(FMath::Clamp(MorphBranch, 0, 2)) });
 				}
 			})
 		];
@@ -892,6 +967,22 @@ TSharedRef<SWidget> SAbyssSkillTreePanel::MakeSkillTooltip(const TSharedRef<FAby
 		AddLine(AbyssText::ToFString(Skill.nameEn), 10.f, C.Muted);
 	}
 	AddLine(FString::Printf(TEXT("Lv.%d / %d"), Level, Skill.maxLevel), 11.f, C.TextSoft);
+	if (!Skill.passive)
+	{
+		const int32 UnlockRank = Data->Combat().action3a.morph.unlockRank;
+		if (Level >= UnlockRank)
+		{
+			const uint8 ActiveMorph = Book.Morph(SkillIndex);
+			const FString MorphLabel = ActiveMorph == 1 ? Ctx->LocOrStr("ui.combat3a.morph.a", TEXT("Branch A: Empowered"))
+				: (ActiveMorph == 2 ? Ctx->LocOrStr("ui.combat3a.morph.b", TEXT("Branch B: Tempo & Break"))
+					: Ctx->LocOrStr("ui.combat3a.morph.none", TEXT("Base Form")));
+			AddLine(MorphLabel, 11.f, ActiveMorph > 0 ? C.GoldBright : C.Muted, ActiveMorph > 0, 2.f);
+		}
+		else
+		{
+			AddLine(Ctx->LocOrStr("ui.combat3a.morph.locked", TEXT("Unlocks at Skill Rank 5")), 10.f, C.Muted, false, 2.f);
+		}
+	}
 	const std::string DescKey = "data.skill." + Skill.id + ".desc";
 	AddLine(Ctx->HasKey(DescKey) ? Ctx->LocStr(DescKey) : (bEnglish ? FString() : AbyssText::ToFString(Skill.description)), 11.f, C.TextSoft, false, 4.f);
 

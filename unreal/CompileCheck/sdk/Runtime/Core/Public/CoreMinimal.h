@@ -33,6 +33,7 @@
 #include "Math/UnrealMathUtility.h"
 #include "Containers/UnrealString.h"
 #include "Containers/Array.h"
+#include "Containers/BitArray.h"
 #include "Misc/Timespan.h"
 #include "Containers/StringConv.h"
 #include "UObject/UnrealNames.h"

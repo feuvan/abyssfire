@@ -64,7 +64,10 @@ private:
 		FLinearColor NameColor = FLinearColor::White;
 		bool bAlwaysShowName = true;
 		double Hp = 0.0, MaxHp = 0.0;
+		double Poise = 0.0, MaxPoise = 0.0;
 		bool bHpBar = false;
+		bool bPoiseBar = false;
+		bool bStaggered = false;
 		bool bSmallBar = false;
 		abyss::NpcMarker Marker = abyss::NpcMarker::None;
 		/** Dark remake 2G (U3): a living pack leader (AbyssMonsterLookRules::ShowsChampionMarker): the crimson glyph. */
@@ -85,6 +88,7 @@ private:
 		float FontPx = 20.f;
 		int32 Outline = 3;
 		bool bCrit = false;
+		bool bBoldCallout = false;
 		double Start = 0.0;
 		/** Start offset from the anchor in web px (BaseOffset plus the placement lift of PlaceFloatGroup). */
 		FVector2D StartOffset = FVector2D::ZeroVector;
@@ -133,6 +137,7 @@ private:
 	bool bHeroKnown = false;
 	abyss::EntityId HoveredId = abyss::kNoEntity;
 	abyss::EntityId TargetId = abyss::kNoEntity;
+	abyss::EntityId ExecutableTargetId = abyss::kNoEntity;
 	/** Floating-number stacking (combat-feel 12): key = projected position / 28 px, last spawn time and index. */
 	mutable TMap<int64, TPair<double, int32>> StackKeys;
 	FRandomStream Random;

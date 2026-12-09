@@ -77,9 +77,80 @@ namespace
 	 * stroke, which is centred on the glyph edge (1 px outside), while a Slate outline lies wholly outside the glyph. Bold
 	 * with a 2 px outline closed the counters of a 13 px "+18 EXP" into a dark smear (third Mac playtest).
 	 */
-	FSlateFontInfo AbyssWorldLayer_FloatFont(const FAbyssUiStyle& Style, abyss::FloatingTextKind Kind, float FontPx, int32 Outline)
+	FSlateFontInfo AbyssWorldLayer_FloatFont(const FAbyssUiStyle& Style, abyss::FloatingTextKind Kind, float FontPx, int32 Outline,
+		bool bBoldCallout = false)
 	{
-		return Style.Font(EAbyssFontFace::Title, FontPx, AbyssWorldLayer_IsNumber(Kind), Outline);
+		return Style.Font(EAbyssFontFace::Title, FontPx, bBoldCallout || AbyssWorldLayer_IsNumber(Kind), Outline);
+	}
+
+	/** Styled 3A Action-RPG combat callout styling (PARRY!, PERFECT DODGE!, STAGGER!, SHATTER!, DETONATE!, OVERLOAD!, WALL SLAM!). */
+	bool AbyssWorldLayer_StyleCombat3ACallout(std::string_view Key, FLinearColor& OutColor, float& OutFontPx, int32& OutOutline)
+	{
+		if (Key == "ui.combat3a.parry" || Key == "ui.combat3a.deflect")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0xffd84a);
+			OutFontPx = 22.f;
+			OutOutline = 3;
+			return true;
+		}
+		if (Key == "ui.combat3a.perfectDodge")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0xffe98a);
+			OutFontPx = 22.f;
+			OutOutline = 3;
+			return true;
+		}
+		if (Key == "ui.combat3a.poiseBreak")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0xffae24);
+			OutFontPx = 23.f;
+			OutOutline = 3;
+			return true;
+		}
+		if (Key == "ui.combat3a.execution")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0xff4a2a);
+			OutFontPx = 24.f;
+			OutOutline = 4;
+			return true;
+		}
+		if (Key == "ui.combat3a.reaction.shatter")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0x7be8ff);
+			OutFontPx = 22.f;
+			OutOutline = 3;
+			return true;
+		}
+		if (Key == "ui.combat3a.reaction.detonate" || Key == "ui.combat3a.barrelExplode")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0xff6b2b);
+			OutFontPx = 22.f;
+			OutOutline = 3;
+			return true;
+		}
+		if (Key == "ui.combat3a.reaction.overload")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0xc87cff);
+			OutFontPx = 22.f;
+			OutOutline = 3;
+			return true;
+		}
+		if (Key == "ui.combat3a.wallSlam")
+		{
+			OutColor = FAbyssUiStyle::Rgb(0xff9c42);
+			OutFontPx = 21.f;
+			OutOutline = 3;
+			return true;
+		}
+		if (Key == "ui.combat3a.awaken.warrior" || Key == "ui.combat3a.awaken.mage" || Key == "ui.combat3a.awaken.rogue")
+		{
+			OutColor = Key == "ui.combat3a.awaken.mage" ? FAbyssUiStyle::Rgb(0x7ac4ff)
+				: (Key == "ui.combat3a.awaken.rogue" ? FAbyssUiStyle::Rgb(0xd285ff) : FAbyssUiStyle::Rgb(0xff9838));
+			OutFontPx = 24.f;
+			OutOutline = 4;
+			return true;
+		}
+		return false;
 	}
 
 	/** Screen rect of a float at one sample time of the placement check (Slate px). */
@@ -257,6 +328,12 @@ void SAbyssWorldLayer::AddFloatingText(const FAbyssFloatingTextRequest& Request)
 		Float.FontPx = 15.f;
 		Float.Outline = 1;
 		Float.StartOffset = FVector2D(0.0, -36.0);
+		if (!Request.Text.Empty() && AbyssWorldLayer_StyleCombat3ACallout(Request.Text.key, Float.Color, Float.FontPx, Float.Outline))
+		{
+			Float.bBoldCallout = true;
+			Float.bCrit = true;
+			Float.StartOffset = FVector2D(0.0, -48.0);
+		}
 		break;
 	}
 	if (Float.Text.IsEmpty())
@@ -286,7 +363,7 @@ void SAbyssWorldLayer::AddFloatingText(const FAbyssFloatingTextRequest& Request)
 	}
 	Float.BaseOffset = Float.StartOffset;
 	Float.Box = AbyssWorldLayer_InkBox(Float.Text,
-		FAbyssPainter::Measure(Float.Text, AbyssWorldLayer_FloatFont(Ctx->Style(), Float.Kind, Float.FontPx, Float.Outline)),
+		FAbyssPainter::Measure(Float.Text, AbyssWorldLayer_FloatFont(Ctx->Style(), Float.Kind, Float.FontPx, Float.Outline, Float.bBoldCallout)),
 		Float.FontPx, Float.Outline);
 	const bool bLabelFloat = !AbyssWorldLayer_IsNumber(Request.Kind);
 	const FVector World = Float.World;
@@ -461,6 +538,7 @@ FString SAbyssWorldLayer::MonsterLabel(const abyss::MonsterView& Monster) const
 void SAbyssWorldLayer::Sync(const abyss::Snapshot& Snap)
 {
 	TargetId = Snap.hero.target;
+	ExecutableTargetId = Snap.hero.executableTarget;
 
 	// Entity lookups through the driver's per-frame index (O(1)); a linear scan only when the index is not for this
 	// snapshot. Label names are rebuilt only when what they show changes (signature) or the locale changes; HP, presence
@@ -559,6 +637,8 @@ void SAbyssWorldLayer::Sync(const abyss::Snapshot& Snap)
 		const abyss::EntityId Id = Pair.Key;
 		Label.bPresent = false;
 		Label.bHpBar = false;
+		Label.bPoiseBar = false;
+		Label.bStaggered = false;
 		Label.Marker = abyss::NpcMarker::None;
 		switch (Label.Desc.Kind)
 		{
@@ -581,7 +661,12 @@ void SAbyssWorldLayer::Sync(const abyss::Snapshot& Snap)
 				Label.bPresent = Monster->alive;
 				Label.Hp = Monster->hp;
 				Label.MaxHp = FMath::Max(1.0, Monster->maxHp);
-				Label.bHpBar = Monster->hp < Monster->maxHp;   // hidden at full HP (monsters-ai 5)
+				Label.Poise = Monster->poise;
+				Label.MaxPoise = Monster->maxPoise;
+				Label.bStaggered = Monster->staggered;
+				Label.bHpBar = Monster->hp < Monster->maxHp || Monster->staggered;   // hidden at full HP unless staggered
+				const bool bEliteOrBoss = Monster->elite || Monster->miniBoss || Monster->storyNamed || !Monster->affixes.empty();
+				Label.bPoiseBar = Monster->maxPoise > 0.0 && (bEliteOrBoss || Monster->staggered || Monster->poise < Monster->maxPoise);
 				// A story-renamed boss uses the colour of EvMonsterRenamed (carried in the desc); 0xffcf6a only when the
 				// rename happened before this widget existed (core request: MonsterView::nameColor).
 				const FLinearColor StoryColor = Label.Desc.bHasNameColor ? FAbyssUiStyle::Rgb(Label.Desc.NameColorRgb) : FAbyssUiStyle::Rgb(0xffcf6a);
@@ -969,6 +1054,21 @@ void SAbyssWorldLayer::PaintLabel(FAbyssPainter& P, const FLabel& Label, const F
 	const float Alpha = Label.Opacity;
 	double Y = Anchor.Y;
 
+	// 3A Poise / Stagger bar beneath Elite & Boss health bars (gold bar; pulses bright gold/white when staggered).
+	if (Label.bPoiseBar && Label.Desc.Kind == EAbyssWorldWidgetKind::Monster)
+	{
+		const double PoiseRatio = FMath::Clamp(Label.Poise / FMath::Max(1.0, Label.MaxPoise), 0.0, 1.0);
+		const FVector2D PoiseSize(40.0, 3.0);
+		const FVector2D PoisePos(Anchor.X - PoiseSize.X * 0.5, Y - PoiseSize.Y);
+		const float Pulse = Label.bStaggered ? static_cast<float>(0.65 + 0.35 * FMath::Sin(Now * 10.0)) : 1.0f;
+		const FLinearColor PoiseColor = Label.bStaggered
+			? FMath::Lerp(FAbyssUiStyle::Rgb(0xffb830), FLinearColor::White, 0.5f * Pulse)
+			: FAbyssUiStyle::Rgb(0xf5c542);
+		P.Box(PoisePos - FVector2D(1.0, 1.0), PoiseSize + FVector2D(2.0, 2.0), FLinearColor(0.f, 0.f, 0.f, 0.78f * Alpha));
+		P.Box(PoisePos, FVector2D(PoiseSize.X * (Label.bStaggered ? 1.0 : PoiseRatio), PoiseSize.Y),
+			FAbyssUiStyle::WithAlpha(PoiseColor, Alpha));
+		Y -= PoiseSize.Y + 2.0;
+	}
 	// HP bar (monsters 40x4, pets 24x3; escort / defend 60x5)
 	if (Label.bHpBar)
 	{
@@ -1005,6 +1105,28 @@ void SAbyssWorldLayer::PaintLabel(FAbyssPainter& P, const FLabel& Label, const F
 			P.Diamond(Glyph, 6.f, FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(AbyssMonsterLookRules::ChampionRgb), Alpha));
 		}
 		Y -= TextSize.Y + 2.0;
+	}
+	// 3A Pulsing [LMB/F] EXECUTE prompt over staggered / executable monsters!
+	if (Label.Desc.Kind == EAbyssWorldWidgetKind::Monster && (Label.bStaggered || Label.Desc.Id == ExecutableTargetId))
+	{
+		const bool bInRange = Label.Desc.Id == ExecutableTargetId;
+		const float Pulse = static_cast<float>(0.5 + 0.5 * FMath::Sin(Now * 9.0));
+		const FString PromptText = bInRange
+			? Ctx->LocOrStr("ui.combat3a.executePrompt", TEXT("[LMB/F] EXECUTE"))
+			: Ctx->LocOrStr("ui.combat3a.poiseBreak", TEXT("STAGGERED!"));
+		const FSlateFontInfo PromptFont = Ctx->Style().Title(bInRange ? 13.f : 11.f, true, 2);
+		const FVector2D PromptSize = FAbyssPainter::Measure(PromptText, PromptFont);
+		const FVector2D BadgeSize(PromptSize.X + 12.0, PromptSize.Y + 6.0);
+		const FVector2D BadgePos(Anchor.X - BadgeSize.X * 0.5, Y - BadgeSize.Y - 2.0);
+		const FLinearColor Border = bInRange
+			? FMath::Lerp(FAbyssUiStyle::Rgb(0xff4a2a), FAbyssUiStyle::Rgb(0xffd84a), Pulse)
+			: FAbyssUiStyle::Rgb(0xf5c542);
+		P.RoundBox(BadgePos, BadgeSize, FLinearColor(0.08f, 0.02f, 0.02f, (0.78f + 0.16f * Pulse) * Alpha), 4.f,
+			FAbyssUiStyle::WithAlpha(Border, Alpha), 1.6f);
+		P.TextCentered(BadgePos + BadgeSize * 0.5, PromptText, PromptFont,
+			FAbyssUiStyle::WithAlpha(bInRange ? FAbyssUiStyle::Rgb(0xffe07a) : FAbyssUiStyle::Rgb(0xffd060), Alpha),
+			1.0f + (bInRange ? 0.06f * Pulse : 0.f));
+		Y -= BadgeSize.Y + 4.0;
 	}
 	// NPC quest marker (quests 5.6): "!" available, "?" turn-in (gold) / in progress (grey), bobbing 4 px over 600 ms. The
 	// painted glyphs T_UI_Glyph_quest_available / quest_complete (DECISIONS U11) when imported, else the text marks.
@@ -1160,7 +1282,7 @@ void SAbyssWorldLayer::PaintFloat(FAbyssPainter& P, const FFloat& Float, const F
 		return;
 	}
 	// offsets, rises, drift and sinks are web world px (combat-feel 12), scaled to the camera by WebPx
-	FSlateFontInfo Font = AbyssWorldLayer_FloatFont(Ctx->Style(), Float.Kind, Float.FontPx, Float.Outline);
+	FSlateFontInfo Font = AbyssWorldLayer_FloatFont(Ctx->Style(), Float.Kind, Float.FontPx, Float.Outline, Float.bBoldCallout);
 	// Art pass (QA: the dark damage-taken number): a dark red-brown outline instead of black, so a red number stays red as
 	// it fades. FAbyssPainter fades the outline alpha with the glyph's (0.9 x Alpha on screen), so it never outlives the
 	// fill.
@@ -1217,8 +1339,16 @@ bool SAbyssWorldLayer::FloatMotion(const FFloat& Float, double T, FVector2D& Out
 		{
 			return false;
 		}
+		if (Float.bBoldCallout && T < 0.14)
+		{
+			OutScale = FMath::Lerp(0.45f, 1.25f, AbyssEase::BackOut(AbyssEase::Clamp01(static_cast<float>(T / 0.14))));
+		}
+		else if (Float.bBoldCallout && T < 0.28)
+		{
+			OutScale = FMath::Lerp(1.25f, 1.0f, AbyssEase::QuadOut(AbyssEase::Clamp01(static_cast<float>((T - 0.14) / 0.14))));
+		}
 		const float U = AbyssEase::Clamp01(static_cast<float>(T / 1.4));
-		OutOffset.Y -= 30.0 * AbyssEase::QuadOut(U);
+		OutOffset.Y -= (Float.bBoldCallout ? 38.0 : 30.0) * AbyssEase::QuadOut(U);
 		OutAlpha = U > 0.6f ? 1.f - (U - 0.6f) / 0.4f : 1.f;
 		return true;
 	}

@@ -129,7 +129,14 @@
 #define CompareString ABYSS_SHIM_COLLISION
 #define GetLocaleInfo ABYSS_SHIM_COLLISION
 #define GetVersionEx ABYSS_SHIM_COLLISION
-// MSVC <math.h> without __STDC__ (the default) and <stdlib.h> legacy names.
+// MSVC / Apple <math.h> without __STDC__ (the default) and <stdlib.h> legacy names.
+#undef DOMAIN
+#undef SING
+#undef OVERFLOW
+#undef UNDERFLOW
+#undef TLOSS
+#undef PLOSS
+#undef HUGE
 #define DOMAIN ABYSS_SHIM_COLLISION
 #define SING ABYSS_SHIM_COLLISION
 #define OVERFLOW ABYSS_SHIM_COLLISION

@@ -37,6 +37,7 @@ void SAbyssTouchButton::Construct(const FArguments& InArgs)
 	bCaptionBelowIcon = InArgs._CaptionBelowIcon;
 	BaseFont = InArgs._Font.HasValidFont() ? InArgs._Font : AbyssTouchStyle::FallbackFont(14.0f);
 	OnPressed = InArgs._OnPressed;
+	OnReleased = InArgs._OnReleased;
 	LabelColor = AbyssTouchStyle::FromRgb(AbyssTouchStyle::Parchment);
 
 	// Flat shape drawn with Slate's rounded-box shader: a circle (radius = half height) or a rounded square.
@@ -139,6 +140,7 @@ FReply SAbyssTouchButton::HandlePointerUp(const FPointerEvent& Event)
 		return FReply::Unhandled();
 	}
 	PressedPointerIndex = INDEX_NONE;
+	OnReleased.ExecuteIfBound();
 	return FReply::Handled().ReleaseMouseCapture();
 }
 
@@ -171,7 +173,12 @@ FReply SAbyssTouchButton::OnMouseButtonDoubleClick(const FGeometry& MyGeometry, 
 
 void SAbyssTouchButton::OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent)
 {
+	const bool bWasPressed = PressedPointerIndex != INDEX_NONE;
 	PressedPointerIndex = INDEX_NONE;
+	if (bWasPressed)
+	{
+		OnReleased.ExecuteIfBound();
+	}
 	SLeafWidget::OnMouseCaptureLost(CaptureLostEvent);
 }
 

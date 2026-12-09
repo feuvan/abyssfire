@@ -10,6 +10,7 @@
 #include "abyss/combat/Damage.h"
 #include "abyss/data/DataStore.h"
 #include "abyss/items/Inventory.h"
+#include "abyss/world/WorldState.h"
 
 #include "UI/AbyssUiStyle.h"
 #include "UI/Widgets/AbyssUiWidgets.h"
@@ -133,11 +134,31 @@ void SAbyssCharacterPanel::Refresh(const abyss::Snapshot& Snap)
 		}
 	}
 
-	// combat stats well (real formula numbers, Q19)
-	Body->AddSlot().Position(FVector2D(18.0, 330.0)).Size(FVector2D(344.0, 18.0))
+	// combat stats well (real formula numbers, Q19) + 3A Respec button
+	Body->AddSlot().Position(FVector2D(18.0, 330.0)).Size(FVector2D(204.0, 18.0))
 	[
-		AbyssUi::SectionHeader(Context, Ctx->LocOr("ui.character.derivedHeader", TEXT("Combat Stats")), 344.f)
+		AbyssUi::SectionHeader(Context, Ctx->LocOr("ui.character.derivedHeader", TEXT("Combat Stats")), 204.f)
 	];
+	{
+		const int32 Tokens = Snap.permanentRewards != nullptr ? Snap.permanentRewards->respecTokens : 0;
+		const abyss::Combat3ARespecDef& RespecDef = Data->Combat().action3a.respec;
+		const int64 GoldCost = static_cast<int64>(RespecDef.baseGoldCost) + static_cast<int64>(Hero.level) * static_cast<int64>(RespecDef.goldPerLevel);
+		const bool bZh = Data->Strings().Current() != abyss::LocaleId::En;
+		const FString RespecLabel = Tokens > 0
+			? FString::Printf(TEXT("%s (%d)"), bZh ? TEXT("\x6D17\x70B9") : TEXT("Respec"), Tokens)
+			: FString::Printf(TEXT("%s (%lldG)"), bZh ? TEXT("\x6D17\x70B9") : TEXT("Respec"), static_cast<long long>(GoldCost));
+		Body->AddSlot().Position(FVector2D(226.0, 326.0)).Size(FVector2D(136.0, 24.0))
+		[
+			SNew(SAbyssButton, Context)
+			.Text(FText::AsCultureInvariant(RespecLabel))
+			.Kind(EAbyssButtonKind::Ghost)
+			.FontPx(11.f)
+			.Width(136.f)
+			.Height(24.f)
+			.IsEnabled(!bDying && (Tokens > 0 || Hero.gold >= GoldCost))
+			.OnClicked_Lambda([Context]() { Context->Submit(abyss::CmdRespec{ true, true }); })
+		];
+	}
 	abyss::Combatant HeroCombatant;
 	HeroCombatant.stats = Hero.baseStats;
 	HeroCombatant.baseDamage = Hero.derived.baseDamage;

@@ -1242,25 +1242,44 @@ namespace AbyssItemTooltip
 			}
 			AbyssTooltip_AddLine(Lines, Ctx, TypeLine, 11.f, C.Muted, false, Wrap, 4.f);
 
-			// C10: weapon base damage / shield defense are inert in milestone 1: shown dimmed with the "(not active)" tag.
-			const FString Inert = Ctx->LocOrStr("ui.tooltip.inert", TEXT("(inactive)"));
+			// 3A Action-RPG: active weapon Damage min-max, Speed, DPS, Range and active Shield Defense + Block%.
 			const bool bShield = Base->hasWeaponType && Base->weaponType == abyss::WeaponType::Shield;
 			if (Base->hasBaseDamage)
 			{
+				const abyss::Combat3ADef& C3A = Data->Combat().action3a;
+				const abyss::WeaponArchetypeId ArchId = Base->hasWeaponType
+					? abyss::Combat3ADef::ArchetypeForWeaponType(Base->weaponType)
+					: abyss::WeaponArchetypeId::Unarmed;
+				const abyss::WeaponArchetypeDef& Arch = C3A.Archetype(ArchId);
+				const double SpeedSec = (Base->attackSpeedMs > 0 ? static_cast<double>(Base->attackSpeedMs) : Arch.attackSpeedMs) / 1000.0;
+				const double Dps = abyss::ItemWeaponDps(*Data, Item);
 				AbyssTooltip_AddLine(Lines, Ctx,
-					Ctx->LocArgsOrStr("ui.tooltip.damage", TEXT("Damage: {min}-{max}"),
-						{ FAbyssUiContext::Arg("min", Base->baseDamageMin), FAbyssUiContext::Arg("max", Base->baseDamageMax) }) + TEXT(" ") + Inert,
-					12.f, C.Dim);
+					Ctx->LocArgsOrStr("ui.tooltip.weaponDps", TEXT("Weapon Damage: {min}-{max} (Speed {speed}s)"),
+						{ FAbyssUiContext::Arg("min", Base->baseDamageMin),
+						  FAbyssUiContext::Arg("max", Base->baseDamageMax),
+						  FAbyssUiContext::Arg("speed", FAbyssUiContext::Fixed(SpeedSec, 2)) }),
+					12.f, C.GoldBright, true);
+				AbyssTooltip_AddLine(Lines, Ctx,
+					FString::Printf(TEXT("DPS: %s  \x00B7  Range: %s"),
+						*FAbyssUiContext::Fixed(Dps, 1), *FAbyssUiContext::Fixed(Arch.rangeTiles, 1)),
+					11.f, C.Parchment);
 			}
 			if (Base->hasBaseDefense && Base->baseDefense != 0)
 			{
-				FString DefenseLine = Ctx->LocArgsOrStr("ui.tooltip.defense", TEXT("Defense: {value}"),
-					{ FAbyssUiContext::Arg("value", Base->baseDefense) });
 				if (bShield)
 				{
-					DefenseLine += TEXT(" ") + Inert;
+					AbyssTooltip_AddLine(Lines, Ctx,
+						Ctx->LocArgsOrStr("ui.tooltip.shieldDefense", TEXT("Shield Defense: +{def} (70% Front Guard)"),
+							{ FAbyssUiContext::Arg("def", Base->baseDefense) }),
+						12.f, C.GoldBright, true);
 				}
-				AbyssTooltip_AddLine(Lines, Ctx, DefenseLine, 12.f, bShield ? C.Dim : C.Text);
+				else
+				{
+					AbyssTooltip_AddLine(Lines, Ctx,
+						Ctx->LocArgsOrStr("ui.tooltip.defense", TEXT("Defense: {value}"),
+							{ FAbyssUiContext::Arg("value", Base->baseDefense) }),
+						12.f, C.Text);
+				}
 			}
 			// level requirement (I3: enforced on equip)
 			if (Base->hasSlot && Base->levelReq > 1)

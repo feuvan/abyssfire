@@ -113,10 +113,20 @@ struct FAbyssTelegraphState
 		bool bSilent = false;
 	};
 
+	/** 3A friendly hero elemental surface (Oil / Fire / Ice / PoisonMiasma / Electrified): rendered with elemental VFX,
+	 *  NEVER as a hostile crimson enemy telegraph decal. */
+	struct FFriendlySurface
+	{
+		uint32 HazardId = 0;
+		double EndMs = 0.0;
+		int32 RecipeHandle = 0;
+	};
+
 	AbyssTelegraphRules::FContract Contract = AbyssTelegraphRules::DefaultContract();
 	bool bContractLoaded = false;
 	std::vector<FDecal> Decals;
 	std::vector<FMarker> Markers;
+	std::vector<FFriendlySurface> FriendlySurfaces;
 	std::unordered_map<uint32, std::string> DefIds;
 	uint32 NextSerial = 1;
 
@@ -249,6 +259,7 @@ void UAbyssTelegraphSystem::ClearAll()
 	{
 		State->Decals.clear();
 		State->Markers.clear();
+		State->FriendlySurfaces.clear();
 		State->DefIds.clear();
 	}
 	FreePool.Reset();
@@ -514,6 +525,75 @@ void UAbyssTelegraphSystem::HandleHazard(const abyss::EvHazard& Event)
 	}
 	EnsureContract();
 	FAbyssTelegraphState& S = *State;
+	// 3A Action-RPG: friendly hero elemental surfaces render with elemental VFX/colors, NEVER as hostile crimson decals.
+	if (Event.sourceFaction == abyss::Faction::Hero)
+	{
+		for (const FAbyssTelegraphState::FFriendlySurface& Existing : S.FriendlySurfaces)
+		{
+			if (Existing.HazardId == Event.id)
+			{
+				return;
+			}
+		}
+		FAbyssTelegraphState::FFriendlySurface& Surface = S.FriendlySurfaces.emplace_back();
+		Surface.HazardId = Event.id;
+		Surface.EndMs = Event.untilMs;
+		FVector OriginWorld = AbyssUnits::TileToWorld(Event.origin);
+		OriginWorld.Z = GroundZ(OriginWorld.X, OriginWorld.Y);
+		if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+		{
+			FAbyssVfxContext Context;
+			Context.Origin = Context.Target = Context.Point = OriginWorld;
+			const FVector2D Blow = FVector2D(Event.dir.x, Event.dir.y).GetSafeNormal();
+			Context.Blow = Blow.IsNearlyZero() ? FVector2D(1.0, 0.0) : Blow;
+			Context.RadiusCm = static_cast<float>(RecipeRadiusCm(Event.shape));
+			Context.bHasElement = true;
+			Context.bHasColor = true;
+			TArray<FName, TInlineAllocator<2>> Ids;
+			switch (Event.surface)
+			{
+			case abyss::SurfaceKind::Fire:
+				Context.Element = abyss::DamageType::Fire;
+				Context.Color = FLinearColor(1.0f, 0.45f, 0.12f, 1.f);
+				Ids = { FName(TEXT("ground.fire_wall")), FName(TEXT("ground.default")) };
+				break;
+			case abyss::SurfaceKind::Ice:
+				Context.Element = abyss::DamageType::Ice;
+				Context.Color = FLinearColor(0.42f, 0.86f, 1.0f, 1.f);
+				Ids = { FName(TEXT("ground.slow_trap")), FName(TEXT("ground.default")) };
+				break;
+			case abyss::SurfaceKind::PoisonMiasma:
+				Context.Element = abyss::DamageType::Poison;
+				Context.Color = FLinearColor(0.35f, 0.90f, 0.30f, 1.f);
+				Ids = { FName(TEXT("ground.default")) };
+				break;
+			case abyss::SurfaceKind::Electrified:
+				Context.Element = abyss::DamageType::Lightning;
+				Context.Color = FLinearColor(0.66f, 0.54f, 1.0f, 1.f);
+				Ids = { FName(TEXT("ground.default")) };
+				break;
+			case abyss::SurfaceKind::Oil:
+				Context.Element = abyss::DamageType::Physical;
+				Context.Color = FLinearColor(0.30f, 0.22f, 0.14f, 1.f);
+				Ids = { FName(TEXT("ground.default")) };
+				break;
+			case abyss::SurfaceKind::None:
+			default:
+				Context.Element = Event.damageType;
+				Context.Color = FLinearColor(0.85f, 0.72f, 0.42f, 1.f);
+				Ids = { FName(TEXT("ground.default")) };
+				break;
+			}
+			Surface.RecipeHandle = Vfx->PlayFirst(Ids, Context);
+			if (Event.surface != abyss::SurfaceKind::Oil)
+			{
+				const float DurationSec = FMath::Clamp(static_cast<float>((Event.untilMs - Event.startMs) / 1000.0), 0.5f, 8.0f);
+				Vfx->SpawnDynamicSpellLight(OriginWorld + FVector(0.0, 0.0, 45.0), Context.Color, 5500.f,
+					FMath::Max(260.f, Context.RadiusCm * 1.4f), 0.08f, FMath::Max(0.2f, DurationSec - 0.5f), 0.42f, false);
+			}
+		}
+		return;
+	}
 	for (const FAbyssTelegraphState::FDecal& Existing : S.Decals)
 	{
 		if (Existing.Kind == EDecalKind::Hazard && Existing.HazardId == Event.id)
@@ -726,9 +806,19 @@ void UAbyssTelegraphSystem::Tick(const FAbyssFrameInfo& Frame, const abyss::Snap
 	for (const abyss::HazardView& V : Snap.hazards)
 	{
 		bool bKnown = false;
-		for (const FAbyssTelegraphState::FDecal& D : S.Decals)
+		if (V.sourceFaction == abyss::Faction::Hero)
 		{
-			bKnown = bKnown || (D.Kind == EDecalKind::Hazard && D.HazardId == V.id);
+			for (const FAbyssTelegraphState::FFriendlySurface& Surface : S.FriendlySurfaces)
+			{
+				bKnown = bKnown || Surface.HazardId == V.id;
+			}
+		}
+		else
+		{
+			for (const FAbyssTelegraphState::FDecal& D : S.Decals)
+			{
+				bKnown = bKnown || (D.Kind == EDecalKind::Hazard && D.HazardId == V.id);
+			}
 		}
 		if (!bKnown && LateViewWorthDrawing(Now, V.untilMs))
 		{
@@ -742,7 +832,22 @@ void UAbyssTelegraphSystem::Tick(const FAbyssFrameInfo& Frame, const abyss::Snap
 			Late.damageType = V.damageType;
 			Late.startMs = V.startMs;
 			Late.untilMs = V.untilMs;
+			Late.surface = V.surface;
+			Late.sourceFaction = V.sourceFaction;
 			HandleHazard(Late);
+		}
+	}
+	// Expire finished friendly hero elemental surfaces (never in S.Decals).
+	for (int32 Index = static_cast<int32>(S.FriendlySurfaces.size()) - 1; Index >= 0; --Index)
+	{
+		FAbyssTelegraphState::FFriendlySurface& Surface = S.FriendlySurfaces[static_cast<size_t>(Index)];
+		if (Now >= Surface.EndMs)
+		{
+			if (Vfx != nullptr && Surface.RecipeHandle != 0)
+			{
+				Vfx->Stop(Surface.RecipeHandle);
+			}
+			S.FriendlySurfaces.erase(S.FriendlySurfaces.begin() + Index);
 		}
 	}
 	for (const abyss::ArenaView& V : Snap.arenas)
