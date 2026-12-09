@@ -119,6 +119,18 @@ FLAGSHIP_ASSETS: dict[str, dict[str, Any]] = {
             {"name": "tip", "locCm": [0.0, -124.0, 0.0], "rotDeg": [0, 0, 0]},
         ],
     },
+    # Wave 3 — Dynamic Breach Fissure Incursions Flagship 2K PBR World Prop
+    "SM_Prop_BreachFissureRift": {
+        "kind": "StaticMesh",
+        "category": "Props",
+        "outlineClass": "interactive",
+        "targetTris": 3400,
+        "prompt": "Floating fractured obsidian rift obelisk suspended above a cracked basalt impact ring, jagged split volcanic monolith shards bound by broken tarnished-gold ward rings, glowing crimson-violet dimensional tear core and orbiting obsidian splinters, orthographic turnaround",
+        "sockets": [
+            {"name": "fx_core", "locCm": [0.0, 0.0, 148.0], "rotDeg": [0, 0, 0]},
+            {"name": "fx_crown", "locCm": [0.0, 0.0, 272.0], "rotDeg": [0, 0, 0]},
+        ],
+    },
 }
 
 
@@ -894,6 +906,155 @@ def _build_pitwarden_spade_axe_sculpt() -> trimesh.Trimesh:
     return trimesh.util.concatenate(parts)
 
 
+def _build_breach_fissure_rift_sculpt() -> trimesh.Trimesh:
+    """Floating fractured obsidian rift obelisk with glowing crimson-violet dimensional tear core (Z=0 ground, ~2.88m)."""
+    parts: list[trimesh.Trimesh] = []
+    obsidian = (30, 26, 38, 255)
+    basalt = (54, 48, 52, 255)
+    iron = (60, 66, 84, 255)
+    gold = (198, 152, 68, 255)
+    violet = (186, 66, 255, 255)
+    crimson_violet = (242, 44, 224, 255)
+
+    rng = np.random.default_rng(seed_int("w3", "breach_fissure_rift"))
+
+    # 1. Fractured basalt crater ring & radial glowing breach fissures at ground (Z=0..0.24)
+    crater_n = 8
+    for i in range(crater_n):
+        ang = 2.0 * math.pi * i / crater_n + float(rng.uniform(-0.08, 0.08))
+        r = 0.72 + float(rng.uniform(-0.06, 0.08))
+        slab = trimesh.creation.box(extents=(0.44, 0.30, 0.18 + 0.06 * (i % 3)))
+        slab.apply_transform(trimesh.transformations.rotation_matrix(math.radians(16 + (i % 3) * 6), [1, 0, 0]))
+        slab.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
+        slab.apply_translation((r * math.cos(ang), r * math.sin(ang), 0.11))
+        parts.append(_color_mesh(slab, basalt if i % 2 == 0 else obsidian))
+
+        # Radial glowing crimson-violet ground fissure seam
+        seam = trimesh.creation.box(extents=(0.68, 0.045, 0.035))
+        seam.apply_transform(trimesh.transformations.rotation_matrix(ang + 0.36, [0, 0, 1]))
+        seam.apply_translation((0.46 * math.cos(ang + 0.36), 0.46 * math.sin(ang + 0.36), 0.025))
+        parts.append(_color_mesh(seam, crimson_violet if i % 2 == 0 else violet))
+
+    # Central ground focus well
+    well = trimesh.creation.cylinder(radius=0.46, height=0.06, sections=12)
+    well.apply_translation((0.0, 0.0, 0.03))
+    parts.append(_color_mesh(well, obsidian))
+    well_glow = trimesh.creation.cylinder(radius=0.30, height=0.075, sections=12)
+    well_glow.apply_translation((0.0, 0.0, 0.038))
+    parts.append(_color_mesh(well_glow, violet))
+
+    # 2. Lower hovering split obsidian monolith pedestal (Z=0.34..1.02)
+    for side in (-1.0, 1.0):
+        foot = trimesh.creation.cone(radius=0.30, height=0.72, sections=6)
+        foot.apply_transform(trimesh.transformations.rotation_matrix(math.radians(180), [1, 0, 0]))
+        foot.apply_transform(trimesh.transformations.rotation_matrix(side * math.radians(11), [0, 1, 0]))
+        foot.apply_scale((0.82, 0.65, 1.0))
+        foot.apply_translation((side * 0.24, 0.0, 0.72))
+        parts.append(_color_mesh(foot, obsidian))
+
+    # 3. Main fractured obsidian obelisk halves flanking the vertical crimson-violet dimensional tear (Z=0.88..2.42)
+    for side in (-1.0, 1.0):
+        for seg_i, (z_c, h_seg, w_seg, d_seg, x_off, tilt_y) in enumerate((
+            (1.12, 0.56, 0.28, 0.34, 0.31, -9.0),
+            (1.66, 0.62, 0.26, 0.32, 0.35, 6.0),
+            (2.22, 0.58, 0.22, 0.28, 0.25, -12.0),
+        )):
+            blk = trimesh.creation.box(extents=(w_seg, d_seg, h_seg))
+            blk.apply_transform(trimesh.transformations.rotation_matrix(side * math.radians(tilt_y), [0, 1, 0]))
+            blk.apply_transform(trimesh.transformations.rotation_matrix(side * math.radians(8.0 * (seg_i - 1)), [0, 0, 1]))
+            blk.apply_translation((side * x_off, 0.0, z_c))
+            parts.append(_color_mesh(blk, obsidian))
+
+            # Glowing fractured inner edge facing the tear core
+            glow_edge = trimesh.creation.box(extents=(0.055, d_seg * 0.72, h_seg * 0.90))
+            glow_edge.apply_transform(trimesh.transformations.rotation_matrix(side * math.radians(tilt_y), [0, 1, 0]))
+            glow_edge.apply_translation((side * (x_off - w_seg * 0.48), 0.0, z_c))
+            parts.append(_color_mesh(glow_edge, crimson_violet if seg_i == 1 else violet))
+
+            # Tarnished gold ward clamp brackets on outer monolith ribs
+            clamp = trimesh.creation.box(extents=(w_seg + 0.06, d_seg + 0.05, 0.055))
+            clamp.apply_transform(trimesh.transformations.rotation_matrix(side * math.radians(tilt_y), [0, 1, 0]))
+            clamp.apply_translation((side * x_off, 0.0, z_c + h_seg * 0.22))
+            parts.append(_color_mesh(clamp, gold))
+
+    # 4. Hovering fractured obelisk crown spire (Z=2.45..2.92)
+    crown = trimesh.creation.cone(radius=0.22, height=0.58, sections=6)
+    crown.apply_scale((0.88, 0.72, 1.0))
+    crown.apply_translation((0.0, 0.0, 2.74))
+    parts.append(_color_mesh(crown, obsidian))
+    crown_band = trimesh.creation.annulus(r_min=0.14, r_max=0.23, height=0.05, sections=6)
+    crown_band.apply_translation((0.0, 0.0, 2.52))
+    parts.append(_color_mesh(crown_band, gold))
+
+    # 5. Blazing Crimson-Violet Dimensional Tear Core (sculpted jagged vertical plasma blade)
+    tear_slices = 18
+    tear_verts = []
+    tear_faces = []
+    ring_n = 8
+    for i in range(tear_slices):
+        t = i / float(tear_slices - 1)
+        z = 0.62 + 1.78 * t
+        env = math.sin(t * math.pi) ** 0.68
+        rx = (0.19 * env + 0.028 * math.sin(t * 17.0)) * (1.0 + 0.14 * (i % 2))
+        ry = 0.095 * env + 0.014
+        twist = t * 1.15
+        for k in range(ring_n):
+            a = 2.0 * math.pi * k / ring_n + twist
+            jitter = 1.18 if k % 2 == 0 else 0.78
+            tear_verts.append((rx * jitter * math.cos(a), ry * jitter * math.sin(a), z))
+        if i > 0:
+            b0 = (i - 1) * ring_n
+            b1 = i * ring_n
+            for k in range(ring_n):
+                kn = (k + 1) % ring_n
+                tear_faces.append([b0 + k, b1 + k, b1 + kn])
+                tear_faces.append([b0 + k, b1 + kn, b0 + kn])
+    bot_c = len(tear_verts)
+    tear_verts.append((0.0, 0.0, 0.56))
+    top_c = len(tear_verts)
+    tear_verts.append((0.0, 0.0, 2.46))
+    last_r = (tear_slices - 1) * ring_n
+    for k in range(ring_n):
+        kn = (k + 1) % ring_n
+        tear_faces.append([bot_c, kn, k])
+        tear_faces.append([top_c, last_r + k, last_r + kn])
+    tear_mesh = trimesh.Trimesh(vertices=np.array(tear_verts), faces=np.array(tear_faces), process=True)
+    parts.append(_color_mesh(tear_mesh, crimson_violet))
+
+    # Inner pulsing violet crystal heart
+    heart = trimesh.creation.icosphere(subdivisions=2, radius=0.14)
+    heart.apply_scale((0.85, 0.68, 1.85))
+    heart.apply_translation((0.0, 0.0, 1.48))
+    parts.append(_color_mesh(heart, violet))
+
+    # 6. Tilted Broken Containment Ward Rings (iron & tarnished gold) + Orbiting Obsidian Shards
+    for z_ring, rad, rx_d, ry_d, col in (
+        (1.18, 0.68, 22.0, -14.0, iron),
+        (1.74, 0.62, -18.0, 24.0, gold),
+    ):
+        ring = trimesh.creation.annulus(r_min=rad - 0.055, r_max=rad, height=0.052, sections=24)
+        ring.apply_transform(trimesh.transformations.rotation_matrix(math.radians(rx_d), [1, 0, 0]))
+        ring.apply_transform(trimesh.transformations.rotation_matrix(math.radians(ry_d), [0, 1, 0]))
+        ring.apply_translation((0.0, 0.0, z_ring))
+        parts.append(_color_mesh(ring, col))
+
+    for k in range(7):
+        ang = 2.0 * math.pi * k / 7.0 + 0.35
+        rad = 0.72 + 0.14 * (k % 3)
+        z_sh = 0.85 + 0.25 * k
+        sh = trimesh.creation.cone(radius=0.075, height=0.38 + 0.08 * (k % 2), sections=5)
+        sh.apply_transform(trimesh.transformations.rotation_matrix(math.radians(22 * ((k % 2) * 2 - 1)), [1, 0, 0]))
+        sh.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
+        sh.apply_translation((rad * math.cos(ang), rad * math.sin(ang), z_sh))
+        parts.append(_color_mesh(sh, obsidian))
+
+        tip_g = trimesh.creation.icosphere(subdivisions=1, radius=0.038)
+        tip_g.apply_translation((rad * 0.92 * math.cos(ang), rad * 0.92 * math.sin(ang), z_sh - 0.08))
+        parts.append(_color_mesh(tip_g, violet if k % 2 == 0 else crimson_violet))
+
+    return trimesh.util.concatenate(parts)
+
+
 def _try_cloud_api(backend: str, concept_path: Path, out_glb: Path, prompt: str) -> bool:
     """Optional cloud Image-to-3D adapter for Tripo / Meshy when API keys are explicitly provided."""
     # Only executes if user intentionally exported TRIPO_API_KEY / MESHY_API_KEY
@@ -928,6 +1089,8 @@ def forge_raw_glb(asset_id: str, spec: dict[str, Any]) -> tuple[Path, Path, str]
         mesh = _build_corpseherd_bell_staff_sculpt()
     elif "PitwardenSpadeAxe" in asset_id:
         mesh = _build_pitwarden_spade_axe_sculpt()
+    elif "BreachFissureRift" in asset_id:
+        mesh = _build_breach_fissure_rift_sculpt()
     else:
         mesh = _build_valdras_shield_pure()
 

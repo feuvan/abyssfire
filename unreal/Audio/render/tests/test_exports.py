@@ -340,3 +340,22 @@ def test_wave2_labyrinth_stems_and_sfx_cues(manifest):
         assert e["sampleRate"] == 48000 and e["channels"] == 1 and e["loop"] is False, asset_name
         assert -3.5 <= e["peakDbfs"] <= -2.5, f"{asset_name}: peak {e['peakDbfs']} dBFS outside -3.5..-2.5 dBFS"
         assert e["truePeakDbtp"] <= -1.0 and e["limiterGainReductionDb"] == 0.0, asset_name
+
+
+def test_wave3_breach_and_armor_sfx_cues(manifest):
+    """Wave 3 3A: 5 normalized hybrid-foley Dynamic Breach Fissure & Hero Armor Tier SFX cues."""
+    w3_cues = (
+        ("sfx_breach_open", "SW_SFX_BreachOpen"),
+        ("sfx_breach_wave", "SW_SFX_BreachWave"),
+        ("sfx_breach_seal", "SW_SFX_BreachSeal"),
+        ("sfx_breach_collapse", "SW_SFX_BreachCollapse"),
+        ("sfx_armor_tier_equip", "SW_SFX_ArmorTierEquip"),
+    )
+    for cid, asset_name in w3_cues:
+        assert cid in manifest["cues"], f"Missing Wave 3 cue: {cid}"
+        assert manifest["cues"][cid]["assets"] == [asset_name], cid
+        assert manifest["cues"][cid].get("loop", False) is False, cid
+        e = manifest["assets"][asset_name]
+        assert e["sampleRate"] == 48000 and e["channels"] == 1 and e["loop"] is False, asset_name
+        assert -3.5 <= e["peakDbfs"] <= -2.5, f"{asset_name}: peak {e['peakDbfs']} dBFS outside -3.5..-2.5 dBFS"
+        assert e["truePeakDbtp"] <= -1.0 and e["limiterGainReductionDb"] == 0.0, asset_name
