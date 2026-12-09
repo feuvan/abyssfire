@@ -4,10 +4,12 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "HAL/IConsoleManager.h"
@@ -16,6 +18,7 @@
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
 #include "ProceduralMeshComponent.h"
 #include "RHI.h"
 
@@ -40,6 +43,7 @@
 #include "Framework/AbyssUnits.h"
 #include "World/AbyssArtManifest.h"
 #include "World/AbyssAssetLibrary.h"
+#include "World/AbyssLabyrinthPresentationRules.h"
 #include "World/AbyssSetPieces.h"
 #include "World/AbyssQualityRules.h"
 #include "Vfx/AbyssVfxSystem.h"
@@ -441,6 +445,27 @@ void AAbyssZoneActor::ClearZone()
 	}
 	FadeGhostComponents.Reset();
 	FadeGhosts.Reset();
+	for (UStaticMeshComponent* SpecialMesh : SpecialPropMeshes)
+	{
+		if (SpecialMesh != nullptr)
+		{
+			SpecialMesh->DestroyComponent();
+		}
+	}
+	SpecialPropMeshes.Reset();
+	for (UPointLightComponent* SpecialLight : SpecialPropLights)
+	{
+		if (SpecialLight != nullptr)
+		{
+			SpecialLight->DestroyComponent();
+		}
+	}
+	SpecialPropLights.Reset();
+	WingVisualSlots.Reset();
+	LabyrinthPropSlots.Reset();
+	ZoneMapId.clear();
+	AtmospherePulseClockSec = 0.0;
+	AppliedPulseScale = 1.f;
 	bFadeGhostMode = false;
 	ShaderGatedComponents.Reset();
 	SetActorTickEnabled(false);
@@ -499,6 +524,18 @@ void AAbyssZoneActor::BuildZone(const abyss::Snapshot& Snap, const abyss::DataSt
 
 	Theme = Snap.zone.theme;
 	ThemeName = std::string(abyss::EnumName(Theme));
+	ZoneMapId = Snap.zone.mapId;
+	if (!AbyssThemeRules::IsLabyrinthZone(ZoneMapId))
+	{
+		bLabyrinthActive = false;
+		bLabyrinthCursed = false;
+		LabyrinthCursedModifier = NAME_None;
+		LabyrinthFloorNumber = 1;
+	}
+	else
+	{
+		bLabyrinthActive = true;
+	}
 	WallPaintTile = Data.World().mapGen.Theme(Theme).primaryTile;
 	// Presentation theme (U1): derived here from the map id, never cached across zones (spawns of the next zone are
 	// announced before this build; the world builder resolves their art from the snapshot's map id itself).
@@ -533,6 +570,10 @@ void AAbyssZoneActor::BuildZone(const abyss::Snapshot& Snap, const abyss::DataSt
 	FlushInstances();
 	ApplyLampStates();
 	ApplyQuality(Quality);
+	if (AbyssThemeRules::IsEmberTowerZone(ZoneMapId))
+	{
+		EnsureEmberTowerDefaultProps();
+	}
 	UE_LOG(LogAbyss, Log, TEXT("Zone %s built: %d instanced meshes (%d art placed, %d unresolved, %d not loaded), %d occluders, %d effect spots, presentation theme %s"),
 		*AbyssText::ToFString(Snap.zone.mapId), DecorInstanceComponents.Num(), PlacedArtCount, UnresolvedArtCount, UnloadedArtCount,
 		Occluders.Num(), EffectSpots.Num(), PresentationTheme.IsNone() ? TEXT("none") : *PresentationTheme.ToString());
@@ -602,6 +643,20 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 		Settings.bEnableRelief = false;
 		Settings.SkirtHillCm = 0.f;
 		Settings.SkirtTiles = 14;
+	}
+	else if (bLabyrinthActive || AbyssThemeRules::IsLabyrinthZone(ZoneMapId))
+	{
+		// Wave 2 (Abyss Labyrinth 2.0): crisp sculpted obsidian arena floor with a subtle central dais and compact skirt.
+		Settings.bLabyrinthArena = true;
+		Settings.SkirtTiles = 12;
+		Settings.SkirtHillCm = 90.f;
+		Settings.ReliefScale = 0.25f;
+		FAbyssTerrainDais ArenaDais;
+		ArenaDais.TileCenter = FVector2D(Grid->Cols() * 0.5, Grid->Rows() * 0.5);
+		ArenaDais.RadiusTiles = 4.5f;
+		ArenaDais.ElevationCm = 18.f;
+		ArenaDais.BlendTiles = 2.5f;
+		Settings.DaisPoints.Add(ArenaDais);
 	}
 	else
 	{
@@ -683,12 +738,24 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 	UMaterialInterface* TerrainBase = nullptr;
 	if (Assets != nullptr)
 	{
-		const FString ThemeKey = AbyssZonePrivate::ToF(TerrainThemeName);
-		const FString PaintedName = FString(TEXT("MI_AF_Terrain_")) + ThemeKey.Left(1).ToUpper() + ThemeKey.Mid(1);
-		if (!ThemeKey.IsEmpty()
-			&& Assets->DoesAssetExist(FAbyssArtManifest::MakeObjectPath(TEXT("Materials/Instances"), FName(*PaintedName))))
+		const std::string_view OverrideSuffix = AbyssThemeRules::TerrainMaterialOverrideName(ZoneMapId, bLabyrinthActive);
+		if (!OverrideSuffix.empty())
 		{
-			TerrainBase = Assets->LoadMaterial(*PaintedName);
+			const FString OverrideName = FString(TEXT("MI_AF_Terrain_")) + AbyssZonePrivate::ToF(OverrideSuffix);
+			if (Assets->DoesAssetExist(FAbyssArtManifest::MakeObjectPath(TEXT("Materials/Instances"), FName(*OverrideName))))
+			{
+				TerrainBase = Assets->LoadMaterial(*OverrideName);
+			}
+		}
+		if (TerrainBase == nullptr)
+		{
+			const FString ThemeKey = AbyssZonePrivate::ToF(TerrainThemeName);
+			const FString PaintedName = FString(TEXT("MI_AF_Terrain_")) + ThemeKey.Left(1).ToUpper() + ThemeKey.Mid(1);
+			if (!ThemeKey.IsEmpty()
+				&& Assets->DoesAssetExist(FAbyssArtManifest::MakeObjectPath(TEXT("Materials/Instances"), FName(*PaintedName))))
+			{
+				TerrainBase = Assets->LoadMaterial(*PaintedName);
+			}
 		}
 		if (TerrainBase == nullptr)
 		{
@@ -1630,12 +1697,7 @@ void AAbyssZoneActor::ApplyMoodDef(const abyss::ZoneMoodDef& MoodDef, bool bLive
 	Mood.FogColor = AbyssWorldUtil::ColorFromRgb(MoodDef.fogColor);
 	Mood.FogMaxOpacity = static_cast<float>(FMath::Clamp(MoodDef.fogMaxOpacity, 0.0, 1.0));
 	Mood.FogDensity = static_cast<float>(FMath::Max(0.0, MoodDef.fogDensity));
-	ApplyFog();
-	ApplySkyLight();
-	if (bLive)
-	{
-		ApplyPostProcess();
-	}
+	ApplyWave2Atmosphere(bLive);
 }
 
 void AAbyssZoneActor::SetUserExposureEv(float Ev)
@@ -1907,7 +1969,21 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 			Sun->MarkRenderStateDirty();
 		}
 		const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(Quality.Tier, Quality.bMobile);
-		Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? 1.25f : 0.f);
+		float SunVolScatter = bVolumetricSun ? 1.25f : 0.f;
+		if (bVolumetricSun)
+		{
+			const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
+				AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
+			if (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
+			{
+				const std::string ModStd = LabyrinthCursedModifier.IsNone()
+					? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
+				const AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Atmo =
+					AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Wave2Profile, ModStd, LabyrinthFloorNumber);
+				SunVolScatter = Atmo.SunVolumetricScattering;
+			}
+		}
+		Sun->SetVolumetricScatteringIntensity(SunVolScatter);
 		Sun->SetCastVolumetricShadow(bVolumetricSun);
 	}
 	AppliedViewDistanceCm = -1.f;
@@ -1986,12 +2062,26 @@ void AAbyssZoneActor::ApplyFog()
 	{
 		const bool bSubDungeon = SubDungeonState.IsValid() && SubDungeonState->bInside;
 		const bool bBreachMood = bMoodRegionDominant || Theme == abyss::MapTheme::Abyss || Theme == abyss::MapTheme::BreachRim;
+		const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
+			AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
 		// Lift mood fog color slightly into an albedo suited for dynamic light shafts through ash / mist.
 		FLinearColor ScatterAlbedo = FMath::Lerp(Mood.FogColor, FLinearColor(0.72f, 0.70f, 0.68f, 1.f), 0.45f);
 		FLinearColor EmissiveLift = Mood.FogColor * 0.008f;
 		float ScatteringDistribution = 0.35f;
 		float ExtinctionScale = 1.25f;
-		if (bBreachMood)
+		if (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
+		{
+			const std::string ModStd = LabyrinthCursedModifier.IsNone()
+				? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
+			const AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Atmo =
+				AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Wave2Profile, ModStd, LabyrinthFloorNumber);
+			ScatterAlbedo = AbyssWorldUtil::ColorFromRgb(Atmo.VolumetricAlbedoRgb);
+			EmissiveLift = FLinearColor(Atmo.VolumetricEmissiveRgb[0], Atmo.VolumetricEmissiveRgb[1],
+				Atmo.VolumetricEmissiveRgb[2], 1.f);
+			ScatteringDistribution = Atmo.VolumetricScatteringDistribution;
+			ExtinctionScale = Atmo.VolumetricExtinctionScale;
+		}
+		else if (bBreachMood)
 		{
 			// Breach Rim / Void: cool violet uplight scattering through drifting ash.
 			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.68f, 0.48f, 0.86f, 1.f), 0.45f);
@@ -2019,12 +2109,23 @@ void AAbyssZoneActor::ApplySkyLight()
 {
 	const bool bNextGenDesktop = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
 	const bool bDarkSubDungeon = SubDungeonState.IsValid() && SubDungeonState->bInside && SubDungeonState->Alpha < 0.5;
-	const bool bUseSkyAtmo = !QualityProfile.bMobile && !bDarkSubDungeon;
+	const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
+		AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
+	const bool bHasWave2Atmo = Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default;
+	AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Wave2Atmo;
+	if (bHasWave2Atmo)
+	{
+		const std::string ModStd = LabyrinthCursedModifier.IsNone()
+			? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
+		Wave2Atmo = AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Wave2Profile, ModStd, LabyrinthFloorNumber);
+	}
+	const bool bUseSkyAtmo = !QualityProfile.bMobile && !bDarkSubDungeon
+		&& (!bHasWave2Atmo || Wave2Atmo.bEnableSkyAtmosphere);
 	if (Sun != nullptr)
 	{
 		// Only feed Sun into SkyAtmosphere transmittance on Epic (Tier 3) where Lumen + Volumetric Fog are active;
-		// Low–High keep exact look-dev calibrated sun color without atmospheric transmittance tint shift.
-		Sun->SetAtmosphereSunLight(bNextGenDesktop && !bDarkSubDungeon);
+		// Low-High keep exact look-dev calibrated sun color without atmospheric transmittance tint shift.
+		Sun->SetAtmosphereSunLight(bNextGenDesktop && bUseSkyAtmo);
 	}
 	if (SkyAtmosphere != nullptr)
 	{
@@ -2039,9 +2140,15 @@ void AAbyssZoneActor::ApplySkyLight()
 
 	// Mood-tinted environment reflection color balanced against MPC AmbientFill (diffuse floor stays calibrated while
 	// StylizedPBR metallic armor/weapons at 0.78..0.90 metallic reflect a rich moody sky + earth bounce).
-	const FLinearColor SkyTint = FMath::Lerp(AmbientFill, Mood.FogColor, 0.40f).GetClamped(0.22f, 1.0f);
-	const FLinearColor GroundBounce = FMath::Lerp(AmbientFill * 0.48f, Mood.Ambient * 0.40f, 0.5f).GetClamped(0.10f, 0.55f);
-	const float BaseIntensity = bDarkSubDungeon ? 0.34f : (bNextGenDesktop ? 0.65f : 0.55f);
+	FLinearColor SkyTint = FMath::Lerp(AmbientFill, Mood.FogColor, 0.40f).GetClamped(0.22f, 1.0f);
+	FLinearColor GroundBounce = FMath::Lerp(AmbientFill * 0.48f, Mood.Ambient * 0.40f, 0.5f).GetClamped(0.10f, 0.55f);
+	float BaseIntensity = bDarkSubDungeon ? 0.34f : (bNextGenDesktop ? 0.65f : 0.55f);
+	if (bHasWave2Atmo)
+	{
+		SkyTint = AbyssWorldUtil::ColorFromRgb(Wave2Atmo.SkyTintRgb).GetClamped(0.18f, 1.0f);
+		GroundBounce = AbyssWorldUtil::ColorFromRgb(Wave2Atmo.GroundBounceRgb).GetClamped(0.08f, 0.55f);
+		BaseIntensity = bNextGenDesktop ? (Wave2Atmo.SkyIntensity * 1.12f) : Wave2Atmo.SkyIntensity;
+	}
 
 	SkyLight->SkyDistanceThreshold = bUseSkyAtmo ? 150000.f : 600.f;
 	SkyLight->SetLightColor(SkyTint);
@@ -2513,5 +2620,332 @@ void AAbyssZoneActor::SetStoryFocus(FName DecorId)
 		{
 			UpdateFadeGhost(Found->Key);
 		}
+	}
+}
+
+// =====================================================================================================================
+// Wave 2: Ember Tower Sanctuary & Abyss Labyrinth 2.0 World Presentation
+// =====================================================================================================================
+
+void AAbyssZoneActor::ApplyWave2Atmosphere(bool bLive)
+{
+	const AbyssLabyrinthPresentationRules::EZoneMoodProfile Profile =
+		AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
+	if (Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
+	{
+		const std::string ModStd = LabyrinthCursedModifier.IsNone()
+			? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
+		const AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Atmo =
+			AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Profile, ModStd, LabyrinthFloorNumber);
+
+		// Keep exact sRGB-roundtrip agreement between Sun component and MPC_AF_Lighting SunColor.
+		FColor KeyBytes = AbyssWorldUtil::ColorFromRgb(Atmo.KeyLightRgb).ToFColor(/*bSRGB*/ true);
+		KeyBytes.A = 255;
+		SunColor = FLinearColor(KeyBytes);
+		AmbientFill = AbyssWorldUtil::ColorFromRgb(Atmo.AmbientFillRgb);
+		BaseWave2RimColor = AbyssWorldUtil::ColorFromRgb(Atmo.RimLightRgb);
+		RimColor = BaseWave2RimColor;
+
+		Mood.FogColor = AbyssWorldUtil::ColorFromRgb(Atmo.FogColorRgb);
+		Mood.FogDensity = Atmo.FogDensity;
+		Mood.FogMaxOpacity = Atmo.FogMaxOpacity;
+		Mood.VignetteAlpha = Atmo.VignetteAlpha;
+		Mood.Contrast = Atmo.Contrast;
+		Mood.Saturation = Atmo.Saturation;
+
+		AppliedPulseScale = AbyssLabyrinthPresentationRules::EvaluatePulseScale(Atmo, AtmospherePulseClockSec);
+		if (Sun != nullptr)
+		{
+			Sun->SetLightFColor(KeyBytes);
+			Sun->SetIntensity(UE_PI * Atmo.KeyLightIntensityScale * AppliedPulseScale);
+			const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+			Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? Atmo.SunVolumetricScattering : 0.f);
+		}
+	}
+
+	ApplyFog();
+	ApplySkyLight();
+	if (bLive)
+	{
+		ApplyPostProcess();
+	}
+}
+
+void AAbyssZoneActor::SetLabyrinthVisualState(bool bInLabyrinth, bool bCursed, FName CursedModifierId, int32 FloorNumber)
+{
+	const int32 ClampedFloor = FMath::Max(1, FloorNumber);
+	const bool bChanged = (bLabyrinthActive != bInLabyrinth) || (bLabyrinthCursed != bCursed)
+		|| (LabyrinthCursedModifier != CursedModifierId) || (LabyrinthFloorNumber != ClampedFloor);
+	bLabyrinthActive = bInLabyrinth;
+	bLabyrinthCursed = bInLabyrinth && bCursed;
+	LabyrinthCursedModifier = bLabyrinthCursed ? CursedModifierId : NAME_None;
+	LabyrinthFloorNumber = ClampedFloor;
+	if (!bChanged && bMoodApplied)
+	{
+		return;
+	}
+	AtmospherePulseClockSec = 0.0;
+	ApplyWave2Atmosphere(/*bLive*/ true);
+	UE_LOG(LogAbyss, Log, TEXT("Zone Labyrinth visual state: active=%d cursed=%d modifier=%s floor=%d"),
+		bLabyrinthActive ? 1 : 0, bLabyrinthCursed ? 1 : 0,
+		LabyrinthCursedModifier.IsNone() ? TEXT("none") : *LabyrinthCursedModifier.ToString(), LabyrinthFloorNumber);
+}
+
+void AAbyssZoneActor::TickAtmosphere(float DeltaSec)
+{
+	if (DeltaSec <= 0.f || !bLabyrinthActive || !bLabyrinthCursed)
+	{
+		return;
+	}
+	AtmospherePulseClockSec += static_cast<double>(DeltaSec);
+	const std::string ModStd = LabyrinthCursedModifier.IsNone()
+		? std::string() : AbyssText::ToStd(LabyrinthCursedModifier.ToString());
+	const AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Atmo =
+		AbyssLabyrinthPresentationRules::EvaluateAtmosphere(
+			AbyssLabyrinthPresentationRules::EZoneMoodProfile::LabyrinthCursed, ModStd, LabyrinthFloorNumber);
+	const float Pulse = AbyssLabyrinthPresentationRules::EvaluatePulseScale(Atmo, AtmospherePulseClockSec);
+	if (FMath::Abs(Pulse - AppliedPulseScale) < 0.005f)
+	{
+		return;
+	}
+	AppliedPulseScale = Pulse;
+	if (Sun != nullptr)
+	{
+		Sun->SetIntensity(UE_PI * Atmo.KeyLightIntensityScale * Pulse);
+	}
+	RimColor = (BaseWave2RimColor * Pulse).GetClamped(0.f, 2.5f);
+}
+
+UStaticMesh* AAbyssZoneActor::ResolveSpecialPropMesh(FName PrimaryAssetName, TConstArrayView<FName> FallbackGameIds,
+	const TCHAR* EngineFallbackPath) const
+{
+	UAbyssAssetLibrary* Assets = AssetLibrary.Get();
+	if (Assets != nullptr)
+	{
+		if (!PrimaryAssetName.IsNone())
+		{
+			const FString PropsPackage = FString::Printf(TEXT("/Game/Abyssfire/Meshes/Props/%s"), *PrimaryAssetName.ToString());
+			if (FPackageName::DoesPackageExist(PropsPackage))
+			{
+				const FSoftObjectPath PropsPath(FString::Printf(TEXT("%s.%s"), *PropsPackage, *PrimaryAssetName.ToString()));
+				if (UStaticMesh* Loaded = Cast<UStaticMesh>(Assets->LoadObjectAt(PropsPath, UStaticMesh::StaticClass())))
+				{
+					return Loaded;
+				}
+			}
+			if (UStaticMesh* ByName = Assets->LoadStaticMeshByName(PrimaryAssetName))
+			{
+				return ByName;
+			}
+		}
+		if (FallbackGameIds.Num() > 0)
+		{
+			if (const FAbyssArtAsset* FallbackArt = Assets->GetManifest().ResolveFirst(FallbackGameIds, 0u, PresentationTheme))
+			{
+				if (!FallbackArt->IsSkeletal())
+				{
+					if (UStaticMesh* FallbackMesh = Assets->LoadStaticMesh(*FallbackArt))
+					{
+						return FallbackMesh;
+					}
+				}
+			}
+		}
+	}
+	if (EngineFallbackPath != nullptr && *EngineFallbackPath != TEXT('\0'))
+	{
+		return LoadObject<UStaticMesh>(nullptr, EngineFallbackPath);
+	}
+	return nullptr;
+}
+
+void AAbyssZoneActor::EnsureEmberTowerDefaultProps()
+{
+	// Place the central Labyrinth Rift Gate on Ember Tower's rift dais so the player sees it immediately upon arrival.
+	const AbyssLabyrinthPresentationRules::FLabyrinthPropDescriptor& Gate =
+		AbyssLabyrinthPresentationRules::LabyrinthRiftGateDescriptor;
+	SpawnOrUpdateLabyrinthProp(FName(TEXT("labyrinth_rift_gate")), GroundPoint(Gate.DefaultTileX, Gate.DefaultTileY), 0.f);
+
+	// Initialize baseline Ruin-stage wing pedestals until SyncEmberTowerWingVisuals updates them from HomesteadSnapshot.
+	if (WingVisualSlots.Num() == 0)
+	{
+		TArray<TPair<FName, int32>> DefaultStages;
+		DefaultStages.Reserve(static_cast<int32>(AbyssLabyrinthPresentationRules::EmberTowerWingCount));
+		for (const AbyssLabyrinthPresentationRules::FEmberTowerWingBase& Wing : AbyssLabyrinthPresentationRules::EmberTowerWings)
+		{
+			DefaultStages.Emplace(FName(*AbyssText::ToFString(Wing.WingId)), 0);
+		}
+		SyncEmberTowerWingVisuals(DefaultStages);
+	}
+}
+
+void AAbyssZoneActor::SyncEmberTowerWingVisuals(const TArray<TPair<FName, int32>>& WingStages)
+{
+	if (SceneRoot == nullptr)
+	{
+		return;
+	}
+	const bool bDesktopShadows = !QualityProfile.bMobile && QualityProfile.Tier >= 2;
+	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+
+	for (const TPair<FName, int32>& Entry : WingStages)
+	{
+		const std::string WingStd = AbyssText::ToStd(Entry.Key.ToString());
+		AbyssLabyrinthPresentationRules::FEmberTowerWingVisual Visual;
+		if (!AbyssLabyrinthPresentationRules::ResolveEmberTowerWingVisual(WingStd, Entry.Value, Visual))
+		{
+			continue;
+		}
+		int32 SlotIndex = INDEX_NONE;
+		if (const int32* Existing = WingVisualSlots.Find(Entry.Key))
+		{
+			SlotIndex = *Existing;
+		}
+		else
+		{
+			SlotIndex = SpecialPropMeshes.Num();
+			UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this,
+				FName(*FString::Printf(TEXT("EmberWingMesh_%s"), *Entry.Key.ToString())), RF_Transient);
+			MeshComp->SetMobility(EComponentMobility::Movable);
+			MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			MeshComp->SetGenerateOverlapEvents(false);
+			MeshComp->SetCanEverAffectNavigation(false);
+			MeshComp->SetCastShadow(bDesktopShadows);
+			MeshComp->SetupAttachment(SceneRoot);
+			MeshComp->RegisterComponent();
+
+			UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this,
+				FName(*FString::Printf(TEXT("EmberWingLight_%s"), *Entry.Key.ToString())), RF_Transient);
+			LightComp->SetMobility(EComponentMobility::Movable);
+			LightComp->SetIntensityUnits(ELightUnits::Candelas);
+			LightComp->bUseInverseSquaredFalloff = true;
+			LightComp->SetSourceRadius(16.f);
+			LightComp->SetSoftSourceRadius(26.f);
+			LightComp->SetCastShadows(false);
+			LightComp->SetCastVolumetricShadow(false);
+			LightComp->SetupAttachment(SceneRoot);
+			LightComp->RegisterComponent();
+
+			SpecialPropMeshes.Add(MeshComp);
+			SpecialPropLights.Add(LightComp);
+			WingVisualSlots.Add(Entry.Key, SlotIndex);
+		}
+
+		const FVector GroundPos = GroundPoint(Visual.TileX, Visual.TileY);
+		if (SpecialPropMeshes.IsValidIndex(SlotIndex) && SpecialPropMeshes[SlotIndex] != nullptr)
+		{
+			UStaticMeshComponent* MeshComp = SpecialPropMeshes[SlotIndex].Get();
+			if (MeshComp->GetStaticMesh() == nullptr)
+			{
+				const FName PrimaryMesh(*AbyssText::ToFString(Visual.PrimaryMeshName));
+				const FName Fallbacks[] = { FName(*AbyssText::ToFString(Visual.FallbackMeshName)), FName(TEXT("camp_hearth")) };
+				if (UStaticMesh* Mesh = ResolveSpecialPropMesh(PrimaryMesh, Fallbacks, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+				{
+					MeshComp->SetStaticMesh(Mesh);
+				}
+			}
+			MeshComp->SetWorldLocationAndRotation(GroundPos, FRotator(0.f, Visual.YawDeg + MeshYawOffsetDeg, 0.f));
+			MeshComp->SetWorldScale3D(FVector(Visual.PropScale));
+			MeshComp->SetVisibility(MeshComp->GetStaticMesh() != nullptr);
+		}
+		if (SpecialPropLights.IsValidIndex(SlotIndex) && SpecialPropLights[SlotIndex] != nullptr)
+		{
+			UPointLightComponent* LightComp = SpecialPropLights[SlotIndex].Get();
+			const float CalibratedCd = FMath::Clamp(Visual.LightIntensityCd,
+				AbyssLabyrinthPresentationRules::MinWingLightCd, AbyssLabyrinthPresentationRules::MaxWingLightCd);
+			LightComp->SetWorldLocation(GroundPos + FVector(0.0, 0.0, static_cast<double>(Visual.LightHeightCm)));
+			LightComp->SetLightColor(AbyssWorldUtil::ColorFromRgb(Visual.LightColorRgb), /*bSRGB*/ true);
+			LightComp->SetIntensity(CalibratedCd);
+			LightComp->SetAttenuationRadius(Visual.LightRadiusCm);
+			LightComp->SetVolumetricScatteringIntensity(bVolumetric ? 1.8f : 0.f);
+			LightComp->SetVisibility(true);
+		}
+	}
+}
+
+void AAbyssZoneActor::SpawnOrUpdateLabyrinthProp(FName PropId, const FVector& WorldPos, float YawDeg)
+{
+	if (SceneRoot == nullptr || PropId.IsNone())
+	{
+		return;
+	}
+	const std::string PropStd = AbyssText::ToStd(PropId.ToString());
+	const AbyssLabyrinthPresentationRules::FLabyrinthPropDescriptor* Desc =
+		AbyssLabyrinthPresentationRules::FindLabyrinthPropDescriptor(PropStd);
+	if (Desc == nullptr)
+	{
+		return;
+	}
+	const FName CanonicalKey(*AbyssText::ToFString(Desc->PropId));
+	const bool bDesktopShadows = !QualityProfile.bMobile && QualityProfile.Tier >= 2;
+	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+
+	int32 SlotIndex = INDEX_NONE;
+	if (const int32* Existing = LabyrinthPropSlots.Find(CanonicalKey))
+	{
+		SlotIndex = *Existing;
+	}
+	else
+	{
+		SlotIndex = SpecialPropMeshes.Num();
+		UStaticMeshComponent* MeshComp = NewObject<UStaticMeshComponent>(this,
+			FName(*FString::Printf(TEXT("LabyrinthPropMesh_%s"), *CanonicalKey.ToString())), RF_Transient);
+		MeshComp->SetMobility(EComponentMobility::Movable);
+		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		MeshComp->SetGenerateOverlapEvents(false);
+		MeshComp->SetCanEverAffectNavigation(false);
+		MeshComp->SetCastShadow(bDesktopShadows);
+		MeshComp->SetupAttachment(SceneRoot);
+		MeshComp->RegisterComponent();
+
+		UPointLightComponent* LightComp = NewObject<UPointLightComponent>(this,
+			FName(*FString::Printf(TEXT("LabyrinthPropLight_%s"), *CanonicalKey.ToString())), RF_Transient);
+		LightComp->SetMobility(EComponentMobility::Movable);
+		LightComp->SetIntensityUnits(ELightUnits::Candelas);
+		LightComp->bUseInverseSquaredFalloff = true;
+		LightComp->SetSourceRadius(20.f);
+		LightComp->SetSoftSourceRadius(32.f);
+		LightComp->SetCastShadows(false);
+		LightComp->SetCastVolumetricShadow(false);
+		LightComp->SetupAttachment(SceneRoot);
+		LightComp->RegisterComponent();
+
+		SpecialPropMeshes.Add(MeshComp);
+		SpecialPropLights.Add(LightComp);
+		LabyrinthPropSlots.Add(CanonicalKey, SlotIndex);
+	}
+
+	if (SpecialPropMeshes.IsValidIndex(SlotIndex) && SpecialPropMeshes[SlotIndex] != nullptr)
+	{
+		UStaticMeshComponent* MeshComp = SpecialPropMeshes[SlotIndex].Get();
+		if (MeshComp->GetStaticMesh() == nullptr)
+		{
+			const FName PrimaryAsset(*AbyssText::ToFString(Desc->AssetName));
+			const FName Fallbacks[] = {
+				FName(*AbyssText::ToFString(Desc->ManifestGameId)),
+				FName(*AbyssText::ToFString(Desc->FallbackGameIds[0])),
+				FName(*AbyssText::ToFString(Desc->FallbackGameIds[1])),
+			};
+			const FString EngineFallback = AbyssText::ToFString(Desc->EngineFallbackMeshPath);
+			if (UStaticMesh* Mesh = ResolveSpecialPropMesh(PrimaryAsset, Fallbacks, *EngineFallback))
+			{
+				MeshComp->SetStaticMesh(Mesh);
+			}
+		}
+		MeshComp->SetWorldLocationAndRotation(WorldPos, FRotator(0.f, YawDeg + MeshYawOffsetDeg, 0.f));
+		MeshComp->SetWorldScale3D(FVector(Desc->DefaultScale));
+		MeshComp->SetVisibility(MeshComp->GetStaticMesh() != nullptr);
+	}
+	if (SpecialPropLights.IsValidIndex(SlotIndex) && SpecialPropLights[SlotIndex] != nullptr)
+	{
+		UPointLightComponent* LightComp = SpecialPropLights[SlotIndex].Get();
+		const float CalibratedCd = FMath::Clamp(Desc->AccentLightCd,
+			AbyssLabyrinthPresentationRules::MinWingLightCd, AbyssLabyrinthPresentationRules::MaxWingLightCd);
+		LightComp->SetWorldLocation(WorldPos + FVector(0.0, 0.0, static_cast<double>(Desc->AccentLightHeightCm)));
+		LightComp->SetLightColor(AbyssWorldUtil::ColorFromRgb(Desc->AccentLightRgb), /*bSRGB*/ true);
+		LightComp->SetIntensity(CalibratedCd);
+		LightComp->SetAttenuationRadius(Desc->AccentLightRadiusCm);
+		LightComp->SetVolumetricScatteringIntensity(bVolumetric ? 2.2f : 0.f);
+		LightComp->SetVisibility(true);
 	}
 }

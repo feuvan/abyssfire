@@ -398,7 +398,13 @@ float FAbyssTerrainField::ComputeHeight(double X, double Y, float& OutWaterDepth
 		const float TileRelief = SampleTileGridBilinear(SmoothedTileRelief, X, Y, 0.f);
 		float MacroRelief = Fbm3(X, Y, 17) * Settings.MacroReliefCm;
 		// Subtle furrow micro-undulation on trenches/ground.
-		const float Furrow = (ValueNoise(X * 0.7, Y * 0.7, 503) * 2.f - 1.f) * 5.f;
+		float Furrow = (ValueNoise(X * 0.7, Y * 0.7, 503) * 2.f - 1.f) * 5.f;
+		if (Settings.bLabyrinthArena)
+		{
+			// Labyrinth obsidian arena: crisp flat combat floor with gentle micro-grain and architectural wall berms.
+			MacroRelief *= 0.22f;
+			Furrow *= 0.35f;
+		}
 		float LandRelief = (MacroRelief + TileRelief + Furrow) * ReliefScale;
 
 		// Elevated camp & boss daises: smooth flattened plateau with a natural approach ramp.

@@ -11,6 +11,7 @@
 
 #include "Abyssfire.h"
 #include "Framework/AbyssText.h"
+#include "Vfx/AbyssUniqueVfxRules.h"
 
 namespace AbyssAudioManifestPrivate
 {
@@ -171,6 +172,41 @@ void FAbyssAudioManifest::MakeDefaults(const abyss::AudioTables* CoreCues)
 	TMap<FName, FName>& Tower = ZoneOverrides.Add(FName(TEXT("ember_tower")));
 	Tower.Add(FName(TEXT("emerald_plains_explore")), FName(TEXT("emerald_plains_explore_score")));
 	Tower.Add(FName(TEXT("emerald_plains_combat")), FName(TEXT("emerald_plains_combat_score")));
+
+	// Wave 2: 4-stem adaptive Labyrinth combat track (`labyrinth_combat`) alongside `march`, plus 8 Wave 2 SFX cues.
+	{
+		FAbyssMusicTrackDef LabTrack;
+		LabTrack.Key = FName(TEXT("labyrinth_combat"));
+		LabTrack.Asset = FName(TEXT("SW_MUS_LabyrinthCombat"));
+		LabTrack.StemAssets[0] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Ambient"));
+		LabTrack.StemAssets[1] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Tension"));
+		LabTrack.StemAssets[2] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Percussion"));
+		LabTrack.StemAssets[3] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Choir"));
+		LabTrack.bLoop = true;
+		LabTrack.LengthSec = 32.0f;
+		LabTrack.Gain = 1.0f;
+		Tracks.Add(LabTrack.Key, LabTrack);
+
+		TMap<FName, FName>& LabyrinthZone = ZoneOverrides.Add(FName(TEXT("abyss_labyrinth")));
+		LabyrinthZone.Add(FName(TEXT("abyss_rift_explore")), FName(TEXT("labyrinth_combat")));
+		LabyrinthZone.Add(FName(TEXT("abyss_rift_combat")), FName(TEXT("labyrinth_combat")));
+		LabyrinthZone.Add(FName(TEXT("emerald_plains_explore")), FName(TEXT("labyrinth_combat")));
+		LabyrinthZone.Add(FName(TEXT("emerald_plains_combat")), FName(TEXT("labyrinth_combat")));
+
+		for (const AbyssUniqueVfxRules::FWave2SfxCueSpec& Spec : AbyssUniqueVfxRules::Wave2SfxCues)
+		{
+			FAbyssAudioCueDef Cue;
+			Cue.Id = FName(*AbyssText::ToFString(Spec.CueId));
+			Cue.Assets.Add(FName(*AbyssText::ToFString(Spec.DefaultAssetName)));
+			Cue.Variants = 1;
+			Cue.bUiBus = Spec.bUiBus;
+			Cue.bSpatial = Spec.bSpatial3d;
+			Cue.ConcurrencyMax = Spec.ConcurrencyMax;
+			Cue.MinRetriggerSec = Spec.MinRetriggerSec;
+			Cue.Gain = Spec.Gain;
+			Cues.Add(Cue.Id, MoveTemp(Cue));
+		}
+	}
 
 	// audio.md 8.3: the Chapter 1 soundtrack (tracks that are packaged and have a menu.jukebox.track.* title).
 	const TCHAR* const JukeboxRows[][2] = {
@@ -368,6 +404,14 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 					Table.Add(FName(AbyssText::ToFString(Row.key)), To);
 				}
 			}
+		}
+		if (!ZoneOverrides.Contains(FName(TEXT("abyss_labyrinth"))))
+		{
+			TMap<FName, FName>& LabyrinthZone = ZoneOverrides.Add(FName(TEXT("abyss_labyrinth")));
+			LabyrinthZone.Add(FName(TEXT("abyss_rift_explore")), FName(TEXT("labyrinth_combat")));
+			LabyrinthZone.Add(FName(TEXT("abyss_rift_combat")), FName(TEXT("labyrinth_combat")));
+			LabyrinthZone.Add(FName(TEXT("emerald_plains_explore")), FName(TEXT("labyrinth_combat")));
+			LabyrinthZone.Add(FName(TEXT("emerald_plains_combat")), FName(TEXT("labyrinth_combat")));
 		}
 	}
 

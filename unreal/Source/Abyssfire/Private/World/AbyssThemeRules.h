@@ -327,6 +327,31 @@ namespace AbyssThemeRules
 		return Theme.empty() ? GeneratorThemeName : Theme;
 	}
 
+	/** True when ZoneId is the Ember Tower meta-hub sanctuary. */
+	inline bool IsEmberTowerZone(std::string_view ZoneId)
+	{
+		return ZoneId == "ember_tower";
+	}
+
+	/** True when ZoneId is an Abyss Labyrinth 2.0 floor. */
+	inline bool IsLabyrinthZone(std::string_view ZoneId)
+	{
+		return ZoneId == "abyss_labyrinth" || (ZoneId.size() >= 9 && ZoneId.substr(0, 9) == "labyrinth");
+	}
+
+	/**
+	 * Optional painted PBR terrain material suffix override for Wave 2 zones (e.g. `MI_AF_Terrain_LabyrinthObsidian`
+	 * when inside Abyss Labyrinth 2.0); empty for all standard zones so existing terrain themes stay untouched.
+	 */
+	inline std::string_view TerrainMaterialOverrideName(std::string_view ZoneId, bool bInLabyrinth)
+	{
+		if (bInLabyrinth || IsLabyrinthZone(ZoneId))
+		{
+			return "LabyrinthObsidian";
+		}
+		return {};
+	}
+
 	// =================================================================================================================
 	// Moods: base, dawn, regions, blend
 	// =================================================================================================================
