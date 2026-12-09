@@ -237,6 +237,7 @@ def render_flagship_previews(manifest: dict[str, Any], only_assets: set[str] | N
         ("SM_Prop_BoonPedestal", (-90.0, 0.0, 0.0)),
         ("SM_Weapon_CorpseherdBellStaff", (0.0, 0.0, 0.0)),
         ("SM_Weapon_PitwardenSpadeAxe", (0.0, 0.0, 0.0)),
+        ("SM_Prop_BreachFissureRift", (-90.0, 0.0, 0.0)),
     ]
     for asset_id, base_rot in flagships:
         if only_assets and asset_id not in only_assets:

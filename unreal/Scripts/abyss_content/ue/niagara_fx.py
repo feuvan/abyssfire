@@ -84,6 +84,11 @@ NIAGARA_SYSTEMS: tuple[NiagaraSystemSpec, ...] = (
     NiagaraSystemSpec("NS_AF_Unique_GraveEruption", "flipbook", "#C4A478", "#FF6228", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 68, 0.90, (8, 8)),
     NiagaraSystemSpec("NS_AF_Unique_AbyssVolley", "ribbon", "#A448FF", "#F0D8FF", "T_FX_Glow", "T_FX_CurlNoise_512", 56, 0.45),
     NiagaraSystemSpec("NS_AF_Unique_AshPhoenix", "flipbook", "#FFAA2E", "#FFF5C8", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 112, 1.45, (8, 8)),
+    # Wave 3 — Dynamic Breach Fissure Incursions & Visual Armor Tier Progression GPU VFX
+    NiagaraSystemSpec("NS_AF_BreachFissureIdle", "flipbook", "#B8245E", "#9E3BFF", "T_FX_Flipbook_Lightning_8x8", "T_FX_CurlNoise_512", 76, 2.20, (8, 8)),
+    NiagaraSystemSpec("NS_AF_BreachWavePulse", "burst", "#A632E8", "#E6284C", "T_FX_Spark", "T_FX_CurlNoise_512", 96, 0.95),
+    NiagaraSystemSpec("NS_AF_BreachSealBurst", "flipbook", "#FFD058", "#B456FF", "T_FX_Flipbook_Pyro_8x8", "T_FX_CurlNoise_512", 120, 1.50, (8, 8)),
+    NiagaraSystemSpec("NS_AF_ArmorTierForge", "beam", "#FFAE34", "#FFF4C4", "T_FX_Beam", "T_FX_CurlNoise_512", 84, 1.40),
 )
 
 

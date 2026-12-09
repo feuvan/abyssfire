@@ -1044,6 +1044,232 @@ def generate_w2_icons() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# 2C. Wave 3 — 8 Painterly 256x256 Dark-Fantasy Armor Tier (6) & Breach Fissure/Shard (2) Icons
+# ---------------------------------------------------------------------------------------------------------------------
+W3_ICONS: tuple[tuple[str, str, str], ...] = (
+    ("icon_armor_warrior_t2", "armor", "warrior_t2"),
+    ("icon_armor_warrior_t3", "armor", "warrior_t3"),
+    ("icon_armor_mage_t2", "armor", "mage_t2"),
+    ("icon_armor_mage_t3", "armor", "mage_t3"),
+    ("icon_armor_rogue_t2", "armor", "rogue_t2"),
+    ("icon_armor_rogue_t3", "armor", "rogue_t3"),
+    ("icon_breach_fissure", "breach", "breach_fissure"),
+    ("icon_breach_shard", "breach", "breach_shard"),
+)
+
+
+def _draw_w3_icon(name: str, theme: str, out_path: Path) -> None:
+    """Renders a 256x256 painterly dark-fantasy Wave 3 Hero Armor Tier or Breach icon."""
+    size = 256
+    s = seed_int("w3_icon", name)
+    palettes = {
+        "warrior_t2": ((56, 22, 18), (18, 10, 12), (224, 98, 42), (255, 212, 134)),
+        "warrior_t3": ((66, 22, 14), (16, 8, 10), (255, 132, 34), (255, 238, 164)),
+        "mage_t2": ((18, 28, 62), (9, 12, 26), (112, 174, 255), (222, 242, 255)),
+        "mage_t3": ((30, 22, 68), (10, 10, 24), (154, 198, 255), (255, 244, 196)),
+        "rogue_t2": ((26, 28, 38), (10, 11, 16), (146, 162, 196), (220, 232, 248)),
+        "rogue_t3": ((42, 14, 62), (12, 8, 20), (184, 72, 255), (242, 196, 255)),
+        "breach_fissure": ((56, 14, 46), (14, 6, 18), (220, 44, 124), (255, 176, 244)),
+        "breach_shard": ((44, 14, 62), (12, 8, 22), (188, 64, 244), (255, 206, 255)),
+    }
+    bg_t, bg_b, glow, hi = palettes[theme]
+    img = _painterly_backdrop(size, bg_t, bg_b, glow, s)
+    draw = ImageDraw.Draw(img, "RGBA")
+    cx, cy = size // 2, size // 2
+    ink = (16, 11, 22, 255)
+    steel = (176, 188, 208, 255)
+    steel_mid = (112, 122, 142, 255)
+    steel_dark = (52, 58, 74, 255)
+    obsidian = (34, 30, 44, 255)
+    gold = (*COLOR_BIBLE["gold_bright"], 255)
+    gold_dark = (*COLOR_BIBLE["gold_tarnished"], 255)
+    crimson = (168, 28, 36, 255)
+    accent = (*glow, 248)
+    hot = (*hi, 255)
+
+    # Atmospheric sparks / starlight motes
+    rng = np.random.default_rng(s + 137)
+    for _ in range(20):
+        px = int(rng.uniform(24, size - 24))
+        py = int(rng.uniform(24, size - 24))
+        r = int(rng.uniform(2, 5))
+        draw.ellipse([px - r, py - r, px + r, py + r], fill=(*hi, int(rng.uniform(75, 195))))
+
+    if name == "icon_armor_warrior_t2":
+        # Forged Emberplate: heavy flanged pauldrons, gorget, riveted steel cuirass & scarlet tabard
+        # Broad flanged pauldrons
+        draw.polygon([(28, 92), (76, 60), (96, 86), (82, 134), (36, 128)], fill=steel, outline=ink)
+        draw.polygon([(228, 92), (180, 60), (160, 86), (174, 134), (220, 128)], fill=steel, outline=ink)
+        draw.line([36, 100, 88, 76], fill=gold, width=5)
+        draw.line([220, 100, 168, 76], fill=gold, width=5)
+        # Riveted cuirass & high gorget
+        draw.polygon([(76, 78), (180, 78), (168, 178), (128, 204), (88, 178)], fill=steel_mid, outline=ink)
+        draw.polygon([(90, 52), (166, 52), (174, 84), (82, 84)], fill=steel, outline=ink)
+        draw.rectangle([94, 58, 162, 68], fill=gold, outline=ink, width=2)
+        # Scarlet tabard center strip + ember chevron
+        draw.polygon([(110, 92), (146, 92), (142, 212), (128, 224), (114, 212)], fill=crimson, outline=gold)
+        draw.polygon([(128, 108), (142, 136), (128, 164), (114, 136)], fill=accent, outline=hot)
+        # Rivets
+        for rx, ry in ((88, 98), (168, 98), (94, 134), (162, 134), (100, 166), (156, 166)):
+            draw.ellipse([rx - 5, ry - 5, rx + 5, ry + 5], fill=gold, outline=ink, width=2)
+
+    elif name == "icon_armor_warrior_t3":
+        # Abyssal Lord-Marshal Plate: horned gilded war-helm crown, winged pauldrons, molten ember filigree
+        _draw_starburst(draw, cx, cy, 12, 104, 62, (*glow, 110))
+        # Layered winged dark-iron pauldrons
+        draw.polygon([(22, 112), (68, 72), (96, 108), (74, 158), (28, 150)], fill=obsidian, outline=gold)
+        draw.polygon([(234, 112), (188, 72), (160, 108), (182, 158), (228, 150)], fill=obsidian, outline=gold)
+        draw.line([30, 118, 86, 86], fill=accent, width=6)
+        draw.line([226, 118, 170, 86], fill=accent, width=6)
+        # Horned war-helm crown
+        draw.polygon([(52, 44), (82, 84), (96, 76), (72, 42)], fill=gold, outline=ink)
+        draw.polygon([(204, 44), (174, 84), (160, 76), (184, 42)], fill=gold, outline=ink)
+        draw.polygon([(82, 68), (128, 46), (174, 68), (168, 162), (128, 198), (88, 162)], fill=obsidian, outline=gold)
+        # Gilded crown crest & glowing molten visor + filigree
+        draw.polygon([(128, 34), (144, 72), (128, 92), (112, 72)], fill=gold, outline=ink)
+        draw.polygon([(96, 110), (160, 110), (154, 124), (102, 124)], fill=hot, outline=accent)
+        draw.rectangle([122, 116, 134, 174], fill=accent)
+        draw.line([96, 146, 124, 164], fill=gold, width=4)
+        draw.line([160, 146, 132, 164], fill=gold, width=4)
+        # Glowing chest mantle trim
+        draw.polygon([(78, 182), (128, 220), (178, 182), (162, 170), (128, 196), (94, 170)], fill=crimson, outline=gold)
+
+    elif name == "icon_armor_mage_t2":
+        # Astral Arcanist Vestments: ornate shoulder mantle, deep indigo surcoat, silver-runed trim
+        indigo = (38, 46, 108, 255)
+        indigo_dark = (22, 26, 66, 255)
+        silver = (206, 218, 236, 255)
+        # Ornate flared shoulder mantle
+        draw.polygon([(34, 96), (92, 66), (164, 66), (222, 96), (194, 136), (62, 136)], fill=indigo, outline=silver)
+        # High arcane collar
+        draw.polygon([(84, 72), (96, 36), (128, 56), (160, 36), (172, 72)], fill=indigo_dark, outline=silver)
+        # Layered surcoat & cuffs
+        draw.polygon([(72, 124), (184, 124), (196, 218), (60, 218)], fill=indigo_dark, outline=silver)
+        draw.polygon([(108, 96), (148, 96), (144, 218), (112, 218)], fill=indigo, outline=accent)
+        # Glowing silver-astral rune diamond & sigils
+        draw.polygon([(128, 106), (146, 138), (128, 170), (110, 138)], fill=accent, outline=hot)
+        draw.ellipse([118, 128, 138, 148], fill=hot)
+        for ry in (180, 198):
+            draw.line([116, ry, 140, ry], fill=hot, width=4)
+
+    elif name == "icon_armor_mage_t3":
+        # Sovereign Archon Regalia: floating astral halo-collar, horned arcane diadem, starlight stole
+        # Floating starlight halo-collar
+        draw.ellipse([34, 28, 222, 206], outline=gold, width=9)
+        draw.ellipse([44, 38, 212, 196], outline=hot, width=4)
+        for ang in range(-60, 241, 30):
+            a = math.radians(ang)
+            x1 = cx + int(math.cos(a) * 84)
+            y1 = 116 + int(math.sin(a) * 78)
+            x2 = cx + int(math.cos(a) * 106)
+            y2 = 116 + int(math.sin(a) * 98)
+            draw.line([x1, y1, x2, y2], fill=gold, width=5)
+        # Horned arcane diadem crest
+        draw.polygon([(74, 104), (94, 48), (114, 92), (128, 42), (142, 92), (162, 48), (182, 104), (162, 122), (94, 122)], fill=gold, outline=ink)
+        # Sovereign mantle & starlight emissive stole
+        draw.polygon([(58, 128), (198, 128), (212, 222), (44, 222)], fill=(30, 24, 72, 255), outline=gold)
+        draw.polygon([(104, 122), (152, 122), (146, 224), (110, 224)], fill=accent, outline=hot)
+        _draw_starburst(draw, cx, 168, 8, 32, 12, hot, gold)
+
+    elif name == "icon_armor_rogue_t2":
+        # Nightstalker Brigandine: studded leather cuirass, asymmetric shoulder guard, hooded scarf
+        leather = (54, 46, 52, 255)
+        leather_hi = (84, 72, 78, 255)
+        # Hooded shadowy scarf
+        draw.polygon([(82, 92), (104, 38), (152, 38), (174, 92), (158, 106), (98, 106)], fill=obsidian, outline=steel_mid)
+        draw.ellipse([104, 58, 152, 96], fill=(14, 10, 20, 255))
+        draw.ellipse([114, 72, 124, 80], fill=hot)
+        draw.ellipse([132, 72, 142, 80], fill=hot)
+        # Asymmetric left steel pauldron
+        draw.polygon([(36, 98), (88, 76), (102, 118), (46, 134)], fill=steel_mid, outline=ink)
+        draw.line([42, 110, 94, 92], fill=steel, width=5)
+        # Studded brigandine cuirass & cross-belt
+        draw.polygon([(76, 102), (180, 102), (168, 208), (128, 222), (88, 208)], fill=leather, outline=ink)
+        draw.line([84, 110, 166, 198], fill=leather_hi, width=14)
+        draw.line([172, 110, 90, 198], fill=gold_dark, width=7)
+        for sx in (98, 118, 138, 158):
+            for sy in (122, 152, 182):
+                draw.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=steel, outline=ink, width=1)
+
+    elif name == "icon_armor_rogue_t3":
+        # Phantom Reaper Shroud: horned shadow-cowl, bladed dual spaulders, breach-violet emissive trim
+        # Bladed dual spaulders
+        draw.polygon([(18, 114), (72, 74), (96, 112), (54, 146)], fill=steel_dark, outline=accent)
+        draw.polygon([(238, 114), (184, 74), (160, 112), (202, 146)], fill=steel_dark, outline=accent)
+        draw.polygon([(26, 96), (62, 62), (76, 86)], fill=steel, outline=ink)
+        draw.polygon([(230, 96), (194, 62), (180, 86)], fill=steel, outline=ink)
+        # Horned shadow-cowl
+        draw.polygon([(64, 42), (96, 72), (88, 86), (62, 62)], fill=accent, outline=ink)
+        draw.polygon([(192, 42), (160, 72), (168, 86), (194, 62)], fill=accent, outline=ink)
+        draw.polygon([(74, 112), (98, 46), (128, 34), (158, 46), (182, 112), (162, 132), (94, 132)], fill=obsidian, outline=accent)
+        draw.polygon([(94, 70), (162, 70), (150, 118), (106, 118)], fill=(12, 6, 20, 255))
+        # Blazing violet phantom eyes
+        draw.polygon([(104, 88), (122, 94), (108, 100)], fill=hot)
+        draw.polygon([(152, 88), (134, 94), (148, 100)], fill=hot)
+        # Shroud torso with breach-violet emissive trim
+        draw.polygon([(76, 128), (180, 128), (194, 220), (128, 202), (62, 220)], fill=obsidian, outline=accent)
+        draw.line([88, 136, 128, 198, 168, 136], fill=hot, width=6)
+
+    elif name == "icon_breach_fissure":
+        # Fractured obsidian monolith torn open by a swirling crimson-violet dimensional tear
+        draw.ellipse([30, 30, 226, 226], outline=(*glow, 165), width=8)
+        draw.arc([46, 46, 210, 210], start=20, end=195, fill=hot, width=5)
+        draw.arc([46, 46, 210, 210], start=210, end=350, fill=accent, width=6)
+        # Left & right floating fractured obsidian obelisk halves
+        draw.polygon([(52, 206), (72, 62), (106, 36), (102, 112), (88, 146), (100, 208)], fill=obsidian, outline=ink)
+        draw.polygon([(204, 206), (184, 62), (150, 36), (154, 112), (168, 146), (156, 208)], fill=obsidian, outline=ink)
+        draw.line([72, 66, 98, 108], fill=accent, width=4)
+        draw.line([184, 66, 158, 108], fill=accent, width=4)
+        # Jagged vertical dimensional rift tear core
+        draw.polygon([(128, 26), (146, 78), (138, 128), (150, 174), (128, 228), (108, 172), (118, 128), (110, 78)], fill=accent, outline=hot)
+        draw.polygon([(128, 46), (136, 96), (132, 128), (138, 166), (128, 208), (118, 164), (124, 128), (120, 96)], fill=hot)
+
+    elif name == "icon_breach_shard":
+        # Faceted obsidian-violet Breach Shard crystal pulsing with crimson-violet core light
+        _draw_starburst(draw, cx, cy, 8, 100, 48, (*glow, 130), phase_deg=22.5)
+        # Outer obsidian-violet crystal silhouette
+        outer = [(128, 24), (182, 86), (168, 186), (128, 230), (88, 186), (74, 86)]
+        draw.polygon(outer, fill=(58, 22, 88, 255), outline=ink)
+        # Lit & shaded facets
+        draw.polygon([(128, 24), (182, 86), (128, 126)], fill=(184, 68, 244, 255), outline=ink)
+        draw.polygon([(128, 24), (74, 86), (128, 126)], fill=(116, 36, 166, 255), outline=ink)
+        draw.polygon([(128, 126), (182, 86), (168, 186)], fill=(138, 34, 124, 255), outline=ink)
+        draw.polygon([(128, 126), (74, 86), (88, 186)], fill=(74, 22, 112, 255), outline=ink)
+        draw.polygon([(128, 126), (168, 186), (128, 230)], fill=(214, 48, 132, 255), outline=ink)
+        draw.polygon([(128, 126), (88, 186), (128, 230)], fill=(96, 26, 134, 255), outline=ink)
+        # Inner radiant core diamond + specular bevel
+        draw.polygon([(128, 66), (150, 122), (128, 178), (106, 122)], fill=hot, outline=accent)
+        draw.line([128, 32, 128, 222], fill=(*hi, 180), width=3)
+
+    border = 12 if (name.endswith("_t3") or name == "icon_breach_fissure") else 10
+    img = _draw_ornate_frame(img, glow, border=border)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, optimize=True)
+    if MAGICK_BIN.exists():
+        run_magick([str(out_path), "-sigmoidal-contrast", "3x50%", "-modulate", "102,108,100", str(out_path)])
+
+
+def generate_w3_icons() -> dict[str, Any]:
+    """Generates all 8 painterly 256x256 Wave 3 Armor Tier & Breach icons under Art/Export/UI/Icons/."""
+    W2_UI_ICONS_DIR.mkdir(parents=True, exist_ok=True)
+    ui_entries: dict[str, Any] = {}
+    for iname, kind, theme in W3_ICONS:
+        out = W2_UI_ICONS_DIR / f"{iname}.png"
+        print(f"[tex_pbr_gen] Generating 256x256 Wave 3 icon ({kind}/{theme}): {iname}")
+        _draw_w3_icon(iname, theme, out)
+        ui_entries[iname] = {
+            "alpha": "straight",
+            "artId": iname,
+            "file": f"UI/Icons/{iname}.png",
+            "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": True},
+            "kind": kind,
+            "px": 256,
+            "srgb": True,
+        }
+    return ui_entries
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # 3. 8x8 GPU VFX Flipbooks (Pyro / Ice / Lightning) & Seamless Curl-Noise Field
 # ---------------------------------------------------------------------------------------------------------------------
 def generate_vfx_flipbooks() -> dict[str, Any]:
@@ -1152,7 +1378,7 @@ def generate_vfx_flipbooks() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--size", type=int, default=2048, help="Terrain PBR map resolution (default 2048)")
-    ap.add_argument("--only", choices=("all", "terrain", "ui", "vfx", "w2"), default="all")
+    ap.add_argument("--only", choices=("all", "terrain", "ui", "vfx", "w2", "w3"), default="all")
     ap.add_argument("--no-manifest", action="store_true")
     args = ap.parse_args(argv)
 
@@ -1162,12 +1388,15 @@ def main(argv: list[str] | None = None) -> int:
             args.size, only_ids={"LabyrinthObsidian"}, existing=manifest.get("terrainPBR"),
         )
         manifest.setdefault("ui", {}).update(generate_w2_icons())
+    elif args.only == "w3":
+        manifest.setdefault("ui", {}).update(generate_w3_icons())
     else:
         if args.only in ("all", "terrain"):
             manifest["terrainPBR"] = generate_terrain_pbr(args.size)
         if args.only in ("all", "ui"):
             ui_new = generate_portraits_and_icons()
             ui_new.update(generate_w2_icons())
+            ui_new.update(generate_w3_icons())
             manifest.setdefault("ui", {}).update(ui_new)
         if args.only in ("all", "vfx"):
             manifest["vfxFlipbooks"] = generate_vfx_flipbooks()

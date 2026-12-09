@@ -575,6 +575,115 @@ def _render_unique_grave_cleave(v: int, samples: dict[str, np.ndarray], seed: in
     return _soft_clip_fade(y)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Wave 3 — 5 Hybrid-Foley 3A Dynamic Breach Fissure & Hero Armor Tier Progression SFX Cues
+# ---------------------------------------------------------------------------------------------------------------------
+def _render_breach_open(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.60
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    r = _rng(seed)
+    # Dimensional obsidian crack + crimson-violet vacuum rip + tectonic bass bloom
+    _mix_sample(y, samples["foley_ice_shatter"], 0.78, 0.0, rate=0.64)
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.95, 0.06, rate=0.58)
+    _mix_sample(y, samples["foley_wood_splinter"], 0.55, 0.03, rate=0.70)
+    y += _sub_impact(dur, 154.0, 27.0, decay=2.6) * 1.35
+    # Dissonant crimson-violet breach harmonic shear (C#2, G2 tritone, C#3, D3, G#3)
+    env = (1.0 - np.exp(-t * 9.0)) * np.exp(-t * 1.75)
+    fm = np.sin(2.0 * math.pi * 8.5 * t) * 1.8 * np.exp(-t * 1.2)
+    tear = sum(
+        (0.48 / (i + 1) ** 0.45) * np.sin(2.0 * math.pi * f * t + fm * (0.25 + 0.14 * i))
+        for i, f in enumerate((69.30, 98.00, 138.59, 146.83, 207.65, 311.13))
+    )
+    suction = _bandpass(r.standard_normal(len(y)), 240.0, 4200.0) * (np.sin(math.pi * np.clip(t / 0.78, 0.0, 1.0)) ** 1.25) * np.exp(-t * 1.9)
+    y += tear * env * 0.56 + suction * 0.68
+    y = _convolve_reverb(y, wet=0.38, ir_sec=1.05, seed=seed + 107)
+    return _soft_clip_fade(y)
+
+
+def _render_breach_wave(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.25
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    r = _rng(seed)
+    # Escalating breach-pulse war horn + electric rift shockwave ring + heavy metallic shudder
+    _mix_sample(y, samples["foley_steel_clang"], 0.72, 0.0, rate=0.66)
+    _mix_sample(y, samples["foley_bow_snap"], 0.82, 0.04, rate=1.22)
+    y += _sub_impact(dur, 178.0, 34.0, decay=3.6) * 1.24
+    # Rising pulse sweep 95 -> 240 Hz + harmonic warning horn
+    sweep_f = 95.0 + 145.0 * (1.0 - np.exp(-t * 5.2)) * np.exp(-t * 1.5)
+    sweep = np.tanh(1.9 * np.sin(2.0 * math.pi * np.cumsum(sweep_f) / SR)) * (1.0 - np.exp(-t * 28.0)) * np.exp(-t * 2.9)
+    crack = _bandpass(r.standard_normal(len(y)), 1400.0, 8800.0) * (r.uniform(0.0, 1.0, len(y)) > 0.978) * np.exp(-t * 4.0) * 1.8
+    y += sweep * 0.58 + crack * 0.52
+    y = _convolve_reverb(y, wet=0.34, ir_sec=0.88, seed=seed + 109)
+    return _soft_clip_fade(y)
+
+
+def _render_breach_seal(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.65
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    # Vacuum implosion snap followed by triumphant golden-violet cathedral reward burst
+    _mix_sample(y, samples["foley_ice_shatter"], 0.82, 0.04, rate=1.18)
+    _mix_sample(y, samples["foley_steel_clang"], 0.76, 0.02, rate=1.26)
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.70, 0.10, rate=1.08)
+    y += _sub_impact(dur, 192.0, 42.0, decay=3.8) * 1.12
+    # Golden heroic major-9th resolve arpeggio + shimmering choir bell (D3, A3, D4, F#4, A4, E5)
+    for off, freq in ((0.06, 146.83), (0.11, 220.0), (0.16, 293.66), (0.22, 369.99), (0.28, 440.0), (0.34, 659.25)):
+        s0 = int(off * SR)
+        tn = np.arange(len(y) - s0, dtype=np.float64) / SR
+        env = (1.0 - np.exp(-tn * 55.0)) * np.exp(-tn * 2.4)
+        bell = np.sin(2.0 * math.pi * freq * tn) + 0.42 * np.sin(4.0 * math.pi * freq * tn) + 0.18 * np.sin(6.0 * math.pi * freq * tn)
+        y[s0:] += bell * env * 0.30
+    y = _convolve_reverb(y, wet=0.40, ir_sec=1.08, seed=seed + 113)
+    return _soft_clip_fade(y)
+
+
+def _render_breach_collapse(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.40
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    r = _rng(seed)
+    # Failing rift implosion: descending obsidian rumble, brittle crystal collapse & extinguished ash hush
+    _mix_sample(y, samples["foley_wood_splinter"], 0.90, 0.0, rate=0.68)
+    _mix_sample(y, samples["foley_ice_shatter"], 0.65, 0.08, rate=0.58)
+    _mix_sample(y, samples["foley_armor_step"], 0.72, 0.14, rate=0.62)
+    y += _sub_impact(dur, 132.0, 26.0, decay=2.9) * 1.30
+    # Pitch-diving dying resonance (260 Hz -> 42 Hz)
+    dive_f = 42.0 + 218.0 * np.exp(-t * 3.6)
+    dive = np.tanh(1.8 * np.sin(2.0 * math.pi * np.cumsum(dive_f) / SR)) * (1.0 - np.exp(-t * 30.0)) * np.exp(-t * 2.4)
+    ash = _bandpass(r.standard_normal(len(y)), 180.0, 2200.0) * np.exp(-t * 2.8) * 0.62
+    y += dive * 0.56 + ash
+    y = _convolve_reverb(y, wet=0.36, ir_sec=0.95, seed=seed + 127)
+    return _soft_clip_fade(y)
+
+
+def _render_armor_tier_equip(v: int, samples: dict[str, np.ndarray], seed: int) -> np.ndarray:
+    dur = 1.15
+    y = np.zeros(int(dur * SR), dtype=np.float64)
+    t = np.arange(len(y), dtype=np.float64) / SR
+    # Forged plate clasp lock + molten anvil ring + ascending sovereign gold shimmer
+    _mix_sample(y, samples["foley_armor_step"], 0.88, 0.0, rate=1.18)
+    _mix_sample(y, samples["foley_steel_clang"], 0.96, 0.05, rate=1.12)
+    _mix_sample(y, samples["foley_fire_whoosh"], 0.62, 0.10, rate=1.24)
+    y += _sub_impact(dur, 184.0, 48.0, decay=6.2) * 0.88
+    # Forged golden steel harmonic clasp chime (A3, E4, A4, C#5, E5)
+    y += _modal_bank(
+        dur, 440.0,
+        [1.0, 1.50, 2.0, 2.52, 3.0, 4.02],
+        [0.65, 0.58, 0.72, 0.44, 0.36, 0.24],
+        [3.1, 3.8, 3.4, 4.9, 5.6, 7.2],
+        seed=seed, strike_noise=0.28,
+    ) * 0.58
+    shimmer = sum(
+        (0.26 / (i + 1) ** 0.5) * np.sin(2.0 * math.pi * f * t)
+        for i, f in enumerate((220.0, 329.63, 440.0, 554.37, 659.25))
+    ) * (1.0 - np.exp(-t * 18.0)) * np.exp(-t * 3.1)
+    y += shimmer * 0.45
+    y = _convolve_reverb(y, wet=0.28, ir_sec=0.72, seed=seed + 131)
+    return _soft_clip_fade(y)
+
+
 # cue_id -> (asset_prefix, variants, render_fn, rel_to_hit_lu, spatial, concurrency, use)
 # Calibrated so combat impacts (parry_clang, poise_break, execution_hit, awaken, reactions) sit at or above
 # SW_SFX_HitHeavy_01 (-3.19 dBFS peak / -23.58 dBFS RMS) while staying safely below -1.0 dBTP with zero limiting.
@@ -627,6 +736,23 @@ FOLEY_3A_CUES: dict[str, tuple[str, int, Callable, float, str, dict, str]] = {
     "sfx_unique_grave_cleave": ("SW_SFX_UniqueGraveCleave", 1, _render_unique_grave_cleave, 13.0, "3d",
                                 {"max": 3, "rule": "oldest", "minRetriggerMs": 60},
                                 "Pitwarden Spade Axe fractured earth/bone eruption cleave"),
+    # Wave 3 — Dynamic Breach Fissure Incursions & Hero Visual Armor Tier Progression SFX
+    # Calibrated so every cue's exported peak sits strictly in -2.5 .. -3.5 dBFS with 0.0 dB limiting.
+    "sfx_breach_open": ("SW_SFX_BreachOpen", 1, _render_breach_open, 11.3, "3d",
+                        {"max": 2, "rule": "oldest", "minRetriggerMs": 200},
+                        "Breach Fissure dimensional rift tearing open in the world"),
+    "sfx_breach_wave": ("SW_SFX_BreachWave", 1, _render_breach_wave, 13.85, "2d",
+                        {"max": 2, "rule": "oldest", "minRetriggerMs": 200},
+                        "Breach Fissure escalating incursion wave pulse"),
+    "sfx_breach_seal": ("SW_SFX_BreachSeal", 1, _render_breach_seal, 13.9, "2d",
+                        {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
+                        "Breach Fissure sealed with golden-violet reward implosion burst"),
+    "sfx_breach_collapse": ("SW_SFX_BreachCollapse", 1, _render_breach_collapse, 12.65, "2d",
+                            {"max": 1, "rule": "oldest", "minRetriggerMs": 250},
+                            "Breach Fissure unstable collapse upon incursion timer expiry"),
+    "sfx_armor_tier_equip": ("SW_SFX_ArmorTierEquip", 1, _render_armor_tier_equip, 14.6, "2d",
+                             {"max": 2, "rule": "oldest", "minRetriggerMs": 120},
+                             "Forged Hero Armor Tier 2-3 progression clasp and ember chime"),
 }
 
 
