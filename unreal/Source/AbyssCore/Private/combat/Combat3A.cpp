@@ -23,6 +23,7 @@
 #include "abyss/monsters/MonsterSystem.h"
 #include "abyss/monsters/Packs.h"
 #include "abyss/sim/SimContext.h"
+#include "abyss/world/Labyrinth.h"
 #include "abyss/world/Locomotion.h"
 #include "abyss/world/Zone.h"
 
@@ -80,7 +81,397 @@ void CombatSystem::OnWeaponSetSwapped() {
   action_.heavyCharging = false;
   action_.shieldGuarding = false;
   action_.ClearPrimaryBuffer();
-  if (ctx_.sys.hero != nullptr) ctx_.sys.hero->Buffs().RemoveTag(BuffTag::ShieldGuard);
+  if (ctx_.sys.hero != nullptr) {
+    ctx_.sys.hero->Buffs().RemoveTag(BuffTag::ShieldGuard);
+    // Wave 2 Boon: breach_swap_strike -> weapon swap grants guaranteed crit + 35%/55%/75% dmg next hit within 3s.
+    if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("breach_swap_strike") > 0) {
+      ActiveBuff b;
+      b.stat = BuffStat::SwapStrike;
+      b.value = ctx_.sys.labyrinth->BoonValue("breach_swap_strike");
+      b.durationMs = ctx_.sys.labyrinth->BoonSecondary("breach_swap_strike");
+      b.startMs = ctx_.Now();
+      b.tag = BuffTag::SwapStrike;
+      b.source = kHeroEntityId;
+      ctx_.sys.hero->Buffs().RefreshTagged(b);
+    }
+  }
+}
+
+bool CombatSystem::HasEquippedLegendary(std::string_view legendaryId) const {
+  if (ctx_.sys.inventory == nullptr || legendaryId.empty()) return false;
+  for (const std::optional<ItemInstance>& slot : ctx_.sys.inventory->Items().Equipment()) {
+    if (slot.has_value() && slot->legendaryId == legendaryId) return true;
+  }
+  return false;
+}
+
+void CombatSystem::FireUniqueEmberbrandWave(Vec2 origin, Vec2 aimDir) {
+  if (action_.procGuard || !HeroAlive()) return;
+  action_.procGuard = true;
+  const Hero& hero = *ctx_.sys.hero;
+  const Vec2 dir = SafeNormDir(aimDir, hero.Facing());
+  const double range = 4.2;
+  const double arcDeg = 90.0;
+  const double dmg = (std::max)(15.0, std::floor(hero.Derived().baseDamage * 1.35));
+  int32_t hitCount = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, range + 0.6, nearby);
+    std::vector<SpatialTarget> cands;
+    for (EntityId id : nearby) {
+      if (const MonsterInstance* m = ctx_.sys.monsters->Find(id); m != nullptr && m->IsAlive()) {
+        cands.push_back(SpatialTarget{id, m->pos, 0.4});
+      }
+    }
+    for (EntityId mid : SweepArc(origin, dir, range, arcDeg, cands)) {
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = origin;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Fire;
+      req.skillId = "emberbrand_wave";
+      req.impactColor = 0xff6b2b;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(mid, 18.0);
+      ++hitCount;
+    }
+  }
+  const Vec2 patchPos = origin + dir * 2.2;
+  TriggerSurfaceChemistry(patchPos, 2.4, DamageType::Fire, dmg, kHeroEntityId);
+  PlaceElementalSurface(SurfaceKind::Fire, patchPos, 2.4, 5000.0, (std::max)(8.0, std::floor(dmg * 0.25)),
+                        kHeroEntityId, "emberbrand_wave");
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_valdras_emberbrand", "emberbrand_wave", origin, dir, range,
+                                0xff6b2b, dmg, hitCount});
+  action_.procGuard = false;
+}
+
+void CombatSystem::FireUniqueOathCounter(Vec2 origin) {
+  if (action_.procGuard || !HeroAlive()) return;
+  action_.procGuard = true;
+  const Hero& hero = *ctx_.sys.hero;
+  const double radius = 3.2;
+  const double weaponPlusDef = hero.Derived().baseDamage + hero.Derived().defense + ctx_.equip.Get(Stat::Damage);
+  const double dmg = (std::max)(18.0, std::floor(weaponPlusDef * 1.8));
+  int32_t hitCount = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, radius, nearby);
+    for (EntityId mid : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = origin;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Fire;
+      req.skillId = "oath_counter";
+      req.impactColor = 0xff9438;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(mid, 24.0);
+      ++hitCount;
+    }
+  }
+  PlaceElementalSurface(SurfaceKind::Fire, origin, 2.8, 4000.0, (std::max)(6.0, std::floor(dmg * 0.2)), kHeroEntityId,
+                        "oath_counter");
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_valdras_oathshield", "oath_counter", origin, hero.Facing(), radius,
+                                0xff9438, dmg, hitCount});
+  action_.procGuard = false;
+}
+
+void CombatSystem::FireUniqueBellTollEcho(Vec2 center) {
+  if (action_.procGuard || !HeroAlive()) return;
+  action_.procGuard = true;
+  const Hero& hero = *ctx_.sys.hero;
+  const double radius = 3.5;
+  const double dmg = (std::max)(14.0, std::floor(hero.Derived().baseDamage * 1.2));
+  int32_t hitCount = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(center, radius, nearby);
+    for (EntityId mid : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = center;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Arcane;
+      req.skillId = "bell_toll_echo";
+      req.impactColor = 0x9b59ff;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyStatus(mid, StatusType::Slow, 30.0, 3000.0, kHeroEntityId);
+      ++hitCount;
+    }
+  }
+  // Triggers Overload on Electrified surfaces!
+  bool hasElectrified = false;
+  for (const HazardEntry& h : hazards_.Entries()) {
+    if (h.surface == SurfaceKind::Electrified && Dist(center, h.origin) <= (h.shape.radius + radius)) {
+      hasElectrified = true;
+      break;
+    }
+  }
+  if (hasElectrified) {
+    TriggerSurfaceChemistry(center, radius, DamageType::Fire, dmg, kHeroEntityId);
+  }
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_corpseherd_bell", "bell_toll_echo", center, hero.Facing(), radius,
+                                0x9b59ff, dmg, hitCount});
+  action_.procGuard = false;
+}
+
+void CombatSystem::FireUniqueGraveCleave(Vec2 center) {
+  if (action_.procGuard || !HeroAlive()) return;
+  action_.procGuard = true;
+  const Hero& hero = *ctx_.sys.hero;
+  const double radius = 3.0;
+  const double dmg = (std::max)(18.0, std::floor(hero.Derived().baseDamage * 1.5));
+  const double poiseDmg = 45.0;  // +50% poise break AoE fracture
+  int32_t hitCount = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(center, radius, nearby);
+    for (EntityId mid : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = false;
+      req.hasFrom = true;
+      req.from = center;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Physical;
+      req.skillId = "grave_cleave";
+      req.impactColor = 0xc8a46e;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(mid, poiseDmg);
+      ++hitCount;
+    }
+  }
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_pitwarden_spade", "grave_cleave", center, hero.Facing(), radius,
+                                0xc8a46e, dmg, hitCount});
+  action_.procGuard = false;
+}
+
+void CombatSystem::FireUniqueAbyssVolley(Vec2 origin, Vec2 aimDir) {
+  if (action_.procGuard || !HeroAlive() || ctx_.sys.projectiles == nullptr) return;
+  action_.procGuard = true;
+  const Hero& hero = *ctx_.sys.hero;
+  const Vec2 baseDir = SafeNormDir(aimDir, hero.Facing());
+  const double range = 10.0;
+  const double travelMs = 520.0;
+  static constexpr std::array<double, 3> kAngles = {-14.0, 0.0, 14.0};
+  for (double deg : kAngles) {
+    const Vec2 udir = SafeNormDir(RotateDir(baseDir, deg), baseDir);
+    ProjectileSpec p;
+    p.kind = ProjectileKind::HeroBasic;
+    p.source = kHeroEntityId;
+    p.target = kNoEntity;
+    p.from = origin;
+    p.to = origin + udir * range;
+    p.travelMs = travelMs;
+    p.vfxId = "abyss_volley";
+    p.color = 0xa855f7;
+    p.dir = udir;
+    p.damageMul = 0.95;
+    p.poiseMul = 1.0;
+    p.radius = 0.45;
+    p.piercing = true;
+    p.damageType = DamageType::Arcane;
+    ctx_.sys.projectiles->Launch(p);
+  }
+  const double estDmg = (std::max)(12.0, std::floor(hero.Derived().baseDamage * 0.95));
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_warden_abyssbow", "abyss_volley", origin, baseDir, range, 0xa855f7,
+                                estDmg, 3});
+  action_.procGuard = false;
+}
+
+bool CombatSystem::FireUniqueAshPhoenixPulse(bool fatalDefiance) {
+  if (action_.procGuard || ctx_.sys.hero == nullptr) return false;
+  Hero& hero = *ctx_.sys.hero;
+  const double now = ctx_.Now();
+  if (fatalDefiance) {
+    if (now < action_.ashPhoenixReadyAtMs) return false;
+    action_.ashPhoenixReadyAtMs = now + 60000.0;
+  }
+  action_.procGuard = true;
+  const Vec2 origin = hero.Position();
+  const double healAmt = (std::max)(1.0, std::floor(hero.MaxHp() * 0.25));
+  if (fatalDefiance) {
+    hero.SetHp(healAmt);
+  } else {
+    hero.Heal(healAmt);
+  }
+  dodge_.Reset();
+
+  const double radius = 4.0;
+  const double dmg = (std::max)(22.0, std::floor(hero.Derived().baseDamage * 2.0));
+  int32_t hitCount = 0;
+  if (ctx_.sys.monsters != nullptr) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, radius, nearby);
+    for (EntityId mid : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.isCrit = true;
+      req.hasFrom = true;
+      req.from = origin;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Fire;
+      req.skillId = "ash_phoenix_pulse";
+      req.impactColor = 0xffd166;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(mid, 30.0);
+      ++hitCount;
+    }
+  }
+  ctx_.events.Emit(EvUniqueProc{kHeroEntityId, "leg_warden_ashring", "ash_phoenix_pulse", origin, hero.Facing(), radius,
+                                0xffd166, dmg, hitCount});
+  EvFloatingText ft;
+  ft.kind = FloatingTextKind::Heal;
+  ft.anchor = kHeroEntityId;
+  ft.pos = origin;
+  ft.value = healAmt;
+  ctx_.events.Emit(ft);
+  action_.procGuard = false;
+  return true;
+}
+
+void CombatSystem::OnParryTriggered(EntityId /*attacker*/, Vec2 dir) {
+  if (!HeroAlive()) return;
+  const Hero& hero = *ctx_.sys.hero;
+  const Vec2 origin = hero.Position();
+  const Vec2 aimDir = SafeNormDir(dir, hero.Facing());
+  const LabyrinthSystem* lab = ctx_.sys.labyrinth;
+
+  // Wave 2 Boon: ember_parry_nova -> 3.2+t fire nova + burning surface.
+  if (lab != nullptr && lab->BoonRank("ember_parry_nova") > 0) {
+    const double mult = lab->BoonValue("ember_parry_nova");
+    const double radius = lab->BoonSecondary("ember_parry_nova");
+    const double dmg = (std::max)(16.0, std::floor(hero.Derived().baseDamage * mult));
+    if (ctx_.sys.monsters != nullptr) {
+      std::vector<EntityId> nearby;
+      ctx_.sys.monsters->QueryAlive(origin, radius, nearby);
+      for (EntityId mid : nearby) {
+        const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+        if (m == nullptr || !m->IsAlive()) continue;
+        MonsterHitRequest req;
+        req.monster = mid;
+        req.amount = dmg;
+        req.hasFrom = true;
+        req.from = origin;
+        req.attacker = kHeroEntityId;
+        req.source = KillSource::HeroSkill;
+        req.element = DamageType::Fire;
+        req.skillId = "ember_parry_nova";
+        req.impactColor = 0xff6b2b;
+        req.impactBurst = true;
+        DamageMonster(req);
+      }
+    }
+    PlaceElementalSurface(SurfaceKind::Fire, origin, radius, 5000.0, (std::max)(8.0, std::floor(dmg * 0.25)),
+                          kHeroEntityId, "ember_parry_nova");
+  }
+
+  // Wave 2 Boon: frost_parry_lance -> fires 3/4/5 piercing ice lances in a fan.
+  if (lab != nullptr && lab->BoonRank("frost_parry_lance") > 0 && ctx_.sys.projectiles != nullptr) {
+    const int32_t count = (std::max)(3, static_cast<int32_t>(std::round(lab->BoonValue("frost_parry_lance"))));
+    const double dmgMul = lab->BoonSecondary("frost_parry_lance");
+    const double spread = 28.0;
+    const double stepDeg = count > 1 ? spread / static_cast<double>(count - 1) : 0.0;
+    const double startDeg = -spread * 0.5;
+    for (int32_t i = 0; i < count; ++i) {
+      const Vec2 udir = SafeNormDir(RotateDir(aimDir, startDeg + stepDeg * static_cast<double>(i)), aimDir);
+      ProjectileSpec p;
+      p.kind = ProjectileKind::HeroBasic;
+      p.source = kHeroEntityId;
+      p.target = kNoEntity;
+      p.from = origin;
+      p.to = origin + udir * 9.5;
+      p.travelMs = 460.0;
+      p.vfxId = "frost_parry_lance";
+      p.color = 0x7dd3fc;
+      p.dir = udir;
+      p.damageMul = dmgMul;
+      p.poiseMul = 0.85;
+      p.radius = 0.42;
+      p.piercing = true;
+      p.damageType = DamageType::Ice;
+      ctx_.sys.projectiles->Launch(p);
+    }
+  }
+
+  // Wave 2 Boss Unique: leg_valdras_oathshield (oath_counter) on Timed Parry.
+  if (HasEquippedLegendary("leg_valdras_oathshield")) {
+    FireUniqueOathCounter(origin);
+  }
+}
+
+void CombatSystem::OnShieldBlockTriggered(EntityId /*attacker*/) {
+  if (!HeroAlive()) return;
+  if (HasEquippedLegendary("leg_valdras_oathshield")) {
+    FireUniqueOathCounter(ctx_.sys.hero->Position());
+  }
+}
+
+void CombatSystem::OnPerfectDodgeTriggered(EntityId /*attacker*/) {
+  if (!HeroAlive()) return;
+  const Hero& hero = *ctx_.sys.hero;
+  const Vec2 origin = hero.Position();
+  const LabyrinthSystem* lab = ctx_.sys.labyrinth;
+
+  // Wave 2 Boon: frost_dodge_shatter -> perfect dodge erupts 1.8s+ freeze nova.
+  if (lab != nullptr && lab->BoonRank("frost_dodge_shatter") > 0 && ctx_.sys.monsters != nullptr) {
+    const double freezeMs = lab->BoonValue("frost_dodge_shatter");
+    const double radius = lab->BoonSecondary("frost_dodge_shatter");
+    const double dmg = (std::max)(10.0, std::floor(hero.Derived().baseDamage * 0.8));
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, radius, nearby);
+    for (EntityId mid : nearby) {
+      const MonsterInstance* m = ctx_.sys.monsters->Find(mid);
+      if (m == nullptr || !m->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = mid;
+      req.amount = dmg;
+      req.hasFrom = true;
+      req.from = origin;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Ice;
+      req.skillId = "frost_dodge_shatter";
+      req.impactColor = 0x7dd3fc;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyStatus(mid, StatusType::Freeze, 1.0, freezeMs, kHeroEntityId);
+    }
+  }
+
+  // Wave 2 Boss Unique: leg_warden_abyssbow (abyss_volley) on Perfect Dodge.
+  if (HasEquippedLegendary("leg_warden_abyssbow")) {
+    FireUniqueAbyssVolley(origin, hero.Facing());
+  }
 }
 
 EntityId CombatSystem::FindExecutableTarget() const {
@@ -255,6 +646,7 @@ bool CombatSystem::RequestParry(Vec2 aimDir) {
       for (EntityId src : sources) {
         ctx_.events.Emit(EvParry{src, hero.Position(), true, 0.0, g.gained});
       }
+      OnParryTriggered(sources.empty() ? kNoEntity : sources.front(), dir);
       EvFloatingText ft;
       ft.kind = FloatingTextKind::Custom;
       ft.anchor = kHeroEntityId;
@@ -419,6 +811,35 @@ void CombatSystem::FireHeroBasicProjectile(Vec2 aimDir, int32_t comboStep, bool 
     launchOne(RotateDir(aimDir, 4.0), dmgMul, HitNumberSlot::DoubleShot);
     ctx_.events.Log(MakeLoc("zone.combat.doubleArrow"), LogType::Combat);
   }
+  // Wave 2 Boon: frost_ranged_barrage -> bow/staff/wand combo hit 3 fires +2 split ice bolts at 45%/60%/75%.
+  if (comboStep == 2 && ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("frost_ranged_barrage") > 0) {
+    const double splitMul = dmgMul * ctx_.sys.labyrinth->BoonValue("frost_ranged_barrage");
+    for (double deg : {-12.0, 12.0}) {
+      const Vec2 udir = SafeNormDir(RotateDir(aimDir, deg), hero.Facing());
+      ProjectileSpec p;
+      p.kind = ProjectileKind::HeroBasic;
+      p.source = kHeroEntityId;
+      p.target = kNoEntity;
+      p.from = origin;
+      p.to = origin + udir * range;
+      p.travelMs = travelMs;
+      p.vfxId = "frost_ranged_barrage";
+      p.color = 0x7dd3fc;
+      p.dir = udir;
+      p.damageMul = splitMul;
+      p.poiseMul = poiseMul * 0.6;
+      p.radius = c3a.basicProjectileRadius;
+      p.piercing = piercing;
+      p.comboStep = comboStep;
+      p.damageType = DamageType::Ice;
+      p.payload = static_cast<int32_t>(HitNumberSlot::DoubleShot);
+      ctx_.sys.projectiles->Launch(p);
+    }
+  }
+  // Wave 2 Boss Unique: leg_warden_abyssbow (abyss_volley) on Combo Hit 3.
+  if (comboStep == 2 && HasEquippedLegendary("leg_warden_abyssbow")) {
+    FireUniqueAbyssVolley(origin, aimDir);
+  }
 }
 
 void CombatSystem::ResolveSpatialAttack() {
@@ -439,7 +860,44 @@ void CombatSystem::ResolveSpatialAttack() {
                                                      : 1.0;
     dmgMul = Lerp(c3a.heavy.minDamageMul, c3a.heavy.maxDamageMul, ratio);
     poiseMul = Lerp(c3a.heavy.minPoiseMul, c3a.heavy.maxPoiseMul, ratio);
+    // Wave 2 Boon: ember_heavy_quake -> +45%/65%/85% heavy poise break!
+    if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("ember_heavy_quake") > 0) {
+      poiseMul *= (1.0 + ctx_.sys.labyrinth->BoonValue("ember_heavy_quake"));
+    }
   }
+
+  const LabyrinthSystem* lab = ctx_.sys.labyrinth;
+  // Wave 2 Boon: ember_awaken_surge -> combo swings while Awakened emit a Fire shockwave cone (both melee & ranged).
+  auto emitAwakenSurgeShockwave = [&]() {
+    if (!action_.awakened || lab == nullptr || lab->BoonRank("ember_awaken_surge") <= 0 ||
+        ctx_.sys.monsters == nullptr) {
+      return;
+    }
+    const double waveDmg =
+        (std::max)(12.0, std::floor(hero.Derived().baseDamage * lab->BoonSecondary("ember_awaken_surge")));
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(origin, 3.8, nearby);
+    std::vector<SpatialTarget> waveCands;
+    for (EntityId wid : nearby) {
+      if (const MonsterInstance* wm = ctx_.sys.monsters->Find(wid); wm != nullptr && wm->IsAlive()) {
+        waveCands.push_back(SpatialTarget{wid, wm->pos, 0.4});
+      }
+    }
+    for (EntityId wid : SweepArc(origin, aimDir, 3.4, 100.0, waveCands)) {
+      MonsterHitRequest req;
+      req.monster = wid;
+      req.amount = waveDmg;
+      req.hasFrom = true;
+      req.from = origin;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Fire;
+      req.skillId = "ember_awaken_surge";
+      req.impactColor = 0xff7b29;
+      req.impactBurst = true;
+      DamageMonster(req);
+    }
+  };
 
   // Ranged weapons (Bow, Staff, Wand): fire free-aim spatial basic projectile(s)!
   if (arch.ranged) {
@@ -448,6 +906,10 @@ void CombatSystem::ResolveSpatialAttack() {
     const double splashR = splash ? c3a.staffFinisherSplashRadius : 0.0;
     const bool splitAwakened = action_.awakened && hero.Class() == ClassId::Mage;
     FireHeroBasicProjectile(aimDir, step, heavy, dmgMul, poiseMul, piercing, splash, splashR, splitAwakened);
+    emitAwakenSurgeShockwave();
+    if ((step == 2 || heavy) && HasEquippedLegendary("leg_valdras_emberbrand")) {
+      FireUniqueEmberbrandWave(origin, aimDir);
+    }
     return;
   }
 
@@ -506,6 +968,21 @@ void CombatSystem::ResolveSpatialAttack() {
     const HeroHitOutcome o = HeroHitMonster(spec);
     if (o.landed) {
       anyLanded = true;
+      // Wave 2 Boon: frost_combo_chill -> combo hit 3 chills (Slow 35%) + Vulnerable (+20%/30%/40% dmg taken, 4s+).
+      if (step == 2 && lab != nullptr && lab->BoonRank("frost_combo_chill") > 0 && ctx_.sys.monsters != nullptr) {
+        if (MonsterInstance* targetM = ctx_.sys.monsters->Find(mid); targetM != nullptr && targetM->IsAlive()) {
+          const double durMs = lab->BoonSecondary("frost_combo_chill");
+          ApplyStatus(mid, StatusType::Slow, 35.0, durMs, kHeroEntityId);
+          ActiveBuff vuln;
+          vuln.stat = BuffStat::DamageAmplify;
+          vuln.value = lab->BoonValue("frost_combo_chill");
+          vuln.durationMs = durMs;
+          vuln.startMs = ctx_.Now();
+          vuln.tag = BuffTag::FrostChillVuln;
+          vuln.source = kHeroEntityId;
+          targetM->buffs.RefreshTagged(vuln);
+        }
+      }
       // Rogue Awakening (Phantom Reaper): shadow-echo follow-up hit on combo finisher!
       if (action_.awakened && hero.Class() == ClassId::Rogue && step == 2) {
         const MonsterInstance* after = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(mid) : nullptr;
@@ -536,6 +1013,49 @@ void CombatSystem::ResolveSpatialAttack() {
   }
   if (anyLanded) {
     hero.Buffs().RemoveStat(BuffStat::StealthDamage);
+  }
+
+  // Wave 2 Boon: ember_tar_alchemist -> combo hit 3 splashes an Oil surface ahead.
+  if (step == 2 && !heavy && lab != nullptr && lab->BoonRank("ember_tar_alchemist") > 0) {
+    const Vec2 oilPos = origin + aimDir * 1.8;
+    PlaceElementalSurface(SurfaceKind::Oil, oilPos, lab->BoonValue("ember_tar_alchemist"),
+                          lab->BoonSecondary("ember_tar_alchemist"), 0.0, kHeroEntityId, "ember_tar_alchemist");
+  }
+  // Wave 2 Boon: ember_heavy_quake -> heavy slam unleashes Fire shockwave + extra poise break.
+  if (heavy && lab != nullptr && lab->BoonRank("ember_heavy_quake") > 0 && ctx_.sys.monsters != nullptr) {
+    const Vec2 quakePos = origin + aimDir * 1.6;
+    const double quakeR = lab->BoonSecondary("ember_heavy_quake");
+    const double quakeDmg = (std::max)(14.0, std::floor(hero.Derived().baseDamage * 0.85));
+    const double extraPoise = 24.0 * (1.0 + lab->BoonValue("ember_heavy_quake"));
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(quakePos, quakeR, nearby);
+    for (EntityId qid : nearby) {
+      const MonsterInstance* qm = ctx_.sys.monsters->Find(qid);
+      if (qm == nullptr || !qm->IsAlive()) continue;
+      MonsterHitRequest req;
+      req.monster = qid;
+      req.amount = quakeDmg;
+      req.hasFrom = true;
+      req.from = quakePos;
+      req.attacker = kHeroEntityId;
+      req.source = KillSource::HeroSkill;
+      req.element = DamageType::Fire;
+      req.skillId = "ember_heavy_quake";
+      req.impactColor = 0xff6b2b;
+      req.impactBurst = true;
+      DamageMonster(req);
+      ApplyPoiseDamage(qid, extraPoise);
+    }
+  }
+  // Wave 2 Boon: ember_awaken_surge -> combo swings while Awakened emit a Fire shockwave cone.
+  emitAwakenSurgeShockwave();
+  // Wave 2 Boss Unique: leg_valdras_emberbrand (emberbrand_wave) on Combo Hit 3 or Charged Heavy.
+  if ((step == 2 || heavy) && HasEquippedLegendary("leg_valdras_emberbrand")) {
+    FireUniqueEmberbrandWave(origin, aimDir);
+  }
+  // Wave 2 Boss Unique: leg_warden_abyssbow (abyss_volley) on Combo Hit 3.
+  if (step == 2 && !heavy && HasEquippedLegendary("leg_warden_abyssbow")) {
+    FireUniqueAbyssVolley(origin, aimDir);
   }
 
   // Sweep destructible battlefield props in the exact same spatial arc!
@@ -591,6 +1111,34 @@ void CombatSystem::OnHeroBasicProjectileHit(const Projectile& p, EntityId target
   const HeroHitOutcome o = HeroHitMonster(spec);
   if (o.landed) {
     hero.Buffs().RemoveStat(BuffStat::StealthDamage);
+    if (p.spec.vfxId == "frost_parry_lance") {
+      ApplyStatus(target, StatusType::Slow, 30.0, 3000.0, kHeroEntityId);
+    }
+    const LabyrinthSystem* lab = ctx_.sys.labyrinth;
+    if (p.spec.comboStep == 2 && lab != nullptr) {
+      if (lab->BoonRank("frost_combo_chill") > 0 && ctx_.sys.monsters != nullptr) {
+        if (MonsterInstance* targetM = ctx_.sys.monsters->Find(target); targetM != nullptr && targetM->IsAlive()) {
+          const double durMs = lab->BoonSecondary("frost_combo_chill");
+          ApplyStatus(target, StatusType::Slow, 35.0, durMs, kHeroEntityId);
+          ActiveBuff vuln;
+          vuln.stat = BuffStat::DamageAmplify;
+          vuln.value = lab->BoonValue("frost_combo_chill");
+          vuln.durationMs = durMs;
+          vuln.startMs = ctx_.Now();
+          vuln.tag = BuffTag::FrostChillVuln;
+          vuln.source = kHeroEntityId;
+          targetM->buffs.RefreshTagged(vuln);
+        }
+      }
+      if (lab->BoonRank("ember_tar_alchemist") > 0) {
+        Vec2 oilPos = p.spec.to;
+        if (ctx_.sys.monsters != nullptr) {
+          if (const MonsterInstance* tm = ctx_.sys.monsters->Find(target)) oilPos = tm->pos;
+        }
+        PlaceElementalSurface(SurfaceKind::Oil, oilPos, lab->BoonValue("ember_tar_alchemist"),
+                              lab->BoonSecondary("ember_tar_alchemist"), 0.0, kHeroEntityId, "ember_tar_alchemist");
+      }
+    }
   }
 
   // Staff / Wand combo finisher arcane AoE splash!
@@ -722,13 +1270,32 @@ bool CombatSystem::RequestExecute(EntityId target) {
   spec.from = hero.Position();
   const HeroHitOutcome o = HeroHitMonster(spec);
 
-  const double healAmt = hero.Heal(std::floor(hero.MaxHp() * c3a.poise.executionHealPct));
-  const SpiritGainResult spg = hero.GetSpirit().Gain(c3a.poise.executionSpiritGain, false);
+  double healPct = c3a.poise.executionHealPct;
+  double spiritGain = c3a.poise.executionSpiritGain;
+  // Wave 2 Boon: ember_exec_frenzy -> +20%/28%/35% HP, +30/40/50 Spirit, +25%/35%/45% ASPD for 6s!
+  if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("ember_exec_frenzy") > 0) {
+    const int32_t rk = ctx_.sys.labyrinth->BoonRank("ember_exec_frenzy");
+    healPct += ctx_.sys.labyrinth->BoonValue("ember_exec_frenzy");
+    spiritGain += 30.0 + static_cast<double>(rk - 1) * 10.0;
+    ActiveBuff frenzy;
+    frenzy.stat = BuffStat::AttackSpeed;
+    frenzy.value = ctx_.sys.labyrinth->BoonSecondary("ember_exec_frenzy");
+    frenzy.durationMs = 6000.0;
+    frenzy.startMs = now;
+    frenzy.tag = BuffTag::ExecFrenzy;
+    frenzy.source = kHeroEntityId;
+    hero.Buffs().RefreshTagged(frenzy);
+  }
+  const double healAmt = hero.Heal(std::floor(hero.MaxHp() * healPct));
+  const SpiritGainResult spg = hero.GetSpirit().Gain(spiritGain, false);
   if (spg.gained > 0.0) {
     ctx_.events.Emit(EvSpiritChanged{hero.GetSpirit().Value(), hero.GetSpirit().MaxValue(),
                                      hero.GetSpirit().IsResonating(), spg.gained, true, SpiritSource::Hit});
   }
   ctx_.events.Emit(EvExecution{target, targetPos, static_cast<double>(o.damage), o.killed, healAmt, spg.gained});
+  // Wave 2 Boss Uniques on Execution: leg_corpseherd_bell & leg_pitwarden_spade.
+  if (HasEquippedLegendary("leg_corpseherd_bell")) FireUniqueBellTollEcho(targetPos);
+  if (HasEquippedLegendary("leg_pitwarden_spade")) FireUniqueGraveCleave(targetPos);
   EvFloatingText ft;
   ft.kind = FloatingTextKind::Custom;
   ft.anchor = target;
@@ -744,16 +1311,21 @@ bool CombatSystem::RequestActivateSpirit() {
   Hero& hero = *ctx_.sys.hero;
   Spirit& sp = hero.GetSpirit();
   const Combat3ADef& c3a = ctx_.data.Combat().action3a;
-  if (!sp.ActivateAwakening(c3a.awakening.durationMs)) return false;
+  double awakenDurMs = c3a.awakening.durationMs;
+  // Wave 2 Boon: ember_awaken_surge -> +40%/60%/80% awakening duration!
+  if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("ember_awaken_surge") > 0) {
+    awakenDurMs = std::floor(awakenDurMs * (1.0 + ctx_.sys.labyrinth->BoonValue("ember_awaken_surge")));
+  }
+  if (!sp.ActivateAwakening(awakenDurMs)) return false;
 
   const double now = ctx_.Now();
   action_.awakened = true;
-  action_.awakenedUntilMs = now + c3a.awakening.durationMs;
+  action_.awakenedUntilMs = now + awakenDurMs;
 
   ActiveBuff awBuff;
   awBuff.stat = BuffStat::Awakened;
   awBuff.value = 1.0;
-  awBuff.durationMs = c3a.awakening.durationMs;
+  awBuff.durationMs = awakenDurMs;
   awBuff.startMs = now;
   awBuff.tag = BuffTag::Awakening;
   awBuff.source = kHeroEntityId;
@@ -798,9 +1370,13 @@ bool CombatSystem::RequestActivateSpirit() {
   anim.startMs = now;
   anim.durationMs = 500.0;
   ctx_.events.Emit(anim);
-  ctx_.events.Emit(EvResonance{true, sp.Profile().id, c3a.awakening.durationMs});
-  ctx_.events.Emit(EvSpiritUltimate{hero.Class(), pos, radius, c3a.awakening.durationMs, hits});
+  ctx_.events.Emit(EvResonance{true, sp.Profile().id, awakenDurMs});
+  ctx_.events.Emit(EvSpiritUltimate{hero.Class(), pos, radius, awakenDurMs, hits});
   EmitSfx(ctx_.data.Audio().rules.resonanceStarted, pos, kHeroEntityId);
+  // Wave 2 Boss Unique: leg_warden_ashring (ash_phoenix_pulse) on Awakening (R)!
+  if (HasEquippedLegendary("leg_warden_ashring")) {
+    FireUniqueAshPhoenixPulse(false);
+  }
 
   const char* calloutKey = hero.Class() == ClassId::Warrior   ? "ui.combat3a.awaken.warrior"
                            : hero.Class() == ClassId::Mage    ? "ui.combat3a.awaken.mage"
@@ -943,8 +1519,13 @@ void CombatSystem::TickKnockbacks(double dtMs) {
       const Vec2 origin = m->kbOrigin;
       const Vec2 slamPos = lastValid;
       m->kbActive = false;
-      const double bonusDmg = (std::max)(1.0, std::floor(baseDmg * c3a.physics.wallSlamDamageBonus));
-      const double bonusPoise = (std::max)(5.0, basePoise * c3a.physics.wallSlamPoiseBonus);
+      double bonusDmg = (std::max)(1.0, std::floor(baseDmg * c3a.physics.wallSlamDamageBonus));
+      double bonusPoise = (std::max)(5.0, basePoise * c3a.physics.wallSlamPoiseBonus);
+      // Wave 2 Boon: breach_wallslam_reaper -> 2x/2.5x/3x wall-slam dmg & +60%/90%/120% poise shred!
+      if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("breach_wallslam_reaper") > 0) {
+        bonusDmg = std::floor(bonusDmg * ctx_.sys.labyrinth->BoonValue("breach_wallslam_reaper"));
+        bonusPoise = bonusPoise * (1.0 + ctx_.sys.labyrinth->BoonSecondary("breach_wallslam_reaper"));
+      }
       ctx_.events.Emit(EvWallSlam{id, slamPos, bonusDmg, bonusPoise});
       EvFloatingText ft;
       ft.kind = FloatingTextKind::Custom;
@@ -1006,9 +1587,23 @@ void CombatSystem::PlaceElementalSurface(SurfaceKind surface, Vec2 origin, doubl
   h.startMs = now;
   h.tickMs = 1000.0;
   h.pulseAtStart = false;
-  h.heroTickDamage = 0.0;
-  h.hitsMonsters = dps > 0.0;
-  h.monsterTickDamage = dps;
+  if (source == kHeroEntityId) {
+    h.heroTickDamage = 0.0;
+    h.hitsMonsters = dps > 0.0;
+    h.monsterTickDamage = dps;
+  } else {
+    h.heroTickDamage = dps;
+    h.hitsMonsters = false;
+    h.monsterTickDamage = 0.0;
+    if (surface == SurfaceKind::Ice) {
+      h.hasStatus = true;
+      h.status.status = StatusType::Slow;
+      h.status.valueKind = StatusValueKind::Fixed;
+      h.status.amount = 30.0;
+      h.status.hasDuration = true;
+      h.status.durationMs = 2000;
+    }
+  }
   h.damageType = surface == SurfaceKind::Fire          ? DamageType::Fire
                  : surface == SurfaceKind::Ice         ? DamageType::Ice
                  : surface == SurfaceKind::PoisonMiasma ? DamageType::Poison
@@ -1069,6 +1664,15 @@ bool CombatSystem::TriggerSurfaceChemistry(Vec2 center, double radius, DamageTyp
     dmgMul = c3a.chemistry.shatterDamageMul;
     blastType = DamageType::Ice;
     labelKey = "ui.combat3a.reaction.shatter";
+    // Wave 2 Boon: frost_shatter_echo -> Shatter +60%/95%/130% AoE dmg + 15%/22%/30% MaxHP frost barrier!
+    if (ctx_.sys.labyrinth != nullptr && ctx_.sys.labyrinth->BoonRank("frost_shatter_echo") > 0) {
+      dmgMul *= (1.0 + ctx_.sys.labyrinth->BoonValue("frost_shatter_echo"));
+      if (ctx_.sys.hero != nullptr) {
+        const double shield = std::floor(ctx_.sys.hero->MaxHp() * ctx_.sys.labyrinth->BoonSecondary("frost_shatter_echo"));
+        action_.frostBarrier = (std::max)(action_.frostBarrier, shield);
+        action_.frostBarrierUntilMs = ctx_.Now() + 8000.0;
+      }
+    }
   } else if (reaction == ElementalReactionKind::Overload) {
     blastRadius = c3a.chemistry.overloadRadius;
     dmgMul = c3a.chemistry.overloadDamageMul;

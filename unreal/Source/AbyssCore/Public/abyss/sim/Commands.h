@@ -267,6 +267,35 @@ struct CmdRespec {
   bool skills = true;
 };
 
+// ---- Wave 2: Ember Tower Meta-Hub & Abyss Labyrinth 2.0 (appended) ----
+struct CmdEnterEmberTower {};
+struct CmdLeaveEmberTower {};
+struct CmdHomesteadUpgrade {
+  std::string buildingId;
+};
+struct CmdHomesteadHarvest {};
+struct CmdHomesteadCombineGem {
+  std::string gemId;
+};
+struct CmdHomesteadSendExpedition {
+  std::string petId;
+  std::string optionId;
+};
+struct CmdHomesteadClaimExpedition {};
+struct CmdHomesteadBuyBlessing {
+  std::string blessingId;
+};
+struct CmdLabyrinthEnter {
+  bool cursed = false;
+};
+struct CmdLabyrinthPickBoon {
+  int32_t choiceIndex = 0;
+};
+struct CmdLabyrinthDescend {
+  bool cursed = false;
+};
+struct CmdLabyrinthExtract {};
+
 using Command =
     std::variant<CmdMoveTo, CmdSetMoveInput, CmdStop, CmdPointerPress, CmdPointerHold, CmdAttackTarget, CmdClearTarget,
                  CmdCycleTarget, CmdCastSkill, CmdDodge, CmdToggleAutoCombat, CmdCycleAutoLoot, CmdUsePotion,
@@ -278,7 +307,10 @@ using Command =
                  CmdDialogueOpenTree, CmdMiniBossDialogueDismiss, CmdStoryAdvance, CmdStorySkip, CmdOpenPanel,
                  CmdClosePanel, CmdSetTouchMode, CmdAppBackground, CmdResolvePendingDeath, CmdDebug,
                  CmdPrimaryAttack, CmdParry, CmdHeavyAttack, CmdExecute, CmdSwapWeaponSet, CmdEquipSecondary,
-                 CmdUnequipSecondary, CmdActivateSpirit, CmdSetSkillMorph, CmdRespec>;
+                 CmdUnequipSecondary, CmdActivateSpirit, CmdSetSkillMorph, CmdRespec, CmdEnterEmberTower,
+                 CmdLeaveEmberTower, CmdHomesteadUpgrade, CmdHomesteadHarvest, CmdHomesteadCombineGem,
+                 CmdHomesteadSendExpedition, CmdHomesteadClaimExpedition, CmdHomesteadBuyBlessing, CmdLabyrinthEnter,
+                 CmdLabyrinthPickBoon, CmdLabyrinthDescend, CmdLabyrinthExtract>;
 
 // True for commands that drive the hero in the world (rejected while frozen, D13, or under a modal, U7).
 ABYSS_API bool IsHeroGameplayCommand(const Command& c);

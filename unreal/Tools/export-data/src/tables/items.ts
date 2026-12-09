@@ -19,6 +19,7 @@ import * as QuestRewards from '../../../../../src/systems/QuestRewards';
 import { leyFruitDropChance } from '../../../../../src/systems/PetSystem';
 import { BUILDINGS } from '../../../../../src/data/homestead';
 import { SHIELD_BASE_DEFENSE } from '../../../../GameData/combat3a';
+import { BOSS_UNIQUES, BOSS_UNIQUE_DROPS } from '../../../../GameData/bossUniques';
 import type { ItemInstance, ItemQuality, QuestDefinition } from '../../../../../src/data/types';
 import { assert, assertSource, plain, withRandom, type TableResult } from '../util';
 
@@ -120,21 +121,33 @@ function sets(): TableResult {
 
 function legendaries(): TableResult {
   const all = [
-    ...LegendaryItems.map(l => ({ ...plain(l), dungeonExclusive: false })),
-    ...DUNGEON_EXCLUSIVE_LEGENDARIES.map(l => ({ ...plain(l), dungeonExclusive: true })),
+    ...LegendaryItems.map(l => ({ ...plain(l), dungeonExclusive: false, bossExclusive: false })),
+    ...DUNGEON_EXCLUSIVE_LEGENDARIES.map(l => ({ ...plain(l), dungeonExclusive: true, bossExclusive: false })),
+    ...BOSS_UNIQUES.map(l => plain(l)),
   ];
+  const ids = all.map(l => (l as { id: string }).id);
+  assert(new Set(ids).size === ids.length, 'duplicate legendary id');
+  for (const drop of BOSS_UNIQUE_DROPS) {
+    assert(ids.includes(drop.legendaryId), `boss unique drop references unknown legendary ${drop.legendaryId}`);
+  }
   return {
     file: 'legendaries.json',
-    source: ['src/data/items/sets.ts', 'src/data/dungeonData.ts'],
+    source: ['src/data/items/sets.ts', 'src/data/dungeonData.ts', 'unreal/GameData/bossUniques.ts'],
     data: {
       legendaries: all,
+      uniqueDrops: plain(BOSS_UNIQUE_DROPS),
       lookup: 'first legendary (array order, overworld first) whose baseId matches; none → generic legendary (3–5 random affixes)',
       levelScale: { divisor: 35, min: 0.6, max: 1.5, rounding: 'Math.round' },
       // DECISIONS C11: specialEffect keys combat reads as item stats.
       appliedSpecialEffects: ['killHealPercent', 'elementalDamagePercent', 'doubleShot', 'ignoreDefense', 'dodgeCounter', 'damageReduction', 'cooldownReduction'],
       i18n: { name: 'data.legendary.<id>.name', effect: 'data.legendary.<id>.effect', affix: 'data.legAffix.<affixId>' },
     },
-    counts: { legendaries: all.length, overworld: LegendaryItems.length, dungeon: DUNGEON_EXCLUSIVE_LEGENDARIES.length },
+    counts: {
+      legendaries: all.length,
+      overworld: LegendaryItems.length + BOSS_UNIQUES.filter(u => !u.dungeonExclusive).length,
+      dungeon: DUNGEON_EXCLUSIVE_LEGENDARIES.length + BOSS_UNIQUES.filter(u => u.dungeonExclusive).length,
+      bossUniques: BOSS_UNIQUES.length,
+    },
   };
 }
 

@@ -1210,6 +1210,7 @@ HitWeight MonsterSystem::ApplyDamage(EntityId id, double amount, const DamageFla
     // K7 (3B review): a sub-dungeon guardian pays once per save. The record is made before the handlers run (a save
     // requested by one of them has it); `spent` is what this kill is.
     msg.spent = m->spent;
+    msg.isLabyrinthWarden = m->isLabyrinthWarden;
     if (m->role == MonsterRole::SubDungeonMiniBoss) {
       if (const SubDungeonDef* sd = ZoneSubDungeon()) ctx_.session.SetGuardianSlain(sd->id);
     }

@@ -49,6 +49,7 @@
 #include "abyss/sim/Snapshot.h"
 #include "abyss/story/StoryDirector.h"
 #include "abyss/world/Exploration.h"
+#include "abyss/world/Labyrinth.h"
 #include "abyss/world/Locomotion.h"
 #include "abyss/world/RandomEvents.h"
 #include "abyss/world/Zone.h"
@@ -96,6 +97,7 @@ struct SimImpl {
   std::unique_ptr<PetCompanion> petCompanion;
   std::unique_ptr<RandomEventSystem> randomEvents;
   std::unique_ptr<AudioDirector> audio;
+  std::unique_ptr<LabyrinthSystem> labyrinth;
 
   // ---- loop state ----
   std::vector<Command> pending;
@@ -142,6 +144,11 @@ struct SimImpl {
   // SimZone.cpp
   bool EnterZone(std::string_view mapId, bool hasTarget, Vec2 target);
   void ExitZone();
+  bool EnterEmberTower();
+  bool LeaveEmberTower();
+  bool EnterLabyrinth(bool cursed);
+  bool DescendLabyrinth(bool cursed);
+  bool ExtractLabyrinth();
   void RebuildEquipStats();
   void RecalcHeroDerived();
   void RetroGrantStoryPets();

@@ -113,6 +113,11 @@ struct ActionCombatState {
   bool bufferedPrimaryHasPoint = false;
   Vec2 bufferedPrimaryPoint;
   EntityId bufferedPrimaryHover = kNoEntity;
+  // Wave 2: Frost Shatter Echo barrier & Ash-Phoenix Ring defiance ICD.
+  double frostBarrier = 0;
+  double frostBarrierUntilMs = 0;
+  double ashPhoenixReadyAtMs = 0;
+  bool procGuard = false;
 
   void ClearPrimaryBuffer() {
     bufferedPrimary = false;
@@ -138,6 +143,9 @@ struct ActionCombatState {
     perfectDodgeClaimed = false;
     awakened = false;
     awakenedUntilMs = 0;
+    frostBarrier = 0;
+    frostBarrierUntilMs = 0;
+    procGuard = false;
     ClearPrimaryBuffer();
   }
 };

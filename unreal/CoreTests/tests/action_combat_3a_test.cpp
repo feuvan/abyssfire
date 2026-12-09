@@ -907,7 +907,7 @@ TEST_SUITE("combat") {
     SaveData parsed;
     std::string err;
     REQUIRE(ParseSave(savedJson, parsed, &err, &data) == SaveError::None);
-    CHECK(parsed.version == 5);
+    CHECK(parsed.version == 6);
     CHECK(parsed.activeWeaponSet == 1);
     CHECK_FALSE(parsed.skillMorphs.empty());
 

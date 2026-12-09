@@ -19,6 +19,7 @@
 #include "abyss/save/SaveData.h"
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
+#include "abyss/world/Labyrinth.h"
 
 namespace abyss {
 
@@ -554,7 +555,10 @@ InvResult InventorySystem::UseItem(std::string_view uid) {
   Hero* hero = ctx_.sys.hero;
   switch (base->consumableEffect) {
     case ConsumableEffect::Heal:
-      if (hero != nullptr) hero->Heal(base->consumableValue);
+      if (hero != nullptr) {
+        const double healMul = ctx_.sys.labyrinth != nullptr ? ctx_.sys.labyrinth->PotionHealMultiplier() : 1.0;
+        hero->Heal(std::floor(base->consumableValue * healMul));
+      }
       break;
     case ConsumableEffect::Mana:
       if (hero != nullptr) hero->RestoreMana(base->consumableValue);
