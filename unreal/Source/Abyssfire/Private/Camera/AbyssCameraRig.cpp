@@ -24,10 +24,27 @@ namespace AbyssCameraRigPrivate
 	constexpr float ReferenceAspect = 16.f / 9.f;
 	constexpr float ZoomNotchFraction = 0.1f;   // one wheel notch = 10 % of the zoom range
 	constexpr float ZoomSmoothingSec = 0.08f;
+	constexpr float OrbitSmoothingSec = 0.09f;
+	constexpr float OrbitResetSmoothingSec = 0.22f;
+	constexpr float AimLeadSmoothingSec = 0.22f;
+	constexpr float MaxAimLeadCm = 140.f;
+	constexpr float BossFramingZoom = 1.08f;
+	constexpr float BossFramingSmoothingSec = 0.45f;
+	constexpr float ExpandedZoomMin = 0.60f;
+	constexpr float ExpandedZoomMax = 1.35f;
+	constexpr float CloseZoomPitchDeg = -32.f;
+	constexpr float FarZoomPitchDeg = -52.f;
+	constexpr float CloseZoomFovHDeg = 42.f;
 	constexpr float SoftFollowSec = 0.6f;       // after a story focus the camera glides back
 	constexpr float SoftFollowLagSec = 0.35f;
 	constexpr float ShakeDecayRate = 4.f;       // exp(-4 t / duration): ~2 % of the peak at the end (C9)
 	constexpr double ShakeThrottleSec = 0.1;    // VFXManager: a shake < 100 ms after the last accepted one is ignored
+
+	float SmoothStep01(float T)
+	{
+		const float X = FMath::Clamp(T, 0.f, 1.f);
+		return X * X * (3.f - 2.f * X);
+	}
 }
 
 AAbyssCameraRig::AAbyssCameraRig()
@@ -46,28 +63,26 @@ AAbyssCameraRig::AAbyssCameraRig()
 
 void AAbyssCameraRig::Configure(const FAbyssArtShading& Shading, const abyss::WorldConstants* Constants)
 {
-	YawDeg = Shading.CameraYawDeg;
-	PitchDeg = Shading.CameraPitchDeg;
-	FovHDeg = Shading.CameraFovHDeg;
+	HomeYawDeg = Shading.CameraYawDeg;
+	BasePitchDeg = Shading.CameraPitchDeg;
+	BaseFovHDeg = Shading.CameraFovHDeg;
 	DefaultDistance = Shading.CameraDistanceCm;
 	FocusZ = Shading.CameraFocusZCm;
+	ZoomMin = AbyssCameraRigPrivate::ExpandedZoomMin;
+	ZoomMax = AbyssCameraRigPrivate::ExpandedZoomMax;
 	if (Constants != nullptr)
 	{
-		// world_constants.json is the gameplay-side copy of W1: zoom range, lag and the default framing. The manifest
-		// gives the angles the art was rendered with; its defaultDistanceCm (2537.3 cm, 16 tiles) is the art-preview
-		// framing and only the fallback without constants. W1 (art pass): framingTiles[0] tiles across the horizontal FOV
-		// at the focus, 13.4 x 50 / tan(17.5 deg) = 2125 cm (hero ~150 px feet-to-plume at 720p); the zoom range is
-		// relative to it (0.75-1.25x = 1594-2656 cm, so the old framing stays reachable).
-		ZoomMin = static_cast<float>(Constants->cameraZoomMin);
-		ZoomMax = static_cast<float>(Constants->cameraZoomMax);
+		// Expanded 3A action camera range: allow at least 0.60x..1.35x so dynamic pitch-on-zoom & tactical overview both shine.
+		ZoomMin = FMath::Min(static_cast<float>(Constants->cameraZoomMin), AbyssCameraRigPrivate::ExpandedZoomMin);
+		ZoomMax = FMath::Max(static_cast<float>(Constants->cameraZoomMax), AbyssCameraRigPrivate::ExpandedZoomMax);
 		FollowLagSec = static_cast<float>(Constants->cameraFollowLagSec);
 		if (!Shading.bValid)
 		{
-			YawDeg = static_cast<float>(Constants->cameraYawDeg);
-			PitchDeg = static_cast<float>(Constants->cameraPitchDeg);
-			FovHDeg = static_cast<float>(Constants->cameraFovDeg);
+			HomeYawDeg = static_cast<float>(Constants->cameraYawDeg);
+			BasePitchDeg = static_cast<float>(Constants->cameraPitchDeg);
+			BaseFovHDeg = static_cast<float>(Constants->cameraFovDeg);
 		}
-		const double HalfFovRad = FMath::DegreesToRadians(static_cast<double>(FovHDeg) * 0.5);
+		const double HalfFovRad = FMath::DegreesToRadians(static_cast<double>(BaseFovHDeg) * 0.5);
 		if (Constants->cameraFramingTilesW > 0.0 && HalfFovRad > 0.0)
 		{
 			DefaultDistance = static_cast<float>(Constants->cameraFramingTilesW * 100.0 * 0.5 / FMath::Tan(HalfFovRad));
@@ -77,7 +92,13 @@ void AAbyssCameraRig::Configure(const FAbyssArtShading& Shading, const abyss::Wo
 	{
 		Swap(ZoomMin, ZoomMax);
 	}
+	YawDeg = YawTargetDeg = HomeYawDeg;
+	bOrbitReturningHome = false;
+	PitchDeg = BasePitchDeg;
+	FovHDeg = BaseFovHDeg;
 	ZoomTarget = ZoomCurrent = FMath::Clamp(1.f, ZoomMin, ZoomMax);
+	BossZoomMultiplier = 1.f;
+	bBossFraming = false;
 	UpdateFov();
 }
 
@@ -96,7 +117,7 @@ float AAbyssCameraRig::GetCurrentDistance() const
 			Pulse = FMath::Lerp(PulseScale, 1.f, AbyssWorldUtil::EaseInOutSine((PulseElapsedSec - PulseInSec) / PulseOutSec));
 		}
 	}
-	return DefaultDistance * ZoomCurrent * Pulse;
+	return DefaultDistance * ZoomCurrent * BossZoomMultiplier * Pulse;
 }
 
 FVector AAbyssCameraRig::GetGroundForward() const
@@ -143,6 +164,65 @@ void AAbyssCameraRig::PulseZoom(float Scale, float InSec, float OutSec)
 	PulseElapsedSec = 0.f;
 }
 
+void AAbyssCameraRig::TriggerExecutionDolly()
+{
+	PulseZoom(0.86f, 0.07f, 0.32f);
+}
+
+void AAbyssCameraRig::AddOrbitInput(float DeltaYawDeg)
+{
+	if (!FMath::IsFinite(DeltaYawDeg) || FMath::IsNearlyZero(DeltaYawDeg))
+	{
+		return;
+	}
+	YawTargetDeg = FMath::UnwindDegrees(YawTargetDeg + DeltaYawDeg);
+	bOrbitReturningHome = false;
+}
+
+void AAbyssCameraRig::SetOrbitYaw(float TargetYawDeg)
+{
+	if (!FMath::IsFinite(TargetYawDeg))
+	{
+		return;
+	}
+	YawTargetDeg = FMath::UnwindDegrees(TargetYawDeg);
+	bOrbitReturningHome = false;
+}
+
+void AAbyssCameraRig::ResetOrbitToHome()
+{
+	YawTargetDeg = HomeYawDeg;
+	bOrbitReturningHome = true;
+}
+
+void AAbyssCameraRig::SetAimLeadOffset(const FVector2D& GroundAimDir, float Strength)
+{
+	const float Clamped = FMath::Clamp(Strength, 0.f, 1.f);
+	if (Clamped <= UE_KINDA_SMALL_NUMBER || GroundAimDir.IsNearlyZero())
+	{
+		AimLeadTarget = FVector2D::ZeroVector;
+		return;
+	}
+	AimLeadTarget = GroundAimDir.GetSafeNormal() * (AbyssCameraRigPrivate::MaxAimLeadCm * Clamped);
+}
+
+void AAbyssCameraRig::AddDirectionalKick(const FVector2D& GroundDir, float AmplitudeCm, float DurationSec)
+{
+	if (!bShakeEnabled || AmplitudeCm <= 0.f || DurationSec <= 0.f || GroundDir.IsNearlyZero())
+	{
+		return;
+	}
+	KickDir = GroundDir.GetSafeNormal();
+	KickAmplitudeCm = FMath::Clamp(AmplitudeCm, 0.f, 180.f);
+	KickDurationSec = FMath::Clamp(DurationSec, 0.04f, 1.0f);
+	KickElapsedSec = 0.f;
+}
+
+void AAbyssCameraRig::SetBossFramingActive(bool bActive)
+{
+	bBossFraming = bActive;
+}
+
 void AAbyssCameraRig::StartShake(float DurationMs, float Intensity, EAbyssShakeSource Source)
 {
 	if (!bShakeEnabled || DurationMs <= 0.f || Intensity <= 0.f)
@@ -175,6 +255,9 @@ void AAbyssCameraRig::StopShake()
 	ShakeElapsedSec = 0.f;
 	ShakeIntensity = 0.f;
 	ShakeOffset = FVector::ZeroVector;
+	KickAmplitudeCm = 0.f;
+	KickDurationSec = 0.f;
+	KickElapsedSec = 0.f;
 }
 
 void AAbyssCameraRig::Flash(const FLinearColor& Color, float DurationMs, float Alpha)
@@ -328,7 +411,6 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 	using namespace AbyssCameraRigPrivate;
 	RigRealClockSec += FMath::Max(0.f, RealDeltaSec);
 	ApplyViewTarget();
-	UpdateFov();
 
 	// ---- focus ----
 	if (bStoryFocus)
@@ -357,8 +439,25 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 		}
 	}
 
-	// ---- zoom ----
+	// ---- orbit yaw ----
+	{
+		const float YawDelta = FMath::FindDeltaAngleDegrees(YawDeg, YawTargetDeg);
+		if (FMath::Abs(YawDelta) <= 0.02f)
+		{
+			YawDeg = YawTargetDeg;
+			bOrbitReturningHome = false;
+		}
+		else
+		{
+			const float OrbitLag = bOrbitReturningHome ? OrbitResetSmoothingSec : OrbitSmoothingSec;
+			YawDeg = FMath::UnwindDegrees(YawDeg + YawDelta * AbyssWorldUtil::ExpBlend(RealDeltaSec, OrbitLag));
+		}
+	}
+
+	// ---- zoom, boss pull-back & dynamic pitch-on-zoom curve ----
 	ZoomCurrent = FMath::Lerp(ZoomCurrent, ZoomTarget, AbyssWorldUtil::ExpBlend(RealDeltaSec, ZoomSmoothingSec));
+	const float TargetBossZoom = bBossFraming ? BossFramingZoom : 1.f;
+	BossZoomMultiplier = FMath::Lerp(BossZoomMultiplier, TargetBossZoom, AbyssWorldUtil::ExpBlend(RealDeltaSec, BossFramingSmoothingSec));
 	if (PulseElapsedSec >= 0.f)
 	{
 		PulseElapsedSec += RealDeltaSec;
@@ -367,11 +466,54 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 			PulseElapsedSec = -1.f;
 		}
 	}
+	// Dynamic pitch & FOV curve:
+	//   Zoom in  (1.0 -> 0.60): pitch tilts up from BasePitchDeg (-50) to -32 deg, FOV widens 35 -> 42 deg.
+	//   Zoom out (1.0 -> 1.35): pitch tilts down from BasePitchDeg (-50) to -52 deg, FOV stays at BaseFovHDeg.
+	if (ZoomCurrent <= 1.f)
+	{
+		const float CloseSpan = FMath::Max(0.05f, 1.f - ZoomMin);
+		const float T = SmoothStep01((1.f - ZoomCurrent) / CloseSpan);
+		PitchDeg = FMath::Lerp(BasePitchDeg, CloseZoomPitchDeg, T);
+		FovHDeg = FMath::Lerp(BaseFovHDeg, FMath::Max(BaseFovHDeg, CloseZoomFovHDeg), T);
+	}
+	else
+	{
+		const float FarSpan = FMath::Max(0.05f, ZoomMax - 1.f);
+		const float T = SmoothStep01((ZoomCurrent - 1.f) / FarSpan);
+		PitchDeg = FMath::Lerp(BasePitchDeg, FarZoomPitchDeg, T);
+		FovHDeg = BaseFovHDeg;
+	}
+	UpdateFov();
 	const float Distance = GetCurrentDistance();
+
+	// ---- cursor aim look-ahead & directional strike kick ----
+	const FVector2D EffectiveLeadTarget = bStoryFocus ? FVector2D::ZeroVector : AimLeadTarget;
+	AimLeadCurrent = FMath::Lerp(AimLeadCurrent, EffectiveLeadTarget, AbyssWorldUtil::ExpBlend(RealDeltaSec, AimLeadSmoothingSec));
+	FVector KickOffset = FVector::ZeroVector;
+	const float FeelScale = FMath::Max(0.f, CVarAbyssShakeScale.GetValueOnGameThread());
+	if (KickDurationSec > 0.f && KickElapsedSec < KickDurationSec)
+	{
+		KickElapsedSec += RealDeltaSec;
+		if (bShakeEnabled && FeelScale > 0.f)
+		{
+			const float U = FMath::Clamp(KickElapsedSec / KickDurationSec, 0.f, 1.f);
+			// Crisp punch-out in the first 22 % then damped spring settle back to zero.
+			const float Envelope = U < 0.22f
+				? AbyssWorldUtil::EaseOutQuad(U / 0.22f)
+				: FMath::Exp(-4.2f * (U - 0.22f) / 0.78f) * FMath::Cos(PI * 0.5f * (U - 0.22f) / 0.78f);
+			const float Mag = KickAmplitudeCm * Envelope * FeelScale;
+			KickOffset = FVector(KickDir.X * Mag, KickDir.Y * Mag, 0.0);
+		}
+		if (KickElapsedSec >= KickDurationSec)
+		{
+			KickAmplitudeCm = 0.f;
+			KickDurationSec = 0.f;
+			KickElapsedSec = 0.f;
+		}
+	}
 
 	// ---- shake: uniform jitter re-randomised every frame, exponential decay ----
 	ShakeOffset = FVector::ZeroVector;
-	const float FeelScale = FMath::Max(0.f, CVarAbyssShakeScale.GetValueOnGameThread());
 	if (ShakeDurationSec > 0.f && ShakeElapsedSec < ShakeDurationSec)
 	{
 		// The clock runs even when the offset is suppressed (setting off / feel scale 0) so a stale shake never blocks
@@ -399,7 +541,10 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 	// ---- place the camera ----
 	const FRotator ViewRotation(PitchDeg, YawDeg, 0.f);
 	const FVector Forward = ViewRotation.Vector();
-	const FVector Pivot(Focus.X, Focus.Y, bHasHero || bStoryFocus ? Focus.Z : FocusZ);
+	const FVector Pivot(
+		Focus.X + AimLeadCurrent.X + KickOffset.X,
+		Focus.Y + AimLeadCurrent.Y + KickOffset.Y,
+		bHasHero || bStoryFocus ? Focus.Z : FocusZ);
 	SetActorLocationAndRotation(Pivot - Forward * Distance + ShakeOffset, ViewRotation);
 
 	UpdateFades(RealDeltaSec);

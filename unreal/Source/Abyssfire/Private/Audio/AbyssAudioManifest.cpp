@@ -279,6 +279,14 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 		Track.bLoop = M.Get("loop").AsBool(true);
 		Track.LengthSec = JsonFloat(M.Get("lengthSec"), 0.f);
 		Track.Gain = FMath::Max(0.f, JsonFloat(M.Get("gain"), 1.f));
+		const abyss::JsonValue& Stems = M.Get("stems");
+		if (Stems.IsObject())
+		{
+			Track.StemAssets[0] = JsonName(Stems.Get("ambient"));
+			Track.StemAssets[1] = JsonName(Stems.Get("tension"));
+			Track.StemAssets[2] = JsonName(Stems.Get("percussion"));
+			Track.StemAssets[3] = JsonName(Stems.Get("choir"));
+		}
 		const abyss::JsonValue& Credit = M.Get("credit");
 		if (Credit.IsObject())
 		{

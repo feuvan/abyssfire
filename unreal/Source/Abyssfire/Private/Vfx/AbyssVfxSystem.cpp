@@ -3,6 +3,7 @@
 #include "Abyssfire.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -18,6 +19,10 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/PackageName.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 #include <string>
 #include <string_view>
@@ -39,6 +44,8 @@
 #include "Framework/AbyssText.h"
 #include "Framework/AbyssUnits.h"
 #include "Framework/AbyssWorldView.h"
+#include "Vfx/AbyssCombatSpectacleRules.h"
+#include "Vfx/AbyssDynamicLightPool.h"
 #include "Vfx/AbyssVfxBudgetRules.h"
 #include "World/AbyssAssetLibrary.h"
 
@@ -210,6 +217,7 @@ void UAbyssVfxSystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Collection.InitializeDependency<UAbyssActorRegistry>();
 	Random.Initialize(0x5EEDF00Du);
+	DynamicLightPool = MakeShared<FAbyssDynamicLightPool>();
 	Library.LoadAll();
 	RefreshLoopBudget();
 	BindEvents();
@@ -230,6 +238,15 @@ void UAbyssVfxSystem::Deinitialize()
 		RenderActor->Destroy();
 		RenderActor = nullptr;
 	}
+	DynamicLightPool.Reset();
+	DynamicPointLights.Reset();
+	NiagaraCache.Reset();
+	MissingNiagaraSystems.Reset();
+	DebrisComponents.Reset();
+	DebrisMeshCache.Reset();
+	MissingDebrisMeshes.Reset();
+	FallbackDebrisCube = nullptr;
+	ActiveDebris.Reset();
 	PoolComponents.Reset();
 	PoolMaterials.Reset();
 	Pools.Reset();
@@ -369,6 +386,18 @@ void UAbyssVfxSystem::ClearAll()
 	// The toon light slots are rewritten (to 0 when no light is left) on the next tick.
 	LightSlotRefreshSec = 0.f;
 	bLightSlotsClear = false;
+	if (DynamicLightPool.IsValid())
+	{
+		DynamicLightPool->Clear(DynamicPointLights);
+	}
+	ActiveDebris.Reset();
+	for (UStaticMeshComponent* DebrisComp : DebrisComponents)
+	{
+		if (DebrisComp != nullptr)
+		{
+			DebrisComp->SetVisibility(false);
+		}
+	}
 	// Hide every instance right away (the next Render would do it too, but a zone teardown may not render again).
 	for (FPool& Pool : Pools)
 	{
@@ -1659,7 +1688,10 @@ void UAbyssVfxSystem::Tick(float VisualDeltaSec, const FAbyssFrameInfo& Frame, c
 		SweepAnchors();
 	}
 	UpdateLights(DeltaSec);
-	UpdateLightSlots(static_cast<float>(Frame.RealDeltaMs / 1000.0));
+	const float RealDeltaSec = static_cast<float>(Frame.RealDeltaMs / 1000.0);
+	UpdateLightSlots(RealDeltaSec);
+	UpdateDynamicLightPool(RealDeltaSec, Snap);
+	UpdateDebris(DeltaSec);
 	if (bRendererAvailable)
 	{
 		Render();
@@ -2176,6 +2208,21 @@ void UAbyssVfxSystem::HandleHit(const abyss::EvHit& Event)
 			Track.Handles[Free] = PlayFirst(Ids, Burst);
 			Track.LastRealSec = RealClockSec;
 		}
+		// Dynamic shadow-casting burst light + optional Niagara accent on crits, heavy strikes, and kills.
+		if (Event.crit || Event.killed || Event.weight == abyss::HitWeight::Heavy)
+		{
+			const FLinearColor FlashCol = Context.bHasColor ? Context.Color : Library.ElementPalette(Event.element).Core;
+			const FVector LightPos = Context.Target + FVector(0.0, 0.0, 95.0);
+			SpawnDynamicSpellLight(LightPos, FlashCol, Event.killed ? 72.f : 48.f, Event.killed ? 560.f : 440.f,
+				0.02f, 0.04f, Event.killed ? 0.34f : 0.22f, true);
+			const std::string_view NiagaraKey = Event.killed ? "hit.kill" : "hit.crit";
+			const std::string_view AssetName = AbyssCombatSpectacleRules::ResolveNiagaraAssetName(NiagaraKey);
+			if (!AssetName.empty())
+			{
+				SpawnNiagaraBurst(FName(*AbyssText::ToFString(AssetName)), LightPos, FRotator::ZeroRotator, FlashCol,
+					Event.killed ? 1.15f : 0.95f);
+			}
+		}
 	}
 	const bool bHeroBasic = Event.skillId.empty() && Event.source == abyss::kHeroEntityId && !Event.tick
 		&& Event.targetFaction == abyss::Faction::Monster;
@@ -2395,6 +2442,12 @@ void UAbyssVfxSystem::HandleResonance(const abyss::EvResonance& Event)
 	Context.bHasColor = true;
 	Context.Color = Color;
 	Play(FName(TEXT("hero.resonance")), Context);
+	SpawnDynamicSpellLight(Context.Origin + FVector(0.0, 0.0, 120.0), Color, 95.f, 740.f, 0.05f, 0.14f, 0.55f, true);
+	if (const std::string_view AwakenNs = AbyssCombatSpectacleRules::ResolveNiagaraAssetName("hero.awaken"); !AwakenNs.empty())
+	{
+		SpawnNiagaraBurst(FName(*AbyssText::ToFString(AwakenNs)), Context.Origin + FVector(0.0, 0.0, 60.0),
+			FRotator::ZeroRotator, Color, 1.f);
+	}
 	if (ResonanceAuraHandle == 0)
 	{
 		StartResonanceAura(Hero, Color);
@@ -2655,6 +2708,12 @@ void UAbyssVfxSystem::HandleLevelUp(const abyss::EvLevelUp& Event)
 	Context.TargetActor = FindActor(abyss::kHeroEntityId);
 	Context.Origin = Context.Point = Context.Target;
 	Play(FName(TEXT("hero.levelup")), Context);
+	const FLinearColor GoldCol = AbyssWorldUtil::ColorFromRgb(0xFFD75A);
+	SpawnDynamicSpellLight(Context.Target + FVector(0.0, 0.0, 140.0), GoldCol, 110.f, 780.f, 0.06f, 0.18f, 0.65f, true);
+	if (const std::string_view LvNs = AbyssCombatSpectacleRules::ResolveNiagaraAssetName("hero.levelup"); !LvNs.empty())
+	{
+		SpawnNiagaraBurst(FName(*AbyssText::ToFString(LvNs)), Context.Target, FRotator::ZeroRotator, GoldCol, 1.f);
+	}
 }
 
 void UAbyssVfxSystem::HandleItemPicked(const abyss::EvItemPicked& Event)
@@ -2788,6 +2847,13 @@ void UAbyssVfxSystem::HandleLootDropped(const abyss::EvLootDropped& Event)
 		const FName Ids[] = { Event.quality == abyss::ItemQuality::Set ? FName(TEXT("loot.drop.set")) : FName(TEXT("loot.drop.legendary")),
 			FName(TEXT("loot.drop.legendary")), FName(TEXT("loot.drop")) };
 		PlayFirst(Ids, Context);
+		SpawnDynamicSpellLight(Context.Origin + FVector(0.0, 0.0, 160.0), Context.Color, 105.f, 680.f, 0.05f, 0.25f, 0.85f, true);
+		const std::string_view LootNs = AbyssCombatSpectacleRules::ResolveNiagaraAssetName(
+			Event.quality == abyss::ItemQuality::Set ? "loot.set" : "loot.legendary");
+		if (!LootNs.empty())
+		{
+			SpawnNiagaraBurst(FName(*AbyssText::ToFString(LootNs)), Context.Origin, FRotator::ZeroRotator, Context.Color, 1.f);
+		}
 		break;
 	}
 	case abyss::ItemQuality::Normal:
@@ -2881,6 +2947,22 @@ void UAbyssVfxSystem::HandleSkillVfx(const abyss::EvSkillVfx& Event)
 	}
 	const FName Ids[] = { MakeId(TEXT("skill."), Event.vfxId), MakeId(TEXT("skill."), Event.skillId), FName(TEXT("skill.default")) };
 	PlayFirst(Ids, Context);
+	// Dynamic spell blast point light + optional element Niagara system.
+	{
+		const FLinearColor SpellColor = Context.bHasColor ? Context.Color
+			: Library.ElementPalette(Context.bHasElement ? Context.Element : abyss::DamageType::Physical).Core;
+		const FVector BlastPos = Context.Point + FVector(0.0, 0.0, 110.0);
+		const float BlastRadius = FMath::Clamp(Context.RadiusCm * 2.4f, 420.f, 920.f);
+		SpawnDynamicSpellLight(BlastPos, SpellColor, 68.f, BlastRadius, 0.04f, 0.08f, 0.42f, true);
+		const FString ElemKey = FString(TEXT("skill.")) + AbyssText::ToFString(abyss::EnumName(Context.Element)).ToLower();
+		const std::string ElemStd = AbyssText::ToStd(ElemKey);
+		const std::string_view SkillNs = AbyssCombatSpectacleRules::ResolveNiagaraAssetName(ElemStd);
+		if (!SkillNs.empty())
+		{
+			const FRotator BlastRot(0.f, FMath::RadiansToDegrees(FMath::Atan2(Context.Blow.Y, Context.Blow.X)), 0.f);
+			SpawnNiagaraBurst(FName(*AbyssText::ToFString(SkillNs)), BlastPos, BlastRot, SpellColor, 1.f);
+		}
+	}
 	if (Skill != nullptr && Skill->hasArrowDelay && Skill->port.coneDeg > 0.0)
 	{
 		LaunchPerTargetArrows(Event, *Skill);
@@ -2995,5 +3077,365 @@ void UAbyssVfxSystem::UpdateStatusLoops(const abyss::Snapshot& Snap)
 		Context.TargetActor = Actor;
 		const int32 Handle = Play(StatusRecipeId(Type), Context);
 		StatusLoops.Add(Pair.Key, Handle);   // 0 when the recipe does not exist: remembered, not retried every frame
+	}
+}
+
+// =====================================================================================================================
+// 3A desktop spectacle: dynamic shadow-casting spell lights, Niagara runtime spawner, and fractured physics debris
+// =====================================================================================================================
+
+void UAbyssVfxSystem::SpawnDynamicSpellLight(const FVector& WorldPos, const FLinearColor& Color, float Intensity,
+	float RadiusCm, float AttackSec, float HoldSec, float DecaySec, bool bPreferShadows)
+{
+	if (!DynamicLightPool.IsValid())
+	{
+		return;
+	}
+	DynamicLightPool->SpawnBurstLight(WorldPos, Color, Intensity, RadiusCm, AttackSec, HoldSec, DecaySec, bPreferShadows);
+}
+
+void UAbyssVfxSystem::UpdateDynamicLightPool(float RealDeltaSec, const abyss::Snapshot& Snap)
+{
+	if (!DynamicLightPool.IsValid() || !EnsureRenderer() || RenderActor == nullptr)
+	{
+		return;
+	}
+	DynamicLightPool->EnsurePool(*RenderActor, DynamicPointLights);
+
+	TArray<FAbyssDynamicLightRequest, TInlineAllocator<32>> FrameLights;
+
+	// 1. Active VFX recipe lights (camp hearths, Pit lamps, burning hazards, resonance aura; skip hero halo).
+	for (const FLight& Light : Lights)
+	{
+		if (Light.Handle == HeroHaloHandle)
+		{
+			continue;
+		}
+		const float Alpha = LightAlphaNow(Light);
+		if (Alpha <= UE_KINDA_SMALL_NUMBER || Light.RadiusCm <= 1.f)
+		{
+			continue;
+		}
+		FAbyssDynamicLightRequest& Req = FrameLights.AddDefaulted_GetRef();
+		const FVector BasePos = AnchorPosition(Light.Anchor);
+		Req.Location = BasePos + FVector(0.0, 0.0, FMath::Max(65.f, Light.HeightCm));
+		Req.Color = Light.Color;
+		Req.Intensity = FMath::Clamp(Alpha * 68.f, 8.f, 85.f);
+		Req.AttenuationRadiusCm = FMath::Clamp(Light.RadiusCm * 2.2f, 320.f, 950.f);
+		Req.bBurst = false;
+		Req.bPreferShadows = Light.RadiusCm >= 180.f;
+	}
+
+	// 2. Flying projectiles illuminate ground, walls, and volumetric fog along their flight path.
+	for (const TPair<uint32, FProjectile>& Pair : Projectiles)
+	{
+		const FProjectile& Proj = Pair.Value;
+		FAbyssDynamicLightRequest& Req = FrameLights.AddDefaulted_GetRef();
+		Req.Location = Proj.Position + FVector(0.0, 0.0, 45.0);
+		Req.Color = Proj.bHasColor ? Proj.Color : FLinearColor(1.f, 0.55f, 0.22f, 1.f);
+		Req.Intensity = 42.f;
+		Req.AttenuationRadiusCm = 420.f;
+		Req.bBurst = true;
+		Req.bPreferShadows = false;
+	}
+
+	// 3. Towering Legendary and Set ground loot pillars cast real volumetric light shafts.
+	for (const abyss::GroundItemView& Drop : Snap.groundItems)
+	{
+		if (Drop.quality != abyss::ItemQuality::Legendary && Drop.quality != abyss::ItemQuality::Set)
+		{
+			continue;
+		}
+		FAbyssDynamicLightRequest& Req = FrameLights.AddDefaulted_GetRef();
+		const FVector DropPos = TileToGround(Drop.pos + Drop.visualOffset);
+		Req.Location = DropPos + FVector(0.0, 0.0, 150.0);
+		Req.Color = AbyssVfxSystemPrivate::QualityColor(Drop.quality);
+		Req.Intensity = 52.f;
+		Req.AttenuationRadiusCm = 520.f;
+		Req.bBurst = false;
+		Req.bPreferShadows = true;
+	}
+
+	DynamicLightPool->Update(RealDeltaSec, CameraFocus, FrameLights, DynamicPointLights, Quality.Tier, Quality.bMobile);
+}
+
+UNiagaraSystem* UAbyssVfxSystem::LoadNiagaraSystem(FName SystemName)
+{
+	if (SystemName.IsNone())
+	{
+		return nullptr;
+	}
+	if (const TObjectPtr<UNiagaraSystem>* Cached = NiagaraCache.Find(SystemName))
+	{
+		return Cached->Get();
+	}
+	if (MissingNiagaraSystems.Contains(SystemName))
+	{
+		return nullptr;
+	}
+	const FString PackagePath = FString::Printf(TEXT("/Game/Abyssfire/VFX/Niagara/%s"), *SystemName.ToString());
+	if (!FPackageName::DoesPackageExist(PackagePath))
+	{
+		MissingNiagaraSystems.Add(SystemName);
+		return nullptr;
+	}
+	const FString ObjectPath = FString::Printf(TEXT("%s.%s"), *PackagePath, *SystemName.ToString());
+	UNiagaraSystem* Loaded = LoadObject<UNiagaraSystem>(nullptr, *ObjectPath);
+	if (Loaded != nullptr)
+	{
+		NiagaraCache.Add(SystemName, Loaded);
+	}
+	else
+	{
+		MissingNiagaraSystems.Add(SystemName);
+	}
+	return Loaded;
+}
+
+UNiagaraComponent* UAbyssVfxSystem::SpawnNiagaraBurst(FName SystemName, const FVector& WorldPos,
+	const FRotator& Rotation, const FLinearColor& Color, float Scale)
+{
+	UWorld* OwningWorld = GetWorld();
+	if (OwningWorld == nullptr || !OwningWorld->HasBegunPlay())
+	{
+		return nullptr;
+	}
+	UNiagaraSystem* System = LoadNiagaraSystem(SystemName);
+	if (System == nullptr)
+	{
+		return nullptr;
+	}
+	const float ClampedScale = FMath::Clamp(Scale, 0.1f, 8.f);
+	UNiagaraComponent* Comp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+		OwningWorld, System, WorldPos, Rotation, FVector(ClampedScale), /*bAutoDestroy*/ true, /*bAutoActivate*/ true,
+		ENCPoolMethod::AutoRelease, /*bPreCullCheck*/ true);
+	if (Comp != nullptr)
+	{
+		Comp->SetVariableLinearColor(FName(TEXT("User.Color")), Color);
+		Comp->SetColorParameter(FName(TEXT("Color")), Color);
+	}
+	return Comp;
+}
+
+UNiagaraComponent* UAbyssVfxSystem::SpawnNiagaraAttached(FName SystemName, USceneComponent* AttachTo,
+	FName SocketName, const FLinearColor& Color, float Scale)
+{
+	if (AttachTo == nullptr)
+	{
+		return nullptr;
+	}
+	UNiagaraSystem* System = LoadNiagaraSystem(SystemName);
+	if (System == nullptr)
+	{
+		return nullptr;
+	}
+	const float ClampedScale = FMath::Clamp(Scale, 0.1f, 8.f);
+	UNiagaraComponent* Comp = UNiagaraFunctionLibrary::SpawnSystemAttached(
+		System, AttachTo, SocketName, FVector::ZeroVector, FRotator::ZeroRotator, FVector(ClampedScale),
+		EAttachLocation::SnapToTarget, /*bAutoDestroy*/ true, ENCPoolMethod::AutoRelease, /*bAutoActivate*/ true,
+		/*bPreCullCheck*/ true);
+	if (Comp != nullptr)
+	{
+		Comp->SetVariableLinearColor(FName(TEXT("User.Color")), Color);
+		Comp->SetColorParameter(FName(TEXT("Color")), Color);
+	}
+	return Comp;
+}
+
+UStaticMesh* UAbyssVfxSystem::LoadDebrisChunkMesh(FName PropId, int32 VariantIndex)
+{
+	if (!PropId.IsNone())
+	{
+		const FName MeshName(*FString::Printf(TEXT("SM_Frac_%s_%02d"), *PropId.ToString(), VariantIndex));
+		if (const TObjectPtr<UStaticMesh>* Cached = DebrisMeshCache.Find(MeshName))
+		{
+			return Cached->Get();
+		}
+		if (!MissingDebrisMeshes.Contains(MeshName))
+		{
+			const FString PackagePath = FString::Printf(TEXT("/Game/Abyssfire/Meshes/Destructibles/%s"), *MeshName.ToString());
+			if (FPackageName::DoesPackageExist(PackagePath))
+			{
+				const FString ObjectPath = FString::Printf(TEXT("%s.%s"), *PackagePath, *MeshName.ToString());
+				if (UStaticMesh* Loaded = LoadObject<UStaticMesh>(nullptr, *ObjectPath))
+				{
+					DebrisMeshCache.Add(MeshName, Loaded);
+					return Loaded;
+				}
+			}
+			MissingDebrisMeshes.Add(MeshName);
+		}
+	}
+	if (FallbackDebrisCube == nullptr)
+	{
+		FallbackDebrisCube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	}
+	return FallbackDebrisCube.Get();
+}
+
+UStaticMeshComponent* UAbyssVfxSystem::AcquireDebrisComponent(int32& OutSlot)
+{
+	OutSlot = INDEX_NONE;
+	if (!EnsureRenderer() || RenderActor == nullptr || RenderActor->GetRootComponent() == nullptr)
+	{
+		return nullptr;
+	}
+	// Reuse any hidden pooled component first.
+	for (int32 Slot = 0; Slot < DebrisComponents.Num(); ++Slot)
+	{
+		UStaticMeshComponent* Comp = DebrisComponents[Slot].Get();
+		if (Comp != nullptr && !Comp->IsVisible())
+		{
+			OutSlot = Slot;
+			return Comp;
+		}
+	}
+	if (DebrisComponents.Num() < AbyssCombatSpectacleRules::DebrisMaxChunks)
+	{
+		const int32 Slot = DebrisComponents.Num();
+		UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(RenderActor.Get(),
+			FName(*FString::Printf(TEXT("AbyssDebris_%02d"), Slot)));
+		Comp->SetMobility(EComponentMobility::Movable);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetGenerateOverlapEvents(false);
+		Comp->SetCanEverAffectNavigation(false);
+		Comp->SetCastShadow(!Quality.bMobile && Quality.Tier >= 2);
+		Comp->SetVisibility(false);
+		Comp->SetupAttachment(RenderActor->GetRootComponent());
+		Comp->RegisterComponent();
+		DebrisComponents.Add(Comp);
+		OutSlot = Slot;
+		return Comp;
+	}
+	// Pool full: recycle the oldest active debris chunk.
+	if (ActiveDebris.Num() > 0)
+	{
+		int32 OldestIdx = 0;
+		for (int32 Idx = 1; Idx < ActiveDebris.Num(); ++Idx)
+		{
+			if (ActiveDebris[Idx].AgeSec > ActiveDebris[OldestIdx].AgeSec)
+			{
+				OldestIdx = Idx;
+			}
+		}
+		OutSlot = ActiveDebris[OldestIdx].ComponentSlot;
+		ActiveDebris.RemoveAtSwap(OldestIdx, EAllowShrinking::No);
+		return DebrisComponents.IsValidIndex(OutSlot) ? DebrisComponents[OutSlot].Get() : nullptr;
+	}
+	return nullptr;
+}
+
+void UAbyssVfxSystem::SpawnFracturedDebris(FName PropId, const FVector& WorldPos, const FVector& HitDir, int32 ChunkCount)
+{
+	if (!EnsureRenderer() || RenderActor == nullptr)
+	{
+		return;
+	}
+	const int32 Count = FMath::Clamp(ChunkCount, 1, Quality.bMobile ? 5 : 14);
+	FVector Dir = FVector(HitDir.X, HitDir.Y, 0.0).GetSafeNormal();
+	if (Dir.IsNearlyZero())
+	{
+		Dir = FVector(1.0, 0.0, 0.0);
+	}
+	const bool bCastShadow = !Quality.bMobile && Quality.Tier >= 2;
+
+	for (int32 i = 0; i < Count; ++i)
+	{
+		int32 Slot = INDEX_NONE;
+		UStaticMeshComponent* Comp = AcquireDebrisComponent(Slot);
+		if (Comp == nullptr || Slot == INDEX_NONE)
+		{
+			break;
+		}
+		UStaticMesh* ChunkMesh = LoadDebrisChunkMesh(PropId, i % 4);
+		if (ChunkMesh == nullptr)
+		{
+			continue;
+		}
+		const bool bUsingFallback = (ChunkMesh == FallbackDebrisCube.Get());
+		Comp->SetStaticMesh(ChunkMesh);
+		Comp->SetCastShadow(bCastShadow);
+
+		FDebrisChunk& Chunk = ActiveDebris.AddDefaulted_GetRef();
+		Chunk.ComponentSlot = Slot;
+		Chunk.Position = WorldPos + FVector(Random.FRandRange(-22.f, 22.f), Random.FRandRange(-22.f, 22.f), Random.FRandRange(18.f, 58.f));
+		const float AngleRad = FMath::DegreesToRadians(Random.FRandRange(-55.f, 55.f));
+		const FVector SpreadDir(
+			Dir.X * FMath::Cos(AngleRad) - Dir.Y * FMath::Sin(AngleRad),
+			Dir.X * FMath::Sin(AngleRad) + Dir.Y * FMath::Cos(AngleRad),
+			0.0);
+		const float HorizSpeed = Random.FRandRange(140.f, 420.f);
+		const float UpSpeed = Random.FRandRange(220.f, 520.f);
+		Chunk.Velocity = SpreadDir * HorizSpeed + FVector(0.0, 0.0, UpSpeed);
+		Chunk.Rotation = FRotator(Random.FRandRange(0.f, 360.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(0.f, 360.f));
+		Chunk.AngularVelDegS = FVector(
+			Random.FRandRange(-520.f, 520.f),
+			Random.FRandRange(-520.f, 520.f),
+			Random.FRandRange(-520.f, 520.f));
+		// Procedural splinter/stone-shard proportions when SM_Frac_* is absent; unit scale for authored chunks.
+		Chunk.BaseScale = bUsingFallback
+			? FVector(Random.FRandRange(0.10f, 0.24f), Random.FRandRange(0.06f, 0.16f), Random.FRandRange(0.05f, 0.14f))
+			: FVector(Random.FRandRange(0.85f, 1.15f));
+		Chunk.AgeSec = 0.f;
+		Chunk.LifeSec = AbyssCombatSpectacleRules::DebrisLifetimeSec;
+		Chunk.bSettled = false;
+
+		Comp->SetWorldLocationAndRotation(Chunk.Position, Chunk.Rotation);
+		Comp->SetWorldScale3D(Chunk.BaseScale);
+		Comp->SetVisibility(true);
+	}
+}
+
+void UAbyssVfxSystem::UpdateDebris(float DeltaSec)
+{
+	if (ActiveDebris.Num() == 0 || DeltaSec <= 0.f)
+	{
+		return;
+	}
+	for (int32 Idx = ActiveDebris.Num() - 1; Idx >= 0; --Idx)
+	{
+		FDebrisChunk& Chunk = ActiveDebris[Idx];
+		Chunk.AgeSec += DeltaSec;
+		UStaticMeshComponent* Comp = DebrisComponents.IsValidIndex(Chunk.ComponentSlot)
+			? DebrisComponents[Chunk.ComponentSlot].Get() : nullptr;
+		if (Chunk.AgeSec >= Chunk.LifeSec || Comp == nullptr)
+		{
+			if (Comp != nullptr)
+			{
+				Comp->SetVisibility(false);
+			}
+			ActiveDebris.RemoveAtSwap(Idx, EAllowShrinking::No);
+			continue;
+		}
+		if (!Chunk.bSettled)
+		{
+			Chunk.Velocity.Z += AbyssCombatSpectacleRules::DebrisGravityCmS2 * DeltaSec;
+			Chunk.Position += Chunk.Velocity * DeltaSec;
+			Chunk.Rotation.Pitch += Chunk.AngularVelDegS.X * DeltaSec;
+			Chunk.Rotation.Yaw += Chunk.AngularVelDegS.Y * DeltaSec;
+			Chunk.Rotation.Roll += Chunk.AngularVelDegS.Z * DeltaSec;
+
+			const double FloorZ = GroundZ(Chunk.Position.X, Chunk.Position.Y) + 5.0;
+			if (Chunk.Position.Z <= FloorZ)
+			{
+				Chunk.Position.Z = FloorZ;
+				if (Chunk.Velocity.Z < -35.0)
+				{
+					Chunk.Velocity.Z = -Chunk.Velocity.Z * AbyssCombatSpectacleRules::DebrisRestitution;
+					Chunk.Velocity.X *= AbyssCombatSpectacleRules::DebrisBounceFriction;
+					Chunk.Velocity.Y *= AbyssCombatSpectacleRules::DebrisBounceFriction;
+					Chunk.AngularVelDegS *= 0.62;
+				}
+				else
+				{
+					Chunk.Velocity = FVector::ZeroVector;
+					Chunk.AngularVelDegS = FVector::ZeroVector;
+					Chunk.bSettled = true;
+				}
+			}
+		}
+		const float Fade = AbyssCombatSpectacleRules::ComputeDebrisFade(Chunk.AgeSec, Chunk.LifeSec);
+		Comp->SetWorldLocationAndRotation(Chunk.Position, Chunk.Rotation);
+		Comp->SetWorldScale3D(Chunk.BaseScale * FMath::Max(0.01f, Fade));
 	}
 }

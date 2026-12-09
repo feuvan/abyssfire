@@ -326,6 +326,8 @@ private:
 		bool bFaceFollowsCore = false;
 		float TelegraphRemainingSec = 0.f;
 		float TelegraphTotalSec = 0.f;
+		/** Spine-split upper-body action: legs keep running/strafing while upper body swings/aims. */
+		bool bUpperBodyOnly = false;
 	};
 
 	UAnimSequence* FindClip(FName ClipName) const;
@@ -335,6 +337,8 @@ private:
 	/** bForceLoop: hold / stun poses loop whatever the clip's own loop flag (AbyssAnimActionRules::ForcesLoop). */
 	void PlayClip(const FAbyssArtClip& Clip, float Rate, float StartSec, const char* ToState, bool bForceLoop = false);
 	void UpdateLocomotion(const FAbyssCharacterFrame& Frame);
+	/** Game-thread terrain sampling for two-bone foot IK and upper-body aim yaw twist. */
+	void UpdateUpperBodyAndFootIk(const FAbyssCharacterFrame& Frame);
 	/** Advances CurrentYawDeg; true when it changed (PresentFrame applies it together with the location). */
 	bool UpdateFacing(const FAbyssCharacterFrame& Frame, float DeltaSec);
 	/** bSingleView: the facing shown for a desired one (se / sw toward the camera; bAimed keeps an aim in front). */
@@ -540,6 +544,8 @@ private:
 	float IdleVariantRemainingSec = -1.f;
 	/** The last frame's visual delta (UpdateLocomotion's clock for the idle variant). */
 	float LocomotionDeltaSec = 0.f;
+	bool bLastFrameMoving = false;
+	FVector2D LastMoveFacing = FVector2D::ZeroVector;
 	const char* CurrentState = "idle";   // anim_timing.json transition state names
 	int32 AttackVariant = 0;
 	float FreezeRemainingMs = 0.f;

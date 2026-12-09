@@ -27,6 +27,17 @@ struct FAbyssAnimLayer
 	bool bLoop = true;
 };
 
+/** Game-thread terrain foot IK inputs copied as pure POD into FAbyssAnimProxy (zero UObject/UWorld access on worker). */
+struct FAbyssFootIkParams
+{
+	float LeftFootOffsetCm = 0.f;
+	float RightFootOffsetCm = 0.f;
+	float PelvisOffsetCm = 0.f;
+	float LeftSlopePitchDeg = 0.f;
+	float RightSlopePitchDeg = 0.f;
+	float Alpha = 0.f;
+};
+
 struct FAbyssAnimProxy : public FAnimInstanceProxy
 {
 	FAbyssAnimProxy() = default;
@@ -38,15 +49,36 @@ struct FAbyssAnimProxy : public FAnimInstanceProxy
 protected:
 	/** Game thread: advance the instance's clock (UAbyssAnimInstance::AdvanceClock), then copy the layers. */
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
-	/** Worker thread: sample + blend + additive. Returns true (there is no node graph). */
+	/** Worker thread: sample + blend + spine-split upper body + torso aim twist + two-bone foot IK + additive. */
 	virtual bool Evaluate(FPoseContext& Output) override;
 
 private:
+	void EnsureBoneCache(const FBoneContainer& BoneContainer);
+
 	FAbyssAnimLayer FromLayer;
 	FAbyssAnimLayer ToLayer;
 	float ToWeight = 1.f;
+	FAbyssAnimLayer UpperLayer;
+	float UpperWeight = 0.f;
+	float TorsoAimYawDeg = 0.f;
+	FAbyssFootIkParams FootIk;
 	FAbyssAnimLayer AddLayer;
 	float AddWeight = 0.f;
+
+	// Worker-thread bone cache, rebuilt automatically whenever BoneContainer serial changes.
+	uint16 CachedBoneSerial = 0;
+	bool bBoneCacheValid = false;
+	FCompactPoseBoneIndex PelvisBone{ INDEX_NONE };
+	FCompactPoseBoneIndex Spine01Bone{ INDEX_NONE };
+	FCompactPoseBoneIndex Spine02Bone{ INDEX_NONE };
+	FCompactPoseBoneIndex Spine03Bone{ INDEX_NONE };
+	FCompactPoseBoneIndex ThighLBone{ INDEX_NONE };
+	FCompactPoseBoneIndex CalfLBone{ INDEX_NONE };
+	FCompactPoseBoneIndex FootLBone{ INDEX_NONE };
+	FCompactPoseBoneIndex ThighRBone{ INDEX_NONE };
+	FCompactPoseBoneIndex CalfRBone{ INDEX_NONE };
+	FCompactPoseBoneIndex FootRBone{ INDEX_NONE };
+	TBitArray<> UpperBodyMask;
 };
 
 UCLASS(Transient, NotBlueprintable)
@@ -66,6 +98,20 @@ public:
 		TConstArrayView<FAbyssArtNotify> Notifies);
 	/** Locomotion speed matching: changes the rate of the current clip without restarting it. */
 	void SetPlayRate(float PlayRate);
+	/**
+	 * Spine-split upper-body action layer (blends spine_01 and all upper-body/arm/head descendants over running legs
+	 * for 360-degree strafe-shooting and move-while-slashing).
+	 */
+	void SetUpperBodyAction(UAnimSequence* Seq, bool bLoop, float PlayRate, float BlendInSec, float BlendOutSec,
+		float StartTimeSec, TConstArrayView<FAbyssArtNotify> Notifies = {});
+	/** Smoothly blends out any active upper-body action layer. */
+	void ClearUpperBodyAction(float BlendOutSec = 0.1f);
+	bool IsUpperBodyActionActive() const { return UpperSeq != nullptr && UpperWeightCurrent > UE_KINDA_SMALL_NUMBER; }
+	/** Smooth procedural spine yaw twist toward the aim direction (degrees, clamped to +-60). */
+	void SetTorsoAimYawOffset(float YawDeg);
+	/** Game-thread ground-height offsets for two-bone leg IK and pelvis drop on 3D terrain slopes. */
+	void SetFootGroundOffsets(float LeftFootOffsetCm, float RightFootOffsetCm, float LeftSlopePitchDeg,
+		float RightSlopePitchDeg, float IkAlpha);
 	/** Additive one-shot on top of the current pose (HurtAdd), weight fading out over the clip's last 30 %. */
 	void PlayAdditive(UAnimSequence* Seq, float Weight, float PlayRate = 1.f);
 	/** Hit-stop (combat-feel.md 11.2): freezes this actor's animation only. */
@@ -93,7 +139,7 @@ private:
 	 * after PreUpdateAnimation (the copy would always sample the previous update's times).
 	 */
 	void AdvanceClock(float DeltaSeconds);
-	void FireNotifies(float PrevTimeSec, float NewTimeSec, float LengthSec, bool bWrapped);
+	void FireNotifies(const TArray<FAbyssArtNotify>& Notifies, float PrevTimeSec, float NewTimeSec, float LengthSec, bool bWrapped);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> FromSeq;
@@ -102,13 +148,28 @@ private:
 	TObjectPtr<UAnimSequence> ToSeq;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> UpperSeq;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> AdditiveSeq;
 
 	TArray<FAbyssArtNotify> CurrentNotifies;
+	TArray<FAbyssArtNotify> UpperNotifies;
 	float FromTime = 0.f;
 	float ToTime = 0.f;
 	float FromRate = 1.f;
 	float Rate = 1.f;
+	float UpperTime = 0.f;
+	float UpperRate = 1.f;
+	float UpperBlendInSec = 0.08f;
+	float UpperBlendOutSec = 0.12f;
+	float UpperWeightCurrent = 0.f;
+	bool bUpperLoop = false;
+	bool bUpperFadingOut = false;
+	float TorsoAimYawTarget = 0.f;
+	float TorsoAimYawCurrent = 0.f;
+	FAbyssFootIkParams FootIkTarget;
+	FAbyssFootIkParams FootIkCurrent;
 	float AddTime = 0.f;
 	float AddWeightTarget = 0.f;
 	float AddRate = 1.f;

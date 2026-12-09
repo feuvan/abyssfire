@@ -581,8 +581,50 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 		// U6 (3D notes 23 / 24): a hand-authored sub-dungeon - the rock the rooms are cut from and everything beyond the map is void
 		// (vertex alpha 0: black), flat (no hills to light) and only as wide as the camera can see past the border.
 		Settings.bVoidRock = true;
+		Settings.bEnableRelief = false;
 		Settings.SkirtHillCm = 0.f;
 		Settings.SkirtTiles = 14;
+	}
+	else
+	{
+		// Populate elevated camp & boss daises so major landmarks sit on sculpted plateaus.
+		for (const abyss::Vec2& Camp : Snap.zone.camps)
+		{
+			FAbyssTerrainDais Dais;
+			Dais.TileCenter = FVector2D(Camp.x, Camp.y);
+			Dais.RadiusTiles = 3.5f;
+			Dais.ElevationCm = 36.f;
+			Dais.BlendTiles = 2.5f;
+			Settings.DaisPoints.Add(Dais);
+		}
+		if (const abyss::MapDef* MapDef = Data.FindMap(Snap.zone.mapId))
+		{
+			for (const abyss::MapSpawnDef& Spawn : MapDef->spawns)
+			{
+				const abyss::MonsterDef* Monster = Data.FindMonster(Spawn.monsterId);
+				if (Monster != nullptr && (Monster->isMiniBoss || Monster->isSubDungeonMiniBoss || !Monster->phases.empty()))
+				{
+					FAbyssTerrainDais BossDais;
+					BossDais.TileCenter = FVector2D(static_cast<double>(Spawn.pos.col), static_cast<double>(Spawn.pos.row));
+					BossDais.RadiusTiles = 5.0f;
+					BossDais.ElevationCm = 52.f;
+					BossDais.BlendTiles = 3.5f;
+					Settings.DaisPoints.Add(BossDais);
+				}
+			}
+			for (const abyss::MapRegionDef& Region : MapDef->regions)
+			{
+				if (Region.radius >= 4.0)
+				{
+					FAbyssTerrainDais RegionDais;
+					RegionDais.TileCenter = FVector2D(static_cast<double>(Region.center.col), static_cast<double>(Region.center.row));
+					RegionDais.RadiusTiles = FMath::Clamp(static_cast<float>(Region.radius * 0.45), 3.0f, 7.0f);
+					RegionDais.ElevationCm = 46.f;
+					RegionDais.BlendTiles = 3.5f;
+					Settings.DaisPoints.Add(RegionDais);
+				}
+			}
+		}
 	}
 	Terrain.Build(*Grid, Settings);
 
@@ -1819,13 +1861,16 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 		Sun->SetCascadeDistributionExponent(CascadeDistributionExponent);
 		// The 5 % fade at the shadow distance (audit F1: it was a console variable that does not exist).
 		Sun->SetShadowDistanceFadeoutFraction(AbyssQualityRules::SunShadowFadeoutFraction);
-		// Screen-space contact shadows (the feet / blade on the ground) on desktop balanced / high.
+		// Screen-space contact shadows (the feet / blade on the ground) on desktop balanced / high / epic.
 		const float Contact = !Quality.bMobile && Quality.Tier >= 1 ? ContactShadowLength : 0.f;
 		if (!FMath::IsNearlyEqual(Sun->ContactShadowLength, Contact))
 		{
 			Sun->ContactShadowLength = Contact;
 			Sun->MarkRenderStateDirty();
 		}
+		const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(Quality.Tier, Quality.bMobile);
+		Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? 1.25f : 0.f);
+		Sun->SetCastVolumetricShadow(bVolumetricSun);
 	}
 	AppliedViewDistanceCm = -1.f;
 	ApplyViewDistance();
@@ -1870,6 +1915,10 @@ void AAbyssZoneActor::ApplyViewDistance()
 	if (HeightFog != nullptr)
 	{
 		HeightFog->SetStartDistance(ViewDistanceCm + FogStartBeyondFocusCm);
+		if (AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile))
+		{
+			HeightFog->SetVolumetricFogDistance(FMath::Max(4500.f, ViewDistanceCm * 2.25f));
+		}
 	}
 }
 
@@ -1883,16 +1932,48 @@ void AAbyssZoneActor::ApplyFog()
 		return;
 	}
 	// UE's height fog: transmittance = 2^(-ln2 x FogDensity / 1000 x height term x cm along the ray past the start),
-	// capped at FogMaxOpacity. Plains 0.85: ~0.20 at the top screen edge (ground ~26 m away at the default framing), 0 on
-	// the hero. No directional inscattering (no sky atmosphere), no volumetric fog. Mobile renders it per vertex.
-	const bool bOn = AppliedFogMode != 0 && Mood.FogMaxOpacity > 0.f && Mood.FogDensity > 0.f;
+	// capped at FogMaxOpacity. Desktop Epic (Tier 3) additionally enables 3D Volumetric Fog tuned per zone mood so
+	// hearthfires, spell lights, Breach Rim violet uplight, and Pit lamps cast real volumetric light shafts through ash.
+	const bool bVolumetric = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+	const bool bOn = AppliedFogMode != 0 && ((Mood.FogMaxOpacity > 0.f && Mood.FogDensity > 0.f) || bVolumetric);
 	HeightFog->SetVisibility(bOn);
 	HeightFog->SetFogInscatteringColor(Mood.FogColor);
 	HeightFog->SetFogMaxOpacity(Mood.FogMaxOpacity);
 	HeightFog->SetFogDensity(Mood.FogDensity * FogDensityToUE * FMath::Max(0.f, AppliedFogScale));
 	HeightFog->SetFogHeightFalloff(FogHeightFalloff);
-	HeightFog->SetDirectionalInscatteringColor(FLinearColor::Black);
-	HeightFog->SetVolumetricFog(false);
+	HeightFog->SetDirectionalInscatteringColor(bVolumetric ? (Mood.FogColor * 0.25f) : FLinearColor::Black);
+	HeightFog->SetVolumetricFog(bOn && bVolumetric);
+	if (bOn && bVolumetric)
+	{
+		const bool bSubDungeon = SubDungeonState.IsValid() && SubDungeonState->bInside;
+		const bool bBreachMood = bMoodRegionDominant || Theme == abyss::MapTheme::Abyss || Theme == abyss::MapTheme::BreachRim;
+		// Lift mood fog color slightly into an albedo suited for dynamic light shafts through ash / mist.
+		FLinearColor ScatterAlbedo = FMath::Lerp(Mood.FogColor, FLinearColor(0.72f, 0.70f, 0.68f, 1.f), 0.45f);
+		FLinearColor EmissiveLift = Mood.FogColor * 0.008f;
+		float ScatteringDistribution = 0.35f;
+		float ExtinctionScale = 1.25f;
+		if (bBreachMood)
+		{
+			// Breach Rim / Void: cool violet uplight scattering through drifting ash.
+			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.68f, 0.48f, 0.86f, 1.f), 0.45f);
+			EmissiveLift = FLinearColor(0.018f, 0.006f, 0.028f, 1.f);
+			ScatteringDistribution = 0.45f;
+			ExtinctionScale = 1.55f;
+		}
+		else if (bSubDungeon)
+		{
+			// Pit of the Faithful: thicker catacomb haze catching lamp & spell shafts.
+			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.62f, 0.64f, 0.70f, 1.f), 0.35f);
+			EmissiveLift = FLinearColor(0.004f, 0.005f, 0.007f, 1.f);
+			ScatteringDistribution = 0.42f;
+			ExtinctionScale = 1.75f;
+		}
+		HeightFog->SetVolumetricFogScatteringDistribution(ScatteringDistribution);
+		HeightFog->SetVolumetricFogAlbedo(ScatterAlbedo.ToFColor(/*bSRGB*/ true));
+		HeightFog->SetVolumetricFogEmissive(EmissiveLift);
+		HeightFog->SetVolumetricFogExtinctionScale(ExtinctionScale * FMath::Clamp(AppliedFogScale, 0.25f, 2.5f));
+		HeightFog->SetVolumetricFogDistance(FMath::Max(4500.f, ViewDistanceCm * 2.25f));
+	}
 }
 
 void AAbyssZoneActor::ApplyPostProcess()
