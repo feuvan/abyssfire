@@ -152,6 +152,7 @@ bool UAbyssInputSubsystem::RouteUiRequest(const FAbyssUiInputRequest& Request)
 		return false;
 	case EAbyssUiRequest::TogglePanel:
 	case EAbyssUiRequest::ToggleCombatLog:
+	case EAbyssUiRequest::ToggleEmberTower:
 		break;
 	}
 	UE_LOG(LogAbyssInput, Verbose, TEXT("UI request %s not handled (no UI handler)"), LexToString(Request.Kind));

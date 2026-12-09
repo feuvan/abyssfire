@@ -57,6 +57,7 @@ enum class EAbyssInputAction : uint8
 	PanelAchievements,
 	PanelSettings,
 	PanelPets,
+	PanelEmberTower, // H: Ember Tower Sanctuary & Abyss Labyrinth 2.0 Meta-Hub
 
 	Count
 };
@@ -103,6 +104,8 @@ enum class EAbyssUiRequest : uint8
 	ToggleCombatLog,
 	/** Touch "menu" button (Q30 / U9: system menu with settings and achievements). Fallback: IAbyssUiRoot::HandleBack. */
 	OpenSystemMenu,
+	/** Wave 2: Toggle Ember Tower Meta-Hub panel (H hotkey or HUD Tower button). */
+	ToggleEmberTower,
 };
 
 ABYSSFIRE_API const TCHAR* LexToString(EAbyssUiRequest Request);

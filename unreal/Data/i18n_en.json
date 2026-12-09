@@ -133,7 +133,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2998,
+  "keyCount": 3005,
   "strings": {
     "boot.title": "Abyssfire",
     "boot.subtitle": "A B Y S S F I R E",
@@ -3036,6 +3036,13 @@
     "ui.labyrinth.fallen": "Fallen on Floor {floor}. Returned to Ember Tower with loot and {embers} Embers.",
     "ui.labyrinth.boonPicked": "Boon acquired: {name} (Rank {rank})",
     "ui.labyrinth.uniqueDrop": "Boss Unique dropped: {name}",
+    "labyrinth2.log.unlocked": "Abyss Labyrinth unlocked! Visit the Ember Tower Rift Gate.",
+    "labyrinth2.log.floorEntered": "Entered Abyss Labyrinth Floor {floor}.",
+    "labyrinth2.log.floorEnteredCursed": "Entered Cursed Abyss Labyrinth Floor {floor} (+40% Embers / +60% MF)!",
+    "labyrinth2.log.floorCleared": "Floor {floor} cleared! Earned {embers} Embers.",
+    "labyrinth2.log.boonPicked": "Acquired Run Boon: {name} (Rank {rank})",
+    "labyrinth2.log.extracted": "Extracted from Floor {floor} with {embers} Embers!",
+    "labyrinth2.log.runFailed": "Fallen on Floor {floor}. Returned to Ember Tower with {embers} Embers.",
     "data.labyrinth2.boon.ember_parry_nova.name": "Ember Parry Nova",
     "data.labyrinth2.boon.ember_parry_nova.desc": "Timed Parry erupts a 3.2-tile fire nova and leaves a Burning surface.",
     "data.labyrinth2.boon.ember_heavy_quake.name": "Ember Heavy Quake",
@@ -3138,7 +3145,7 @@
     "source": ["unreal/GameData", "unreal/GameData/i18n/en.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 418,
+    "stringsAdded": 425,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",

@@ -298,6 +298,12 @@ void UAbyssVfxSystem::BindEvents()
 	Router.On<abyss::EvGroundEffectTriggered>().AddUObject(this, &UAbyssVfxSystem::HandleGroundTriggered);
 	Router.On<abyss::EvGroundEffectEnded>().AddUObject(this, &UAbyssVfxSystem::HandleGroundEnded);
 	Router.On<abyss::EvResonance>().AddUObject(this, &UAbyssVfxSystem::HandleResonance);
+	Router.On<abyss::EvUniqueProc>().AddUObject(this, &UAbyssVfxSystem::HandleUniqueProc);
+	Router.On<abyss::EvLabyrinthBoonOffered>().AddUObject(this, &UAbyssVfxSystem::HandleLabyrinthBoonOffered);
+	Router.On<abyss::EvLabyrinthBoonPicked>().AddUObject(this, &UAbyssVfxSystem::HandleLabyrinthBoonPicked);
+	Router.On<abyss::EvLabyrinthFloorCleared>().AddUObject(this, &UAbyssVfxSystem::HandleLabyrinthFloorCleared);
+	Router.On<abyss::EvLabyrinthRunEnded>().AddUObject(this, &UAbyssVfxSystem::HandleLabyrinthRunEnded);
+	Router.On<abyss::EvEmberTowerUpdated>().AddUObject(this, &UAbyssVfxSystem::HandleEmberTowerUpdated);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssVfxSystem::ClearAll);
 	bEventsBound = true;
 }
@@ -3693,5 +3699,78 @@ void UAbyssVfxSystem::SpawnLabyrinthRiftFx(const FVector& WorldPos)
 			const FVector2D TilePos(WorldPos.X / AbyssUnits::TileUU, WorldPos.Y / AbyssUnits::TileUU);
 			Audio->PlayWave2Cue(FName(*AbyssText::ToFString(Spec.SfxCueId)), TilePos);
 		}
+	}
+}
+
+void UAbyssVfxSystem::HandleUniqueProc(const abyss::EvUniqueProc& Event)
+{
+	const FVector WorldOrigin = TileToGround(Event.origin);
+	const FVector Dir(Event.dir.x, Event.dir.y, 0.0);
+	const float RadiusCm = Event.radius > 0.0 ? static_cast<float>(Event.radius * AbyssUnits::TileUU) : 0.f;
+	const FName ProcName(*AbyssText::ToFString(Event.procId));
+	SpawnUniqueProcFx(ProcName, WorldOrigin, Dir, RadiusCm);
+}
+
+void UAbyssVfxSystem::HandleLabyrinthBoonOffered(const abyss::EvLabyrinthBoonOffered& Event)
+{
+	FVector HeroPos = FVector::ZeroVector;
+	if (!EntityGround(abyss::kHeroEntityId, HeroPos))
+	{
+		return;
+	}
+	const FLinearColor OfferColor = Event.cursed
+		? FLinearColor(0.88f, 0.24f, 0.96f, 1.f)
+		: FLinearColor(1.0f, 0.68f, 0.22f, 1.f);
+	SpawnDynamicSpellLight(HeroPos + FVector(0.0, 0.0, 140.0), OfferColor,
+		AbyssUniqueVfxRules::ClampCandela(92.f), 520.f, 0.04f, 0.14f, 0.42f, /*bPreferShadows*/ true);
+}
+
+void UAbyssVfxSystem::HandleLabyrinthBoonPicked(const abyss::EvLabyrinthBoonPicked& Event)
+{
+	FVector HeroPos = FVector::ZeroVector;
+	if (!EntityGround(abyss::kHeroEntityId, HeroPos))
+	{
+		return;
+	}
+	const FName PatronName(*AbyssText::ToFString(abyss::EnumName(Event.patron)));
+	SpawnBoonAcquireFx(PatronName, HeroPos);
+}
+
+void UAbyssVfxSystem::HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event)
+{
+	FVector HeroPos = FVector::ZeroVector;
+	if (!EntityGround(abyss::kHeroEntityId, HeroPos))
+	{
+		return;
+	}
+	SpawnLabyrinthRiftFx(HeroPos + FVector(0.0, 0.0, 10.0));
+}
+
+void UAbyssVfxSystem::HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event)
+{
+	if (!Event.extracted)
+	{
+		return;
+	}
+	FVector HeroPos = FVector::ZeroVector;
+	if (EntityGround(abyss::kHeroEntityId, HeroPos))
+	{
+		SpawnLabyrinthRiftFx(HeroPos);
+	}
+}
+
+void UAbyssVfxSystem::HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event)
+{
+	FVector HeroPos = FVector::ZeroVector;
+	if (!EntityGround(abyss::kHeroEntityId, HeroPos))
+	{
+		return;
+	}
+	if (Event.action == "upgrade" || Event.action == "buyBlessing" || Event.action == "unlock" || Event.action == "unlockTower")
+	{
+		const FLinearColor EmberGold(1.0f, 0.66f, 0.18f, 1.f);
+		SpawnNiagaraBurst(FName(TEXT("NS_AF_BoonAcquire")), HeroPos + FVector(0.0, 0.0, 45.0), FRotator::ZeroRotator, EmberGold, 1.0f);
+		SpawnDynamicSpellLight(HeroPos + FVector(0.0, 0.0, 130.0), EmberGold,
+			AbyssUniqueVfxRules::ClampCandela(98.f), 560.f, 0.03f, 0.12f, 0.40f, /*bPreferShadows*/ true);
 	}
 }

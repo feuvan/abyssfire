@@ -38,7 +38,9 @@
 #include "UI/Core/AbyssUiContext.h"
 
 class FAbyssMinimapTexture;
+class SAbyssEmberTowerPanel;
 class SAbyssHud;
+class SAbyssLabyrinthBoonModal;
 class SAbyssMainMenu;
 class SAbyssNotices;
 class SAbyssPanelBase;
@@ -84,6 +86,12 @@ public:
 	void SetTouchControls(const TSharedRef<SWidget>& InTouchControls);
 	void SetHoveredEntity(abyss::EntityId Id);
 	SAbyssWorldLayer& GetWorldLayer() const { return *WorldLayer; }
+	/** Wave 2: Ember Tower Meta-Hub panel toggle & Boss Unique tooltip showcase helper. */
+	void SetEmberTowerOpen(bool bOpen);
+	bool IsEmberTowerOpen() const { return bEmberTowerOpen; }
+	bool IsLabyrinthBoonModalOpen() const;
+	void ShowItemTooltipShowcase(const abyss::ItemInstance& Item);
+	void HideItemTooltipShowcase();
 
 	// ---- IAbyssUiHost ----
 	virtual void ShowTooltip(const TSharedRef<SWidget>& Content, const FVector2D& AbsoluteAnchor, const void* Owner) override;
@@ -174,6 +182,9 @@ private:
 	TSharedPtr<SBox> TouchHost;
 	TSharedPtr<SAbyssTouchControls> TouchControls;
 	TSharedPtr<SOverlay> PanelLayer;
+	TSharedPtr<SBox> EmberTowerHost;
+	TSharedPtr<SAbyssEmberTowerPanel> EmberTowerPanel;
+	TSharedPtr<SAbyssLabyrinthBoonModal> BoonDraftModal;
 	TSharedPtr<SAbyssStoryOverlay> Story;
 	TSharedPtr<SBox> HelpHost;
 	TSharedPtr<SBox> ConfirmHost;
@@ -204,6 +215,7 @@ private:
 	FAbyssConfirmRequest ActiveConfirm;
 	bool bErrorOpen = false;
 	bool bHelpOpen = false;
+	bool bEmberTowerOpen = false;
 	/** Real time a core-owned modal was last closed / opened by the UI (reconciliation grace period). */
 	TMap<uint8, double> CoreModalChangedAt;
 

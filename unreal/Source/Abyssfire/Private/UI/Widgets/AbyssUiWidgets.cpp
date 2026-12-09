@@ -1037,7 +1037,7 @@ void SAbyssItemSlot::PaintItem(FAbyssPainter& P, const FAbyssUiContext& Ctx, con
 	{
 		const float IconSize = Size * 0.84f;
 		const FVector2D IconPos = Pos + FVector2D((Size - IconSize) * 0.5f, (Size - IconSize) * 0.5f);
-		if (const FSlateBrush* Icon = Ctx.ItemIcon(Item->baseId))
+		if (const FSlateBrush* Icon = Ctx.ItemIcon(*Item))
 		{
 			P.Brush(IconPos, FVector2D(IconSize, IconSize), Icon);
 		}
@@ -1313,9 +1313,12 @@ namespace AbyssItemTooltip
 					FAbyssUiStyle::Rgb(0x7fb0ff), Wrap);
 			}
 		}
-		// legendary effect (orange)
+		// legendary effect / Wave 2 Bespoke Boss Unique Active Boss Proc block
 		if (!Item.legendaryId.empty() || !Item.legendaryEffect.empty())
 		{
+			const abyss::LegendaryDef* LegDef = (!Item.legendaryId.empty() && Data != nullptr)
+				? Data->Items().FindLegendary(Item.legendaryId)
+				: nullptr;
 			FString Effect;
 			if (!Item.legendaryId.empty() && Ctx->HasKey("data.legendary." + Item.legendaryId + ".effect"))
 			{
@@ -1325,11 +1328,84 @@ namespace AbyssItemTooltip
 			{
 				Effect = AbyssText::ToFString(Item.legendaryEffect);
 			}
+			else if (LegDef != nullptr && !LegDef->specialEffectDescription.empty())
+			{
+				Effect = AbyssText::ToFString(LegDef->specialEffectDescription);
+			}
 			else
 			{
 				Effect = Ctx->LocOrStr("ui.tooltip.legendaryEffect", TEXT("Holds an unknown power"));
 			}
-			AbyssTooltip_AddLine(Lines, Ctx, Effect, 12.f, FAbyssUiStyle::Rgb(0xff8a2a), false, Wrap, 4.f);
+
+			if (LegDef != nullptr && !LegDef->procId.empty())
+			{
+				const FLinearColor BossCrimson = FAbyssUiStyle::Rgb(0xd9382a);
+				const FLinearColor BossGold = FAbyssUiStyle::Rgb(0xffd25a);
+				const FLinearColor ProcAmber = FAbyssUiStyle::Rgb(0xff9c3a);
+				const FString ProcKey = FString(TEXT("ui.unique.proc.")) + AbyssText::ToFString(LegDef->procId);
+				const FString ProcTitle = Ctx->HasKey(AbyssText::ToStd(ProcKey))
+					? Ctx->LocStr(AbyssText::ToStd(ProcKey))
+					: AbyssText::ToFString(LegDef->procId);
+				FString HeaderLine = FString::Printf(TEXT("\x2605 ACTIVE BOSS PROC \x00B7 %s"), *ProcTitle);
+				if (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
+				{
+					HeaderLine = FString::Printf(TEXT("\x2605 \x9996\x9886\x4E13\x5C5E\x7279\x6548 \x00B7 %s"), *ProcTitle);
+				}
+
+				TSharedRef<SVerticalBox> ProcBox = SNew(SVerticalBox);
+				ProcBox->AddSlot()
+					.AutoHeight()
+					[
+						AbyssUi::Label(*Ctx, FText::AsCultureInvariant(HeaderLine), 11.f, BossGold, true, 1, Wrap - 18.f)
+					];
+				ProcBox->AddSlot()
+					.AutoHeight()
+					.Padding(FMargin(0.f, 3.f, 0.f, 0.f))
+					[
+						AbyssUi::Label(*Ctx, FText::AsCultureInvariant(Effect), 12.f, ProcAmber, false, 1, Wrap - 18.f)
+					];
+				if (!LegDef->sourceBoss.empty())
+				{
+					FString BossLabel = Ctx->MonsterName(LegDef->sourceBoss);
+					if (LegDef->sourceBoss == "labyrinth_warden")
+					{
+						BossLabel = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
+							? TEXT("\x6DF1\x6E0A\x5178\x72F1\x5B98")
+							: TEXT("Abyss Labyrinth Warden");
+					}
+					else if (LegDef->sourceBoss == "labyrinth_cursed_warden")
+					{
+						BossLabel = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
+							? TEXT("\x8BC5\x5492\x5178\x72F1\x5B98")
+							: TEXT("Cursed Labyrinth Warden");
+					}
+					const FString SourceLine = (Data != nullptr && Data->Strings().Current() != abyss::LocaleId::En)
+						? FString::Printf(TEXT("\x6765\x6E90: %s"), *BossLabel)
+						: FString::Printf(TEXT("Boss Unique \x00B7 %s"), *BossLabel);
+					ProcBox->AddSlot()
+						.AutoHeight()
+						.Padding(FMargin(0.f, 3.f, 0.f, 0.f))
+						[
+							AbyssUi::Label(*Ctx, FText::AsCultureInvariant(SourceLine), 10.f, FAbyssUiStyle::Rgb(0xf07a68), true, 1, Wrap - 18.f)
+						];
+				}
+				Lines->AddSlot()
+					.AutoHeight()
+					.Padding(FMargin(0.f, 6.f, 0.f, 2.f))
+					[
+						SNew(SAbyssCardFrame, Ctx)
+						.Accent(BossCrimson)
+						.Padding(FMargin(8.f, 6.f))
+						.Kind(1)
+						[
+							ProcBox
+						]
+					];
+			}
+			else
+			{
+				AbyssTooltip_AddLine(Lines, Ctx, Effect, 12.f, FAbyssUiStyle::Rgb(0xff8a2a), false, Wrap, 4.f);
+			}
 		}
 		// gem effect (the item is a gem)
 		if (Base != nullptr && Base->isGem)

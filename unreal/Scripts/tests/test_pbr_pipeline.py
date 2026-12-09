@@ -454,6 +454,17 @@ class Wave2AssetForgeTests(unittest.TestCase):
             self.assertEqual(surf[ch]["srgb"], srgb)
             self.assertTrue((paths.EXPORT_DIR / surf[ch]["file"]).is_file(), surf[ch]["file"])
 
+        # Cross-check Phase-2 terrain instance alignment: MI_AF_Terrain_LabyrinthObsidian must be planned
+        plan = manifest.build_plan()
+        self.assertIn("MI_AF_Terrain_LabyrinthObsidian", plan.instances)
+        lab_mi = plan.instances["MI_AF_Terrain_LabyrinthObsidian"]
+        self.assertEqual(lab_mi.parent, paths.M_TERRAIN_PAINTED)
+        self.assertEqual(lab_mi.textures.get("Tile2Layer"), "T_AF_TerrainPBR_LabyrinthObsidian_BC")
+        self.assertEqual(lab_mi.textures.get("TerrainPBR0_N"), "T_AF_TerrainPBR_LabyrinthObsidian_N")
+        self.assertEqual(lab_mi.textures.get("TerrainPBR0_ORM"), "T_AF_TerrainPBR_LabyrinthObsidian_ORM")
+        self.assertEqual(lab_mi.textures.get("TerrainPBR0_H"), "T_AF_TerrainPBR_LabyrinthObsidian_H")
+        self.assertAlmostEqual(lab_mi.scalars.get("PrimaryTileId", -1.0), 2.0)
+
         # Cross-check Wave 2 audio manifest contract from Scripts/tests
         audio_manifest = json.loads((UNREAL_DIR / "Audio" / "Export" / "audio_manifest.json").read_text(encoding="utf-8"))
         lab_stems = (audio_manifest.get("musicStems") or {}).get("labyrinth_combat")

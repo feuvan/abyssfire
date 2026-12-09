@@ -73,6 +73,7 @@ const TCHAR* AbyssInputActionName(EAbyssInputAction Action)
 	case EAbyssInputAction::PanelAchievements: return TEXT("IA_Panel_Achievements");
 	case EAbyssInputAction::PanelSettings: return TEXT("IA_Panel_Settings");
 	case EAbyssInputAction::PanelPets: return TEXT("IA_Panel_Pets");
+	case EAbyssInputAction::PanelEmberTower: return TEXT("IA_Panel_EmberTower");
 	case EAbyssInputAction::Count: break;
 	}
 	return TEXT("IA_Invalid");
@@ -98,6 +99,7 @@ const TCHAR* LexToString(EAbyssUiRequest Request)
 	case EAbyssUiRequest::StorySkip: return TEXT("StorySkip");
 	case EAbyssUiRequest::ToggleCombatLog: return TEXT("ToggleCombatLog");
 	case EAbyssUiRequest::OpenSystemMenu: return TEXT("OpenSystemMenu");
+	case EAbyssUiRequest::ToggleEmberTower: return TEXT("ToggleEmberTower");
 	}
 	return TEXT("?");
 }

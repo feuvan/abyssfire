@@ -43,6 +43,7 @@
 #include "abyss/base/Json.h"
 #include "abyss/base/Math.h"
 #include "abyss/data/DataStore.h"
+#include "abyss/items/Inventory.h"
 #include "abyss/items/Shop.h"
 #include "abyss/quests/Dialogue.h"
 #include "abyss/quests/QuestWorld.h"
@@ -65,7 +66,9 @@
 #include "Input/AbyssInputSubsystem.h"
 #include "Input/AbyssInputTypes.h"
 #include "Platform/AbyssPlatform.h"
+#include "UI/AbyssUiSubsystem.h"
 #include "Vfx/AbyssTelegraphs.h"
+#include "Vfx/AbyssVfxSystem.h"
 #include "World/AbyssAssetLibrary.h"
 #include "World/AbyssSubDungeonRules.h"
 #include "World/AbyssThemeRules.h"
@@ -179,14 +182,22 @@ namespace AbyssAutoTest
 		const FString ScenarioText = AbyssAutoTest_SwitchValue(TEXT("abyssautotest=")).ToLower();
 		if (!ScenarioText.IsEmpty())
 		{
-			abyss::AutoPilotScenario Parsed = abyss::AutoPilotScenario::Smoke;
-			if (abyss::ParseEnum(AbyssText::ToStd(ScenarioText), Parsed) && Parsed != abyss::AutoPilotScenario::None)
+			if (ScenarioText == TEXT("wave2"))
 			{
-				Options.Scenario = Parsed;
+				Options.Scenario = abyss::AutoPilotScenario::Smoke;
+				Options.bWave2Showcase = true;
 			}
 			else
 			{
-				Options.Problems.Add(FString::Printf(TEXT("unknown scenario '%s' (-abyssautotest=smoke|chapter)"), *ScenarioText));
+				abyss::AutoPilotScenario Parsed = abyss::AutoPilotScenario::Smoke;
+				if (abyss::ParseEnum(AbyssText::ToStd(ScenarioText), Parsed) && Parsed != abyss::AutoPilotScenario::None)
+				{
+					Options.Scenario = Parsed;
+				}
+				else
+				{
+					Options.Problems.Add(FString::Printf(TEXT("unknown scenario '%s' (-abyssautotest=smoke|chapter|wave2)"), *ScenarioText));
+				}
 			}
 		}
 		const FString ClassText = AbyssAutoTest_SwitchValue(TEXT("abyssclass=")).ToLower();
@@ -1090,6 +1101,11 @@ public:
 		{
 			const double Now = RunSeconds();
 			SamplePresence(Snap);
+			if (Options.bWave2Showcase)
+			{
+				TickWave2Showcase(Snap, Now);
+				return;
+			}
 			FrameShots(Snap, Now);
 			for (int32 Guard = 0; Guard < 32 && !bPilotFinished; ++Guard)
 			{
@@ -1278,6 +1294,220 @@ private:
 	}
 
 	// ---- screenshots ------------------------------------------------------------------------------------------------
+
+	int32 QueueNamedShot(const FString& RelativeFile, const FString& Tag, const FString& Caption, double DueSeconds)
+	{
+		if (!bCanShoot)
+		{
+			SkippedShots.Add(Tag);
+			return INDEX_NONE;
+		}
+		FAbyssAutoTestShot& Shot = Shots.AddDefaulted_GetRef();
+		Shot.Tag = Tag;
+		Shot.Caption = Caption;
+		Shot.File = RelativeFile;
+		Shot.DueSeconds = DueSeconds;
+		Shot.bReleaseHold = false;
+		return Shots.Num() - 1;
+	}
+
+	void TickWave2Showcase(const abyss::Snapshot& Snap, double Now)
+	{
+		UAbyssGameInstance* GI = GetAbyssGameInstance();
+		if (GI == nullptr)
+		{
+			return;
+		}
+		// Skip any opening story cutscene so Wave 2 showcase enters gameplay cleanly.
+		if (Snap.cinematic || Snap.storyBusy)
+		{
+			GI->Submit(abyss::CmdStorySkip{});
+			return;
+		}
+		if (Wave2Step == 0)
+		{
+			// 1. Unlock Ember Tower & Abyss Labyrinth, grant EXP (Lv.10+), Embers/Gold & Boss Uniques, enter Ember Tower.
+			GI->Submit(abyss::CmdDebug{ "unlockTower", "", 1.0, {} });
+			GI->Submit(abyss::CmdDebug{ "unlockLabyrinth", "", 1.0, {} });
+			GI->Submit(abyss::CmdDebug{ "addExp", "", 8000.0, {} });
+			GI->Submit(abyss::CmdDebug{ "addEmbers", "", 300.0, {} });
+			GI->Submit(abyss::CmdDebug{ "addGold", "", 8000.0, {} });
+			GI->Submit(abyss::CmdDebug{ "giveUnique", "leg_valdras_emberbrand", 12.0, {} });
+			GI->Submit(abyss::CmdDebug{ "giveUnique", "leg_valdras_oathshield", 12.0, {} });
+			GI->Submit(abyss::CmdEnterEmberTower{} );
+			Wave2Step = 1;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 1)
+		{
+			if (!Snap.homesteadView.inTower && Now - Wave2StepAt < 10.0)
+			{
+				return;
+			}
+			// Upgrade wings to showcase Restored / Thriving stages + Candela lights, then open SAbyssEmberTowerPanel.
+			GI->Submit(abyss::CmdHomesteadUpgrade{ "herb_garden" });
+			GI->Submit(abyss::CmdHomesteadUpgrade{ "herb_garden" });
+			GI->Submit(abyss::CmdHomesteadUpgrade{ "gem_workshop" });
+			GI->Submit(abyss::CmdHomesteadUpgrade{ "altar" });
+			GI->Submit(abyss::CmdHomesteadUpgrade{ "warehouse" });
+			if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+			{
+				Ui->SetEmberTowerPanelOpen(true);
+			}
+			Wave2ShotIdx = QueueNamedShot(TEXT("screenshots/w2_ember_tower_hub.png"), TEXT("w2_ember_tower_hub"),
+				TEXT("Ember Tower sanctuary with SAbyssEmberTowerPanel"), Now + 1.5);
+			Wave2Step = 2;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 2)
+		{
+			if (!ShotDone(Wave2ShotIdx) && Now - Wave2StepAt < 15.0)
+			{
+				return;
+			}
+			// 2. Boss Unique Tooltip Showcase: close Tower panel, equip Valdras's Emberbrand, show tooltip + proc VFX.
+			if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+			{
+				Ui->SetEmberTowerPanelOpen(false);
+				Ui->OpenPanelById(abyss::PanelId::Inventory);
+			}
+			abyss::ItemInstance UniqueItem;
+			bool bFoundUnique = false;
+			if (Snap.inventory != nullptr)
+			{
+				for (const abyss::ItemInstance& It : Snap.inventory->Bag())
+				{
+					if (It.legendaryId == "leg_valdras_emberbrand")
+					{
+						UniqueItem = It;
+						bFoundUnique = true;
+						GI->Submit(abyss::CmdEquip{ It.uid });
+					}
+					else if (It.legendaryId == "leg_valdras_oathshield")
+					{
+						GI->Submit(abyss::CmdEquip{ It.uid });
+					}
+				}
+			}
+			if (bFoundUnique)
+			{
+				if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+				{
+					Ui->ShowItemTooltipShowcase(UniqueItem);
+				}
+			}
+			if (UWorld* World = GI->GetWorld())
+			{
+				if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(World))
+				{
+					const FVector HeroW(Snap.hero.pos.x * 100.0, Snap.hero.pos.y * 100.0, 0.0);
+					Vfx->SpawnUniqueProcFx(FName(TEXT("emberbrand_wave")), HeroW + FVector(120.0, 0.0, 0.0), FVector(1.0, 0.0, 0.0), 320.f);
+				}
+			}
+			Wave2ShotIdx = QueueNamedShot(TEXT("screenshots/w2_boss_unique_tooltip.png"), TEXT("w2_boss_unique_tooltip"),
+				TEXT("Bespoke Boss Unique tooltip and active proc showcase"), Now + 1.2);
+			Wave2Step = 3;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 3)
+		{
+			if (!ShotDone(Wave2ShotIdx) && Now - Wave2StepAt < 15.0)
+			{
+				return;
+			}
+			// 3. Enter Cursed Abyss Labyrinth 2.0 Floor 1 with active Boons + Blood-Moon Obsidian Combat!
+			if (UAbyssUiSubsystem* Ui = UAbyssUiSubsystem::Get(GI))
+			{
+				Ui->HideItemTooltipShowcase();
+				Ui->ClosePanelById(abyss::PanelId::Inventory);
+			}
+			GI->Submit(abyss::CmdLabyrinthEnter{ true });
+			Wave2Step = 4;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 4)
+		{
+			if ((!Snap.labyrinth.active || Snap.zone.mapId != "abyss_labyrinth") && Now - Wave2StepAt < 10.0)
+			{
+				return;
+			}
+			GI->Submit(abyss::CmdDebug{ "grantBoon", "ember_parry_nova", 2.0, {} });
+			GI->Submit(abyss::CmdDebug{ "grantBoon", "frost_combo_chill", 1.0, {} });
+			GI->Submit(abyss::CmdDebug{ "grantBoon", "breach_chain_lightning", 1.0, {} });
+			// Step toward the first living monster & unleash combat + Emberbrand Wave VFX for the action shot.
+			if (!Snap.monsters.empty())
+			{
+				const abyss::MonsterView& M = Snap.monsters[0];
+				const abyss::Vec2 Near{ M.pos.x - 1.4, M.pos.y + 1.2 };
+				GI->Submit(abyss::CmdDebug{ "teleport", "", 0.0, Near });
+				GI->Submit(abyss::CmdPrimaryAttack{ abyss::Vec2{ 1.0, -1.0 }, true, M.pos, M.id });
+			}
+			Wave2Step = 5;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 5)
+		{
+			if (Now - Wave2StepAt < 2.4)
+			{
+				return;
+			}
+			if (UWorld* World = GI->GetWorld())
+			{
+				if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(World))
+				{
+					const FVector HeroW(Snap.hero.pos.x * 100.0, Snap.hero.pos.y * 100.0, 0.0);
+					Vfx->SpawnUniqueProcFx(FName(TEXT("emberbrand_wave")), HeroW + FVector(100.0, -40.0, 0.0), FVector(1.0, -0.4, 0.0), 340.f);
+				}
+			}
+			Wave2ShotIdx = QueueNamedShot(TEXT("screenshots/w2_labyrinth_combat.png"), TEXT("w2_labyrinth_combat"),
+				TEXT("Cursed Labyrinth combat on obsidian terrain with HUD"), Now + 0.35);
+			Wave2Step = 6;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 6)
+		{
+			if (!ShotDone(Wave2ShotIdx) && Now - Wave2StepAt < 15.0)
+			{
+				return;
+			}
+			// 4. Clear Floor 1 to trigger Hades 3-Card Boon Draft modal automatically!
+			GI->Submit(abyss::CmdDebug{ "killAll", "", 0.0, {} });
+			Wave2Step = 7;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 7)
+		{
+			if (!Snap.labyrinth.boonDraftOpen && Now - Wave2StepAt < 10.0)
+			{
+				return;
+			}
+			Wave2ShotIdx = QueueNamedShot(TEXT("screenshots/w2_boon_draft_modal.png"), TEXT("w2_boon_draft_modal"),
+				TEXT("Hades-style 3-Card SAbyssLabyrinthBoonModal with Patron icons"), Now + 1.0);
+			Wave2Step = 8;
+			Wave2StepAt = Now;
+			return;
+		}
+		if (Wave2Step == 8)
+		{
+			if (!ShotDone(Wave2ShotIdx) && Now - Wave2StepAt < 15.0)
+			{
+				return;
+			}
+			// Pick Boon 1 cleanly to verify CmdLabyrinthPickBoon + Floor-Clear controls, then finish!
+			GI->Submit(abyss::CmdLabyrinthPickBoon{ 0 });
+			bPilotFinished = true;
+			EnterPhase(EAbyssAutoTestPhase::Ending, Now);
+			AddMilestone(TEXT("wave2Showcase"), TEXT("all 4 Wave 2 showcase captures complete"), Now);
+			Wave2Step = 9;
+		}
+	}
 
 	/** Queues a screenshot WITH the UI. Returns its index, or INDEX_NONE when nothing renders (-nullrhi). */
 	int32 QueueShot(const FString& Tag, const FString& Caption, double DueSeconds, bool bReleaseHold)
@@ -1586,6 +1816,10 @@ private:
 
 	bool ScenarioCompleted() const
 	{
+		if (Options.bWave2Showcase)
+		{
+			return bPilotFinished;
+		}
 		return Pilot.IsValid() && Pilot->Ok() && Pilot->Finished() && Pilot->Reached(abyss::AutoPilotMilestone::ScenarioDone);
 	}
 
@@ -2798,6 +3032,9 @@ private:
 	TArray<double> TimedReleases;
 	double StartNewGameSeconds = -1.0;
 	double StartNewGameCallMs = 0.0;
+	int32 Wave2Step = 0;
+	double Wave2StepAt = 0.0;
+	int32 Wave2ShotIdx = INDEX_NONE;
 	int64 TotalEvLogLines = 0;
 	int32 ShotTagFrames = 0;
 	// the frame being sampled (set from the router's OnFrame and events, cleared by CloseFrame)

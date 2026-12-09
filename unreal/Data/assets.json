@@ -32751,6 +32751,75 @@
         ],
         "triangles": {"outline": 2064, "toon": 2064}
       },
+      "SM_Prop_BoonPedestal": {
+        "boundsCm": {
+          "max": [57.009, 128.3, 57.009],
+          "min": [-57.009, -1.3, -57.009]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_BoonPedestal.fbx",
+        "gameIds": [],
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "fbx": "Props/SM_Prop_BoonPedestal_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.15,
+            "triangles": {"outline": 498, "toon": 498}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_BoonPedestal",
+            "palette": "Props_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "interactive",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlinePx1080": 2,
+            "palette": "Props_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "interactive", "outlinePx1080": 2, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BoonPedestal_BC.png",
+            "name": "T_AF_PBR_SM_Prop_BoonPedestal_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BoonPedestal_E.png",
+            "name": "T_AF_PBR_SM_Prop_BoonPedestal_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BoonPedestal_N.png",
+            "name": "T_AF_PBR_SM_Prop_BoonPedestal_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_BoonPedestal_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_BoonPedestal_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_BoonPedestal/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [0, 0, 128],
+            "name": "fx_boon",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 1248, "toon": 1248}
+      },
       "SM_Prop_Camp_AnvilStump": {
         "blocking": false,
         "boundsCm": {
@@ -34035,6 +34104,80 @@
         "scale": 1,
         "sockets": [],
         "triangles": {"outline": 896, "toon": 3232}
+      },
+      "SM_Prop_LabyrinthRiftGate": {
+        "boundsCm": {
+          "max": [139.475, 357.3, 39.751],
+          "min": [-139.475, -0.751, -45.203]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_LabyrinthRiftGate.fbx",
+        "gameIds": [],
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "fbx": "Props/SM_Prop_LabyrinthRiftGate_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.15,
+            "triangles": {"outline": 872, "toon": 872}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_LabyrinthRiftGate",
+            "palette": "Props_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "interactive",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlinePx1080": 2,
+            "palette": "Props_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "interactive", "outlinePx1080": 2, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_LabyrinthRiftGate_BC.png",
+            "name": "T_AF_PBR_SM_Prop_LabyrinthRiftGate_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_LabyrinthRiftGate_E.png",
+            "name": "T_AF_PBR_SM_Prop_LabyrinthRiftGate_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_LabyrinthRiftGate_N.png",
+            "name": "T_AF_PBR_SM_Prop_LabyrinthRiftGate_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_LabyrinthRiftGate_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_LabyrinthRiftGate_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_LabyrinthRiftGate/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [0, 0, 155],
+            "name": "fx_portal",
+            "rotDeg": [0, 0, 0]
+          },
+          {
+            "locCm": [0, 0, 295],
+            "name": "fx_keystone",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 2180, "toon": 2180}
       },
       "SM_Prop_Lore_AncientTablet": {
         "blocking": false,
@@ -42004,6 +42147,87 @@
         "triangles": {"outline": 1288, "toon": 1728},
         "weaponType": "bow"
       },
+      "SM_Weapon_CorpseherdBellStaff": {
+        "attachSocket": "weapon_r",
+        "boundsCm": {
+          "max": [30.256, 11.98, 161.583],
+          "min": [-7.368, -11.98, -49.3]
+        },
+        "category": "Weapons",
+        "fbx": "Weapons/SM_Weapon_CorpseherdBellStaff.fbx",
+        "gameIds": [],
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "fbx": "Weapons/SM_Weapon_CorpseherdBellStaff_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.15,
+            "triangles": {"outline": 1070, "toon": 1070}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Weapon_CorpseherdBellStaff",
+            "palette": "Weapons",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "weapon",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlinePx1080": 3.5,
+            "palette": "Weapons",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "weapon", "outlinePx1080": 3.5, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_CorpseherdBellStaff_BC.png",
+            "name": "T_AF_PBR_SM_Weapon_CorpseherdBellStaff_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_CorpseherdBellStaff_E.png",
+            "name": "T_AF_PBR_SM_Weapon_CorpseherdBellStaff_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_CorpseherdBellStaff_N.png",
+            "name": "T_AF_PBR_SM_Weapon_CorpseherdBellStaff_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_CorpseherdBellStaff_ORM.png",
+            "name": "T_AF_PBR_SM_Weapon_CorpseherdBellStaff_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Weapon_CorpseherdBellStaff/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [0, -18, 0],
+            "name": "guard",
+            "rotDeg": [0, 0, 0]
+          },
+          {
+            "locCm": [0, -78, 0],
+            "name": "mid",
+            "rotDeg": [0, 0, 0]
+          },
+          {
+            "locCm": [0, -148, 0],
+            "name": "tip",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 2676, "toon": 2676},
+        "weaponType": "staff"
+      },
       "SM_Weapon_Dagger": {
         "attachKind": "hand",
         "attachSocket": "weapon_r",
@@ -42964,6 +43188,87 @@
         "tiersUsed": [],
         "triangles": {"outline": 710, "toon": 1590},
         "weaponType": "mace"
+      },
+      "SM_Weapon_PitwardenSpadeAxe": {
+        "attachSocket": "weapon_r",
+        "boundsCm": {
+          "max": [27.076, 5.3, 135.5],
+          "min": [-27.076, -5.3, -49.3]
+        },
+        "category": "Weapons",
+        "fbx": "Weapons/SM_Weapon_PitwardenSpadeAxe.fbx",
+        "gameIds": [],
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "fbx": "Weapons/SM_Weapon_PitwardenSpadeAxe_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.15,
+            "triangles": {"outline": 758, "toon": 758}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Weapon_PitwardenSpadeAxe",
+            "palette": "Weapons",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "weapon",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlinePx1080": 3.5,
+            "palette": "Weapons",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "weapon", "outlinePx1080": 3.5, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_BC.png",
+            "name": "T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_E.png",
+            "name": "T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_N.png",
+            "name": "T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_ORM.png",
+            "name": "T_AF_PBR_SM_Weapon_PitwardenSpadeAxe_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Weapon_PitwardenSpadeAxe/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [0, -16, 0],
+            "name": "guard",
+            "rotDeg": [0, 0, 0]
+          },
+          {
+            "locCm": [0, -68, 0],
+            "name": "mid",
+            "rotDeg": [0, 0, 0]
+          },
+          {
+            "locCm": [0, -124, 0],
+            "name": "tip",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 1896, "toon": 1896},
+        "weaponType": "axe"
       },
       "SM_Weapon_Shield": {
         "attachKind": "hand",
@@ -50433,6 +50738,33 @@
           "surface": "camp",
           "tileIndex": 5
         },
+        "LabyrinthObsidian": {
+          "bc": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_LabyrinthObsidian_BC.png",
+            "name": "T_AF_TerrainPBR_LabyrinthObsidian_BC",
+            "srgb": true
+          },
+          "description": "Cracked dark Labyrinth obsidian basalt slabs with glassy volcanic facets and glowing ember-ash fissure seams",
+          "h": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_LabyrinthObsidian_H.png",
+            "name": "T_AF_TerrainPBR_LabyrinthObsidian_H",
+            "srgb": false
+          },
+          "n": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_LabyrinthObsidian_N.png",
+            "name": "T_AF_TerrainPBR_LabyrinthObsidian_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_LabyrinthObsidian_ORM.png",
+            "name": "T_AF_TerrainPBR_LabyrinthObsidian_ORM",
+            "srgb": false
+          },
+          "seamEdgeDelta": 4.774,
+          "size": 2048,
+          "surface": "obsidian",
+          "tileIndex": 6
+        },
         "RuttedMudTrench": {
           "bc": {
             "file": "Textures/TerrainPBR/T_AF_TerrainPBR_RuttedMudTrench_BC.png",
@@ -57366,6 +57698,210 @@
         "skillId": "whirlwind",
         "srgb": true,
         "tree": "combat_master"
+      },
+      "icon_boon_breach_chain_lightning": {
+        "alpha": "straight",
+        "artId": "icon_boon_breach_chain_lightning",
+        "file": "UI/Icons/icon_boon_breach_chain_lightning.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "breach",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_breach_cursed_greed": {
+        "alpha": "straight",
+        "artId": "icon_boon_breach_cursed_greed",
+        "file": "UI/Icons/icon_boon_breach_cursed_greed.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "breach",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_breach_poison_roll": {
+        "alpha": "straight",
+        "artId": "icon_boon_breach_poison_roll",
+        "file": "UI/Icons/icon_boon_breach_poison_roll.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "breach",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_breach_swap_strike": {
+        "alpha": "straight",
+        "artId": "icon_boon_breach_swap_strike",
+        "file": "UI/Icons/icon_boon_breach_swap_strike.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "breach",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_breach_wallslam_reaper": {
+        "alpha": "straight",
+        "artId": "icon_boon_breach_wallslam_reaper",
+        "file": "UI/Icons/icon_boon_breach_wallslam_reaper.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "breach",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_ember_awaken_surge": {
+        "alpha": "straight",
+        "artId": "icon_boon_ember_awaken_surge",
+        "file": "UI/Icons/icon_boon_ember_awaken_surge.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "ember",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_ember_exec_frenzy": {
+        "alpha": "straight",
+        "artId": "icon_boon_ember_exec_frenzy",
+        "file": "UI/Icons/icon_boon_ember_exec_frenzy.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "ember",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_ember_heavy_quake": {
+        "alpha": "straight",
+        "artId": "icon_boon_ember_heavy_quake",
+        "file": "UI/Icons/icon_boon_ember_heavy_quake.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "ember",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_ember_parry_nova": {
+        "alpha": "straight",
+        "artId": "icon_boon_ember_parry_nova",
+        "file": "UI/Icons/icon_boon_ember_parry_nova.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "ember",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_ember_tar_alchemist": {
+        "alpha": "straight",
+        "artId": "icon_boon_ember_tar_alchemist",
+        "file": "UI/Icons/icon_boon_ember_tar_alchemist.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "ember",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_frost_combo_chill": {
+        "alpha": "straight",
+        "artId": "icon_boon_frost_combo_chill",
+        "file": "UI/Icons/icon_boon_frost_combo_chill.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "frost",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_frost_dodge_shatter": {
+        "alpha": "straight",
+        "artId": "icon_boon_frost_dodge_shatter",
+        "file": "UI/Icons/icon_boon_frost_dodge_shatter.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "frost",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_frost_parry_lance": {
+        "alpha": "straight",
+        "artId": "icon_boon_frost_parry_lance",
+        "file": "UI/Icons/icon_boon_frost_parry_lance.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "frost",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_frost_ranged_barrage": {
+        "alpha": "straight",
+        "artId": "icon_boon_frost_ranged_barrage",
+        "file": "UI/Icons/icon_boon_frost_ranged_barrage.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "frost",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_boon_frost_shatter_echo": {
+        "alpha": "straight",
+        "artId": "icon_boon_frost_shatter_echo",
+        "file": "UI/Icons/icon_boon_frost_shatter_echo.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "boon",
+        "patron": "frost",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_unique_corpseherd_bell": {
+        "alpha": "straight",
+        "artId": "icon_unique_corpseherd_bell",
+        "file": "UI/Icons/icon_unique_corpseherd_bell.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_unique_pitwarden_spade": {
+        "alpha": "straight",
+        "artId": "icon_unique_pitwarden_spade",
+        "file": "UI/Icons/icon_unique_pitwarden_spade.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_unique_valdras_emberbrand": {
+        "alpha": "straight",
+        "artId": "icon_unique_valdras_emberbrand",
+        "file": "UI/Icons/icon_unique_valdras_emberbrand.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_unique_valdras_oathshield": {
+        "alpha": "straight",
+        "artId": "icon_unique_valdras_oathshield",
+        "file": "UI/Icons/icon_unique_valdras_oathshield.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_unique_warden_abyssbow": {
+        "alpha": "straight",
+        "artId": "icon_unique_warden_abyssbow",
+        "file": "UI/Icons/icon_unique_warden_abyssbow.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
+      },
+      "icon_unique_warden_ashring": {
+        "alpha": "straight",
+        "artId": "icon_unique_warden_ashring",
+        "file": "UI/Icons/icon_unique_warden_ashring.png",
+        "import": {"compression": "UserInterface2D", "group": "UI", "mipGen": "SimpleAverage", "mips": true},
+        "kind": "unique",
+        "px": 256,
+        "srgb": true
       }
     },
     "units": {

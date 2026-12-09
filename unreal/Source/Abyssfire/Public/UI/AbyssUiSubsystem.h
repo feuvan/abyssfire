@@ -101,6 +101,14 @@ public:
 	void ReleaseKeptAlive(UObject* Object);
 	/** UI sound cue (2D), delivered to the audio layer as abyss::EvSfx through the router. */
 	void PlayUiSound(abyss::SfxId Cue) const;
+	// ---- Wave 2 UI showcase / autotest hooks ----
+	void SetEmberTowerPanelOpen(bool bOpen);
+	bool IsEmberTowerPanelOpen() const;
+	bool IsLabyrinthBoonModalOpen() const;
+	void OpenPanelById(abyss::PanelId Panel);
+	void ClosePanelById(abyss::PanelId Panel);
+	void ShowItemTooltipShowcase(const abyss::ItemInstance& Item);
+	void HideItemTooltipShowcase();
 
 private:
 	void EnsureRootWidget();

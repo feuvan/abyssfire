@@ -135,7 +135,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 2997,
+  "keyCount": 3004,
   "strings": {
     "boot.title": "淵  火",
     "boot.subtitle": "A B Y S S F I R E",
@@ -3037,6 +3037,13 @@
     "ui.labyrinth.fallen": "你在迷宮第 {floor} 層倒下，帶回戰利品與 {embers} 餘燼返回餘燼之塔。",
     "ui.labyrinth.boonPicked": "獲得恩賜：{name} (Lv.{rank})",
     "ui.labyrinth.uniqueDrop": "首領專屬暗金掉落：{name}",
+    "labyrinth2.log.unlocked": "深淵迷宮已解鎖！前往餘燼之塔開啟裂隙門。",
+    "labyrinth2.log.floorEntered": "踏入深淵迷宮第 {floor} 層。",
+    "labyrinth2.log.floorEnteredCursed": "踏入詛咒深淵迷宮第 {floor} 層（+40%餘燼 / +60%掉寶）！",
+    "labyrinth2.log.floorCleared": "第 {floor} 層已肅清，獲得 {embers} 餘燼！",
+    "labyrinth2.log.boonPicked": "獲得淵火恩賜：{name} (Lv.{rank})",
+    "labyrinth2.log.extracted": "成功從第 {floor} 層攜燼撤離，獲得 {embers} 餘燼！",
+    "labyrinth2.log.runFailed": "在第 {floor} 層倒下，帶回 {embers} 餘燼返回餘燼之塔。",
     "data.labyrinth2.boon.ember_parry_nova.name": "餘燼反震新星",
     "data.labyrinth2.boon.ember_parry_nova.desc": "精準彈反觸發3.2格烈焰新星，並留下燃燒地表。",
     "data.labyrinth2.boon.ember_heavy_quake.name": "焦土重擊震波",
@@ -3139,7 +3146,7 @@
     "source": ["unreal/GameData", "unreal/GameData/i18n/zh-CN.ts", "unreal/GameData/i18n/zhTWExtra.ts"],
     "stringsReplacedWeb": 98,
     "stringsReplacedPort": 0,
-    "stringsAdded": 418,
+    "stringsAdded": 425,
     "swept": [
       "data.monster.slime_green",
       "data.monster.goblin",
@@ -3305,6 +3312,6 @@
       "story.cs_boss_goblin_chief.3",
       "story.cs_boss_goblin_chief.5"
     ],
-    "zhTWSupplement": {"keys": 516, "changed": 201, "chars": 259, "phrases": 230}
+    "zhTWSupplement": {"keys": 523, "changed": 206, "chars": 259, "phrases": 230}
   }
 }

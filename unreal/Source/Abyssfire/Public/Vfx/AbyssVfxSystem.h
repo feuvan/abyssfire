@@ -394,6 +394,13 @@ private:
 	void HandleGroundEnded(const abyss::EvGroundEffectEnded& Event);
 	void HandleHeroRespawned(const abyss::EvHeroRespawned& Event);
 	void HandleResonance(const abyss::EvResonance& Event);
+	// ---- Wave 2: Bespoke Boss Uniques, Labyrinth Boons & Ember Tower ----
+	void HandleUniqueProc(const abyss::EvUniqueProc& Event);
+	void HandleLabyrinthBoonOffered(const abyss::EvLabyrinthBoonOffered& Event);
+	void HandleLabyrinthBoonPicked(const abyss::EvLabyrinthBoonPicked& Event);
+	void HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event);
+	void HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event);
+	void HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event);
 
 	// ---- helpers ----
 	bool EnsureRenderer();

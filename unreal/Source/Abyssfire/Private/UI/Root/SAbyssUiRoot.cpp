@@ -29,7 +29,9 @@
 #include "UI/Panels/SAbyssAchievementsPanel.h"
 #include "UI/Panels/SAbyssCharacterPanel.h"
 #include "UI/Panels/SAbyssConversationPanels.h"
+#include "UI/Panels/SAbyssEmberTowerPanel.h"
 #include "UI/Panels/SAbyssInventoryPanel.h"
+#include "UI/Panels/SAbyssLabyrinthBoonModal.h"
 #include "UI/Panels/SAbyssPanelBase.h"
 #include "UI/Panels/SAbyssPetsPanel.h"
 #include "UI/Panels/SAbyssQuestCardPanel.h"
@@ -94,6 +96,7 @@ void SAbyssUiRoot::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUi
 
 	SAssignNew(WorldLayer, SAbyssWorldLayer, InContext);
 	SAssignNew(Hud, SAbyssHud, InContext, InMinimap);
+	SAssignNew(BoonDraftModal, SAbyssLabyrinthBoonModal, InContext);
 	SAssignNew(Story, SAbyssStoryOverlay, InContext);
 	SAssignNew(MenuNotices, SAbyssNotices, InContext);
 
@@ -145,6 +148,22 @@ void SAbyssUiRoot::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUi
 				SAssignNew(PanelLayer, SOverlay)
 				.Visibility(EVisibility::SelfHitTestInvisible)
 			]
+		]
+		// Wave 2: Ember Tower Meta-Hub panel
+		+ SOverlay::Slot()
+		[
+			SNew(SSafeZone)
+			.Visibility(EVisibility::SelfHitTestInvisible)
+			.IsTitleSafe(false)
+			[
+				SAssignNew(EmberTowerHost, SBox)
+				.Visibility(EVisibility::Collapsed)
+			]
+		]
+		// Wave 2: Hades-style 3-Card Labyrinth Boon Draft overlay
+		+ SOverlay::Slot()
+		[
+			BoonDraftModal.ToSharedRef()
 		]
 		// story overlay (letterbox bars are full bleed)
 		+ SOverlay::Slot()
@@ -316,6 +335,7 @@ void SAbyssUiRoot::OnSessionStarted()
 
 void SAbyssUiRoot::OnSessionEnded()
 {
+	SetEmberTowerOpen(false);
 	CloseAllPanels(true, false);
 	ClosePopup();
 	HideTooltip(nullptr);
@@ -354,6 +374,14 @@ void SAbyssUiRoot::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFrameInfo&
 	Story->Sync(Snap, Frame);
 	ReconcileCoreModals(Snap, Now);
 	TickPanels(Snap, Now);
+	if (bEmberTowerOpen && EmberTowerPanel.IsValid())
+	{
+		EmberTowerPanel->MaybeRefresh(Snap, Now);
+	}
+	if (BoonDraftModal.IsValid())
+	{
+		BoonDraftModal->Sync(Snap);
+	}
 	// GameSim::Frame applies queued commands in every step, and once per frame while the world is frozen (StepOnce
 	// without counting a step: the quest card freezes the world).
 	TickQuestChain(Now, &Snap, Frame.StepsThisFrame > 0 || Frame.bFrozen);
@@ -470,6 +498,20 @@ void SAbyssUiRoot::HandleCoreEvent(const abyss::Event& Event, const abyss::Snaps
 {
 	Hud->HandleEvent(Event, Snap);
 
+	if (std::holds_alternative<abyss::EvEmberTowerUpdated>(Event)
+		|| std::holds_alternative<abyss::EvEmbersGained>(Event)
+		|| std::holds_alternative<abyss::EvGoldChanged>(Event)
+		|| std::holds_alternative<abyss::EvInventoryChanged>(Event)
+		|| std::holds_alternative<abyss::EvLabyrinthBoonOffered>(Event)
+		|| std::holds_alternative<abyss::EvLabyrinthBoonPicked>(Event)
+		|| std::holds_alternative<abyss::EvLabyrinthFloorCleared>(Event)
+		|| std::holds_alternative<abyss::EvLabyrinthRunEnded>(Event))
+	{
+		if (EmberTowerPanel.IsValid())
+		{
+			EmberTowerPanel->MarkDirty();
+		}
+	}
 	if (const abyss::EvPanelRequest* Request = std::get_if<abyss::EvPanelRequest>(&Event))
 	{
 		HandlePanelRequest(*Request);
@@ -1154,6 +1196,11 @@ bool SAbyssUiRoot::HandleBack()
 		CloseHelp();
 		return true;
 	}
+	if (bEmberTowerOpen)
+	{
+		SetEmberTowerOpen(false);
+		return true;
+	}
 	if (Panels.Num() > 0)
 	{
 		const FPanelEntry& Top = Panels.Last();
@@ -1222,9 +1269,23 @@ bool SAbyssUiRoot::HandleUiInput(const FAbyssUiInputRequest& Request)
 		{
 			return true;
 		}
+		SetEmberTowerOpen(false);
 		ClosePopup();
 		CloseAllPanels(true, true);
 		OpenPanel(abyss::PanelId::SystemMenu);
+		return true;
+	}
+	case EAbyssUiRequest::ToggleEmberTower:
+	{
+		if (AppState != EAbyssAppState::InGame || !bSession)
+		{
+			return false;
+		}
+		if (bCinematic || bConfirmOpen || bErrorOpen || IsBlockingModalOpen())
+		{
+			return true;
+		}
+		SetEmberTowerOpen(!bEmberTowerOpen);
 		return true;
 	}
 	}
@@ -1255,10 +1316,100 @@ void SAbyssUiRoot::ApplyLocaleRefresh()
 	}
 	Story->OnLocaleChanged();
 	RebuildPanelsForLocale();
+	if (bEmberTowerOpen)
+	{
+		SetEmberTowerOpen(false);
+		SetEmberTowerOpen(true);
+	}
+	if (BoonDraftModal.IsValid())
+	{
+		BoonDraftModal->MarkDirty();
+	}
 	if (bHelpOpen)
 	{
 		ShowHelp();
 	}
+}
+
+void SAbyssUiRoot::SetEmberTowerOpen(bool bOpen)
+{
+	if (bOpen == bEmberTowerOpen)
+	{
+		return;
+	}
+	bEmberTowerOpen = bOpen;
+	if (!EmberTowerHost.IsValid())
+	{
+		return;
+	}
+	if (bEmberTowerOpen)
+	{
+		ClosePopup();
+		HideTooltip(nullptr);
+		CloseAllPanels(false, true);
+		const TSharedRef<FAbyssUiContext> CtxRef = Ctx.ToSharedRef();
+		SAssignNew(EmberTowerPanel, SAbyssEmberTowerPanel, CtxRef)
+			.OnClose_Lambda([this]()
+			{
+				SetEmberTowerOpen(false);
+			});
+		EmberTowerHost->SetContent(
+			SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SNew(SAbyssBlocker)
+				.OnPressed_Lambda([this]()
+				{
+					SetEmberTowerOpen(false);
+				})
+				[
+					SNew(SAbyssCanvas, CtxRef, [](FAbyssPainter& P, const FVector2D& Size)
+					{
+						P.Box(FVector2D::ZeroVector, Size, FLinearColor(0.02f, 0.015f, 0.03f, 0.62f));
+					})
+				]
+			]
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				EmberTowerPanel.ToSharedRef()
+			]);
+		EmberTowerHost->SetVisibility(EVisibility::Visible);
+		Ctx->PlaySound(abyss::SfxId::PanelOpen);
+	}
+	else
+	{
+		EmberTowerPanel.Reset();
+		EmberTowerHost->SetContent(SNullWidget::NullWidget);
+		EmberTowerHost->SetVisibility(EVisibility::Collapsed);
+		Ctx->PlaySound(abyss::SfxId::PanelClose);
+		ReturnFocusToGame();
+	}
+}
+
+bool SAbyssUiRoot::IsLabyrinthBoonModalOpen() const
+{
+	return BoonDraftModal.IsValid() && BoonDraftModal->IsDraftVisible();
+}
+
+void SAbyssUiRoot::ShowItemTooltipShowcase(const abyss::ItemInstance& Item)
+{
+	if (!Ctx.IsValid())
+	{
+		return;
+	}
+	AbyssItemTooltip::FOptions Options;
+	Options.bCompare = false;
+	Options.bEquippedTag = true;
+	const FGeometry& Geo = GetCachedGeometry();
+	const FVector2D Center = Geo.GetAbsolutePosition() + Geo.GetAbsoluteSize() * 0.5;
+	ShowTooltip(AbyssItemTooltip::MakeCard(Ctx.ToSharedRef(), Item, Options), Center, this);
+}
+
+void SAbyssUiRoot::HideItemTooltipShowcase()
+{
+	HideTooltip(this);
 }
 
 void SAbyssUiRoot::OnSettingsChanged()

@@ -279,6 +279,15 @@ private:
 	void HandleElementalReaction(const abyss::EvElementalReaction& Event);
 	void HandlePropDestroyed(const abyss::EvPropDestroyed& Event);
 	void HandleWallSlam(const abyss::EvWallSlam& Event);
+	// ---- Wave 2: Abyss Labyrinth 2.0, Ember Tower & Boss Unique Procs ----
+	void HandleUniqueProc(const abyss::EvUniqueProc& Event);
+	void HandleLabyrinthBoonOffered(const abyss::EvLabyrinthBoonOffered& Event);
+	void HandleLabyrinthBoonPicked(const abyss::EvLabyrinthBoonPicked& Event);
+	void HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event);
+	void HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event);
+	void HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event);
+	/** Per frame / zone build: syncs Snapshot::labyrinth & Snapshot::homesteadView into zone actor & audio. */
+	void SyncWave2Presentation(const abyss::Snapshot& Snap, bool bForce = false);
 	void HandlePet(const abyss::EvPet& Event);
 	void HandleRenamed(const abyss::EvMonsterRenamed& Event);
 	void HandleEmbersGained(const abyss::EvEmbersGained& Event);
@@ -421,6 +430,8 @@ private:
 	// ---- Wave 2: cached Ember Tower / Labyrinth presentation state ----
 	bool bLabyrinthVisualActive = false;
 	bool bLabyrinthVisualCursed = false;
+	bool bLabyrinthVisualWarden = false;
+	bool bLabyrinthBoonPedestalPlaced = false;
 	FName LabyrinthVisualModifier;
 	int32 LabyrinthVisualFloor = 1;
 	TArray<TPair<FName, int32>> CachedEmberTowerWingStages;

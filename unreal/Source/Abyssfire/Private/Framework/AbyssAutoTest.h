@@ -52,6 +52,8 @@ struct FAbyssAutoTestOptions
 	AbyssSmoothnessRules::FThresholds Smooth;
 	/** -abysstimelinerows=: most rows of frames.csv. */
 	int32 TimelineRows = 120000;
+	/** -abyssautotest=wave2: scripted Wave 2 Ember Tower, Abyss Labyrinth 2.0, Boon Draft & Boss Unique showcase. */
+	bool bWave2Showcase = false;
 	/** Unusable switch values (unknown scenario / class): the run reports them and fails without playing. */
 	TArray<FString> Problems;
 };

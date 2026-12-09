@@ -1258,6 +1258,48 @@ def plan_terrain_instances(data: dict[str, Any], textures: list[TextureEntry], p
                     if tname and tname in have:
                         bound[f"{prefix}_{suffix}"] = tname
         out.append((InstancePlan(name, paths.M_TERRAIN_PAINTED, scalars=scalars, textures=bound), subject))
+
+    # Wave 2: Abyss Labyrinth 2.0 dedicated obsidian terrain instance (MI_AF_Terrain_LabyrinthObsidian).
+    # AbyssZoneActor::BuildTerrain looks up `MI_AF_Terrain_<TerrainMaterialOverrideName>` ("LabyrinthObsidian")
+    # when entering `abyss_labyrinth` or while a Labyrinth run is active.
+    tpbr = (data.get("terrainPBR") or {}).get("surfaces") or {}
+    lab_surf = tpbr.get("LabyrinthObsidian") if isinstance(tpbr, dict) else None
+    if isinstance(lab_surf, dict):
+        lab_bc = str((lab_surf.get("bc") or {}).get("name") or "")
+        lab_n = str((lab_surf.get("n") or {}).get("name") or "")
+        lab_orm = str((lab_surf.get("orm") or {}).get("name") or "")
+        lab_h = str((lab_surf.get("h") or {}).get("name") or "")
+        if lab_bc in have and lab_n in have and lab_orm in have and lab_h in have:
+            pit_section = (data.get("terrain") or {}).get("pit")
+            pit_layers = pit_section.get("layers") if isinstance(pit_section, dict) else {}
+            pit_details = str(((pit_section.get("details") or {}).get("texture") or "")) if isinstance(pit_section, dict) else ""
+            pit_water = str(((pit_layers.get("3") or {}).get("texture") or "")) if isinstance(pit_layers, dict) else ""
+            lab_bound: dict[str, str] = {}
+            for tile in paths.TERRAIN_PAINT_TILES:
+                if tile == 3 and pit_water in have:
+                    lab_bound[paths.terrain_layer_param(tile)] = pit_water
+                else:
+                    lab_bound[paths.terrain_layer_param(tile)] = lab_bc
+            if pit_details in have:
+                lab_bound[paths.TERRAIN_DETAILS_PARAM] = pit_details
+            lab_bound["TerrainPBR0_N"] = lab_n
+            lab_bound["TerrainPBR0_ORM"] = lab_orm
+            lab_bound["TerrainPBR0_H"] = lab_h
+            sec_surf = tpbr.get("CathedralFlagstone")
+            if isinstance(sec_surf, dict):
+                for ch, suffix in (("n", "N"), ("orm", "ORM"), ("h", "H")):
+                    tname = str((sec_surf.get(ch) or {}).get("name") or "")
+                    if tname and tname in have:
+                        lab_bound[f"TerrainPBR1_{suffix}"] = tname
+            out.append((
+                InstancePlan(
+                    "MI_AF_Terrain_LabyrinthObsidian",
+                    paths.M_TERRAIN_PAINTED,
+                    scalars={"PrimaryTileId": 2.0, "TerrainNormalStrength": 1.15},
+                    textures=lab_bound,
+                ),
+                "terrain labyrinth obsidian",
+            ))
     return out
 
 

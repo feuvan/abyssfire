@@ -664,6 +664,36 @@ const FSlateBrush* FAbyssUiContext::ItemIcon(const std::string& BaseId) const
 	return TextureBrush(Generic, true);
 }
 
+const FSlateBrush* FAbyssUiContext::ItemIcon(const abyss::ItemInstance& Item) const
+{
+	if (!Item.legendaryId.empty())
+	{
+		if (const abyss::DataStore* Data = GetData())
+		{
+			if (const abyss::LegendaryDef* Leg = Data->Items().FindLegendary(Item.legendaryId))
+			{
+				if (!Leg->icon.empty())
+				{
+					if (const FSlateBrush* UniqueBrush = TextureBrush(FName(*AbyssText::ToFString(Leg->icon)), false))
+					{
+						return UniqueBrush;
+					}
+				}
+			}
+		}
+	}
+	return ItemIcon(Item.baseId);
+}
+
+const FSlateBrush* FAbyssUiContext::BoonIcon(const std::string& IconName) const
+{
+	if (IconName.empty())
+	{
+		return nullptr;
+	}
+	return TextureBrush(FName(*AbyssText::ToFString(IconName)), false);
+}
+
 const FSlateBrush* FAbyssUiContext::SkillIcon(const std::string& SkillId) const
 {
 	return SkillId.empty() ? nullptr : TextureBrush(FName(*(TEXT("T_UI_SkillIcon_") + AbyssText::ToFString(SkillId))));
