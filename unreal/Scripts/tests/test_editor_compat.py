@@ -179,7 +179,7 @@ class CustomOutputPinTests(EditorTestCase):
         report = self.run_build("--only", "textures,mpc,materials")
         self.assertTrue(report.ok, "\n".join(report.errors))
         src, pin = self.lit_source()
-        self.assertEqual((src.get_editor_property("description"), pin), ("AF_ToonSplit", "Lit"))
+        self.assertEqual((src.get_editor_property("description"), pin), ("AF_StylizedPBR", "Lit"))
         self.assertEqual(self.compat(report, "additional output"), [])
 
     def test_missing_pin_falls_back_to_a_twin(self):
@@ -187,21 +187,26 @@ class CustomOutputPinTests(EditorTestCase):
         report = self.run_build("--only", "textures,mpc,materials")
         self.assertTrue(report.ok, "\n".join(report.errors))
         self.assertEqual(report.warnings, [])
-        for name in (paths.M_TOON, paths.M_TOON_FOLIAGE):
+        for name in (paths.M_TOON, paths.M_STYLIZED_PBR, paths.M_TOON_FOLIAGE):
             mat = fake_unreal.REGISTRY[f"{paths.MATERIALS_DIR}/{name}"]
             src = mat._outputs["MaterialProperty.MP_BASE_COLOR"]
-            self.assertEqual(src.get_editor_property("description"), "AF_ToonSplit_Lit", name)
+            self.assertEqual(src.get_editor_property("description"), "AF_StylizedPBR_Lit", name)
             self.assertIn("return Lit;", src.get_editor_property("code"))
             self.assertEqual(mat._outputs["MaterialProperty.MP_EMISSIVE_COLOR"].get_editor_property("description"),
-                             "AF_ToonSplit")
+                             "AF_StylizedPBR")
         notes = dict(self.compat(report, "additional output"))
         by_output = {note.split(": ")[1].split(" built as")[0]: sorted(subjects) for note, subjects in notes.items()}
-        # the shadow-catcher toons (and the ash husk's twin, which also greys the split's Lit and reads the dissolve's
-        # edge band: 2G stage C; the hero's Ashnumb twin, which bands the split's Lit: 2G stage H); the ash outline uses
-        # AF_AshMask's main output only
+        pbr_masters = sorted(f"{paths.MATERIALS_DIR}/{n}" for n in (
+            paths.M_TOON, paths.M_STYLIZED_PBR, paths.M_TOON_FOLIAGE, paths.M_TOON_ASH, paths.M_TOON_ASHNUMB))
+        terrain_masters = sorted(f"{paths.MATERIALS_DIR}/{n}" for n in (paths.M_TERRAIN, paths.M_TERRAIN_PAINTED))
         self.assertEqual(by_output, {
-            "AF_ToonSplit.Lit": sorted(f"{paths.MATERIALS_DIR}/{n}" for n in (paths.M_TOON, paths.M_TOON_FOLIAGE,
-                                                                               paths.M_TOON_ASH, paths.M_TOON_ASHNUMB)),
+            "AF_StylizedPBR.Lit": pbr_masters,
+            "AF_StylizedPBR.Metallic": pbr_masters,
+            "AF_StylizedPBR.Roughness": pbr_masters,
+            "AF_StylizedPBR.AO": pbr_masters,
+            "AF_TerrainPBR.Metallic": terrain_masters,
+            "AF_TerrainPBR.Roughness": terrain_masters,
+            "AF_TerrainPBR.AO": terrain_masters,
             "AF_AshMask.Edge": [f"{paths.MATERIALS_DIR}/{paths.M_TOON_ASH}"],
             "AF_AshGrey.AshLit": [f"{paths.MATERIALS_DIR}/{paths.M_TOON_ASH}"],
             "AF_AshnumbBand.BandLit": [f"{paths.MATERIALS_DIR}/{paths.M_TOON_ASHNUMB}"],

@@ -524,7 +524,8 @@ class PngTests(unittest.TestCase):
         gens = pngio.default_textures("/Game/X", "/Game/Y")
         names = {g.name for g in gens}
         self.assertEqual(names, {paths.T_DEFAULT_WHITE, paths.T_DEFAULT_PALETTE_P, paths.T_DEFAULT_TILE_IDS,
-                                 paths.T_DEFAULT_GLOW})
+                                 paths.T_DEFAULT_GLOW, paths.T_DEFAULT_NORMAL, paths.T_DEFAULT_ORM,
+                                 paths.T_DEFAULT_HEIGHT})
         glow = next(g for g in gens if g.name == paths.T_DEFAULT_GLOW)
         self.assertEqual(len(glow.rgba), 64 * 64 * 4)
         centre = glow.rgba[(32 * 64 + 32) * 4 + 3]

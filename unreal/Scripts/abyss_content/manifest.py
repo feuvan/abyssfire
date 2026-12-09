@@ -357,6 +357,10 @@ class Palette:
     bc_file: Path
     p_name: str
     p_file: Path
+    n_name: str = ""
+    n_file: Path | None = None
+    orm_name: str = ""
+    orm_file: Path | None = None
 
 
 @dataclass
@@ -712,6 +716,10 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
     for family, pal in sorted((data.get("palettes") or {}).items()):
         bc = pal.get("baseColor") or {}
         pp = pal.get("params") or {}
+        nn = pal.get("normal") or {}
+        oo = pal.get("orm") or {}
+        n_file = (export_dir / str(nn["file"])) if nn.get("file") else None
+        orm_file = (export_dir / str(oo["file"])) if oo.get("file") else None
         try:
             palette = Palette(
                 family=family,
@@ -721,6 +729,10 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
                 bc_file=export_dir / str(bc["file"]),
                 p_name=str(pp["name"]),
                 p_file=export_dir / str(pp["file"]),
+                n_name=str(nn["name"]) if (nn.get("name") and n_file and n_file.is_file()) else "",
+                n_file=n_file if (n_file and n_file.is_file()) else None,
+                orm_name=str(oo["name"]) if (oo.get("name") and orm_file and orm_file.is_file()) else "",
+                orm_file=orm_file if (orm_file and orm_file.is_file()) else None,
             )
         except KeyError as e:
             problems.append(Problem("error", f"palette {family}", f"missing field {e}"))
@@ -922,17 +934,26 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
             existing.used_by.append(subject)
         return plan.name
 
-    def palette_textures(family: str) -> dict[str, str]:
+    def palette_textures(family: str, include_pbr: bool = False) -> dict[str, str]:
         pal = palettes.get(family)
         if pal is None:
             return {}
-        return {"PaletteBC": pal.bc_name, "PaletteP": pal.p_name}
+        out = {"PaletteBC": pal.bc_name, "PaletteP": pal.p_name}
+        if include_pbr:
+            if pal.n_name:
+                out["PaletteN"] = pal.n_name
+            if pal.orm_name:
+                out["PaletteORM"] = pal.orm_name
+        return out
 
+    pbr_parents = (paths.M_TOON, paths.M_STYLIZED_PBR, paths.M_TOON_FOLIAGE)
     for family, pal in palettes.items():
         parent = pal.parent if pal.parent in paths.TOON_MASTERS else paths.M_TOON
         if parent != pal.parent:
             problems.append(Problem("warning", f"palette {family}", f"unknown parent {pal.parent!r}: using {parent}"))
-        add_instance(InstancePlan(pal.material, parent, family, textures=palette_textures(family)), f"palette {family}")
+        add_instance(InstancePlan(pal.material, parent, family,
+                                  textures=palette_textures(family, include_pbr=parent in pbr_parents)),
+                     f"palette {family}")
 
     for asset in assets:
         mapping: dict[int, str] = {}
@@ -983,14 +1004,16 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
                 parent = paths.M_TOON
             name = slot.name if slot.name.startswith("MI_") else f"MI_AF_Toon_{slot.palette or asset.name}"
             pal = palettes.get(slot.palette)
+            use_pbr = parent in pbr_parents
             if pal is not None and name == pal.material and parent == (pal.parent if pal.parent in paths.TOON_MASTERS
                                                                        else paths.M_TOON) and not extra_s and not extra_v:
                 mapping[slot.index] = add_instance(
-                    InstancePlan(name, parent, slot.palette, textures=palette_textures(slot.palette)), subject)
+                    InstancePlan(name, parent, slot.palette, textures=palette_textures(slot.palette, include_pbr=use_pbr)),
+                    subject)
             else:
                 mapping[slot.index] = add_instance(
                     InstancePlan(name, parent, slot.palette, scalars=extra_s, vectors=extra_v,
-                                 textures=palette_textures(slot.palette)), subject)
+                                 textures=palette_textures(slot.palette, include_pbr=use_pbr)), subject)
         slot_materials[asset.name] = mapping
 
     # ---- textures ----
@@ -1013,6 +1036,10 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
 
 def classify_texture(name: str) -> tuple[str, str, bool]:
     """Texture asset name -> (kind, content folder, sRGB) by the naming convention (art-inventory-ch1.md 2.2)."""
+    if name.endswith("_N"):
+        return "normal", paths.TEXTURES_DIR, False
+    if name.endswith(("_ORM", "_H")):
+        return "mask", paths.TEXTURES_DIR, False
     if name.startswith("T_AF_Palette_"):
         if name.endswith("_P"):
             return "palette_p", paths.TEXTURES_DIR, False
@@ -1023,8 +1050,6 @@ def classify_texture(name: str) -> tuple[str, str, bool]:
         return "ui_icon", paths.UI_ICONS_DIR, True
     if name.startswith("T_FX_"):
         return "fx", paths.FX_TEXTURES_DIR, False
-    if name.endswith("_N"):
-        return "normal", paths.TEXTURES_DIR, False
     if name.endswith(("_M", "_P", "_E")):
         return "mask", paths.TEXTURES_DIR, False
     if name.endswith("_Details_BC"):
@@ -1067,6 +1092,18 @@ def plan_textures(export_dir: Path, palettes: dict[str, Palette], data: dict[str
     for family, pal in sorted(palettes.items()):
         add(pal.bc_file, f"palette {family}", True)
         add(pal.p_file, f"palette {family}", True)
+        if pal.n_file is not None:
+            add(pal.n_file, f"palette {family}", False)
+        if pal.orm_file is not None:
+            add(pal.orm_file, f"palette {family}", False)
+    tpbr = (data.get("terrainPBR") or {}).get("surfaces") or {}
+    for sid, sdata in sorted(tpbr.items()):
+        if not isinstance(sdata, dict):
+            continue
+        for ch in ("bc", "n", "orm", "h"):
+            rel = (sdata.get(ch) or {}).get("file")
+            if rel:
+                add(export_dir / str(rel), f"terrainPBR {sid}", False)
     for name, raw in sorted((data.get("assets") or {}).items()):
         portrait = raw.get("portrait")
         if portrait:
@@ -1169,6 +1206,19 @@ def plan_terrain_instances(data: dict[str, Any], textures: list[TextureEntry], p
             problems.append(Problem("warning", subject, f"painted ground texture(s) missing ({', '.join(missing)}): "
                                     f"{name} not built, the theme keeps the procedural {paths.M_TERRAIN}"))
             continue
+        # Bind 2K height-lerp PBR normal / ORM / height splat maps for March & Pit themes when available
+        tpbr = (data.get("terrainPBR") or {}).get("surfaces") or {}
+        if str(theme).lower() in ("march", "pit") and isinstance(tpbr, dict):
+            by_tile = {int(v["tileIndex"]): v for v in tpbr.values() if isinstance(v, dict) and "tileIndex" in v}
+            primary = by_tile.get(0) if str(theme).lower() == "march" else by_tile.get(2)
+            secondary = by_tile.get(1) if str(theme).lower() == "march" else by_tile.get(3)
+            for prefix, surf in (("TerrainPBR0", primary), ("TerrainPBR1", secondary)):
+                if not surf:
+                    continue
+                for ch, suffix in (("n", "N"), ("orm", "ORM"), ("h", "H")):
+                    tname = str((surf.get(ch) or {}).get("name") or "")
+                    if tname and tname in have:
+                        bound[f"{prefix}_{suffix}"] = tname
         out.append((InstancePlan(name, paths.M_TERRAIN_PAINTED, textures=bound), subject))
     return out
 

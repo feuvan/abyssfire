@@ -78,19 +78,33 @@ inline float2 operator-(float2 a) { return float2(-a.x, -a.y); }
 inline float3 operator-(float3 a) { return float3(-a.x, -a.y, -a.z); }
 
 // ---- intrinsics ----
+using std::abs;
+using std::atan2;
+using std::cos;
+using std::exp;
+using std::floor;
+using std::fmod;
+using std::pow;
+using std::sin;
+using std::sqrt;
+
 #define AF_MAP1(NAME, EXPR)                                                                                                \
 	inline float NAME(float v) { return EXPR; }                                                                           \
 	inline float2 NAME(float2 v) { return float2(NAME(v.x), NAME(v.y)); }                                                 \
 	inline float3 NAME(float3 v) { return float3(NAME(v.x), NAME(v.y), NAME(v.z)); }
+#define AF_MAP1_VEC(NAME)                                                                                                  \
+	inline float2 NAME(float2 v) { return float2(NAME(v.x), NAME(v.y)); }                                                 \
+	inline float3 NAME(float3 v) { return float3(NAME(v.x), NAME(v.y), NAME(v.z)); }
 AF_MAP1(saturate, v < 0.f ? 0.f : (v > 1.f ? 1.f : v))
 AF_MAP1(frac, v - std::floor(v))
-AF_MAP1(floor, std::floor(v))
-AF_MAP1(abs, std::fabs(v))
-AF_MAP1(sin, std::sin(v))
-AF_MAP1(cos, std::cos(v))
-AF_MAP1(sqrt, std::sqrt(v))
-AF_MAP1(exp, std::exp(v))
+AF_MAP1_VEC(floor)
+AF_MAP1_VEC(abs)
+AF_MAP1_VEC(sin)
+AF_MAP1_VEC(cos)
+AF_MAP1_VEC(sqrt)
+AF_MAP1_VEC(exp)
 #undef AF_MAP1
+#undef AF_MAP1_VEC
 
 inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
 inline float2 lerp(float2 a, float2 b, float t) { return a + (b - a) * t; }
@@ -106,7 +120,6 @@ inline float smoothstep(float e0, float e1, float x)
 inline float step(float edge, float x) { return x >= edge ? 1.f : 0.f; }
 inline float3 step(float edge, float3 x) { return float3(step(edge, x.x), step(edge, x.y), step(edge, x.z)); }
 
-inline float pow(float a, float b) { return std::pow(a, b); }
 inline float3 pow(float3 a, float b) { return float3(std::pow(a.x, b), std::pow(a.y, b), std::pow(a.z, b)); }
 
 inline float min(float a, float b) { return a < b ? a : b; }
@@ -127,15 +140,11 @@ template <class A, class B, AfMixed<A, B> = 0>
 inline float max(A a, B b) { return max(static_cast<float>(a), static_cast<float>(b)); }
 template <class A, class B, AfMixed<A, B> = 0>
 inline float min(A a, B b) { return min(static_cast<float>(a), static_cast<float>(b)); }
-template <class A, class B, AfMixed<A, B> = 0>
-inline float pow(A a, B b) { return std::pow(static_cast<float>(a), static_cast<float>(b)); }
 template <class A, class B, class C, std::enable_if_t<std::is_arithmetic_v<A> && std::is_arithmetic_v<B> &&
 	std::is_arithmetic_v<C> && !(std::is_integral_v<A> && std::is_integral_v<B> && std::is_integral_v<C>) &&
 	!(std::is_same_v<A, float> && std::is_same_v<B, float> && std::is_same_v<C, float>), int> = 0>
 inline float clamp(A v, B lo, C hi) { return clamp(static_cast<float>(v), static_cast<float>(lo), static_cast<float>(hi)); }
 
-inline float atan2(float y, float x) { return std::atan2(y, x); }
-inline float fmod(float a, float b) { return std::fmod(a, b); }
 inline float2 fmod(float2 a, float2 b) { return float2(std::fmod(a.x, b.x), std::fmod(a.y, b.y)); }
 
 inline float dot(float2 a, float2 b) { return a.x * b.x + a.y * b.y; }

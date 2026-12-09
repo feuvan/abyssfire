@@ -39,7 +39,7 @@ from ..report import BuildReport
 from .core import BuildError, Editor, enum, fingerprint, set_props
 
 
-def settings_for(kind: str) -> dict[str, Any]:
+def settings_for(kind: str, width: int = 0, height: int = 0) -> dict[str, Any]:
     exact = {
         "filter": enum("TextureFilter", "TF_NEAREST"),
         "mip_gen_settings": enum("TextureMipGenSettings", "TMGS_NO_MIPMAPS"),
@@ -48,7 +48,15 @@ def settings_for(kind: str) -> dict[str, Any]:
         "address_x": enum("TextureAddress", "TA_CLAMP"),
         "address_y": enum("TextureAddress", "TA_CLAMP"),
     }
+    pbr_filter = {
+        "filter": enum("TextureFilter", "TF_TRILINEAR"),
+        "mip_gen_settings": enum("TextureMipGenSettings", "TMGS_FROM_TEXTURE_GROUP"),
+    }
+    high_res = max(int(width), int(height)) >= 512
     if kind == "palette_bc":
+        if high_res:
+            return {"srgb": True, "compression_settings": enum("TextureCompressionSettings", "TC_DEFAULT"),
+                    "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD"), **pbr_filter}
         return {"srgb": True, "compression_settings": enum("TextureCompressionSettings", "TC_EDITOR_ICON"), **exact}
     if kind in ("palette_p", "data"):
         return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_VECTOR_DISPLACEMENTMAP"),
@@ -73,17 +81,17 @@ def settings_for(kind: str) -> dict[str, Any]:
         }
     if kind == "normal":
         return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_NORMALMAP"),
-                "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD_NORMAL_MAP")}
+                "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD_NORMAL_MAP"), **pbr_filter}
     if kind == "mask":
         return {"srgb": False, "compression_settings": enum("TextureCompressionSettings", "TC_MASKS"),
-                "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD")}
+                "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD"), **pbr_filter}
     if kind == "atlas":
         return {"srgb": True, "compression_settings": enum("TextureCompressionSettings", "TC_BC7"),
                 "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD"),
                 "address_x": enum("TextureAddress", "TA_CLAMP"),
-                "address_y": enum("TextureAddress", "TA_CLAMP")}
+                "address_y": enum("TextureAddress", "TA_CLAMP"), **pbr_filter}
     return {"srgb": True, "compression_settings": enum("TextureCompressionSettings", "TC_DEFAULT"),
-            "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD")}
+            "lod_group": enum("TextureGroup", "TEXTUREGROUP_WORLD"), **pbr_filter}
 
 
 def import_texture(ed: Editor, entry: TextureEntry, report: BuildReport, force: bool) -> Any:
@@ -104,7 +112,13 @@ def import_texture(ed: Editor, entry: TextureEntry, report: BuildReport, force: 
         ed.set_tag(tex, paths.TAG_SOURCE_SHA, fp)
         action = "imported" if existing is None else "reimported"
     notes: list[str] = []
-    changed = set_props(tex, settings_for(entry.kind), entry.name, required=True, notes=notes)
+    src_w, src_h = 0, 0
+    try:
+        info = pngio.read_png_info(entry.source)
+        src_w, src_h = info.width, info.height
+    except Exception:  # noqa: BLE001
+        pass
+    changed = set_props(tex, settings_for(entry.kind, src_w, src_h), entry.name, required=True, notes=notes)
     try:
         size = (int(tex.blueprint_get_size_x()), int(tex.blueprint_get_size_y()))
     except Exception:  # noqa: BLE001

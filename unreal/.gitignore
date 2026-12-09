@@ -20,3 +20,12 @@
 /Plugins/*/Intermediate/
 # Generated content (built by Scripts/build_content.py from Art/Export + Audio/Export) is committed or not by the lead:
 # keep Content/ tracked unless decided otherwise.
+
+# Local 3A Asset Forge virtual environments and pipeline caches
+.venv-*
+**/.venv-*
+/Art/pipeline/cache/
+/Art/blender/source/
+/Art/.venv-3d/
+/Audio/.venv-audio/
+

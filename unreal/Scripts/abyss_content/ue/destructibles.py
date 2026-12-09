@@ -1,0 +1,197 @@
+"""UE 5.8 GeometryScripting Voronoi destructible debris chunk builder (`unreal/Scripts/abyss_content/ue/destructibles.py`).
+
+Generates fractured debris static meshes under `/Game/Abyssfire/Meshes/Destructibles/` (`SM_Frac_<Prop>_0..3`)
+for Chapter 1 destructible props (barrels, explosive tar casks, wooden crates, ash urns, bone cairns, barricades).
+
+In UE 5.8 Editor with GeometryScripting enabled, uses `UDynamicMesh` + Voronoi plane-cut slicing
+(`GeometryScriptLibrary_MeshPrimitiveFunctions` / `GeometryScriptLibrary_MeshBooleanFunctions.apply_mesh_plane_cut` /
+`GeometryScriptLibrary_StaticMeshFunctions.copy_mesh_to_static_mesh`) to carve interior-capped Voronoi shards.
+When GeometryScripting is unavailable (e.g., offline `fake_unreal` tests), falls back cleanly to building convex
+Voronoi shard polyhedra via `StaticMesh.create_static_mesh_description`, ensuring 100% test compatibility and
+idempotent re-runs via `AbyssDestructibleFingerprint`.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+from dataclasses import dataclass
+from typing import Any
+
+import unreal
+
+from .. import paths
+from ..report import BuildReport
+from .core import Editor
+
+TAG_DESTRUCTIBLE = "AbyssDestructibleFingerprint"
+DESTRUCTIBLE_VERSION = "voronoi-v1"
+
+
+@dataclass(frozen=True)
+class DestructibleSpec:
+    prop_id: str
+    asset_prefix: str
+    shape: str                  # "cylinder" | "box" | "urn" | "cairn" | "barricade"
+    radius_cm: float
+    height_cm: float
+    chunks: int
+    material_instance: str      # MI_AF_Toon_Props_March etc.
+    interior_roughness: float
+
+
+DESTRUCTIBLE_SPECS: tuple[DestructibleSpec, ...] = (
+    DestructibleSpec("barrel", "SM_Frac_Barrel", "cylinder", 36.0, 88.0, 4, "MI_AF_Toon_Props_March", 0.78),
+    DestructibleSpec("tar_cask", "SM_Frac_TarCask", "cylinder", 38.0, 92.0, 4, "MI_AF_Toon_Props_March", 0.22),
+    DestructibleSpec("crate", "SM_Frac_Crate", "box", 42.0, 82.0, 4, "MI_AF_Toon_Props_March", 0.80),
+    DestructibleSpec("ash_urn", "SM_Frac_AshUrn", "urn", 28.0, 74.0, 4, "MI_AF_Toon_Props_March", 0.72),
+    DestructibleSpec("bone_cairn", "SM_Frac_BoneCairn", "cairn", 40.0, 70.0, 4, "MI_AF_Toon_Props_March", 0.65),
+    DestructibleSpec("barricade", "SM_Frac_Barricade", "barricade", 72.0, 96.0, 4, "MI_AF_Toon_Props_March", 0.76),
+)
+
+
+def _fingerprint(spec: DestructibleSpec, chunk_idx: int) -> str:
+    raw = (f"{DESTRUCTIBLE_VERSION}:{spec.prop_id}:{spec.asset_prefix}:{spec.shape}:"
+           f"{spec.radius_cm:.2f}:{spec.height_cm:.2f}:{spec.chunks}:{chunk_idx}:{spec.material_instance}")
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _voronoi_plane_cuts(spec: DestructibleSpec, chunk_idx: int) -> list[tuple[tuple[float, float, float], tuple[float, float, float]]]:
+    """Deterministic Voronoi cell half-space cut planes (origin_cm, normal) isolating shard `chunk_idx`."""
+    angle_step = (2.0 * math.pi) / max(spec.chunks, 2)
+    a0 = chunk_idx * angle_step + 0.17
+    a1 = a0 + angle_step
+    mid_z = spec.height_cm * (0.35 + 0.30 * ((chunk_idx % 2) * 0.7))
+    planes = [
+        ((0.0, 0.0, mid_z), (math.sin(a0), -math.cos(a0), 0.15)),
+        ((0.0, 0.0, mid_z), (-math.sin(a1), math.cos(a1), -0.10)),
+        ((0.0, 0.0, spec.height_cm * (0.52 if chunk_idx % 2 == 0 else 0.48)),
+         (0.12 * math.cos(a0), 0.12 * math.sin(a0), 1.0 if chunk_idx % 2 == 0 else -1.0)),
+    ]
+    return planes
+
+
+def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int) -> bool:
+    """Attempts UE 5.8 GeometryScripting Voronoi plane-cut fracture into `mesh`; returns False if plugin unavailable."""
+    prim_lib = getattr(unreal, "GeometryScriptLibrary_MeshPrimitiveFunctions", None)
+    bool_lib = getattr(unreal, "GeometryScriptLibrary_MeshBooleanFunctions", None)
+    sm_lib = getattr(unreal, "GeometryScriptLibrary_StaticMeshFunctions", None)
+    dyn_cls = getattr(unreal, "DynamicMesh", None)
+    if not (prim_lib and bool_lib and sm_lib and dyn_cls):
+        return False
+    try:
+        dyn = dyn_cls()
+        prim_opts = unreal.GeometryScriptPrimitiveOptions()
+        xf = unreal.Transform()
+        if spec.shape in ("cylinder", "urn"):
+            prim_lib.append_cylinder(dyn, prim_opts, xf, spec.radius_cm, spec.height_cm, 12, 1, True)
+        else:
+            w = spec.radius_cm * (2.2 if spec.shape == "barricade" else 1.6)
+            d = spec.radius_cm * (0.6 if spec.shape == "barricade" else 1.6)
+            prim_lib.append_box(dyn, prim_opts, xf, w, d, spec.height_cm, 1, 1, 1)
+        cut_opts = unreal.GeometryScriptMeshPlaneCutOptions()
+        for origin, normal in _voronoi_plane_cuts(spec, chunk_idx):
+            # Build cut frame transform oriented along the Voronoi bisector normal
+            nx, ny, nz = normal
+            yaw = math.degrees(math.atan2(ny, nx))
+            pitch = math.degrees(math.atan2(nz, math.hypot(nx, ny)))
+            cut_xf = unreal.Transform(
+                location=unreal.Vector(*origin),
+                rotation=unreal.Rotator(0.0, pitch, yaw),
+                scale=unreal.Vector(1.0, 1.0, 1.0),
+            )
+            bool_lib.apply_mesh_plane_cut(dyn, cut_xf, cut_opts)
+        copy_opts = unreal.GeometryScriptCopyMeshToAssetOptions()
+        target_lod = unreal.GeometryScriptMeshWriteLOD()
+        sm_lib.copy_mesh_to_static_mesh(dyn, mesh, copy_opts, target_lod)
+        return True
+    except Exception:  # noqa: BLE001 - fall back to StaticMeshDescription shard builder
+        return False
+
+
+def _build_fallback_shard(mesh: Any, spec: DestructibleSpec, chunk_idx: int) -> None:
+    """Builds a deterministic angular Voronoi debris shard via StaticMeshDescription (matches fxmeshes.py API)."""
+    desc = unreal.StaticMesh.create_static_mesh_description(mesh)
+    group = desc.create_polygon_group()
+    desc.set_polygon_group_material_slot_name(group, spec.material_instance)
+
+    ang = (2.0 * math.pi * chunk_idx) / max(spec.chunks, 1)
+    r = spec.radius_cm * 0.52
+    h = spec.height_cm * 0.44
+    cx = r * 0.45 * math.cos(ang)
+    cy = r * 0.45 * math.sin(ang)
+    cz = h * (0.5 if chunk_idx % 2 == 0 else 1.25)
+
+    # Irregular Voronoi wedge (6 vertices, 8 triangular faces)
+    pts = [
+        (cx - r * 0.65, cy - r * 0.45, cz - h * 0.55),
+        (cx + r * 0.72, cy - r * 0.35, cz - h * 0.48),
+        (cx + r * 0.15, cy + r * 0.78, cz - h * 0.52),
+        (cx - r * 0.52, cy - r * 0.32, cz + h * 0.58),
+        (cx + r * 0.60, cy - r * 0.25, cz + h * 0.46),
+        (cx + r * 0.10, cy + r * 0.62, cz + h * 0.54),
+    ]
+    vids = []
+    for px, py, pz in pts:
+        v = desc.create_vertex()
+        desc.set_vertex_position(v, unreal.Vector(px, py, pz))
+        vids.append(v)
+
+    tris = [
+        (0, 2, 1), (3, 4, 5),
+        (0, 1, 4), (0, 4, 3),
+        (1, 2, 5), (1, 5, 4),
+        (2, 0, 3), (2, 3, 5),
+    ]
+    for a, b, c in tris:
+        tri_insts = []
+        for idx in (a, b, c):
+            vi = desc.create_vertex_instance(vids[idx])
+            desc.set_vertex_instance_uv(vi, unreal.Vector2D((idx % 3) * 0.4, (idx // 3) * 0.5), 0)
+            tri_insts.append(vi)
+        desc.create_triangle(group, tri_insts)
+
+    mesh.build_from_static_mesh_descriptions([desc], False, False)
+
+
+ENGINE_BASE_MESH = "/Engine/BasicShapes/Plane"
+
+
+def ensure_chunk(ed: Editor, spec: DestructibleSpec, chunk_idx: int, report: BuildReport, force: bool) -> Any:
+    name = f"{spec.asset_prefix}_{chunk_idx}"
+    pkg_path = f"{paths.DESTRUCTIBLES_DIR}/{name}"
+    fp = _fingerprint(spec, chunk_idx)
+    mesh = ed.load(pkg_path)
+    created = mesh is None
+    if not created and not force and ed.get_tag(mesh, TAG_DESTRUCTIBLE) == fp:
+        report.asset(pkg_path, "StaticMesh", "unchanged", prop=spec.prop_id, chunk=chunk_idx)
+        return mesh
+    if mesh is None:
+        mesh = ed.assets.duplicate_asset(ENGINE_BASE_MESH, pkg_path)
+        if mesh is None:
+            report.error(f"destructibles: could not duplicate {ENGINE_BASE_MESH} to {pkg_path}")
+            return None
+
+    used_gs = _try_geometry_script_chunk(mesh, spec, chunk_idx)
+    if not used_gs:
+        _build_fallback_shard(mesh, spec, chunk_idx)
+
+    # Bind the prop's Stylized PBR material instance when already built
+    mat = ed.load(f"{paths.INSTANCES_DIR}/{spec.material_instance}")
+    if mat is not None:
+        mesh.set_material(0, mat)
+
+    ed.set_tag(mesh, TAG_DESTRUCTIBLE, fp)
+    ed.save(mesh, force=True)
+    report.asset(pkg_path, "StaticMesh", "created" if created else "rebuilt",
+                 prop=spec.prop_id, chunk=chunk_idx, geometry_script=used_gs)
+    return mesh
+
+
+def build_all(ed: Editor, report: BuildReport, force: bool = False) -> list[Any]:
+    """Builds all Voronoi-fractured debris chunk meshes under /Game/Abyssfire/Meshes/Destructibles/."""
+    ed.ensure_dir(paths.DESTRUCTIBLES_DIR)
+    built: list[Any] = []
+    for spec in DESTRUCTIBLE_SPECS:
+        for i in range(spec.chunks):
+            built.append(ensure_chunk(ed, spec, i, report, force))
+    return built

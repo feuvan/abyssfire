@@ -244,3 +244,33 @@ def test_package_budget(manifest):
     assert sum(ogg.values()) / 1e6 <= BUDGET_TOTAL_OGG_MB
     assert retained / 1e6 <= BUDGET_RETAINED_MB, retained / 1e6
     assert rules.settings_for({"kind": "bell", "lengthSec": 1.2})[0] == "PRIME_ON_LOAD"
+
+
+def test_3a_stems_and_hybrid_foley_cues(manifest):
+    """Wave 1 3A: 4 sample-synchronized seamless combat music stems + 16 hybrid sample-layered combat SFX."""
+    stems = manifest["musicStems"]["march"]["stems"]
+    expected_stems = {
+        "Ambient": "SW_MUS_MarchStem_Ambient",
+        "Tension": "SW_MUS_MarchStem_Tension",
+        "Percussion": "SW_MUS_MarchStem_Percussion",
+        "Choir": "SW_MUS_MarchStem_Choir",
+    }
+    assert stems == expected_stems
+    frame_counts = set()
+    for name in expected_stems.values():
+        e = manifest["assets"][name]
+        assert e["kind"] == "music" and e["channels"] == 2 and e["loop"] is True
+        frame_counts.add(e["frames"])
+    assert len(frame_counts) == 1, f"interactive stems must be sample-synchronized: {frame_counts}"
+
+    expected_sfx = [
+        "SW_SFX_ParryClang_01", "SW_SFX_ParryClang_02", "SW_SFX_ParryClang_03", "SW_SFX_ParryClang_04",
+        "SW_SFX_PoiseBreak", "SW_SFX_ExecutionHit",
+        "SW_SFX_Awaken_Warrior", "SW_SFX_Awaken_Mage", "SW_SFX_Awaken_Rogue",
+        "SW_SFX_Reaction_Shatter", "SW_SFX_Reaction_Detonate", "SW_SFX_Reaction_Overload",
+        "SW_SFX_WeaponSwap",
+        "SW_SFX_PropSmash_01", "SW_SFX_PropSmash_02", "SW_SFX_PropSmash_03",
+    ]
+    for name in expected_sfx:
+        assert name in manifest["assets"], name
+        assert manifest["assets"][name]["channels"] == 1 and manifest["assets"][name]["loop"] is False
