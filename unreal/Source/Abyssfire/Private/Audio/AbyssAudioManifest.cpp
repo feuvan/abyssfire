@@ -177,11 +177,11 @@ void FAbyssAudioManifest::MakeDefaults(const abyss::AudioTables* CoreCues)
 	{
 		FAbyssMusicTrackDef LabTrack;
 		LabTrack.Key = FName(TEXT("labyrinth_combat"));
-		LabTrack.Asset = FName(TEXT("SW_MUS_LabyrinthCombat"));
-		LabTrack.StemAssets[0] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Ambient"));
-		LabTrack.StemAssets[1] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Tension"));
-		LabTrack.StemAssets[2] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Percussion"));
-		LabTrack.StemAssets[3] = FName(TEXT("SW_MUS_LabyrinthCombatStem_Choir"));
+		LabTrack.Asset = FName(TEXT("SW_MUS_LabyrinthStem_Ambient"));
+		LabTrack.StemAssets[0] = FName(TEXT("SW_MUS_LabyrinthStem_Ambient"));
+		LabTrack.StemAssets[1] = FName(TEXT("SW_MUS_LabyrinthStem_Tension"));
+		LabTrack.StemAssets[2] = FName(TEXT("SW_MUS_LabyrinthStem_Percussion"));
+		LabTrack.StemAssets[3] = FName(TEXT("SW_MUS_LabyrinthStem_Choir"));
 		LabTrack.bLoop = true;
 		LabTrack.LengthSec = 32.0f;
 		LabTrack.Gain = 1.0f;
