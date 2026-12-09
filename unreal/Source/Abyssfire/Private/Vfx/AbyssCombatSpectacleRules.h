@@ -166,6 +166,16 @@ namespace AbyssCombatSpectacleRules
 			return "NS_AF_Unique_AbyssVolley";
 		if (LogicalKey == "ash_phoenix_pulse" || LogicalKey == "unique.ash_phoenix_pulse")
 			return "NS_AF_Unique_AshPhoenix";
+
+		// Wave 4: Chapter 2 Boss Uniques & Volgan Eclipse VFX
+		if (LogicalKey == "eclipse_howl" || LogicalKey == "unique.eclipse_howl")
+			return "NS_AF_Unique_EclipseHowl";
+		if (LogicalKey == "cantor_choir_ring" || LogicalKey == "unique.cantor_choir_ring")
+			return "NS_AF_Unique_CantorChoir";
+		if (LogicalKey == "volgan_eclipse" || LogicalKey == "eclipse.moon_ring")
+			return "NS_AF_EclipseMoonRing";
+		if (LogicalKey == "moonbite_pool" || LogicalKey == "eclipse.moonbite_pool")
+			return "NS_AF_MoonbitePool";
 		return {};
 	}
 

@@ -18,6 +18,7 @@ namespace AbyssUniqueVfxRules
 	// =================================================================================================================
 
 	inline constexpr float MinLightIntensityCd = 45.f;
+	inline constexpr float MinChapter2LightIntensityCd = 55.f;
 	inline constexpr float MaxLightIntensityCd = 135.f;
 	inline constexpr float HardCandelaCeiling = 150.f;
 
@@ -25,6 +26,13 @@ namespace AbyssUniqueVfxRules
 	{
 		return IntensityCd < MinLightIntensityCd
 			? MinLightIntensityCd
+			: (IntensityCd > MaxLightIntensityCd ? MaxLightIntensityCd : IntensityCd);
+	}
+
+	inline constexpr float ClampChapter2Candela(float IntensityCd)
+	{
+		return IntensityCd < MinChapter2LightIntensityCd
+			? MinChapter2LightIntensityCd
 			: (IntensityCd > MaxLightIntensityCd ? MaxLightIntensityCd : IntensityCd);
 	}
 
@@ -59,6 +67,35 @@ namespace AbyssUniqueVfxRules
 	inline const FWave2SfxCueSpec* FindWave2SfxCue(std::string_view CueId)
 	{
 		for (const FWave2SfxCueSpec& Entry : Wave2SfxCues)
+		{
+			if (Entry.CueId == CueId)
+			{
+				return &Entry;
+			}
+		}
+		return nullptr;
+	}
+
+	// =================================================================================================================
+	// Wave 4 SFX cue registry (exact 6 Chapter 2 cues matching w4-assets audio_manifest.json)
+	// =================================================================================================================
+
+	inline constexpr size_t Wave4SfxCueCount = 6;
+
+	using FWave4SfxCueSpec = FWave2SfxCueSpec;
+
+	inline constexpr std::array<FWave4SfxCueSpec, Wave4SfxCueCount> Wave4SfxCues = {{
+		{ "sfx_volgan_chain_snap",   "SW_SFX_VolganChainSnap",   true,  false, 2, 0.20f, 1.0f },
+		{ "sfx_volgan_howl",         "SW_SFX_VolganHowl",        true,  false, 2, 0.30f, 1.0f },
+		{ "sfx_volgan_eclipse",      "SW_SFX_VolganEclipse",     true,  false, 2, 0.35f, 1.0f },
+		{ "sfx_hanged_drop",         "SW_SFX_HangedDrop",        true,  false, 3, 0.12f, 1.0f },
+		{ "sfx_unique_eclipse_howl", "SW_SFX_UniqueEclipseHowl", true,  false, 3, 0.10f, 1.0f },
+		{ "sfx_unique_cantor_choir", "SW_SFX_UniqueCantorChoir", true,  false, 3, 0.10f, 1.0f },
+	}};
+
+	inline const FWave4SfxCueSpec* FindWave4SfxCue(std::string_view CueId)
+	{
+		for (const FWave4SfxCueSpec& Entry : Wave4SfxCues)
 		{
 			if (Entry.CueId == CueId)
 			{
@@ -221,7 +258,73 @@ namespace AbyssUniqueVfxRules
 		},
 	}};
 
-	/** Looks up one of the 6 Bespoke Boss Unique proc specs by proc ID; nullptr if unknown. */
+	// =================================================================================================================
+	// Wave 4 Chapter 2 Unique Procs & Volgan Eclipse VFX descriptors (`55..135 cd <= 150 cd`)
+	// =================================================================================================================
+
+	inline constexpr size_t Chapter2VfxCount = 4;
+
+	inline constexpr std::array<FUniqueVfxSpec, Chapter2VfxCount> Chapter2VfxSpecs = {{
+		{
+			"eclipse_howl",
+			"NS_AF_Unique_EclipseHowl",
+			"/Game/Abyssfire/VFX/Niagara/NS_AF_Unique_EclipseHowl",
+			125.f, 660.f, 0.025f, 0.12f, 0.395f, 0.54f,
+			{ 0.56f, 0.34f, 0.98f },
+			36.f, 0.17f, 180.f, 0.0105f,
+			"sfx_unique_eclipse_howl",
+			{ "skill.arcane", "hit.impact.heavy" },
+			340.f, 1.15f
+		},
+		{
+			"cantor_choir_ring",
+			"NS_AF_Unique_CantorChoir",
+			"/Game/Abyssfire/VFX/Niagara/NS_AF_Unique_CantorChoir",
+			110.f, 600.f, 0.03f, 0.11f, 0.38f, 0.52f,
+			{ 0.64f, 0.54f, 1.00f },
+			28.f, 0.15f, 160.f, 0.0085f,
+			"sfx_unique_cantor_choir",
+			{ "skill.arcane", "skill.ice" },
+			320.f, 1.12f
+		},
+		{
+			"volgan_eclipse",
+			"NS_AF_EclipseMoonRing",
+			"/Game/Abyssfire/VFX/Niagara/NS_AF_EclipseMoonRing",
+			130.f, 780.f, 0.04f, 0.18f, 0.56f, 0.78f,
+			{ 0.48f, 0.24f, 0.94f },
+			40.f, 0.19f, 210.f, 0.0115f,
+			"sfx_volgan_eclipse",
+			{ "exit.portal", "skill.arcane" },
+			600.f, 1.25f
+		},
+		{
+			"moonbite_pool",
+			"NS_AF_MoonbitePool",
+			"/Game/Abyssfire/VFX/Niagara/NS_AF_MoonbitePool",
+			72.f, 460.f, 0.03f, 0.12f, 0.42f, 0.57f,
+			{ 0.42f, 0.86f, 0.76f },
+			18.f, 0.12f, 120.f, 0.0060f,
+			"sfx_volgan_howl",
+			{ "ground.default", "skill.arcane" },
+			240.f, 1.05f
+		},
+	}};
+
+	/** Looks up one of the 4 Wave 4 Chapter 2 VFX specs (`eclipse_howl`, `cantor_choir_ring`, `volgan_eclipse`, `moonbite_pool`). */
+	inline const FUniqueVfxSpec* FindChapter2VfxSpec(std::string_view Id)
+	{
+		for (const FUniqueVfxSpec& Spec : Chapter2VfxSpecs)
+		{
+			if (Spec.Id == Id)
+			{
+				return &Spec;
+			}
+		}
+		return nullptr;
+	}
+
+	/** Looks up any Bespoke Boss Unique proc spec (Wave 2's 6 uniques + Wave 4's Chapter 2 specs); nullptr if unknown. */
 	inline const FUniqueVfxSpec* FindUniqueProcSpec(std::string_view ProcId)
 	{
 		for (const FUniqueVfxSpec& Spec : UniqueProcSpecs)
@@ -231,7 +334,7 @@ namespace AbyssUniqueVfxRules
 				return &Spec;
 			}
 		}
-		return nullptr;
+		return FindChapter2VfxSpec(ProcId);
 	}
 
 	/** Looks up a Boon Acquire spec by Patron ID (`ember`, `frost`, `breach`); returns Ember default if unknown. */

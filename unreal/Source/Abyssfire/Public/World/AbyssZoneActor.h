@@ -292,6 +292,23 @@ public:
 	FVector GetBreachStormCenter() const { return BreachStormCenter; }
 	float GetBreachStormRadiusCm() const { return BreachStormRadiusCm; }
 
+	// ---- Wave 4: Chapter 2 Hanging Wood, Root Barrow & Volgan Act-3 Eclipse presentation ----
+	/**
+	 * Smoothly dims directional/sky ambient into dramatic pitch-indigo eclipse darkness outside the arena ring while
+	 * boosting the hero/center personal lantern light (`85 cd`, strictly <= 140 cd); cleanly resets when `bActive=false`
+	 * or on `ClearZone()`.
+	 */
+	void SetEclipseArenaState(bool bActive, const FVector& CenterWorld, float RadiusCm);
+	/** Updates the Eclipse personal lantern focus and outside-ring darkness factor from the hero's world position. */
+	void UpdateEclipseLanternFocus(const FVector& HeroWorldPos);
+	/** Places or updates the Root Barrow Gate prop (`SM_Prop_RootBarrowGate`) and its Moon-Seal keystone light. */
+	void SpawnOrUpdateRootBarrowGate(const FVector& WorldPos, bool bSealed);
+	bool IsEclipseArenaActive() const { return bEclipseArenaActive; }
+	FVector GetEclipseArenaCenter() const { return EclipseArenaCenter; }
+	float GetEclipseArenaRadiusCm() const { return EclipseArenaRadiusCm; }
+	float GetEclipseBlendAlpha() const { return EclipseBlendAlpha; }
+	bool IsRootBarrowGateSealed() const { return bRootBarrowGateSealed; }
+
 private:
 	struct FOccluder
 	{
@@ -405,6 +422,12 @@ private:
 	void EnsureEmberTowerDefaultProps();
 	/** Wave 3: applies non-destructive Breach storm rim tint on top of the active zone/Wave 2 base rim color. */
 	void ApplyBreachRimOverlay();
+	/** Wave 4: resolves the active Chapter 2 mood profile (`hangwood`, `hangwood_dawn`, `gallows_oak`, `barrow`, `barrow_cleansed`). */
+	uint8 ResolveActiveChapter2MoodProfile() const;
+	/** Wave 4: applies calibrated Chapter 2 atmosphere (key light, rim, ambient fill, fog & post-process grade). */
+	void ApplyChapter2Atmosphere(bool bLive);
+	/** Wave 4: applies non-destructive Volgan Act-3 Eclipse darkening & personal lantern light (`85 cd`, <= 140 cd). */
+	void ApplyEclipseAtmosphere(bool bLive);
 	FVector GroundPoint(double TileX, double TileY) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
@@ -443,6 +466,10 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPointLightComponent>> SpecialPropLights;
+
+	/** Wave 4: Volgan Act-3 Eclipse personal lantern point light (85 cd, strictly <= 140 cd; NAME_None, RF_Transient). */
+	UPROPERTY(Transient)
+	TObjectPtr<UPointLightComponent> EclipseLanternLight;
 
 	/** Translucent twins of M_AF_Toon / M_AF_Toon_Foliage for the fade ghosts (content build; nullptr when missing). */
 	UPROPERTY(Transient)
@@ -581,4 +608,20 @@ private:
 	float AppliedBreachPulseScale = 1.f;
 	FLinearColor BaseMoodRimColor = FLinearColor(1.f, 0.925f, 0.784f);
 	TMap<int32, FBreachPropSlot> BreachPropSlots;
+
+	// Wave 4: Chapter 2 atmosphere base snapshots, active mood dominant, Volgan Act-3 Eclipse darkening, and Root Barrow Gate slot
+	abyss::MapTheme ActiveMoodDominant = abyss::MapTheme::Plains;
+	bool bHasActiveMoodDominant = false;
+	FLinearColor BaseAtmosphereSunColor = FLinearColor::White;
+	FLinearColor BaseAtmosphereAmbientFill = FLinearColor(0.55f, 0.55f, 0.6f);
+	float BaseAtmosphereSunIntensityScale = 1.f;
+	float BaseAtmosphereVignetteAlpha = 0.f;
+	bool bEclipseArenaActive = false;
+	FVector EclipseArenaCenter = FVector::ZeroVector;
+	float EclipseArenaRadiusCm = 1000.f;
+	FVector EclipseLanternFocusPos = FVector::ZeroVector;
+	float EclipseBlendAlpha = 0.f;
+	float EclipseOutsideFactor = 0.f;
+	int32 RootBarrowGateSlot = INDEX_NONE;
+	bool bRootBarrowGateSealed = true;
 };

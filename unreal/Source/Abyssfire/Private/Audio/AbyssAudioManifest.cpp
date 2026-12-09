@@ -226,6 +226,53 @@ void FAbyssAudioManifest::MakeDefaults(const abyss::AudioTables* CoreCues)
 		}
 	}
 
+	// Wave 4: 4-stem adaptive Chapter 2 `hangwood_eclipse` track, zone overrides (`twilight_forest`, `sub_hw_barrow`),
+	// and all 6 Wave 4 SFX cues matching w4-assets audio_manifest.json.
+	{
+		FAbyssMusicTrackDef HangwoodTrack;
+		HangwoodTrack.Key = FName(TEXT("hangwood_eclipse"));
+		HangwoodTrack.Asset = FName(TEXT("SW_MUS_HangwoodStem_Ambient"));
+		HangwoodTrack.StemAssets[0] = FName(TEXT("SW_MUS_HangwoodStem_Ambient"));
+		HangwoodTrack.StemAssets[1] = FName(TEXT("SW_MUS_HangwoodStem_Tension"));
+		HangwoodTrack.StemAssets[2] = FName(TEXT("SW_MUS_HangwoodStem_Percussion"));
+		HangwoodTrack.StemAssets[3] = FName(TEXT("SW_MUS_HangwoodStem_Choir"));
+		HangwoodTrack.bLoop = true;
+		HangwoodTrack.LengthSec = 32.0f;
+		HangwoodTrack.Gain = 1.0f;
+		Tracks.Add(HangwoodTrack.Key, HangwoodTrack);
+
+		TMap<FName, FName>& TwilightForest = ZoneOverrides.Add(FName(TEXT("twilight_forest")));
+		TwilightForest.Add(FName(TEXT("twilight_forest_explore")), FName(TEXT("hangwood_eclipse")));
+		TwilightForest.Add(FName(TEXT("twilight_forest_combat")), FName(TEXT("hangwood_eclipse")));
+		TwilightForest.Add(FName(TEXT("twilight_forest_boss")), FName(TEXT("hangwood_eclipse")));
+		TwilightForest.Add(FName(TEXT("forest_explore")), FName(TEXT("hangwood_eclipse")));
+		TwilightForest.Add(FName(TEXT("forest_combat")), FName(TEXT("hangwood_eclipse")));
+		TwilightForest.Add(FName(TEXT("boss_volgan")), FName(TEXT("hangwood_eclipse")));
+
+		TMap<FName, FName>& RootBarrow = ZoneOverrides.Add(FName(TEXT("sub_hw_barrow")));
+		RootBarrow.Add(FName(TEXT("twilight_forest_explore")), FName(TEXT("hangwood_eclipse")));
+		RootBarrow.Add(FName(TEXT("twilight_forest_combat")), FName(TEXT("hangwood_eclipse")));
+		RootBarrow.Add(FName(TEXT("twilight_forest_boss")), FName(TEXT("hangwood_eclipse")));
+		RootBarrow.Add(FName(TEXT("sub_hw_barrow_explore")), FName(TEXT("hangwood_eclipse")));
+		RootBarrow.Add(FName(TEXT("sub_hw_barrow_combat")), FName(TEXT("hangwood_eclipse")));
+		RootBarrow.Add(FName(TEXT("forest_explore")), FName(TEXT("hangwood_eclipse")));
+		RootBarrow.Add(FName(TEXT("forest_combat")), FName(TEXT("hangwood_eclipse")));
+
+		for (const AbyssUniqueVfxRules::FWave4SfxCueSpec& Spec : AbyssUniqueVfxRules::Wave4SfxCues)
+		{
+			FAbyssAudioCueDef Cue;
+			Cue.Id = FName(*AbyssText::ToFString(Spec.CueId));
+			Cue.Assets.Add(FName(*AbyssText::ToFString(Spec.DefaultAssetName)));
+			Cue.Variants = 1;
+			Cue.bUiBus = Spec.bUiBus;
+			Cue.bSpatial = Spec.bSpatial3d;
+			Cue.ConcurrencyMax = Spec.ConcurrencyMax;
+			Cue.MinRetriggerSec = Spec.MinRetriggerSec;
+			Cue.Gain = Spec.Gain;
+			Cues.Add(Cue.Id, MoveTemp(Cue));
+		}
+	}
+
 	// audio.md 8.3: the Chapter 1 soundtrack (tracks that are packaged and have a menu.jukebox.track.* title).
 	const TCHAR* const JukeboxRows[][2] = {
 		{ TEXT("menu.jukebox.track.menu"), TEXT("menu_explore") },
@@ -430,6 +477,27 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 			LabyrinthZone.Add(FName(TEXT("abyss_rift_combat")), FName(TEXT("labyrinth_combat")));
 			LabyrinthZone.Add(FName(TEXT("emerald_plains_explore")), FName(TEXT("labyrinth_combat")));
 			LabyrinthZone.Add(FName(TEXT("emerald_plains_combat")), FName(TEXT("labyrinth_combat")));
+		}
+		if (!ZoneOverrides.Contains(FName(TEXT("twilight_forest"))))
+		{
+			TMap<FName, FName>& TwilightForest = ZoneOverrides.Add(FName(TEXT("twilight_forest")));
+			TwilightForest.Add(FName(TEXT("twilight_forest_explore")), FName(TEXT("hangwood_eclipse")));
+			TwilightForest.Add(FName(TEXT("twilight_forest_combat")), FName(TEXT("hangwood_eclipse")));
+			TwilightForest.Add(FName(TEXT("twilight_forest_boss")), FName(TEXT("hangwood_eclipse")));
+			TwilightForest.Add(FName(TEXT("forest_explore")), FName(TEXT("hangwood_eclipse")));
+			TwilightForest.Add(FName(TEXT("forest_combat")), FName(TEXT("hangwood_eclipse")));
+			TwilightForest.Add(FName(TEXT("boss_volgan")), FName(TEXT("hangwood_eclipse")));
+		}
+		if (!ZoneOverrides.Contains(FName(TEXT("sub_hw_barrow"))))
+		{
+			TMap<FName, FName>& RootBarrow = ZoneOverrides.Add(FName(TEXT("sub_hw_barrow")));
+			RootBarrow.Add(FName(TEXT("twilight_forest_explore")), FName(TEXT("hangwood_eclipse")));
+			RootBarrow.Add(FName(TEXT("twilight_forest_combat")), FName(TEXT("hangwood_eclipse")));
+			RootBarrow.Add(FName(TEXT("twilight_forest_boss")), FName(TEXT("hangwood_eclipse")));
+			RootBarrow.Add(FName(TEXT("sub_hw_barrow_explore")), FName(TEXT("hangwood_eclipse")));
+			RootBarrow.Add(FName(TEXT("sub_hw_barrow_combat")), FName(TEXT("hangwood_eclipse")));
+			RootBarrow.Add(FName(TEXT("forest_explore")), FName(TEXT("hangwood_eclipse")));
+			RootBarrow.Add(FName(TEXT("forest_combat")), FName(TEXT("hangwood_eclipse")));
 		}
 	}
 

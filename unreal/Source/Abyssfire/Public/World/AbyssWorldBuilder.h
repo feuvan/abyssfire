@@ -160,6 +160,12 @@ public:
 	/** Forwards Hero Visual Armor Tier (1..3) skeletal mesh swap to the live hero character actor. */
 	void SetHeroArmorVisualTier(int32 NewTier);
 
+	// ---- Wave 4: Chapter 2 Volgan Act-3 Eclipse darkening & Root Barrow Gate forwarding hooks ----
+	/** Forwards Volgan Act-3 Eclipse darkening state (`85 cd` lantern, pitch-indigo arena shroud) to the active zone actor. */
+	void SetEclipseArenaState(bool bActive, const FVector& CenterWorld, float RadiusCm);
+	/** Forwards Root Barrow Gate prop placement/seal state (`SM_Prop_RootBarrowGate`) to the active zone actor. */
+	void SpawnOrUpdateRootBarrowGate(const FVector& WorldPos, bool bSealed);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
