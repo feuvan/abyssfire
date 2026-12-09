@@ -300,7 +300,11 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 		Track.bLoop = M.Get("loop").AsBool(true);
 		Track.LengthSec = JsonFloat(M.Get("lengthSec"), 0.f);
 		Track.Gain = FMath::Max(0.f, JsonFloat(M.Get("gain"), 1.f));
-		ReadStemObject(M.Get("stems"), Track.StemAssets);
+		// Never stem a non-looping one-shot (e.g. boss victory fanfare); honor only explicit inline stems on looping tracks.
+		if (Track.bLoop)
+		{
+			ReadStemObject(M.Get("stems"), Track.StemAssets);
+		}
 		const abyss::JsonValue& Credit = M.Get("credit");
 		if (Credit.IsObject())
 		{
@@ -313,13 +317,17 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 		}
 		Tracks.Add(Track.Key, Track);
 	}
-	// Optional top-level musicStems fallback (e.g. musicStems.march.stems.{Ambient,...}): attach to matching tracks
-	// that did not declare an inline music.<trackKey>.stems object.
+	// Optional top-level musicStems with an EXPLICIT tracks:[...] list (no name heuristics; never stems loop:false).
 	const abyss::JsonValue& TopStems = Root.Get("musicStems");
 	if (TopStems.IsObject())
 	{
 		for (const abyss::JsonMember& Group : TopStems.Members())
 		{
+			const abyss::JsonValue& TrackList = Group.value.Get("tracks");
+			if (!TrackList.IsArray())
+			{
+				continue;
+			}
 			FName GroupStems[4];
 			const abyss::JsonValue& Sub = Group.value.Get("stems").IsObject() ? Group.value.Get("stems") : Group.value;
 			ReadStemObject(Sub, GroupStems);
@@ -327,25 +335,17 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 			{
 				continue;
 			}
-			const FString GroupKey = AbyssText::ToFString(Group.key).ToLower();
-			for (TPair<FName, FAbyssMusicTrackDef>& Pair : Tracks)
+			for (const abyss::JsonValue& TrackEntry : TrackList.Items())
 			{
-				if (Pair.Value.HasStems())
+				const FName TargetKey = JsonName(TrackEntry);
+				if (FAbyssMusicTrackDef* Track = TargetKey.IsNone() ? nullptr : Tracks.Find(TargetKey))
 				{
-					continue;
-				}
-				const FString TrackLower = Pair.Key.ToString().ToLower();
-				if (TrackLower.Contains(TEXT("stem")))
-				{
-					continue;
-				}
-				const bool bMatchesGroup = TrackLower.StartsWith(GroupKey + TEXT("_"))
-					|| (GroupKey == TEXT("march") && TrackLower.StartsWith(TEXT("emerald_plains_")));
-				if (bMatchesGroup)
-				{
-					for (int32 S = 0; S < 4; ++S)
+					if (Track->bLoop && !Track->HasStems())
 					{
-						Pair.Value.StemAssets[S] = GroupStems[S];
+						for (int32 S = 0; S < 4; ++S)
+						{
+							Track->StemAssets[S] = GroupStems[S];
+						}
 					}
 				}
 			}

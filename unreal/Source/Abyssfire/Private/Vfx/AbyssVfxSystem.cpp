@@ -2596,6 +2596,7 @@ void UAbyssVfxSystem::UpdateHeroFx(float DeltaSec, const abyss::Snapshot& Snap)
 		if (IsValid(HeroWeaponTrailComp))
 		{
 			HeroWeaponTrailComp->Deactivate();
+			HeroWeaponTrailComp->DestroyComponent();
 		}
 		HeroWeaponTrailComp = nullptr;
 		ActiveHeroWeaponTrailName = NAME_None;
@@ -2615,7 +2616,8 @@ void UAbyssVfxSystem::UpdateHeroFx(float DeltaSec, const abyss::Snapshot& Snap)
 		}
 		if (AttachTarget != nullptr)
 		{
-			HeroWeaponTrailComp = SpawnNiagaraAttached(WantedTrailName, AttachTarget, AttachSocket, HeroSpiritColor(&Snap), 1.f);
+			// Owned persistent attached trail (ENCPoolMethod::None, bAutoDestroy=false) so our DestroyComponent is safe.
+			HeroWeaponTrailComp = SpawnNiagaraAttached(WantedTrailName, AttachTarget, AttachSocket, HeroSpiritColor(&Snap), 1.f, /*bPooled*/ false);
 			if (HeroWeaponTrailComp != nullptr)
 			{
 				ActiveHeroWeaponTrailName = WantedTrailName;
@@ -3287,7 +3289,7 @@ UNiagaraComponent* UAbyssVfxSystem::SpawnNiagaraBurst(FName SystemName, const FV
 }
 
 UNiagaraComponent* UAbyssVfxSystem::SpawnNiagaraAttached(FName SystemName, USceneComponent* AttachTo,
-	FName SocketName, const FLinearColor& Color, float Scale)
+	FName SocketName, const FLinearColor& Color, float Scale, bool bPooled)
 {
 	if (AttachTo == nullptr)
 	{
@@ -3299,9 +3301,10 @@ UNiagaraComponent* UAbyssVfxSystem::SpawnNiagaraAttached(FName SystemName, UScen
 		return nullptr;
 	}
 	const float ClampedScale = FMath::Clamp(Scale, 0.1f, 8.f);
+	const ENCPoolMethod PoolMethod = bPooled ? ENCPoolMethod::AutoRelease : ENCPoolMethod::None;
 	UNiagaraComponent* Comp = UNiagaraFunctionLibrary::SpawnSystemAttached(
 		System, AttachTo, SocketName, FVector::ZeroVector, FRotator::ZeroRotator, FVector(ClampedScale),
-		EAttachLocation::SnapToTarget, /*bAutoDestroy*/ true, ENCPoolMethod::AutoRelease, /*bAutoActivate*/ true,
+		EAttachLocation::SnapToTarget, /*bAutoDestroy*/ bPooled, PoolMethod, /*bAutoActivate*/ true,
 		/*bPreCullCheck*/ true);
 	if (Comp != nullptr)
 	{
@@ -3431,20 +3434,20 @@ void UAbyssVfxSystem::SpawnFracturedDebris(FName PropId, const FVector& WorldPos
 		Comp->SetStaticMesh(ChunkMesh);
 		if (bUsingFallback)
 		{
-			if (FallbackDebrisMaterial == nullptr)
+			if (FallbackDebrisMaterial == nullptr && MeshMaterial != nullptr)
 			{
-				if (UAbyssAssetLibrary* Assets = UAbyssAssetLibrary::Get(this))
+				// Solid-color MID from M_AF_FX_Mesh (no palette atlas UV sampling, zero magenta swatch bleed).
+				FallbackDebrisMaterial = UMaterialInstanceDynamic::Create(MeshMaterial.Get(), this);
+				if (FallbackDebrisMaterial != nullptr)
 				{
-					FallbackDebrisMaterial = Assets->LoadMaterial(TEXT("MI_AF_Toon_Props_March"));
-					if (FallbackDebrisMaterial == nullptr)
-					{
-						FallbackDebrisMaterial = Assets->LoadMaterial(TEXT("M_AF_Toon"));
-					}
+					FallbackDebrisMaterial->SetVectorParameterValue(FName(TEXT("Color")), FLinearColor(0.30f, 0.23f, 0.17f, 1.f));
+					FallbackDebrisMaterial->SetVectorParameterValue(FName(TEXT("Tint")), FLinearColor(0.30f, 0.23f, 0.17f, 1.f));
 				}
 			}
 			if (FallbackDebrisMaterial != nullptr)
 			{
 				Comp->SetMaterial(0, FallbackDebrisMaterial.Get());
+				Comp->SetCustomPrimitiveDataVector4(0, FVector4(0.30f, 0.23f, 0.17f, 1.0f));
 			}
 		}
 		else
