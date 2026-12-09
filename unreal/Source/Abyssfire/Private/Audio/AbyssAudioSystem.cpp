@@ -604,6 +604,7 @@ void UAbyssAudioSystem::HandleSessionStarted()
 	bLabyrinthMusicWarden = false;
 	bBreachMusicActive = false;
 	BreachMusicWave = 0;
+	EclipseMusicPhase = 0;
 	const AbyssMusicRules::FStemMix IdleMix = AbyssMusicRules::TargetStemMix(AbyssMusicRules::ECombatThreat::Idle);
 	for (int32 S = 0; S < 4; ++S)
 	{
@@ -622,6 +623,7 @@ void UAbyssAudioSystem::HandleSessionEnded()
 	bLabyrinthMusicWarden = false;
 	bBreachMusicActive = false;
 	BreachMusicWave = 0;
+	EclipseMusicPhase = 0;
 	const AbyssMusicRules::FStemMix IdleMix = AbyssMusicRules::TargetStemMix(AbyssMusicRules::ECombatThreat::Idle);
 	for (int32 S = 0; S < 4; ++S)
 	{
@@ -1714,6 +1716,11 @@ void UAbyssAudioSystem::HandleZone(const abyss::EvZone& Event)
 	case abyss::EvZone::Phase::Exited:
 		StopAmbience(Manifest.Ambience.FadeOutSec);
 		StopRemakeAmbience(Manifest.Ambience.FadeOutSec);
+		if (EclipseMusicPhase != 0)
+		{
+			EclipseMusicPhase = 0;
+			RecomputeStemMixTarget();
+		}
 		EntityDefs.Reset();  // the next zone's spawns follow
 		if (Remake.IsValid())
 		{
@@ -2275,7 +2282,8 @@ void UAbyssAudioSystem::RecomputeStemMixTarget()
 	AbyssMusicRules::FBreachMusicOverlay BreachOverlay;
 	BreachOverlay.bInBreach = bBreachMusicActive;
 	BreachOverlay.Wave = BreachMusicWave;
-	const AbyssMusicRules::FStemMix Combined = AbyssMusicRules::EvaluateCombinedStemMix(BaseMix, LabCtx, BreachOverlay);
+	const AbyssMusicRules::FStemMix Combined = AbyssMusicRules::EvaluateCombinedStemMix(
+		BaseMix, LabCtx, BreachOverlay, EclipseMusicPhase);
 	for (int32 S = 0; S < 4; ++S)
 	{
 		StemMixTarget[S] = Combined.Gain[S];
@@ -2358,6 +2366,52 @@ void UAbyssAudioSystem::PlayWave3Cue(FName CueId, const FVector2D& Tile)
 void UAbyssAudioSystem::PlayWave3UiCue(FName CueId)
 {
 	PlayWave3Cue(CueId, HeroTile);
+}
+
+void UAbyssAudioSystem::SetEclipseMusicPhase(int32 VolganPhase)
+{
+	EnsureReady();
+	EclipseMusicPhase = AbyssMusicRules::ClampEclipseMusicPhase(VolganPhase);
+	RecomputeStemMixTarget();
+
+	if (EclipseMusicPhase > 0 && bReady && bInSession && !IsJukeboxActive())
+	{
+		const FName EclipseTrack(*AbyssText::ToFString(AbyssMusicRules::HangwoodEclipseTrackKey));
+		if (CurrentTrack != EclipseTrack)
+		{
+			if (Remake.IsValid())
+			{
+				AbyssMusicRules::CoreRequest Request;
+				Request.track = std::string(AbyssMusicRules::HangwoodEclipseTrackKey);
+				Request.kind = AbyssMusicRules::RequestKind::Boss;
+				Request.fadeOutSec = 1.0;
+				Request.fadeInSec = 0.8;
+				Request.loop = true;
+				Request.restart = false;
+				Request.overridden = true;
+				Remake->Arbiter.SetCore(Request);
+			}
+			else
+			{
+				PlayMusic(EclipseTrack, 1.0f, 0.8f, /*bRestart*/ false, /*bLoopRequested*/ true);
+			}
+		}
+	}
+}
+
+void UAbyssAudioSystem::PlayWave4Cue(FName CueId, const FVector2D& Tile)
+{
+	EnsureReady();
+	if (!bReady || bSuspended || CueId.IsNone())
+	{
+		return;
+	}
+	PlayNamedCue(CueId, Tile);
+}
+
+void UAbyssAudioSystem::PlayWave4UiCue(FName CueId)
+{
+	PlayWave4Cue(CueId, HeroTile);
 }
 
 void UAbyssAudioSystem::BindHero(const abyss::Snapshot& Snap)
@@ -3571,10 +3625,10 @@ FString UAbyssAudioSystem::DescribeState() const
 		"sfx %.2f duck %.1f dB (target %.1f)\n"), bReady ? 1 : 0, bSuspended ? 1 : 0, bInSession ? 1 : 0,
 		Manifest.IsFromFile() ? TEXT("file") : TEXT("defaults"), MasterVolume, MusicVolume, SfxVolume, DuckCurrentDb,
 		DuckTargetDb);
-	Out += FString::Printf(TEXT("  current track: %s, jukebox row %d%s, labyrinth=%d (cursed=%d warden=%d), breach=%d (wave=%d)\n"),
+	Out += FString::Printf(TEXT("  current track: %s, jukebox row %d%s, labyrinth=%d (cursed=%d warden=%d), breach=%d (wave=%d), eclipsePhase=%d\n"),
 		*CurrentTrack.ToString(), JukeboxIndex, IsJukeboxPaused() ? TEXT(" (paused)") : TEXT(""),
 		bLabyrinthMusicActive ? 1 : 0, bLabyrinthMusicCursed ? 1 : 0, bLabyrinthMusicWarden ? 1 : 0,
-		bBreachMusicActive ? 1 : 0, BreachMusicWave);
+		bBreachMusicActive ? 1 : 0, BreachMusicWave, EclipseMusicPhase);
 	for (int32 I = 0; I < MusicVoices.Num(); ++I)
 	{
 		const FMusicVoice& Voice = MusicVoices[I];

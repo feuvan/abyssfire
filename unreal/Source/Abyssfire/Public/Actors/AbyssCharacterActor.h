@@ -223,6 +223,13 @@ public:
 	 */
 	void SetArmorVisualTier(int32 NewTier);
 	int32 GetArmorVisualTier() const { return ArmorVisualTier; }
+	/**
+	 * Wave 4: initiates a Hanged overhead ambush drop from `+420 cm` canopy height down to `0 cm` over `320 ms`
+	 * (with impact dust & damped bounce settle), ticking smoothly until landed without disturbing walking/nav height.
+	 */
+	void TriggerAmbushDrop();
+	bool IsAmbushDropping() const { return bAmbushDropping; }
+	float GetAmbushDropOffsetCm() const { return bAmbushDropping ? AmbushDropLiftCm : 0.f; }
 	/** Elite state can change on respawn-in-place (affix re-roll). Marker: the crown (default) or the Wave 2 sigil. */
 	void SetElite(bool bInElite, const TArray<FLinearColor>& AffixColors, UStaticMesh* CrownMesh, UStaticMesh* AuraMesh,
 		UMaterialInterface* AuraMaterial, const FAbyssEliteMarker& Marker = FAbyssEliteMarker());
@@ -296,6 +303,7 @@ public:
 	EAbyssSelectionRim GetSelectionRim() const { return RimKind; }
 
 	// ---- AActor ----
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// ---- queries ----
@@ -700,4 +708,11 @@ private:
 	bool bRimShown = false;
 	/** MI_AF_SelectRim is missing (older content build): logged once, never retried. */
 	bool bRimUnavailable = false;
+
+	// Wave 4: Hanged overhead ambush drop animation (active only while descending; never alters SceneRoot nav height)
+	bool bAmbushDropping = false;
+	bool bAmbushImpactTriggered = false;
+	float AmbushDropElapsedMs = 0.f;
+	float AmbushDropLiftCm = 0.f;
+	float AmbushDropSquashZ = 1.f;
 };

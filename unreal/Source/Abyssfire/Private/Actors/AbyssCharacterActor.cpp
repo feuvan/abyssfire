@@ -30,10 +30,13 @@
 #include "Actors/AbyssCorpseRules.h"
 #include "Actors/AbyssMonsterLookRules.h"
 #include "Anim/AbyssAnimInstance.h"
+#include "Audio/AbyssAudioSystem.h"
 #include "Framework/AbyssText.h"
 #include "Framework/AbyssUnits.h"
 #include "Vfx/AbyssTelegraphRules.h"
+#include "Vfx/AbyssVfxSystem.h"
 #include "World/AbyssAssetLibrary.h"
+#include "World/AbyssChapter2PresentationRules.h"
 #include "World/AbyssSubDungeonRules.h"
 #include "World/AbyssWorldBuilder.h"
 #include "World/AbyssWorldStateRules.h"
@@ -251,7 +254,8 @@ namespace AbyssCharacterPrivate
 AAbyssCharacterActor::AAbyssCharacterActor()
 {
 	using namespace AbyssCharacterPrivate;
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	SetActorEnableCollision(false);
 
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -960,6 +964,12 @@ void AAbyssCharacterActor::ResetPresentation()
 	RecoilElapsedSec = -1.f;
 	DodgeElapsedSec = -1.f;
 	DodgeOffset = FVector::ZeroVector;
+	bAmbushDropping = false;
+	bAmbushImpactTriggered = false;
+	AmbushDropElapsedMs = 0.f;
+	AmbushDropLiftCm = 0.f;
+	AmbushDropSquashZ = 1.f;
+	SetActorTickEnabled(false);
 	SustainedMoveSec = 0.f;
 	SustainedStopSec = 0.f;
 	bDying = false;
@@ -2202,6 +2212,89 @@ void AAbyssCharacterActor::SetArmorVisualTier(int32 NewTier)
 	}
 }
 
+void AAbyssCharacterActor::TriggerAmbushDrop()
+{
+	bAmbushDropping = true;
+	bAmbushImpactTriggered = false;
+	AmbushDropElapsedMs = 0.f;
+	AmbushDropLiftCm = AbyssChapter2PresentationRules::HangedDropOffsetCm(0.f);
+	AmbushDropSquashZ = 1.f;
+	if (VisualRoot != nullptr)
+	{
+		FVector RelLoc = VisualRoot->GetRelativeLocation();
+		RelLoc.Z = HoverCm + AmbushDropLiftCm;
+		VisualRoot->SetRelativeLocation(RelLoc);
+	}
+	SetActorTickEnabled(true);
+}
+
+void AAbyssCharacterActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bAmbushDropping)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	const float PrevElapsedMs = AmbushDropElapsedMs;
+	AmbushDropElapsedMs += FMath::Max(0.f, DeltaSeconds) * 1000.f;
+	AmbushDropLiftCm = AbyssChapter2PresentationRules::HangedDropOffsetCm(AmbushDropElapsedMs);
+	AmbushDropSquashZ = AbyssChapter2PresentationRules::HangedDropSquashZ(AmbushDropElapsedMs);
+
+	// Ground impact beat (250 ms): dust burst & Wave 4 Hanged drop SFX once per ambush drop.
+	if (!bAmbushImpactTriggered && AbyssChapter2PresentationRules::IsHangedDropImpactDue(PrevElapsedMs, AmbushDropElapsedMs))
+	{
+		bAmbushImpactTriggered = true;
+		const FVector GroundPos = GetActorLocation();
+		if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
+		{
+			FAbyssVfxContext DustCtx;
+			DustCtx.Origin = GroundPos;
+			DustCtx.Point = GroundPos;
+			DustCtx.Target = GroundPos;
+			DustCtx.RadiusCm = 110.f;
+			const FName DustRecipes[] = { FName(TEXT("hit.impact.heavy")), FName(TEXT("hit.impact")) };
+			Vfx->PlayFirst(DustRecipes, DustCtx);
+		}
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			const FVector2D TilePos(GroundPos.X / AbyssUnits::TileUU, GroundPos.Y / AbyssUnits::TileUU);
+			Audio->PlayWave4Cue(FName(TEXT("sfx_hanged_drop")), TilePos);
+		}
+	}
+
+	if (VisualRoot != nullptr)
+	{
+		FVector RelLoc = VisualRoot->GetRelativeLocation();
+		RelLoc.Z = HoverCm + AmbushDropLiftCm;
+		VisualRoot->SetRelativeLocation(RelLoc);
+		if (RecoilElapsedSec < 0.f)
+		{
+			const float InvXy = AmbushDropSquashZ < 1.f ? (1.f + (1.f - AmbushDropSquashZ) * 0.5f) : 1.f;
+			VisualRoot->SetRelativeScale3D(FVector(InvXy, InvXy, AmbushDropSquashZ));
+		}
+	}
+
+	if (AmbushDropElapsedMs >= AbyssChapter2PresentationRules::HangedDropDurationMs)
+	{
+		bAmbushDropping = false;
+		AmbushDropLiftCm = 0.f;
+		AmbushDropSquashZ = 1.f;
+		if (VisualRoot != nullptr)
+		{
+			FVector RelLoc = VisualRoot->GetRelativeLocation();
+			RelLoc.Z = HoverCm;
+			VisualRoot->SetRelativeLocation(RelLoc);
+			if (RecoilElapsedSec < 0.f)
+			{
+				VisualRoot->SetRelativeScale3D(FVector::OneVector);
+			}
+		}
+		SetActorTickEnabled(false);
+	}
+}
+
 void AAbyssCharacterActor::SetWeaponMeshes(UStaticMesh* MainHand, FName MainSocket, UStaticMesh* OffHand, FName OffSocket)
 {
 	auto Apply = [this](UStaticMeshComponent* Component, UStaticMesh* Mesh, FName Socket)
@@ -2820,7 +2913,7 @@ void AAbyssCharacterActor::UpdateUpperBodyAndFootIk(const FAbyssCharacterFrame& 
 	Anim->SetTorsoAimYawOffset(DesiredTorsoYawDeg);
 
 	// ---- game-thread terrain sampling for two-bone foot IK on 3D slopes ----
-	const bool bEligibleForIk = !bFlying && !bDying && !bDormantPose && Frame.bAlive
+	const bool bEligibleForIk = !bFlying && !bDying && !bDormantPose && !bAmbushDropping && Frame.bAlive
 		&& ActionState.Action != EAbyssCharacterAction::Dodge
 		&& Body->GetBoneIndex(FName(TEXT("foot_l"))) != INDEX_NONE
 		&& Body->GetBoneIndex(FName(TEXT("foot_r"))) != INDEX_NONE;
@@ -3212,6 +3305,15 @@ void AAbyssCharacterActor::PresentFrame(const FAbyssCharacterFrame& Frame, const
 	FQuat WorldTilt = FQuat::Identity;
 	FVector Squash = FVector::OneVector;
 	float Lift = HoverCm;
+	if (bAmbushDropping)
+	{
+		Lift += AmbushDropLiftCm;
+		if (AmbushDropSquashZ < 1.f)
+		{
+			const float InvXy = 1.f + (1.f - AmbushDropSquashZ) * 0.5f;
+			Squash = FVector(InvXy, InvXy, AmbushDropSquashZ);
+		}
+	}
 	if (bFlying)
 	{
 		Lift += FMath::Sin(Info.RenderSimMs * 0.003) * 4.f;

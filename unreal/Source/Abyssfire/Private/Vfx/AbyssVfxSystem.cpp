@@ -3614,13 +3614,21 @@ void UAbyssVfxSystem::SpawnUniqueProcFx(FName ProcId, const FVector& WorldOrigin
 		OnDirectionalKick.Broadcast(UnitDir, Spec->CameraKickCm, Spec->CameraKickDurationSec);
 	}
 
-	// 4. Associated Wave 2 SFX cue.
+	// 4. Associated Wave 2 / Wave 4 SFX cue.
 	if (!Spec->SfxCueId.empty())
 	{
 		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
 		{
 			const FVector2D TilePos(WorldOrigin.X / AbyssUnits::TileUU, WorldOrigin.Y / AbyssUnits::TileUU);
-			Audio->PlayWave2Cue(FName(*AbyssText::ToFString(Spec->SfxCueId)), TilePos);
+			const FName CueName(*AbyssText::ToFString(Spec->SfxCueId));
+			if (AbyssUniqueVfxRules::FindWave4SfxCue(Spec->SfxCueId) != nullptr)
+			{
+				Audio->PlayWave4Cue(CueName, TilePos);
+			}
+			else
+			{
+				Audio->PlayWave2Cue(CueName, TilePos);
+			}
 		}
 	}
 }
@@ -3935,4 +3943,74 @@ void UAbyssVfxSystem::HandleArmorTierChanged(const abyss::EvArmorTierChanged& Ev
 		EntityGround(abyss::kHeroEntityId, HeroGround);
 	}
 	SpawnArmorTierForgeFx(HeroGround, Event.newTier);
+}
+
+// =====================================================================================================================
+// Wave 4: Chapter 2 Unique Procs & Volgan Eclipse VFX
+// =====================================================================================================================
+
+void UAbyssVfxSystem::SpawnChapter2Fx(FName FxId, const FVector& WorldPos, const FVector& Dir, float RadiusCm)
+{
+	const std::string IdStd = FxId.IsNone() ? std::string() : AbyssText::ToStd(FxId.ToString());
+	const AbyssUniqueVfxRules::FUniqueVfxSpec* Spec = AbyssUniqueVfxRules::FindChapter2VfxSpec(IdStd);
+	if (Spec == nullptr)
+	{
+		Spec = &AbyssUniqueVfxRules::Chapter2VfxSpecs[0];
+	}
+
+	const FLinearColor Color(Spec->ColorLinearRgb[0], Spec->ColorLinearRgb[1], Spec->ColorLinearRgb[2], 1.f);
+	const FVector2D FlatDir(Dir.X, Dir.Y);
+	const FVector2D UnitDir = FlatDir.IsNearlyZero() ? FVector2D(1.0, 0.0) : FlatDir.GetSafeNormal();
+	const FRotator BurstRot(0.f, FMath::RadiansToDegrees(FMath::Atan2(UnitDir.Y, UnitDir.X)), 0.f);
+	const float EffectiveRadius = RadiusCm > 1.f ? RadiusCm : Spec->DefaultRadiusCm;
+	const float NiagaraScale = AbyssUniqueVfxRules::ComputeScaledBurstMultiplier(*Spec, EffectiveRadius);
+	const FVector FxPos = WorldPos + FVector(0.0, 0.0, 55.0);
+
+	// 1. Cooked Niagara GPU burst, with graceful ISM/particle recipe fallback when uncooked.
+	const FName SystemName(*AbyssText::ToFString(Spec->NiagaraAssetName));
+	UNiagaraComponent* Spawned = SpawnNiagaraBurst(SystemName, FxPos, BurstRot, Color, NiagaraScale);
+	if (Spawned == nullptr)
+	{
+		FAbyssVfxContext Context;
+		Context.Origin = WorldPos;
+		Context.Point = WorldPos;
+		Context.Target = WorldPos + FVector(UnitDir.X * EffectiveRadius, UnitDir.Y * EffectiveRadius, 0.0);
+		Context.Blow = UnitDir;
+		Context.RadiusCm = EffectiveRadius;
+		Context.bBig = true;
+		Context.bHasColor = true;
+		Context.Color = Color;
+		const FName FallbackIds[] = {
+			FName(*AbyssText::ToFString(Spec->FallbackRecipes[0])),
+			FName(*AbyssText::ToFString(Spec->FallbackRecipes[1])),
+			FName(TEXT("skill.arcane")),
+		};
+		PlayFirst(FallbackIds, Context);
+	}
+
+	// 2. Candela-calibrated dynamic spell light (strictly clamped to 55..135 cd <= 150 cd).
+	const float CalibratedCd = AbyssUniqueVfxRules::ClampChapter2Candela(Spec->LightIntensityCd);
+	const float LightRadius = FMath::Max(Spec->LightRadiusCm, EffectiveRadius * 1.35f);
+	SpawnDynamicSpellLight(WorldPos + FVector(0.0, 0.0, 110.0), Color, CalibratedCd, LightRadius,
+		Spec->LightAttackSec, Spec->LightHoldSec, Spec->LightDecaySec, /*bPreferShadows*/ true);
+
+	// 3. Camera shake & directional impulse kick.
+	if (Spec->CameraShakeIntensity > 0.f)
+	{
+		RequestShake(Spec->CameraShakeDurationMs, Spec->CameraShakeIntensity);
+	}
+	if (Spec->CameraKickCm > 0.f)
+	{
+		OnDirectionalKick.Broadcast(UnitDir, Spec->CameraKickCm, Spec->CameraKickDurationSec);
+	}
+
+	// 4. Associated Wave 4 SFX cue.
+	if (!Spec->SfxCueId.empty())
+	{
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			const FVector2D TilePos(WorldPos.X / AbyssUnits::TileUU, WorldPos.Y / AbyssUnits::TileUU);
+			Audio->PlayWave4Cue(FName(*AbyssText::ToFString(Spec->SfxCueId)), TilePos);
+		}
+	}
 }
