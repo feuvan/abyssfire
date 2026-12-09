@@ -103,8 +103,10 @@ class FlowTest(unittest.TestCase):
         for inst in terrain_plans:
             mi = reg[f"{paths.INSTANCES_DIR}/{inst.name}"]
             self.assertIs(mi.get_editor_property("parent"), reg[f"{paths.MATERIALS_DIR}/{paths.M_TERRAIN_PAINTED}"])
-            self.assertEqual(set(inst.textures), {paths.terrain_layer_param(t) for t in paths.TERRAIN_PAINT_TILES}
-                             | {paths.TERRAIN_DETAILS_PARAM})
+            base_params = {paths.terrain_layer_param(t) for t in paths.TERRAIN_PAINT_TILES} | {paths.TERRAIN_DETAILS_PARAM}
+            pbr_params = {f"TerrainPBR{i}_{ch}" for i in (0, 1) for ch in ("N", "ORM", "H")}
+            self.assertTrue(base_params <= set(inst.textures), inst.name)
+            self.assertTrue(set(inst.textures) <= (base_params | pbr_params), inst.name)
             for param, tex_name in inst.textures.items():
                 self.assertIs(mi._params[("t", param)], reg[f"{paths.TEXTURES_DIR}/{tex_name}"])
             atlas = reg[f"{paths.TEXTURES_DIR}/{inst.textures[paths.TERRAIN_DETAILS_PARAM]}"]
@@ -134,15 +136,26 @@ class FlowTest(unittest.TestCase):
                    for p in mpc.get_editor_property("scalar_parameters")}
         self.assertEqual(set(scalars), {"CameraTanHalfFovY", "TimeSec", "SunScale", "InkScale"})
         self.assertEqual((scalars["SunScale"], scalars["InkScale"]), (0.55, 1.5))
-        # the shadow-catcher toon: emissive + lit base colour from AF_ToonSplit's additional output, normal = key light
+        # 3A Stylized PBR (M_AF_Toon & M_AF_StylizedPBR): 25% stylized Emissive floor + 75% physically lit BaseColor
+        # from AF_StylizedPBR, real tangent-space Normal via AF_NormalStrength, real Metallic / Roughness / AO from ORM,
+        # Specular = 0.5.
         self.assertEqual(toon._output_pins["MaterialProperty.MP_BASE_COLOR"], "Lit")
         self.assertIs(toon._outputs["MaterialProperty.MP_BASE_COLOR"], toon._outputs["MaterialProperty.MP_EMISSIVE_COLOR"])
-        for prop in ("MP_NORMAL", "MP_SPECULAR", "MP_METALLIC", "MP_ROUGHNESS"):
+        for prop in ("MP_NORMAL", "MP_SPECULAR", "MP_METALLIC", "MP_ROUGHNESS", "MP_AMBIENT_OCCLUSION"):
             self.assertIn(f"MaterialProperty.{prop}", toon._outputs)
+        self.assertTrue(toon.get_editor_property("tangent_space_normal"))
         custom = toon._outputs["MaterialProperty.MP_EMISSIVE_COLOR"]
         self.assertEqual([str(o.get_editor_property("output_name")) for o in custom.get_editor_property(
-            "additional_outputs")], ["Lit"])
-        self.assertEqual(custom.get_editor_property("description"), "AF_ToonSplit")
+            "additional_outputs")], ["Lit", "Metallic", "Roughness", "AO"])
+        self.assertEqual(custom.get_editor_property("description"), "AF_StylizedPBR")
+        self.assertEqual(toon._outputs["MaterialProperty.MP_NORMAL"].get_editor_property("description"), "AF_NormalStrength")
+        self.assertIn(f"{paths.MATERIALS_DIR}/{paths.M_STYLIZED_PBR}", reg)
+        # 3A destructible Voronoi chunks and cooked Niagara GPU VFX systems
+        self.assertIn(f"{paths.DESTRUCTIBLES_DIR}/SM_Frac_Barrel_0", reg)
+        self.assertIn(f"{paths.DESTRUCTIBLES_DIR}/SM_Frac_TarCask_3", reg)
+        self.assertIn(f"{paths.NIAGARA_DIR}/NS_WeaponTrail_Ember", reg)
+        self.assertIn(f"{paths.NIAGARA_DIR}/NS_ParryClash", reg)
+        self.assertIn(f"{paths.NIAGARA_DIR}/NS_LootBeam_Legendary", reg)
         # the enemy telegraph (dark remake U2): unlit translucency, the AF_Telegraph node's colour and alpha, five CPD
         # groups in the runtime's order, the contract's textures as the texture objects' defaults
         telegraph = reg[f"{paths.FX_MATERIALS_DIR}/{paths.M_TELEGRAPH}"]
@@ -308,16 +321,18 @@ class FlowTest(unittest.TestCase):
         interpolated = {name for name, mat in masters()
                         if any(type(e).__name__ == "MaterialExpressionVertexInterpolator"
                                and e._props["_links"]["VS"][0] in pre_skinned_uses(mat) for e in mat._expressions)}
-        self.assertEqual(interpolated, {paths.M_TOON_ASH, paths.M_OUTLINE_ASH, paths.M_TOON_ASHNUMB})
+        expected_ps = {paths.M_TOON, paths.M_STYLIZED_PBR, paths.M_TOON_FOLIAGE,
+                       paths.M_TOON_ASH, paths.M_OUTLINE_ASH, paths.M_TOON_ASHNUMB}
+        self.assertEqual(interpolated, expected_ps)
         wind_only = {name for name, mat in masters() if pre_skinned_uses(mat)} - interpolated
         self.assertTrue(wind_only, "no WPO-only PreSkinnedPosition (the foliage wind) left to exempt")
-        # the review's graph (the position wired straight into the Custom nodes) fails the rule on all three masters
+        # the review's graph (the position wired straight into the Custom nodes) fails the rule on every PS master
         with mock.patch.object(mats, "_pre_skinned_position_ps",
                                lambda g: g.node("MaterialExpressionPreSkinnedPosition")):
             report = self.run_build("--only", "materials", "--force-materials")
         self.assertTrue(report.ok, "\n".join(report.errors))
         leaked = {name for name, mat in masters() if fake_unreal.vertex_only_leaks(mat)}
-        self.assertEqual(leaked, {paths.M_TOON_ASH, paths.M_OUTLINE_ASH, paths.M_TOON_ASHNUMB})
+        self.assertEqual(leaked, expected_ps)
 
     def test_force_materials_rebuilds_only_materials(self):
         self.assertTrue(self.run_build("--skip", "audio").ok)

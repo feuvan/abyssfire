@@ -239,6 +239,181 @@
      "name": "Portrait",
      "notifies": [],
      "staticPose": true
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Mage_Parry",
+     "fbx": "Characters/A_Hero_Mage_Parry.fbx",
+     "fps": 60,
+     "frames": 27,
+     "lengthMs": 450,
+     "loop": false,
+     "name": "Parry",
+     "notifies": [
+      {
+       "ms": 33,
+       "name": "ParryStart"
+      },
+      {
+       "ms": 67,
+       "name": "FootL"
+      },
+      {
+       "ms": 217,
+       "name": "ParryEnd"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Mage_Riposte",
+     "contactMs": 183,
+     "fbx": "Characters/A_Hero_Mage_Riposte.fbx",
+     "fps": 60,
+     "frames": 33,
+     "lengthMs": 550,
+     "loop": false,
+     "name": "Riposte",
+     "notifies": [
+      {
+       "ms": 150,
+       "name": "FootR"
+      },
+      {
+       "ms": 183,
+       "name": "Contact"
+      },
+      {
+       "ms": 283,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 283
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Mage_HeavyCharge",
+     "fbx": "Characters/A_Hero_Mage_HeavyCharge.fbx",
+     "fps": 60,
+     "frames": 39,
+     "lengthMs": 650,
+     "loop": false,
+     "name": "HeavyCharge",
+     "notifies": [
+      {
+       "ms": 100,
+       "name": "FootL"
+      },
+      {
+       "ms": 350,
+       "name": "FootR"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Mage_HeavyRelease",
+     "contactMs": 233,
+     "fbx": "Characters/A_Hero_Mage_HeavyRelease.fbx",
+     "fps": 60,
+     "frames": 42,
+     "lengthMs": 700,
+     "loop": false,
+     "name": "HeavyRelease",
+     "notifies": [
+      {
+       "ms": 133,
+       "name": "FootL"
+      },
+      {
+       "ms": 233,
+       "name": "Contact"
+      },
+      {
+       "ms": 250,
+       "name": "FootR"
+      },
+      {
+       "ms": 367,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 367
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Mage_Staggered",
+     "fbx": "Characters/A_Hero_Mage_Staggered.fbx",
+     "fps": 60,
+     "frames": 54,
+     "lengthMs": 900,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 183,
+       "name": "FootL"
+      },
+      {
+       "ms": 533,
+       "name": "FootR"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Mage_Execution",
+     "contactMs": 450,
+     "fbx": "Characters/A_Hero_Mage_Execution.fbx",
+     "fps": 60,
+     "frames": 66,
+     "lengthMs": 1100,
+     "loop": false,
+     "name": "Execution",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 433,
+       "name": "FootR"
+      },
+      {
+       "ms": 450,
+       "name": "Contact"
+      },
+      {
+       "ms": 717,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 717
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Mage_Awaken",
+     "fbx": "Characters/A_Hero_Mage_Awaken.fbx",
+     "fps": 60,
+     "frames": 60,
+     "lengthMs": 1000,
+     "loop": false,
+     "name": "Awaken",
+     "notifies": [
+      {
+       "ms": 167,
+       "name": "FootL"
+      },
+      {
+       "ms": 467,
+       "name": "FootR"
+      },
+      {
+       "ms": 483,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 483
     }
    ],
    "attachments": [
@@ -951,6 +1126,181 @@
      "name": "Portrait",
      "notifies": [],
      "staticPose": true
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Rogue_Parry",
+     "fbx": "Characters/A_Hero_Rogue_Parry.fbx",
+     "fps": 60,
+     "frames": 27,
+     "lengthMs": 450,
+     "loop": false,
+     "name": "Parry",
+     "notifies": [
+      {
+       "ms": 33,
+       "name": "ParryStart"
+      },
+      {
+       "ms": 67,
+       "name": "FootL"
+      },
+      {
+       "ms": 217,
+       "name": "ParryEnd"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Rogue_Riposte",
+     "contactMs": 183,
+     "fbx": "Characters/A_Hero_Rogue_Riposte.fbx",
+     "fps": 60,
+     "frames": 33,
+     "lengthMs": 550,
+     "loop": false,
+     "name": "Riposte",
+     "notifies": [
+      {
+       "ms": 150,
+       "name": "FootR"
+      },
+      {
+       "ms": 183,
+       "name": "Contact"
+      },
+      {
+       "ms": 283,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 283
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Rogue_HeavyCharge",
+     "fbx": "Characters/A_Hero_Rogue_HeavyCharge.fbx",
+     "fps": 60,
+     "frames": 39,
+     "lengthMs": 650,
+     "loop": false,
+     "name": "HeavyCharge",
+     "notifies": [
+      {
+       "ms": 100,
+       "name": "FootL"
+      },
+      {
+       "ms": 350,
+       "name": "FootR"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Rogue_HeavyRelease",
+     "contactMs": 233,
+     "fbx": "Characters/A_Hero_Rogue_HeavyRelease.fbx",
+     "fps": 60,
+     "frames": 42,
+     "lengthMs": 700,
+     "loop": false,
+     "name": "HeavyRelease",
+     "notifies": [
+      {
+       "ms": 133,
+       "name": "FootL"
+      },
+      {
+       "ms": 233,
+       "name": "Contact"
+      },
+      {
+       "ms": 250,
+       "name": "FootR"
+      },
+      {
+       "ms": 367,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 367
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Rogue_Staggered",
+     "fbx": "Characters/A_Hero_Rogue_Staggered.fbx",
+     "fps": 60,
+     "frames": 54,
+     "lengthMs": 900,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 183,
+       "name": "FootL"
+      },
+      {
+       "ms": 533,
+       "name": "FootR"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Rogue_Execution",
+     "contactMs": 450,
+     "fbx": "Characters/A_Hero_Rogue_Execution.fbx",
+     "fps": 60,
+     "frames": 66,
+     "lengthMs": 1100,
+     "loop": false,
+     "name": "Execution",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 433,
+       "name": "FootR"
+      },
+      {
+       "ms": 450,
+       "name": "Contact"
+      },
+      {
+       "ms": 717,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 717
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Rogue_Awaken",
+     "fbx": "Characters/A_Hero_Rogue_Awaken.fbx",
+     "fps": 60,
+     "frames": 60,
+     "lengthMs": 1000,
+     "loop": false,
+     "name": "Awaken",
+     "notifies": [
+      {
+       "ms": 167,
+       "name": "FootL"
+      },
+      {
+       "ms": 467,
+       "name": "FootR"
+      },
+      {
+       "ms": 483,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 483
     }
    ],
    "attachments": [
@@ -1664,6 +2014,181 @@
      "name": "Portrait",
      "notifies": [],
      "staticPose": true
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Warrior_Parry",
+     "fbx": "Characters/A_Hero_Warrior_Parry.fbx",
+     "fps": 60,
+     "frames": 27,
+     "lengthMs": 450,
+     "loop": false,
+     "name": "Parry",
+     "notifies": [
+      {
+       "ms": 33,
+       "name": "ParryStart"
+      },
+      {
+       "ms": 67,
+       "name": "FootL"
+      },
+      {
+       "ms": 217,
+       "name": "ParryEnd"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Warrior_Riposte",
+     "contactMs": 183,
+     "fbx": "Characters/A_Hero_Warrior_Riposte.fbx",
+     "fps": 60,
+     "frames": 33,
+     "lengthMs": 550,
+     "loop": false,
+     "name": "Riposte",
+     "notifies": [
+      {
+       "ms": 150,
+       "name": "FootR"
+      },
+      {
+       "ms": 183,
+       "name": "Contact"
+      },
+      {
+       "ms": 283,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 283
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Warrior_HeavyCharge",
+     "fbx": "Characters/A_Hero_Warrior_HeavyCharge.fbx",
+     "fps": 60,
+     "frames": 39,
+     "lengthMs": 650,
+     "loop": false,
+     "name": "HeavyCharge",
+     "notifies": [
+      {
+       "ms": 100,
+       "name": "FootL"
+      },
+      {
+       "ms": 350,
+       "name": "FootR"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Warrior_HeavyRelease",
+     "contactMs": 233,
+     "fbx": "Characters/A_Hero_Warrior_HeavyRelease.fbx",
+     "fps": 60,
+     "frames": 42,
+     "lengthMs": 700,
+     "loop": false,
+     "name": "HeavyRelease",
+     "notifies": [
+      {
+       "ms": 133,
+       "name": "FootL"
+      },
+      {
+       "ms": 233,
+       "name": "Contact"
+      },
+      {
+       "ms": 250,
+       "name": "FootR"
+      },
+      {
+       "ms": 367,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 367
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Warrior_Staggered",
+     "fbx": "Characters/A_Hero_Warrior_Staggered.fbx",
+     "fps": 60,
+     "frames": 54,
+     "lengthMs": 900,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 183,
+       "name": "FootL"
+      },
+      {
+       "ms": 533,
+       "name": "FootR"
+      }
+     ]
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Warrior_Execution",
+     "contactMs": 450,
+     "fbx": "Characters/A_Hero_Warrior_Execution.fbx",
+     "fps": 60,
+     "frames": 66,
+     "lengthMs": 1100,
+     "loop": false,
+     "name": "Execution",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 433,
+       "name": "FootR"
+      },
+      {
+       "ms": 450,
+       "name": "Contact"
+      },
+      {
+       "ms": 717,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 717
+    },
+    {
+     "additive": false,
+     "asset": "A_Hero_Warrior_Awaken",
+     "fbx": "Characters/A_Hero_Warrior_Awaken.fbx",
+     "fps": 60,
+     "frames": 60,
+     "lengthMs": 1000,
+     "loop": false,
+     "name": "Awaken",
+     "notifies": [
+      {
+       "ms": 167,
+       "name": "FootL"
+      },
+      {
+       "ms": 467,
+       "name": "FootR"
+      },
+      {
+       "ms": 483,
+       "name": "Release"
+      }
+     ],
+     "releaseMs": 483
     }
    ],
    "attachments": [
@@ -3854,6 +4379,26 @@
       }
      ],
      "usage": "[W2] an Unburied rise of the Corpseherd (her data family is unburied: the trait / the unburied affix re-raise the monster's own corpse) and any spawn that starts kneeling; Death reversed and retimed (monsters.md 2.2: Rise)"
+    },
+    {
+     "additive": false,
+     "asset": "A_Mon_Corpseherd_Staggered",
+     "fbx": "Monsters/A_Mon_Corpseherd_Staggered.fbx",
+     "fps": 60,
+     "frames": 57,
+     "lengthMs": 950,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 567,
+       "name": "FootR"
+      }
+     ]
     }
    ],
    "attachments": [
@@ -6318,6 +6863,26 @@
      "loop": true,
      "name": "Stun",
      "notifies": []
+    },
+    {
+     "additive": false,
+     "asset": "A_Mon_Goblin_Staggered",
+     "fbx": "Monsters/A_Mon_Goblin_Staggered.fbx",
+     "fps": 60,
+     "frames": 57,
+     "lengthMs": 950,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 567,
+       "name": "FootR"
+      }
+     ]
     }
    ],
    "attachments": [
@@ -6766,6 +7331,26 @@
      "loop": true,
      "name": "Stun",
      "notifies": []
+    },
+    {
+     "additive": false,
+     "asset": "A_Mon_GoblinChief_Staggered",
+     "fbx": "Monsters/A_Mon_GoblinChief_Staggered.fbx",
+     "fps": 60,
+     "frames": 57,
+     "lengthMs": 950,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 567,
+       "name": "FootR"
+      }
+     ]
     }
    ],
    "attachments": [
@@ -9577,6 +10162,26 @@
      "loop": true,
      "name": "Stun",
      "notifies": []
+    },
+    {
+     "additive": false,
+     "asset": "A_Mon_Pitwarden_Staggered",
+     "fbx": "Monsters/A_Mon_Pitwarden_Staggered.fbx",
+     "fps": 60,
+     "frames": 57,
+     "lengthMs": 950,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 567,
+       "name": "FootR"
+      }
+     ]
     }
    ],
    "attachments": [
@@ -10951,6 +11556,26 @@
      "loop": true,
      "name": "Stun",
      "notifies": []
+    },
+    {
+     "additive": false,
+     "asset": "A_Mon_RisenFootman_Staggered",
+     "fbx": "Monsters/A_Mon_RisenFootman_Staggered.fbx",
+     "fps": 60,
+     "frames": 57,
+     "lengthMs": 950,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 567,
+       "name": "FootR"
+      }
+     ]
     }
    ],
    "attachments": [
@@ -11660,6 +12285,26 @@
      "loop": true,
      "name": "Stun",
      "notifies": []
+    },
+    {
+     "additive": false,
+     "asset": "A_Mon_RisenShieldbearer_Staggered",
+     "fbx": "Monsters/A_Mon_RisenShieldbearer_Staggered.fbx",
+     "fps": 60,
+     "frames": 57,
+     "lengthMs": 950,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 567,
+       "name": "FootR"
+      }
+     ]
     }
    ],
    "attachments": [
@@ -12845,6 +13490,26 @@
      "loop": true,
      "name": "Stun",
      "notifies": []
+    },
+    {
+     "additive": false,
+     "asset": "A_Mon_Valdras_Staggered",
+     "fbx": "Monsters/A_Mon_Valdras_Staggered.fbx",
+     "fps": 60,
+     "frames": 57,
+     "lengthMs": 950,
+     "loop": false,
+     "name": "Staggered",
+     "notifies": [
+      {
+       "ms": 200,
+       "name": "FootL"
+      },
+      {
+       "ms": 567,
+       "name": "FootR"
+      }
+     ]
     }
    ],
    "attachments": [
@@ -30377,6 +31042,105 @@
     "outline": 1110,
     "toon": 1372
    }
+  },
+  "SM_Boss_ValdrasRelicShield": {
+   "attachSocket": "weapon_l",
+   "boundsCm": {
+    "max": [
+     28.633,
+     39.521,
+     17.146
+    ],
+    "min": [
+     -28.097,
+     -46.397,
+     -0.5
+    ]
+   },
+   "category": "Weapons",
+   "fbx": "Weapons/SM_Boss_ValdrasRelicShield.fbx",
+   "gameIds": [],
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "fbx": "Weapons/SM_Boss_ValdrasRelicShield_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.15,
+     "triangles": {
+      "outline": 1040,
+      "toon": 1040
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Boss_ValdrasRelicShield",
+     "palette": "Weapons",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "weapon",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlinePx1080": 3.5,
+     "palette": "Weapons",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.3
+    }
+   ],
+   "outline": {
+    "class": "weapon",
+    "outlinePx1080": 3.5,
+    "widthCm": 1.3
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Boss_ValdrasRelicShield_BC.png",
+     "name": "T_AF_PBR_SM_Boss_ValdrasRelicShield_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Boss_ValdrasRelicShield_E.png",
+     "name": "T_AF_PBR_SM_Boss_ValdrasRelicShield_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Boss_ValdrasRelicShield_N.png",
+     "name": "T_AF_PBR_SM_Boss_ValdrasRelicShield_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Boss_ValdrasRelicShield_ORM.png",
+     "name": "T_AF_PBR_SM_Boss_ValdrasRelicShield_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Boss_ValdrasRelicShield/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [
+    {
+     "locCm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "center",
+     "rotDeg": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 2600,
+    "toon": 2600
+   },
+   "weaponType": "shield"
   },
   "SM_FX_Arrow": {
    "blocking": false,
@@ -50842,6 +51606,103 @@
    },
    "zone": "sub_rf_pit"
   },
+  "SM_Prop_AbyssalBrazier": {
+   "boundsCm": {
+    "max": [
+     49.955,
+     133.3,
+     49.955
+    ],
+    "min": [
+     -49.955,
+     -1.3,
+     -49.955
+    ]
+   },
+   "category": "Props",
+   "fbx": "Props/SM_Prop_AbyssalBrazier.fbx",
+   "gameIds": [],
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "fbx": "Props/SM_Prop_AbyssalBrazier_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.15,
+     "triangles": {
+      "outline": 824,
+      "toon": 824
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Prop_AbyssalBrazier",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "interactive",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlinePx1080": 2.0,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.3
+    }
+   ],
+   "outline": {
+    "class": "interactive",
+    "outlinePx1080": 2.0,
+    "widthCm": 1.3
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Prop_AbyssalBrazier_BC.png",
+     "name": "T_AF_PBR_SM_Prop_AbyssalBrazier_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Prop_AbyssalBrazier_E.png",
+     "name": "T_AF_PBR_SM_Prop_AbyssalBrazier_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Prop_AbyssalBrazier_N.png",
+     "name": "T_AF_PBR_SM_Prop_AbyssalBrazier_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Prop_AbyssalBrazier_ORM.png",
+     "name": "T_AF_PBR_SM_Prop_AbyssalBrazier_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Prop_AbyssalBrazier/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [
+    {
+     "locCm": [
+      0.0,
+      0.0,
+      118.0
+     ],
+     "name": "fx_flame",
+     "rotDeg": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 2064,
+    "toon": 2064
+   }
+  },
   "SM_Prop_Camp_AnvilStump": {
    "blocking": false,
    "boundsCm": {
@@ -70606,6 +71467,131 @@
    },
    "weaponType": "dagger"
   },
+  "SM_Weapon_EmberbrandGreatsword": {
+   "attachSocket": "weapon_r",
+   "boundsCm": {
+    "max": [
+     22.6,
+     4.36,
+     124.5
+    ],
+    "min": [
+     -22.6,
+     -4.36,
+     -23.3
+    ]
+   },
+   "category": "Weapons",
+   "fbx": "Weapons/SM_Weapon_EmberbrandGreatsword.fbx",
+   "gameIds": [],
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "fbx": "Weapons/SM_Weapon_EmberbrandGreatsword_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.15,
+     "triangles": {
+      "outline": 1126,
+      "toon": 1126
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Weapon_EmberbrandGreatsword",
+     "palette": "Weapons",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "weapon",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlinePx1080": 3.5,
+     "palette": "Weapons",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.3
+    }
+   ],
+   "outline": {
+    "class": "weapon",
+    "outlinePx1080": 3.5,
+    "widthCm": 1.3
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Weapon_EmberbrandGreatsword_BC.png",
+     "name": "T_AF_PBR_SM_Weapon_EmberbrandGreatsword_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Weapon_EmberbrandGreatsword_E.png",
+     "name": "T_AF_PBR_SM_Weapon_EmberbrandGreatsword_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Weapon_EmberbrandGreatsword_N.png",
+     "name": "T_AF_PBR_SM_Weapon_EmberbrandGreatsword_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Weapon_EmberbrandGreatsword_ORM.png",
+     "name": "T_AF_PBR_SM_Weapon_EmberbrandGreatsword_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Weapon_EmberbrandGreatsword/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [
+    {
+     "locCm": [
+      0.0,
+      -14.0,
+      0.0
+     ],
+     "name": "guard",
+     "rotDeg": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "locCm": [
+      0.0,
+      -64.0,
+      0.0
+     ],
+     "name": "mid",
+     "rotDeg": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "locCm": [
+      0.0,
+      -118.0,
+      0.0
+     ],
+     "name": "tip",
+     "rotDeg": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 2816,
+    "toon": 2816
+   },
+   "weaponType": "greatsword"
+  },
   "SM_Weapon_Mace": {
    "attachKind": "hand",
    "attachSocket": "weapon_r",
@@ -85725,6 +86711,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Foliage_Hangwood",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Foliage_Hangwood_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Foliage_Hangwood_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Foliage_Hangwood_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Foliage_Hangwood_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85737,6 +86744,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon_Foliage",
+   "pbrStats": {
+    "glossySwatches": 0,
+    "metallicSwatches": 2,
+    "totalSwatches": 6
+   },
    "swatchPx": 16
   },
   "Foliage_March": {
@@ -85749,6 +86761,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Foliage_March",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Foliage_March_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Foliage_March_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Foliage_March_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Foliage_March_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85761,6 +86794,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon_Foliage",
+   "pbrStats": {
+    "glossySwatches": 1,
+    "metallicSwatches": 5,
+    "totalSwatches": 38
+   },
    "swatchPx": 16
   },
   "Foliage_Plains": {
@@ -85773,6 +86811,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Foliage_Plains",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Foliage_Plains_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Foliage_Plains_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Foliage_Plains_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Foliage_Plains_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85785,6 +86844,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon_Foliage",
+   "pbrStats": {
+    "glossySwatches": 1,
+    "metallicSwatches": 5,
+    "totalSwatches": 35
+   },
    "swatchPx": 16
   },
   "Heroes": {
@@ -85797,6 +86861,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Heroes",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Heroes_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Heroes_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Heroes_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Heroes_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85809,6 +86894,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 16,
+    "metallicSwatches": 17,
+    "totalSwatches": 66
+   },
    "swatchPx": 16
   },
   "Monsters_Hangwood": {
@@ -85821,6 +86911,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Monsters_Hangwood",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Monsters_Hangwood_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Monsters_Hangwood_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Monsters_Hangwood_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Monsters_Hangwood_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85833,6 +86944,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 4,
+    "metallicSwatches": 1,
+    "totalSwatches": 17
+   },
    "swatchPx": 16
   },
   "Monsters_March": {
@@ -85845,6 +86961,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Monsters_March",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Monsters_March_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Monsters_March_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Monsters_March_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Monsters_March_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85857,6 +86994,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 23,
+    "metallicSwatches": 48,
+    "totalSwatches": 156
+   },
    "swatchPx": 16
   },
   "Monsters_Plains": {
@@ -85869,6 +87011,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Monsters_Plains",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Monsters_Plains_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Monsters_Plains_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Monsters_Plains_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Monsters_Plains_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85881,6 +87044,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 25,
+    "metallicSwatches": 20,
+    "totalSwatches": 99
+   },
    "swatchPx": 16
   },
   "NPC": {
@@ -85893,6 +87061,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_NPC",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_NPC_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_NPC_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_NPC_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_NPC_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85905,6 +87094,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 20,
+    "metallicSwatches": 49,
+    "totalSwatches": 207
+   },
    "swatchPx": 16
   },
   "Pets": {
@@ -85917,6 +87111,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Pets",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Pets_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Pets_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Pets_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Pets_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85929,6 +87144,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 19,
+    "metallicSwatches": 9,
+    "totalSwatches": 63
+   },
    "swatchPx": 16
   },
   "Pickups": {
@@ -85941,6 +87161,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Pickups",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Pickups_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Pickups_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Pickups_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Pickups_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85953,6 +87194,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 64,
+    "metallicSwatches": 17,
+    "totalSwatches": 120
+   },
    "swatchPx": 16
   },
   "Props_Hangwood": {
@@ -85965,6 +87211,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Props_Hangwood",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Props_Hangwood_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Props_Hangwood_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Props_Hangwood_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Props_Hangwood_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -85977,6 +87244,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 7,
+    "metallicSwatches": 2,
+    "totalSwatches": 15
+   },
    "swatchPx": 16
   },
   "Props_March": {
@@ -85989,6 +87261,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Props_March",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Props_March_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Props_March_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Props_March_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Props_March_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86001,6 +87294,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 29,
+    "metallicSwatches": 28,
+    "totalSwatches": 175
+   },
    "swatchPx": 16
   },
   "Props_Plains": {
@@ -86013,6 +87311,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Props_Plains",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Props_Plains_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Props_Plains_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Props_Plains_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Props_Plains_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86025,6 +87344,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 59,
+    "metallicSwatches": 16,
+    "totalSwatches": 190
+   },
    "swatchPx": 16
   },
   "Weapons": {
@@ -86037,6 +87361,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Weapons",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Weapons_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Weapons_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86049,6 +87394,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 2,
+    "metallicSwatches": 34,
+    "totalSwatches": 52
+   },
    "swatchPx": 16
   },
   "Weapons_T2": {
@@ -86061,6 +87411,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Weapons_T2",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Weapons_T2_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T2_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Weapons_T2_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T2_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86073,6 +87444,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 2,
+    "metallicSwatches": 34,
+    "totalSwatches": 52
+   },
    "swatchPx": 16,
    "variant": "T2",
    "variantOf": "Weapons"
@@ -86087,6 +87463,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Weapons_T3",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Weapons_T3_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T3_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Weapons_T3_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T3_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86099,6 +87496,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 2,
+    "metallicSwatches": 34,
+    "totalSwatches": 52
+   },
    "swatchPx": 16,
    "variant": "T3",
    "variantOf": "Weapons"
@@ -86113,6 +87515,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Weapons_T4",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Weapons_T4_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T4_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Weapons_T4_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T4_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86125,6 +87548,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 2,
+    "metallicSwatches": 34,
+    "totalSwatches": 52
+   },
    "swatchPx": 16,
    "variant": "T4",
    "variantOf": "Weapons"
@@ -86139,6 +87567,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Weapons_T5",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Weapons_T5_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T5_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Weapons_T5_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T5_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86151,6 +87600,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 2,
+    "metallicSwatches": 34,
+    "totalSwatches": 52
+   },
    "swatchPx": 16,
    "variant": "T5",
    "variantOf": "Weapons"
@@ -86165,6 +87619,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Weapons_T6",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Weapons_T6_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T6_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Weapons_T6_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_T6_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86177,6 +87652,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 2,
+    "metallicSwatches": 34,
+    "totalSwatches": 52
+   },
    "swatchPx": 16,
    "variant": "T6",
    "variantOf": "Weapons"
@@ -86191,6 +87671,27 @@
    "filter": "nearest",
    "material": "MI_AF_Toon_Weapons_Worn",
    "mips": false,
+   "normal": {
+    "atlasPx": 256,
+    "file": "Textures/T_AF_Palette_Weapons_Worn_N.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_Worn_N",
+    "srgb": false
+   },
+   "orm": {
+    "atlasPx": 256,
+    "channels": {
+     "b": "metallic",
+     "g": "roughness",
+     "r": "ao"
+    },
+    "file": "Textures/T_AF_Palette_Weapons_Worn_ORM.png",
+    "filter": "nearest",
+    "mips": false,
+    "name": "T_AF_Palette_Weapons_Worn_ORM",
+    "srgb": false
+   },
    "params": {
     "channels": {
      "a": "outlineMix",
@@ -86203,6 +87704,11 @@
     "srgb": false
    },
    "parent": "M_AF_Toon",
+   "pbrStats": {
+    "glossySwatches": 2,
+    "metallicSwatches": 34,
+    "totalSwatches": 52
+   },
    "swatchPx": 16,
    "variant": "Worn",
    "variantOf": "Weapons"
@@ -87629,6 +89135,146 @@
    }
   }
  },
+ "terrainPBR": {
+  "size": 2048,
+  "surfaces": {
+   "BloodTarSeep": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_BloodTarSeep_BC.png",
+     "name": "T_AF_TerrainPBR_BloodTarSeep_BC",
+     "srgb": true
+    },
+    "description": "Dark viscous blood-tar seep with glossy obsidian pools, crimson mineral veins, and oily sheen",
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_BloodTarSeep_H.png",
+     "name": "T_AF_TerrainPBR_BloodTarSeep_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_BloodTarSeep_N.png",
+     "name": "T_AF_TerrainPBR_BloodTarSeep_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_BloodTarSeep_ORM.png",
+     "name": "T_AF_TerrainPBR_BloodTarSeep_ORM",
+     "srgb": false
+    },
+    "seamEdgeDelta": 8.258,
+    "size": 2048,
+    "surface": "water",
+    "tileIndex": 3
+   },
+   "CathedralFlagstone": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CathedralFlagstone_BC.png",
+     "name": "T_AF_TerrainPBR_CathedralFlagstone_BC",
+     "srgb": true
+    },
+    "description": "Cracked dark cathedral flagstones with weathered mortar seams, chipped bevels, and ash dust",
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CathedralFlagstone_H.png",
+     "name": "T_AF_TerrainPBR_CathedralFlagstone_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CathedralFlagstone_N.png",
+     "name": "T_AF_TerrainPBR_CathedralFlagstone_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CathedralFlagstone_ORM.png",
+     "name": "T_AF_TerrainPBR_CathedralFlagstone_ORM",
+     "srgb": false
+    },
+    "seamEdgeDelta": 0.258,
+    "size": 2048,
+    "surface": "stone",
+    "tileIndex": 2
+   },
+   "CharredCampCobble": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CharredCampCobble_BC.png",
+     "name": "T_AF_TerrainPBR_CharredCampCobble_BC",
+     "srgb": true
+    },
+    "description": "Charred camp cobblestones with soot-blackened crevices, worn granite tops, and ember soot",
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CharredCampCobble_H.png",
+     "name": "T_AF_TerrainPBR_CharredCampCobble_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CharredCampCobble_N.png",
+     "name": "T_AF_TerrainPBR_CharredCampCobble_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_CharredCampCobble_ORM.png",
+     "name": "T_AF_TerrainPBR_CharredCampCobble_ORM",
+     "srgb": false
+    },
+    "seamEdgeDelta": 5.698,
+    "size": 2048,
+    "surface": "camp",
+    "tileIndex": 5
+   },
+   "RuttedMudTrench": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_RuttedMudTrench_BC.png",
+     "name": "T_AF_TerrainPBR_RuttedMudTrench_BC",
+     "srgb": true
+    },
+    "description": "Rutted battlefield mud trench with wheel tracks, standing damp slicks, and compacted peat",
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_RuttedMudTrench_H.png",
+     "name": "T_AF_TerrainPBR_RuttedMudTrench_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_RuttedMudTrench_N.png",
+     "name": "T_AF_TerrainPBR_RuttedMudTrench_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_RuttedMudTrench_ORM.png",
+     "name": "T_AF_TerrainPBR_RuttedMudTrench_ORM",
+     "srgb": false
+    },
+    "seamEdgeDelta": 10.064,
+    "size": 2048,
+    "surface": "dirt",
+    "tileIndex": 1
+   },
+   "ScorchedAshEarth": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_ScorchedAshEarth_BC.png",
+     "name": "T_AF_TerrainPBR_ScorchedAshEarth_BC",
+     "srgb": true
+    },
+    "description": "Scorched ash-earth with cracked charcoal crust, pale ash drift, and dead ember grit",
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_ScorchedAshEarth_H.png",
+     "name": "T_AF_TerrainPBR_ScorchedAshEarth_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_ScorchedAshEarth_N.png",
+     "name": "T_AF_TerrainPBR_ScorchedAshEarth_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_ScorchedAshEarth_ORM.png",
+     "name": "T_AF_TerrainPBR_ScorchedAshEarth_ORM",
+     "srgb": false
+    },
+    "seamEdgeDelta": 12.776,
+    "size": 2048,
+    "surface": "grass",
+    "tileIndex": 0
+   }
+  }
+ },
  "ui": {
   "T_UI_Emblem_Generic": {
    "alpha": "straight",
@@ -88153,6 +89799,174 @@
    ],
    "px": 128,
    "renderedAt": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Awaken_Mage": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_awaken_mage",
+   "file": "Icons/Skills/T_UI_Icon_Awaken_Mage.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Awaken_Rogue": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_awaken_rogue",
+   "file": "Icons/Skills/T_UI_Icon_Awaken_Rogue.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Awaken_Warrior": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_awaken_warrior",
+   "file": "Icons/Skills/T_UI_Icon_Awaken_Warrior.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Execution": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_execution",
+   "file": "Icons/Skills/T_UI_Icon_Execution.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_HeavyCharge": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_heavycharge",
+   "file": "Icons/Skills/T_UI_Icon_HeavyCharge.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Parry": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_parry",
+   "file": "Icons/Skills/T_UI_Icon_Parry.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_PoiseBreak": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_poisebreak",
+   "file": "Icons/Skills/T_UI_Icon_PoiseBreak.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Reaction_Detonate": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_reaction_detonate",
+   "file": "Icons/Skills/T_UI_Icon_Reaction_Detonate.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Reaction_Overload": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_reaction_overload",
+   "file": "Icons/Skills/T_UI_Icon_Reaction_Overload.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Reaction_Shatter": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_reaction_shatter",
+   "file": "Icons/Skills/T_UI_Icon_Reaction_Shatter.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_Riposte": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_riposte",
+   "file": "Icons/Skills/T_UI_Icon_Riposte.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
+   "srgb": true
+  },
+  "T_UI_Icon_WeaponSwap": {
+   "alpha": "straight",
+   "artId": "t_ui_icon_weaponswap",
+   "file": "Icons/Skills/T_UI_Icon_WeaponSwap.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "skill",
+   "px": 256,
    "srgb": true
   },
   "T_UI_ItemIcon_a_armor": {
@@ -92180,6 +93994,20 @@
    "speaker": "hero class",
    "srgb": true
   },
+  "T_UI_Portrait_Hero_Mage_Awakened": {
+   "alpha": "straight",
+   "artId": "t_ui_portrait_hero_mage_awakened",
+   "file": "Portraits/T_UI_Portrait_Hero_Mage_Awakened.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "portrait",
+   "px": 512,
+   "srgb": true
+  },
   "T_UI_Portrait_Hero_Rogue": {
    "alpha": "straight",
    "artIds": [
@@ -92216,6 +94044,20 @@
    "speaker": "hero class",
    "srgb": true
   },
+  "T_UI_Portrait_Hero_Rogue_Awakened": {
+   "alpha": "straight",
+   "artId": "t_ui_portrait_hero_rogue_awakened",
+   "file": "Portraits/T_UI_Portrait_Hero_Rogue_Awakened.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "portrait",
+   "px": 512,
+   "srgb": true
+  },
   "T_UI_Portrait_Hero_Warrior": {
    "alpha": "straight",
    "artIds": [
@@ -92250,6 +94092,20 @@
    ],
    "px": 512,
    "speaker": "hero class",
+   "srgb": true
+  },
+  "T_UI_Portrait_Hero_Warrior_Awakened": {
+   "alpha": "straight",
+   "artId": "t_ui_portrait_hero_warrior_awakened",
+   "file": "Portraits/T_UI_Portrait_Hero_Warrior_Awakened.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "portrait",
+   "px": 512,
    "srgb": true
   },
   "T_UI_Portrait_Merchant": {
@@ -92507,6 +94363,20 @@
    ],
    "px": 512,
    "speaker": "npc stash",
+   "srgb": true
+  },
+  "T_UI_Portrait_Valdras_Awakened": {
+   "alpha": "straight",
+   "artId": "t_ui_portrait_valdras_awakened",
+   "file": "Portraits/T_UI_Portrait_Valdras_Awakened.png",
+   "import": {
+    "compression": "UserInterface2D",
+    "group": "UI",
+    "mipGen": "SimpleAverage",
+    "mips": true
+   },
+   "kind": "portrait",
+   "px": 512,
    "srgb": true
   },
   "T_UI_Portrait_WanderingMerchant": {
@@ -95845,5 +97715,39 @@
   "characterForward": "+Y (mesh); actor rotates the mesh yaw -90",
   "fps": 60,
   "ue": "cm"
+ },
+ "vfxFlipbooks": {
+  "T_FX_CurlNoise_512": {
+   "file": "VFX/T_FX_CurlNoise_512.png",
+   "px": 512,
+   "srgb": false
+  },
+  "T_FX_Flipbook_Ice_8x8": {
+   "file": "VFX/T_FX_Flipbook_Ice_8x8.png",
+   "grid": [
+    8,
+    8
+   ],
+   "px": 1024,
+   "srgb": false
+  },
+  "T_FX_Flipbook_Lightning_8x8": {
+   "file": "VFX/T_FX_Flipbook_Lightning_8x8.png",
+   "grid": [
+    8,
+    8
+   ],
+   "px": 1024,
+   "srgb": false
+  },
+  "T_FX_Flipbook_Pyro_8x8": {
+   "file": "VFX/T_FX_Flipbook_Pyro_8x8.png",
+   "grid": [
+    8,
+    8
+   ],
+   "px": 1024,
+   "srgb": false
+  }
  }
 }

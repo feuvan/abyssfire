@@ -56,6 +56,11 @@ class Ctx:
     tex_ash_noise: str = ""
     # M_AF_Toon_Ashnumb (dark remake K6 / 2G stage H): the AshnumbTint contract's constants
     ashnumb: AshnumbContract = dataclasses.field(default_factory=AshnumbContract)
+    # 3A Stylized PBR & Terrain PBR fallback defaults
+    tex_normal: str = ""
+    tex_orm: str = ""
+    tex_height: str = ""
+    tex_black: str = ""
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -180,11 +185,12 @@ def _surface(blend: str, shading_model: str = "MSM_UNLIT", two_sided: bool = Fal
     return s
 
 
-# M_AF_Toon / M_AF_Toon_Foliage (DECISIONS P11 revised): DefaultLit, the normal input in world space (= MPC KeyLightDir);
-# masked, dithered fade.
+# M_AF_StylizedPBR / M_AF_Toon / M_AF_Toon_Foliage: DefaultLit Stylized PBR with true 3D tangent-space normal maps
+# perturbing real VertexNormalWS, ORM Metallic/Roughness/AO, Specular 0.5, and 25% stylized ramp Emissive floor +
+# 75% physically lit BaseColor for UE 5.8 Lumen GI, Virtual Shadow Maps, and dynamic spell lights.
 TOON_SETTINGS = _surface("BLEND_MASKED", shading_model="MSM_DEFAULT_LIT", opacity_mask_clip_value=0.5,
                          used_with_skeletal_mesh=True, used_with_instanced_static_meshes=True,
-                         tangent_space_normal=False)
+                         tangent_space_normal=True)
 # The slime shell (DECISIONS R12, revised after the second Mac playtest): alpha-blended unlit translucency, back faces
 # culled. A fixed Bayer screen door only resolves under a temporal AA that varies it, which no tier has (mobile MSAA,
 # desktop FXAA / TSR with a per-pixel-fixed pattern); the blend is what the slime previews render (shell mixed with
@@ -370,14 +376,31 @@ def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool =
         if foliage:
             g.output(_wind(g, ctx), "MP_WORLD_POSITION_OFFSET")
         return
-    # Shadow-catcher lit toon: Emissive = Emit, BaseColor = Lit (the AF_ToonSplit additional output), Normal = the key
-    # light, no specular: the sun (pi lux x SunColor along -KeyLightDir) adds Lit x SunColor x its shadow term.
+    # 3A Stylized PBR (M_AF_StylizedPBR / M_AF_Toon): real 3D normals (VertexNormalWS perturbed by tangent PaletteN),
+    # real Metallic / Roughness / AO from PaletteORM, Specular 0.5, 25% stylized dark-fantasy ramp floor in Emissive
+    # + 75% physically lit BaseColor for Lumen GI, Virtual Shadow Maps, and shadow-casting dynamic spell lights.
     wires["CastShadowStrength"] = g.scalar("CastShadowStrength", 1.0, group="Look")
     for i in range(hlsl.TOON_LIGHT_SLOTS):
         wires[f"L{i}"] = g.mpc(ctx.mpc, light_slot_pos(i))
     for i in range(hlsl.TOON_LIGHT_SLOTS):
         wires[f"C{i}"] = g.mpc(ctx.mpc, light_slot_color(i))
-    toon = g.custom(hlsl.toon_split_node(sh), wires)
+    pn = g.texture("PaletteN", ctx.tex_normal or ctx.tex_white, "SAMPLERTYPE_NORMAL")
+    porm = g.texture("PaletteORM", ctx.tex_orm or ctx.tex_white, "SAMPLERTYPE_LINEAR_COLOR")
+    pem = g.texture("EmissiveTex", ctx.tex_black or ctx.tex_white, "SAMPLERTYPE_COLOR")
+    use_unwrapped = g.scalar("UseUnwrappedPBR", 0.0, group="Stylized PBR")
+    wires["ORM"] = porm["RGBA"]
+    wires["EmissiveFloor"] = g.scalar("StylizedEmissiveFloor", 0.25, group="Stylized PBR")
+    wires["EmissiveMap"] = pem["RGB"]
+    wires["MetalEnvFallback"] = g.scalar("MetalEnvFallback", 0.38, group="Stylized PBR")
+    toon = g.custom(hlsl.stylized_pbr_node(sh), wires)
+    normal_out = g.custom(hlsl.normal_strength_node(), {
+        "N": pn["RGB"],
+        "Strength": g.scalar("NormalStrength", 1.0, group="Stylized PBR"),
+        "LP": _pre_skinned_position_ps(g),
+        "ORM": porm["RGBA"],
+        "UseUnwrappedPBR": use_unwrapped,
+        "DetailStrength": g.scalar("DetailNormalStrength", 0.28, group="Stylized PBR"),
+    })
     body = g.scalar("BodyOpacity", 1.0, group="Look")
     mask = g.custom(hlsl.dither_node(), {"Fade": fb["Fade"], "Inst": inst, "BodyOpacity": body})
     emit: Any = toon
@@ -400,10 +423,11 @@ def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool =
         emit, lit_out = ashnumb, ashnumb["BandLit"]
     g.output(emit, "MP_EMISSIVE_COLOR")
     g.output(lit_out, "MP_BASE_COLOR")
-    g.output(g.rgb(g.mpc(ctx.mpc, "KeyLightDir")), "MP_NORMAL")
-    g.output(g.const(0.0), "MP_SPECULAR")
-    g.output(g.const(0.0), "MP_METALLIC")
-    g.output(g.const(1.0), "MP_ROUGHNESS")
+    g.output(normal_out, "MP_NORMAL")
+    g.output(g.const(0.5), "MP_SPECULAR")
+    g.output(toon["Metallic"], "MP_METALLIC")
+    g.output(toon["Roughness"], "MP_ROUGHNESS")
+    g.output(toon["AO"], "MP_AMBIENT_OCCLUSION")
     # Shadow pass (ShadowPassSwitch): the death / prop fade and BodyOpacity only. The occlusion fade of instanced
     # dressing keeps its full sun shadow, also while the instance is hidden behind its translucent ghost (R1).
     shadow = g.custom(hlsl.dither_shadow_node(), {"Fade": fb["Fade"], "BodyOpacity": body})
@@ -518,7 +542,8 @@ def build_terrain(g: Graph, ctx: Ctx) -> None:
     _ground_grade(g, wires)
     detailed = g.custom(hlsl.terrain_node(True), wires)
     simple = g.custom(hlsl.terrain_node(False), wires)
-    _terrain_outputs(g, ctx, g.quality(detailed, simple))
+    _terrain_outputs(g, ctx, g.quality(detailed, simple),
+                     wires["UV"], wires["TileIds"], wires["MapCols"], wires["MapRows"])
 
 
 def _ground_grade(g: Graph, wires: dict[str, Any]) -> None:
@@ -527,20 +552,50 @@ def _ground_grade(g: Graph, wires: dict[str, Any]) -> None:
         wires[name] = g.scalar(name, 1.0, group="Ground grade")
 
 
-def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any) -> None:
-    """Lit ground: BaseColor = albedo x MPC SunScale under the pi-lux sun (DECISIONS P11 revised: the sun is no longer
-    scaled, so the toon's shadow-catcher sees SunColor exactly; the ground keeps abyss.SunScale through the MPC),
-    plus the ambient fill (MPC Ambient) as emissive."""
+def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any,
+                     uv: Any, tile_ids: Any, map_cols: Any, map_rows: Any) -> None:
+    """Lit 2K PBR height-lerp ground: BaseColor under the sun/Lumen, 2K height-lerped Tangent Normal + ORM
+    (Roughness, Metallic, AO) driven by TileIds splat weights (matching painted albedo tile-for-tile), Specular 0.5,
+    plus subtle ambient fill in Emissive."""
     # dark remake Wave 3: the zone grade on the albedo (sun term and ambient fill both follow), and the void rock of a
     # sub-dungeon (vertex colour A; 1 everywhere else).
+    vc = g.vertex_color()
     albedo = g.custom(hlsl.zone_grade_node(), {
-        "Col": albedo, "Pw": g.node("MaterialExpressionWorldPosition"), "Void": g.vertex_color()["A"],
+        "Col": albedo, "Pw": g.node("MaterialExpressionWorldPosition"), "Void": vc["A"],
         **_grade_wires(g, ctx)})
+    pbr_uv = g.texcoord(0, tiling=1.0 / paths.TERRAIN_PERIOD_TILES)
+    n0 = g.texture("TerrainPBR0_N", ctx.tex_normal or ctx.tex_white, "SAMPLERTYPE_NORMAL", uv=pbr_uv,
+                   sampler_source="SSM_WRAP_WORLD_GROUP_SETTINGS")
+    n1 = g.texture("TerrainPBR1_N", ctx.tex_normal or ctx.tex_white, "SAMPLERTYPE_NORMAL", uv=pbr_uv,
+                   sampler_source="SSM_WRAP_WORLD_GROUP_SETTINGS")
+    orm0 = g.texture("TerrainPBR0_ORM", ctx.tex_orm or ctx.tex_white, "SAMPLERTYPE_LINEAR_COLOR", uv=pbr_uv,
+                     sampler_source="SSM_WRAP_WORLD_GROUP_SETTINGS")
+    orm1 = g.texture("TerrainPBR1_ORM", ctx.tex_orm or ctx.tex_white, "SAMPLERTYPE_LINEAR_COLOR", uv=pbr_uv,
+                     sampler_source="SSM_WRAP_WORLD_GROUP_SETTINGS")
+    h0 = g.texture("TerrainPBR0_H", ctx.tex_height or ctx.tex_white, "SAMPLERTYPE_LINEAR_COLOR", uv=pbr_uv,
+                   sampler_source="SSM_WRAP_WORLD_GROUP_SETTINGS")
+    h1 = g.texture("TerrainPBR1_H", ctx.tex_height or ctx.tex_white, "SAMPLERTYPE_LINEAR_COLOR", uv=pbr_uv,
+                   sampler_source="SSM_WRAP_WORLD_GROUP_SETTINGS")
+    tpbr = g.custom(hlsl.terrain_pbr_blend_node(), {
+        "N0": n0["RGB"], "N1": n1["RGB"],
+        "ORM0": orm0["RGB"], "ORM1": orm1["RGB"],
+        "H0": h0["R"], "H1": h1["R"],
+        "UV": uv,
+        "TileIds": tile_ids,
+        "MapCols": map_cols,
+        "MapRows": map_rows,
+        "PrimaryTileId": g.scalar("PrimaryTileId", 0.0, group="Terrain PBR"),
+        "HeightContrast": g.scalar("HeightBlendContrast", 0.15, group="Terrain PBR"),
+        "NormalStrength": g.scalar("TerrainNormalStrength", 1.0, group="Terrain PBR"),
+    })
     ambient = g.custom(hlsl.terrain_emissive_node(), {"Albedo": albedo, "Amb": g.mpc(ctx.mpc, "Ambient")})
     g.output(g.mul(albedo, g.mpc(ctx.mpc, "SunScale")), "MP_BASE_COLOR")
     g.output(ambient, "MP_EMISSIVE_COLOR")
-    g.output(g.const(0.0), "MP_SPECULAR")
-    g.output(g.const(1.0), "MP_ROUGHNESS")
+    g.output(tpbr, "MP_NORMAL")
+    g.output(g.const(0.5), "MP_SPECULAR")
+    g.output(tpbr["Metallic"], "MP_METALLIC")
+    g.output(tpbr["Roughness"], "MP_ROUGHNESS")
+    g.output(tpbr["AO"], "MP_AMBIENT_OCCLUSION")
 
 
 def build_terrain_painted(g: Graph, ctx: Ctx) -> None:
@@ -569,7 +624,8 @@ def build_terrain_painted(g: Graph, ctx: Ctx) -> None:
     _ground_grade(g, wires)
     detailed = g.custom(hlsl.terrain_painted_node(True), wires)
     simple = g.custom(hlsl.terrain_painted_node(False), wires)
-    _terrain_outputs(g, ctx, g.quality(detailed, simple))
+    _terrain_outputs(g, ctx, g.quality(detailed, simple),
+                     wires["UV"], wires["TileIds"], wires["MapCols"], wires["MapRows"])
 
 
 def build_water(g: Graph, ctx: Ctx) -> None:
@@ -731,6 +787,7 @@ class Master:
 
 MASTERS: tuple[Master, ...] = (
     Master(paths.M_TOON, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "toon")),
+    Master(paths.M_STYLIZED_PBR, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "toon")),
     Master(paths.M_TOON_FOLIAGE, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "foliage")),
     Master(paths.M_TOON_SLIME, paths.MATERIALS_DIR, SLIME_SETTINGS, lambda g, c: build_toon(g, c, "slime")),
     Master(paths.M_TOON_FADE, paths.MATERIALS_DIR, FADE_SETTINGS, lambda g, c: build_toon(g, c, "fade")),
@@ -863,6 +920,10 @@ def make_context(plan: Plan, report: BuildReport) -> Ctx:
         ash=plan.ash,
         tex_ash_noise=_planned_texture(plan, plan.ash.noise_texture),
         ashnumb=plan.ashnumb,
+        tex_normal=_tex(paths.T_DEFAULT_NORMAL),
+        tex_orm=_tex(paths.T_DEFAULT_ORM),
+        tex_height=_tex(paths.T_DEFAULT_HEIGHT),
+        tex_black=_tex(paths.T_DEFAULT_BLACK),
     )
 
 

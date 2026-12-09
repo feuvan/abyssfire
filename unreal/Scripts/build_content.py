@@ -68,8 +68,8 @@ from abyss_content import __version__, paths  # noqa: E402
 from abyss_content.manifest import ManifestError, build_plan, runtime_copy_problem  # noqa: E402
 from abyss_content.report import BuildReport  # noqa: E402
 
-STEPS = ("textures", "mpc", "materials", "instances", "fxquad", "skeletal", "anims", "static", "assign", "audio",
-         "level", "verify")
+STEPS = ("textures", "mpc", "materials", "instances", "fxquad", "skeletal", "anims", "static", "assign",
+         "destructibles", "niagara", "audio", "level", "verify")
 
 
 class ContentBuildFailed(RuntimeError):
@@ -147,7 +147,7 @@ def run(argv: list[str]) -> BuildReport:
     # ---- editor steps ----
     import unreal  # noqa: F401 - fails early with a clear ImportError outside the editor
 
-    from abyss_content.ue import audio, core, fxmeshes, level, materials, meshes, textures
+    from abyss_content.ue import audio, core, destructibles, fxmeshes, level, materials, meshes, niagara_fx, textures
     ed = core.Editor()
     try:
         report.engine = str(unreal.SystemLibrary.get_engine_version())
@@ -179,7 +179,8 @@ def run(argv: list[str]) -> BuildReport:
 
     for folder in (paths.MATERIALS_DIR, paths.INSTANCES_DIR, paths.FX_MATERIALS_DIR, paths.TEXTURES_DIR,
                    paths.DEFAULT_TEXTURES_DIR, paths.FX_DIR, paths.FX_TEXTURES_DIR, paths.UI_ICONS_DIR,
-                   paths.UI_PORTRAITS_DIR, paths.SKELETONS_DIR, paths.MAPS_DIR):
+                   paths.UI_PORTRAITS_DIR, paths.SKELETONS_DIR, paths.MAPS_DIR, paths.DESTRUCTIBLES_DIR,
+                   paths.NIAGARA_DIR):
         ed.ensure_dir(folder)
 
     step("textures", lambda: textures.import_all(ed, plan, report, args.force))
@@ -200,6 +201,8 @@ def run(argv: list[str]) -> BuildReport:
             materials.assign_slots(ed, asset, mesh, plan.slot_materials.get(asset.name, {}), report)
 
     step("assign", assign)
+    step("destructibles", lambda: destructibles.build_all(ed, report, args.force))
+    step("niagara", lambda: niagara_fx.build_all(ed, report, args.force))
     step("audio", lambda: audio.import_audio(report, args.force, args.prune_audio, shlex.split(args.audio_args)))
     step("level", lambda: level.ensure_main_map(ed, report))
 

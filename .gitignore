@@ -25,3 +25,11 @@ dist-ssr
 
 .superpowers/
 .worktrees/
+
+# Local 3A Asset Forge virtual environments & intermediate caches
+.venv-*
+**/.venv-*
+__pycache__/
+*.pyc
+unreal/Art/pipeline/cache/
+Art/pipeline/cache/

@@ -1640,10 +1640,227 @@ def ashnumb_band_node(sh: Shading) -> CustomNode:
                       additional_outputs=ASHNUMB_BAND_OUTPUTS)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# 3A Next-Gen Stylized PBR (M_AF_StylizedPBR / M_AF_Toon upgrade) + Normal Strength + 2K Height-Lerp Terrain PBR
+# ---------------------------------------------------------------------------------------------------------------------
+STYLIZED_PBR_INPUTS = TOON_SPLIT_INPUTS + (
+    NodeInput("ORM", "float4", "float4(1.f, 0.82f, 0.f, 1.f)"),      # T_*_ORM linear: R=AO, G=Roughness, B=Metallic
+    NodeInput("EmissiveFloor", "float", "0.25f"),                     # 25% stylized dark-fantasy ramp floor in Emissive
+    NodeInput("EmissiveMap", "float3", "float3(0.f, 0.f, 0.f)"),      # Optional baked 2K _E map (black default)
+    NodeInput("MetalEnvFallback", "float", "0.38f"),                  # Non-Lumen stylized sky/key reflection for metals
+)
+STYLIZED_PBR_OUTPUTS = (
+    NodeInput("Lit", "float3"),         # 75% physically lit BaseColor (responds to Lumen GI, VSM, dynamic spell lights)
+    NodeInput("Metallic", "float"),     # real metallic from ORM.b (steel 0.85, gold 0.90, tar 0.05, cloth 0.0)
+    NodeInput("Roughness", "float"),    # real roughness from ORM.g (steel 0.28, gold 0.24, tar 0.15, cloth 0.82)
+    NodeInput("AO", "float"),           # real cavity AO from ORM.r modulated by vertex grounding
+)
+
+_STYLIZED_PBR = """
+@ENCODE_C@
+@BASE_GRADE@
+float sAmt = saturate(P.r);
+float lAmt = saturate(P.g);
+float eAmt = saturate(P.b);
+float3 n = normalize(N);
+float3 lk = normalize(float3(L.r, L.g, L.b));
+float ndl = dot(n, lk);
+float hl = ndl * 0.5 + 0.5;
+float3 shadeC = lerp(lerp(c, @COOL@, @COOL_MIX@ * saturate(ShadeCool)), float3(0.0, 0.0, 0.0), sAmt);
+float3 lightC = lerp(c, @WARM@, lAmt);
+float gw = @GROUND_ALPHA@ * saturate(Ground) * saturate(GroundEnable);
+float3 colL = lerp(shadeC, c, smoothstep(@TS0@, @TS1@, hl));
+colL = lerp(colL, lightC, smoothstep(@TL0@, @TL1@, hl));
+colL = lerp(colL, @GROUND@, gw);
+float3 v = normalize(V);
+float facing = saturate(dot(n, v));
+float fres = pow(max(1.0 - facing, 1e-5), @RIM_POW@);
+float rimOn = saturate(RimOverride);
+float rimA = lerp(@RIM_ALPHA@, RimOverrideAlpha, rimOn);
+float rimW = rimA * smoothstep(@RB0@, @RB1@, fres) * smoothstep(0.0, @RIM_EDGE@, ndl);
+float3 rimC = lerp(float3(RimCol.r, RimCol.g, RimCol.b), float3(RimOverrideColor.r, RimOverrideColor.g, RimOverrideColor.b), rimOn);
+colL = lerp(colL, rimC, rimW);
+colL = lerp(colL, c, eAmt);
+@DECODE_LIN_L@
+@DECODE_BASE@
+float3 one = float3(1.0, 1.0, 1.0);
+float3 sunC = float3(SunCol.r, SunCol.g, SunCol.b);
+float3 tnt = lerp(one, sunC, saturate(SunTint) * (1.0 - eAmt));
+float3 pw = float3(Pw.r, Pw.g, Pw.b);
+@GRADE@
+float3 gk = lerp(gm, one, eAmt);
+float floorW = saturate(EmissiveFloor);
+float physW = (1.0 - floorW) * (1.0 - eAmt);
+float3 Emit = (linL * floorW * (1.0 - eAmt) + linBase * eAmt * (1.0 + @EM_BOOST@)) * tnt * gk;
+Lit = linBase * physW * gk;
+float3 torch = float3(0.0, 0.0, 0.0);
+@TORCH@
+Emit = Emit + linBase * (1.0 - eAmt) * torch * 0.5;
+float3 painM = lerp(one, float3(PainTint.r, PainTint.g, PainTint.b), saturate(PainAmt));
+Emit = Emit * painM;
+Lit = Lit * painM;
+float3 teleM = lerp(one, float3(Telegraph.r, Telegraph.g, Telegraph.b), saturate(TelegraphAmt));
+Emit = Emit * teleM;
+Lit = Lit * teleM;
+float3 tintC = float3(StatusTint.r, StatusTint.g, StatusTint.b);
+float3 statM = lerp(one, tintC, saturate(StatusAmt));
+Emit = Emit * statM;
+Lit = Lit * statM;
+float gh = saturate(Ghost);
+Emit = lerp(Emit, tintC * (0.35 + 0.9 * fres), gh);
+Lit = Lit * (1.0 - gh);
+float hi = saturate(max(Highlight, Inst.y));
+float rim2 = (1.0 - facing) * (1.0 - facing);
+Emit = Emit + float3(HighlightColor.r, HighlightColor.g, HighlightColor.b) * (hi * (0.18 + 0.82 * rim2));
+float hf = saturate(HitFlash);
+Emit = lerp(Emit, one, hf);
+Lit = Lit * (1.0 - hf);
+float maskPhys = (1.0 - eAmt) * (1.0 - hf) * (1.0 - gh);
+Metallic = saturate(ORM.b) * maskPhys;
+Roughness = clamp(ORM.g, 0.08, 0.98);
+AO = saturate(ORM.r * (1.0 - 0.35 * saturate(Ground) * saturate(GroundEnable)));
+float3 rDir = n * (2.0 * dot(n, v)) - v;
+float skyH = saturate(rDir.z * 0.5 + 0.5);
+float3 envCol = lerp(float3(0.11, 0.12, 0.17), float3(0.86, 0.78, 0.66), skyH * skyH);
+float specExp = lerp(24.0, 5.0, Roughness);
+float keyGlint = pow(saturate(dot(rDir, lk)), specExp) * 1.15;
+float3 metalEnv = linBase * Metallic * (1.0 - 0.55 * Roughness) * (envCol + sunC * keyGlint) * saturate(MetalEnvFallback) * gk;
+float3 emTex = float3(EmissiveMap.r, EmissiveMap.g, EmissiveMap.b) * (1.0 + @EM_BOOST@) * (1.0 - hf) * (1.0 - gh);
+Emit = Emit + metalEnv + emTex;
+return Emit;
+"""
+
+
+def stylized_pbr_node(sh: Shading) -> CustomNode:
+    """AF_StylizedPBR: 25% stylized dark-fantasy ramp floor in Emissive + 75% physically lit BaseColor with real
+    Metallic, Roughness, and Ambient Occlusion from ORM textures for UE 5.8 Lumen GI, VSM, and dynamic spell lights."""
+    w0, w1, w2 = TORCH_WRAP
+    torch = "".join(_fill(_TORCH_SLOT, {"I": str(i), "W0": lit(w0), "W1": lit(w1), "W2": lit(w2)})
+                    for i in range(TOON_LIGHT_SLOTS))
+    code = _fill(_STYLIZED_PBR, {**_toon_constants(sh), "DECODE_LIN_L": _decode("linL", "colL"),
+                                 "DECODE_BASE": _decode("linBase", "c"), "TORCH": torch.strip()})
+    return CustomNode("AF_StylizedPBR", "Abyssfire Stylized PBR: 25% stylized Emissive floor + 75% lit PBR BaseColor + ORM",
+                      "float3", STYLIZED_PBR_INPUTS, code, additional_outputs=STYLIZED_PBR_OUTPUTS)
+
+
+NORMAL_STRENGTH_INPUTS = (
+    NodeInput("N", "float3"),          # Tangent-space normal sampled from SAMPLERTYPE_NORMAL
+    NodeInput("Strength", "float"),    # Normal intensity multiplier
+    NodeInput("LP", "float3", "float3(0.f, 0.f, 0.f)"),               # PreSkinnedPosition (cm, bind-pose object space)
+    NodeInput("ORM", "float4", "float4(1.f, 0.82f, 0.f, 1.f)"),       # ORM for metal vs cloth/stone micro-grain class
+    NodeInput("UseUnwrappedPBR", "float", "1.f"),                     # 1=unwrapped 2K normal, 0=palette triplanar detail
+    NodeInput("DetailStrength", "float", "0.28f"),                    # Micro-normal relief on collapsed-UV palette meshes
+)
+_NORMAL_STRENGTH = """
+float s = max(Strength, 0.0);
+float isMet = step(0.5, ORM.b);
+float f1 = lerp(0.42, 0.24, isMet);
+float f2 = lerp(1.15, 0.78, isMet);
+float3 p1 = float3(LP.x, LP.y, LP.z) * f1;
+float3 p2 = float3(LP.x, LP.y, LP.z) * f2;
+float gx = cos(p1.x + p1.z * 0.7) * sin(p1.y * 0.9) * 0.55 + cos(p2.x * 1.3 - p2.y) * 0.30;
+float gy = sin(p1.y + p1.x * 0.6) * cos(p1.z * 0.8) * 0.55 + sin(p2.y * 1.1 + p2.z) * 0.30;
+float dAmp = (1.0 - saturate(UseUnwrappedPBR)) * saturate(DetailStrength) * lerp(0.18, 0.26, isMet);
+float3 tn = float3(N.r * s + gx * dAmp, N.g * s + gy * dAmp, max(N.b, 0.001));
+float3 res = normalize(tn);
+return res;
+"""
+
+
+def normal_strength_node() -> CustomNode:
+    """AF_NormalStrength: scales unwrapped tangent normal maps and synthesizes bind-pose 3D micro-normals for
+    collapsed-UV palette meshes (zero UV-swimming on skinned characters)."""
+    return CustomNode("AF_NormalStrength", "Tangent normal strength + object-space micro-detail for palette meshes",
+                      "float3", NORMAL_STRENGTH_INPUTS, _NORMAL_STRENGTH.strip() + "\n")
+
+
+TERRAIN_PBR_INPUTS = (
+    NodeInput("N0", "float3"),                 # Primary splat tangent normal
+    NodeInput("N1", "float3"),                 # Secondary splat tangent normal
+    NodeInput("ORM0", "float3"),               # Primary splat ORM (R=AO, G=Roughness, B=Metallic)
+    NodeInput("ORM1", "float3"),               # Secondary splat ORM
+    NodeInput("H0", "float"),                  # Primary heightmap [0..1]
+    NodeInput("H1", "float"),                  # Secondary heightmap [0..1]
+    NodeInput("UV", "float2"),                 # Terrain tile UV (same space as AF_Terrain)
+    NodeInput("TileIds", "Texture2D"),         # Tile paint ID map (R = tile index 0..5)
+    NodeInput("MapCols", "float"),             # Map width in tiles
+    NodeInput("MapRows", "float"),             # Map height in tiles
+    NodeInput("PrimaryTileId", "float", "0.f"),# Tile paint index mapped to TerrainPBR0 (0=March ash, 2=Pit stone)
+    NodeInput("HeightContrast", "float"),      # Height-lerp sharpness (e.g. 0.15)
+    NodeInput("NormalStrength", "float"),      # Normal perturbation scale
+)
+TERRAIN_PBR_OUTPUTS = (
+    NodeInput("Roughness", "float"),
+    NodeInput("Metallic", "float"),
+    NodeInput("AO", "float"),
+)
+_TERRAIN_PBR = """
+int cols = max((int)(MapCols + 0.5), 1);
+int rows = max((int)(MapRows + 0.5), 1);
+float2 b0 = floor(UV);
+float2 fr = float2(UV.x - b0.x, UV.y - b0.y);
+int bx = (int)b0.x;
+int by = (int)b0.y;
+int pid = (int)(PrimaryTileId + 0.5);
+float secW = 0.0;
+float sumW = 0.0;
+int cx0 = clamp(bx, 0, cols - 1); int cy0 = clamp(by, 0, rows - 1);
+int m0 = (int)(TileIds.Load(int3(cx0, cy0, 0)).r * 255.0 + 0.5);
+float d0 = fr.x * fr.x + fr.y * fr.y;
+float w0 = d0 < 1.0 ? (1.0 - d0) * (1.0 - d0) : 0.0;
+sumW = sumW + w0; if (m0 != pid) { secW = secW + w0; }
+int cx1 = clamp(bx + 1, 0, cols - 1); int cy1 = clamp(by, 0, rows - 1);
+int m1 = (int)(TileIds.Load(int3(cx1, cy1, 0)).r * 255.0 + 0.5);
+float dx1 = 1.0 - fr.x; float d1 = dx1 * dx1 + fr.y * fr.y;
+float w1 = d1 < 1.0 ? (1.0 - d1) * (1.0 - d1) : 0.0;
+sumW = sumW + w1; if (m1 != pid) { secW = secW + w1; }
+int cx2 = clamp(bx, 0, cols - 1); int cy2 = clamp(by + 1, 0, rows - 1);
+int m2 = (int)(TileIds.Load(int3(cx2, cy2, 0)).r * 255.0 + 0.5);
+float dy2 = 1.0 - fr.y; float d2 = fr.x * fr.x + dy2 * dy2;
+float w2 = d2 < 1.0 ? (1.0 - d2) * (1.0 - d2) : 0.0;
+sumW = sumW + w2; if (m2 != pid) { secW = secW + w2; }
+int cx3 = clamp(bx + 1, 0, cols - 1); int cy3 = clamp(by + 1, 0, rows - 1);
+int m3 = (int)(TileIds.Load(int3(cx3, cy3, 0)).r * 255.0 + 0.5);
+float d3 = dx1 * dx1 + dy2 * dy2;
+float w3 = d3 < 1.0 ? (1.0 - d3) * (1.0 - d3) : 0.0;
+sumW = sumW + w3; if (m3 != pid) { secW = secW + w3; }
+float bw = saturate(secW / max(sumW, 1e-5));
+float hc = max(HeightContrast, 0.02);
+float hA = H0 + (1.0 - bw);
+float hB = H1 + bw;
+float hTop = max(hA, hB) - hc;
+float wA = max(hA - hTop, 0.0);
+float wB = max(hB - hTop, 0.0);
+float wSum = max(wA + wB, 1e-4);
+float t = saturate(wB / wSum);
+float3 nMix = lerp(float3(N0.r, N0.g, N0.b), float3(N1.r, N1.g, N1.b), t);
+float ns = max(NormalStrength, 0.0);
+float3 nOut = normalize(float3(nMix.x * ns, nMix.y * ns, max(nMix.z, 0.001)));
+float3 ormMix = lerp(float3(ORM0.r, ORM0.g, ORM0.b), float3(ORM1.r, ORM1.g, ORM1.b), t);
+AO = saturate(ormMix.r);
+Roughness = clamp(ormMix.g, 0.08, 0.98);
+Metallic = saturate(ormMix.b);
+return nOut;
+"""
+
+
+def terrain_pbr_blend_node() -> CustomNode:
+    """AF_TerrainPBR: 2K height-lerp Normal + ORM PBR splat blending for M_AF_Terrain / M_AF_Terrain_Painted."""
+    return CustomNode("AF_TerrainPBR", "Terrain 2K height-lerp Normal and ORM PBR splat blend",
+                      "float3", TERRAIN_PBR_INPUTS, _TERRAIN_PBR.strip() + "\n",
+                      additional_outputs=TERRAIN_PBR_OUTPUTS)
+
+
 def all_nodes(sh: Shading) -> list[CustomNode]:
     """Every node the build creates (tests compile them all)."""
     split = toon_split_node(sh)
-    nodes = [toon_node(sh), split, split.twin("Lit"), dither_node(), dither_shadow_node(), fade_opacity_node(),
+    pbr = stylized_pbr_node(sh)
+    tpbr = terrain_pbr_blend_node()
+    nodes = [toon_node(sh), split, split.twin("Lit"),
+             pbr, pbr.twin("Lit"), pbr.twin("Metallic"), pbr.twin("Roughness"), pbr.twin("AO"),
+             normal_strength_node(),
+             tpbr, tpbr.twin("Roughness"), tpbr.twin("Metallic"), tpbr.twin("AO"),
+             dither_node(), dither_shadow_node(), fade_opacity_node(),
              ink_node(sh), outline_wpo_node(sh), view_push_node(), select_rim_mask_node(), wind_node(), fx_mesh_node(sh),
              fx_mesh_mask_node(), ghost_node(), blob_node(), grade_node(), ao_composite_node(),
              terrain_node(True), terrain_node(False), terrain_painted_node(True), terrain_painted_node(False),

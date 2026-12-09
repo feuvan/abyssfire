@@ -39,11 +39,14 @@ SKELETONS_DIR = f"{CONTENT_ROOT}/Skeletons"
 MAPS_DIR = f"{CONTENT_ROOT}/Maps"
 MAIN_MAP = f"{MAPS_DIR}/L_Main"
 AUDIO_ROOT = f"{CONTENT_ROOT}/Audio"
+DESTRUCTIBLES_DIR = f"{CONTENT_ROOT}/Meshes/Destructibles"
+NIAGARA_DIR = f"{CONTENT_ROOT}/VFX/Niagara"
 
 MPC_NAME = "MPC_AF_Lighting"
 
 # Master materials (WorldContract 3). Names are looked up by the C++ (UAbyssAssetLibrary::LoadMaterial).
 M_TOON = "M_AF_Toon"
+M_STYLIZED_PBR = "M_AF_StylizedPBR"
 M_TOON_FOLIAGE = "M_AF_Toon_Foliage"
 M_TOON_SLIME = "M_AF_Toon_Slime"
 # Translucent twins of M_AF_Toon / M_AF_Toon_Foliage for the occlusion fade ghosts (runtime only: no manifest slot
@@ -84,7 +87,7 @@ M_TOON_ASHNUMB = "M_AF_Toon_Ashnumb"
 # The art lane's VFX contract file (recipes, dark-remake materials); the content build reads AshnumbTint from it.
 VFX_RECIPES_PATH = EXPORT_DIR / "VFX" / "vfx_recipes.json"
 
-TOON_MASTERS = (M_TOON, M_TOON_FOLIAGE, M_TOON_SLIME)
+TOON_MASTERS = (M_TOON, M_STYLIZED_PBR, M_TOON_FOLIAGE, M_TOON_SLIME)
 OUTLINE_MASTERS = (M_OUTLINE, M_OUTLINE_FOLIAGE)
 
 # Painted ground (WorldContract 3.1, manifest `terrain.<theme>`): MI_AF_Terrain_<Theme> is M_AF_Terrain_Painted with the
@@ -109,6 +112,10 @@ T_DEFAULT_WHITE = "T_AF_Default_White"
 T_DEFAULT_PALETTE_P = "T_AF_Default_PaletteP"
 T_DEFAULT_TILE_IDS = "T_AF_Default_TileIds"
 T_DEFAULT_GLOW = "T_AF_FX_DefaultGlow"
+T_DEFAULT_NORMAL = "T_AF_Default_Normal"
+T_DEFAULT_ORM = "T_AF_Default_ORM"
+T_DEFAULT_HEIGHT = "T_AF_Default_Height"
+T_DEFAULT_BLACK = "T_AF_Default_Black"
 
 SM_FX_QUAD = "SM_FX_Quad"
 
