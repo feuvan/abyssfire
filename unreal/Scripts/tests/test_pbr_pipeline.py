@@ -829,5 +829,253 @@ class Wave3AssetForgeTests(unittest.TestCase):
             self.assertEqual(a["channels"], 1, cid)
 
 
+class Wave4AssetForgeTests(unittest.TestCase):
+    """Wave 4 3A verification: Chapter 2 Hanging Wood, Volgan Eclipse Boss, Root Barrow, VFX & 4-Stem Music."""
+
+    W4_MONSTERS = (
+        ("SK_Mon_Volgan", "SKEL_Quadruped", "SK_Mon_MoonHound", 36),
+        ("SK_Mon_Cantor", "SKEL_Human", "SK_Mon_Corpseherd", 43),
+        ("SK_Mon_HangedOne", "SKEL_Human", "SK_Mon_RisenFootman", 43),
+    )
+    SKEL_QUADRUPED_CORE_BONES = (
+        b"root", b"pelvis", b"spine_01", b"spine_04", b"neck_01", b"head", b"jaw",
+        b"foreleg_01_l", b"foreleg_01_r", b"hindleg_01_l", b"hindleg_01_r", b"tail_01",
+    )
+    SKEL_HUMAN_CORE_BONES = (
+        b"root", b"pelvis", b"spine_01", b"spine_03", b"head",
+        b"upperarm_l", b"upperarm_r", b"hand_l", b"hand_r", b"thigh_l", b"thigh_r",
+    )
+    W4_ICONS = (
+        "icon_unique_volgan_moonfang",
+        "icon_unique_cantor_lantern",
+    )
+    W4_NIAGARA = (
+        "NS_AF_EclipseMoonRing",
+        "NS_AF_MoonbitePool",
+        "NS_AF_Unique_EclipseHowl",
+        "NS_AF_Unique_CantorChoir",
+    )
+
+    def test_wave4_3_skeletal_monsters_2k_pbr_hulls_and_rig_parity(self) -> None:
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        assets_map = raw.get("assets") or {}
+        plan = manifest.build_plan(paths.MANIFEST_PATH)
+        self.assertEqual(plan.errors, [], f"Manifest plan errors: {plan.errors}")
+        plan_by_name = {a.name: a for a in plan.assets}
+
+        try:
+            import numpy as np
+            from PIL import Image
+            have_pil = True
+        except ImportError:
+            have_pil = False
+
+        for aid, want_skel, want_clip_lib, want_bones in self.W4_MONSTERS:
+            self.assertIn(aid, assets_map, f"Missing Wave 4 monster in manifest.json: {aid}")
+            entry = assets_map[aid]
+            self.assertEqual(entry["kind"], "SkeletalMesh", aid)
+            self.assertEqual(entry["category"], "Monsters", aid)
+            self.assertEqual(entry["skeleton"], want_skel, aid)
+            self.assertEqual(entry.get("clipLibrary"), want_clip_lib, aid)
+            self.assertEqual(entry.get("bones"), want_bones, aid)
+            self.assertIn(aid, plan_by_name, f"{aid} missing from manifest build plan")
+
+            # Dedicated MI_AF_PBR_* + M_AF_Outline ink hull
+            slots = entry["materialSlots"]
+            self.assertEqual(slots[0]["name"], f"MI_AF_PBR_{aid}", aid)
+            self.assertEqual(slots[0]["parent"], "M_AF_StylizedPBR", aid)
+            self.assertEqual(slots[1]["name"], "M_AF_Outline", aid)
+            self.assertGreater(entry["triangles"]["toon"], 2000, aid)
+            self.assertGreater(entry["triangles"]["outline"], 2000, aid)
+
+            # Studio preview
+            self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / aid / "preview.png").is_file(), f"Missing preview for {aid}")
+
+            # LOD0 + LOD1 FBX binary + core bones
+            fbx_lod0 = paths.EXPORT_DIR / entry["fbx"]
+            self.assertTrue(fbx_lod0.is_file(), f"Missing LOD0 FBX: {fbx_lod0}")
+            self.assertEqual(len(entry.get("lods", [])), 1, aid)
+            fbx_lod1 = paths.EXPORT_DIR / entry["lods"][0]["fbx"]
+            self.assertTrue(fbx_lod1.is_file(), f"Missing LOD1 FBX: {fbx_lod1}")
+            core_bones = self.SKEL_QUADRUPED_CORE_BONES if want_skel == "SKEL_Quadruped" else self.SKEL_HUMAN_CORE_BONES
+            for label, fbx_path in (("LOD0", fbx_lod0), ("LOD1", fbx_lod1)):
+                blob = fbx_path.read_bytes()
+                self.assertTrue(blob.startswith(b"Kaydara FBX Binary"), f"{aid} {label}: not binary FBX")
+                for bone in core_bones:
+                    self.assertIn(bone, blob, f"{aid} {label}: missing {want_skel} bone {bone.decode()}")
+
+            # 2048x2048 BC / N / ORM / E
+            pbr = entry["pbrTextures"]
+            self.assertEqual(pbr["size"], 2048, aid)
+            for key, want_srgb in (("baseColor", True), ("normal", False), ("orm", False), ("emissive", True)):
+                self.assertEqual(pbr[key]["srgb"], want_srgb, f"{aid}.{key}")
+                tpath = paths.EXPORT_DIR / pbr[key]["file"]
+                self.assertTrue(tpath.is_file(), f"Missing PBR map: {tpath}")
+                if have_pil:
+                    arr = np.array(Image.open(tpath), dtype=np.float32)
+                    self.assertEqual(arr.shape[:2], (2048, 2048), f"{aid}.{key}")
+                    if key == "baseColor":
+                        self.assertGreater(float(arr.std()), 10.0, f"{aid}: BC looks blank")
+                    elif key == "normal":
+                        active = (np.abs(arr[..., 0] - 128.0) > 1.0) | (np.abs(arr[..., 1] - 128.0) > 1.0)
+                        self.assertTrue(bool(active.any()), f"{aid}: N has no active normal detail")
+                        self.assertGreater(float(arr[..., 1][active].std()), 4.0, f"{aid}: active N relief too flat")
+                    elif key == "emissive":
+                        self.assertGreater(float(arr.max()), 120.0, f"{aid}: E map has no glow")
+
+    def test_wave4_root_barrow_gate_upright_z_pbr_and_sockets(self) -> None:
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        entry = (raw.get("assets") or {}).get("SM_Prop_RootBarrowGate")
+        self.assertIsNotNone(entry, "SM_Prop_RootBarrowGate missing from manifest.json")
+        assert entry is not None
+        self.assertEqual(entry["kind"], "StaticMesh")
+        self.assertEqual(entry["category"], "Props")
+        self.assertTrue((paths.EXPORT_DIR / entry["fbx"]).is_file())
+        self.assertEqual(len(entry.get("lods", [])), 1)
+        self.assertTrue((paths.EXPORT_DIR / entry["lods"][0]["fbx"]).is_file())
+        self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / "SM_Prop_RootBarrowGate" / "preview.png").is_file())
+        # Strictly upright +Z up check (Wave 3 #81 regression guard)
+        bmin = entry["boundsCm"]["min"]
+        bmax = entry["boundsCm"]["max"]
+        self.assertGreaterEqual(bmin[2], -15.0, bmin)
+        self.assertLessEqual(bmin[2], 15.0, bmin)
+        self.assertGreaterEqual(bmax[2], 315.0, bmax)
+        self.assertLessEqual(bmax[2], 365.0, bmax)
+        self.assertGreater(bmax[2] - bmin[2], (bmax[1] - bmin[1]) * 2.0, "RootBarrowGate must stand upright along +Z")
+        sock_by_name = {s["name"]: s for s in entry.get("sockets", [])}
+        self.assertIn("fx_seal", sock_by_name)
+        self.assertGreaterEqual(sock_by_name["fx_seal"]["locCm"][2], 240.0)
+        for ch in ("baseColor", "normal", "orm", "emissive"):
+            self.assertTrue((paths.EXPORT_DIR / entry["pbrTextures"][ch]["file"]).is_file(), ch)
+
+    def test_wave4_hanging_wood_moss_terrain_seamless_directx_and_planned(self) -> None:
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        surf = ((raw.get("terrainPBR") or {}).get("surfaces") or {}).get("HangingWoodMoss")
+        self.assertIsNotNone(surf, "HangingWoodMoss missing from manifest terrainPBR.surfaces")
+        assert surf is not None
+        self.assertEqual(surf["size"], 2048)
+
+        # Verify plan_terrain_instances plans BOTH MI_AF_Terrain_HangingWood and MI_AF_Terrain_Barrow
+        plan = manifest.build_plan(paths.MANIFEST_PATH)
+        for mi_name in ("MI_AF_Terrain_HangingWood", "MI_AF_Terrain_Barrow"):
+            self.assertIn(mi_name, plan.instances, f"Missing planned terrain instance: {mi_name}")
+            inst = plan.instances[mi_name]
+            self.assertEqual(inst.parent, paths.M_TERRAIN_PAINTED)
+            self.assertEqual(inst.textures.get("TerrainPBR0_N"), "T_AF_TerrainPBR_HangingWoodMoss_N")
+            self.assertEqual(inst.textures.get("TerrainPBR0_ORM"), "T_AF_TerrainPBR_HangingWoodMoss_ORM")
+            self.assertEqual(inst.textures.get("TerrainPBR0_H"), "T_AF_TerrainPBR_HangingWoodMoss_H")
+
+        # Verify linear ORM TC_DEFAULT & DirectX Y-down green normal (corr_x < -0.9, corr_y < -0.9) + seamless edges
+        sys.modules["unreal"] = fake_unreal.MOD
+        from abyss_content.ue import textures as ue_textures
+        orm_kind, _, orm_srgb = manifest.classify_texture("T_AF_TerrainPBR_HangingWoodMoss_ORM")
+        self.assertFalse(orm_srgb)
+        orm_cfg = ue_textures.settings_for(orm_kind, 2048, 2048)
+        self.assertEqual(orm_cfg["compression_settings"], "TextureCompressionSettings.TC_DEFAULT")
+
+        try:
+            import numpy as np
+            from PIL import Image
+            from scipy import ndimage
+        except ImportError:
+            return
+
+        tdir = paths.EXPORT_DIR / "Textures" / "TerrainPBR"
+        bc = np.array(Image.open(tdir / "T_AF_TerrainPBR_HangingWoodMoss_BC.png"), dtype=np.float32)
+        n = np.array(Image.open(tdir / "T_AF_TerrainPBR_HangingWoodMoss_N.png"), dtype=np.float32)
+        orm = np.array(Image.open(tdir / "T_AF_TerrainPBR_HangingWoodMoss_ORM.png"), dtype=np.float32)
+        h = np.array(Image.open(tdir / "T_AF_TerrainPBR_HangingWoodMoss_H.png"), dtype=np.float32) / 255.0
+        for arr in (bc, n, orm, h):
+            self.assertEqual(arr.shape[:2], (2048, 2048))
+        # Seamless wrap check on normal and height
+        self.assertLess(float(np.mean(np.abs(n[0] - n[-1]))), 14.0)
+        self.assertLess(float(np.mean(np.abs(n[:, 0] - n[:, -1]))), 14.0)
+        # DirectX Y-down green normal check
+        h_macro = ndimage.gaussian_filter(h, sigma=6.0, mode="wrap")
+        h_meso = ndimage.gaussian_filter(h, sigma=2.0, mode="wrap") - h_macro
+        h_micro = h - ndimage.gaussian_filter(h, sigma=2.0, mode="wrap")
+        h_grad = h_macro * 1.15 + h_meso * 1.35 + h_micro * 0.95
+        gx = ndimage.sobel(h_grad, axis=1, mode="wrap")
+        gy = ndimage.sobel(h_grad, axis=0, mode="wrap")
+        corr_x = float(np.corrcoef(n[..., 0].ravel(), gx.ravel())[0, 1])
+        corr_y = float(np.corrcoef(n[..., 1].ravel(), gy.ravel())[0, 1])
+        self.assertLess(corr_x, -0.9, f"Normal R X-correlation not negative: {corr_x}")
+        self.assertLess(corr_y, -0.9, f"Normal G DirectX Y-down correlation not negative: {corr_y}")
+
+    def test_wave4_icons_and_volgan_portrait(self) -> None:
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        ui_map = raw.get("ui") or {}
+        plan = manifest.build_plan(paths.MANIFEST_PATH)
+        planned_by_name = {t.name: t for t in plan.textures}
+
+        try:
+            import numpy as np
+            from PIL import Image
+            have_pil = True
+        except ImportError:
+            have_pil = False
+
+        for name in self.W4_ICONS:
+            self.assertIn(name, ui_map, f"Missing UI manifest entry: {name}")
+            self.assertEqual(ui_map[name]["file"], f"UI/Icons/{name}.png")
+            self.assertEqual(ui_map[name]["px"], 256)
+            fpath = paths.EXPORT_DIR / "UI" / "Icons" / f"{name}.png"
+            self.assertTrue(fpath.is_file(), fpath)
+            self.assertEqual(manifest.classify_texture(name), ("ui_icon", paths.UI_ICONS_DIR, True))
+            self.assertIn(name, planned_by_name)
+            self.assertEqual(planned_by_name[name].folder, paths.UI_ICONS_DIR)
+            if have_pil:
+                arr = np.array(Image.open(fpath).convert("RGBA"), dtype=np.float32)
+                self.assertEqual(arr.shape[:2], (256, 256))
+                self.assertGreater(float(arr[..., :3].std()), 18.0)
+
+        p_name = "portrait_volgan"
+        self.assertIn(p_name, ui_map)
+        self.assertEqual(ui_map[p_name]["file"], "UI/Portraits/portrait_volgan.png")
+        self.assertEqual(ui_map[p_name]["px"], 512)
+        ppath = paths.EXPORT_DIR / "UI" / "Portraits" / "portrait_volgan.png"
+        self.assertTrue(ppath.is_file(), ppath)
+        self.assertEqual(manifest.classify_texture(p_name), ("ui_portrait", paths.UI_PORTRAITS_DIR, True))
+        self.assertIn(p_name, planned_by_name)
+        self.assertEqual(planned_by_name[p_name].folder, paths.UI_PORTRAITS_DIR)
+        if have_pil:
+            arr = np.array(Image.open(ppath).convert("RGBA"), dtype=np.float32)
+            self.assertEqual(arr.shape[:2], (512, 512))
+            self.assertGreater(float(arr[..., :3].std()), 18.0)
+
+    def test_wave4_4_niagara_systems_and_audio_contract(self) -> None:
+        sys.modules["unreal"] = fake_unreal.MOD
+        from abyss_content.ue import niagara_fx
+
+        specs_by_name = {s.name: s for s in niagara_fx.NIAGARA_SYSTEMS}
+        mi_names: set[str] = set()
+        for name in self.W4_NIAGARA:
+            self.assertIn(name, specs_by_name, f"Missing Wave 4 Niagara spec: {name}")
+            spec = specs_by_name[name]
+            self.assertIn(spec.emitter_kind, niagara_fx.TEMPLATE_CANDIDATES)
+            mi = niagara_fx._fx_material_name(spec)
+            self.assertTrue(mi.startswith("MI_AF_FX_") and not mi.startswith("MI_AF_FX_AF_"), mi)
+            self.assertNotIn(mi, mi_names)
+            mi_names.add(mi)
+            if spec.flipbook_texture.startswith("T_FX_Flipbook_"):
+                self.assertTrue((paths.EXPORT_DIR / "VFX" / f"{spec.flipbook_texture}.png").is_file())
+
+        audio_manifest = json.loads((UNREAL_DIR / "Audio" / "Export" / "audio_manifest.json").read_text(encoding="utf-8"))
+        for cid in (
+            "sfx_volgan_chain_snap", "sfx_volgan_howl", "sfx_volgan_eclipse",
+            "sfx_hanged_drop", "sfx_unique_eclipse_howl", "sfx_unique_cantor_choir",
+        ):
+            self.assertIn(cid, audio_manifest["cues"], cid)
+            asset_name = audio_manifest["cues"][cid]["assets"][0]
+            a = audio_manifest["assets"][asset_name]
+            self.assertGreaterEqual(a["peakDbfs"], -3.5, cid)
+            self.assertLessEqual(a["peakDbfs"], -2.5, cid)
+            self.assertEqual(a["sampleRate"], 48000, cid)
+            self.assertEqual(a["channels"], 1, cid)
+        self.assertIn("hangwood_eclipse", audio_manifest["music"])
+        self.assertIn("hangwood_eclipse", audio_manifest["musicStems"])
+        self.assertEqual(audio_manifest["musicStems"]["hangwood_eclipse"]["frames"], 1536000)
+
+
 if __name__ == "__main__":
     unittest.main()
