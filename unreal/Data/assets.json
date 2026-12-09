@@ -33558,8 +33558,8 @@
       },
       "SM_Prop_BreachFissureRift": {
         "boundsCm": {
-          "max": [102.19, 333.3, 91.317],
-          "min": [-92.721, -10.301, -107.71]
+          "max": [102.19, 107.71, 333.3],
+          "min": [-92.721, -91.317, -10.301]
         },
         "category": "Props",
         "fbx": "Props/SM_Prop_BreachFissureRift.fbx",
