@@ -12,6 +12,7 @@
 
 import type { SubDungeonMapData, MonsterDefinition } from './types';
 import { SubRfPitMap } from './maps/sub_rf_pit';
+import { SubHwBarrowMap } from './maps/sub_hw_barrow';
 
 // ─── Sub-Dungeon 1: Abandoned Dwarf Mine (Anvil Mountains) ─────────────
 export const subDungeonDwarfMine: SubDungeonMapData = {
@@ -171,6 +172,67 @@ export const SubDungeonMiniBosses: Record<string, MonsterDefinition> = {
       { quality: 'legendary', dropRate: 0.03 },
     ],
   },
+  // ─── Chapter 2 (dark remake): 树根守墓者·维斯坦 / Wystan the Rootbound (chapter2.md §9.2) ───
+  sub_rootbound: {
+    id: 'sub_rootbound',
+    name: '缚根首灯·威斯坦',
+    level: 19,
+    hp: 4000,
+    damage: 34,
+    defense: 18,
+    speed: 24,
+    aggroRange: 9,
+    attackRange: 2.2,
+    attackSpeed: 1600,
+    expReward: 260,
+    goldReward: [30, 60],
+    spriteKey: 'monster_sub_rootbound',
+    elite: true,
+    isMiniBoss: true,
+    isSubDungeonMiniBoss: true,
+    animCategory: 'humanoid',
+    family: 'wooddead',
+    hitCapHeroMaxHpPct: 35,
+    packAggro: 12,
+    tether: { radius: 1.5 },
+    abilities: [
+      {
+        id: 'lantern_beam', kind: 'line', clip: 'Cast01', windupMs: 900, cooldownMs: 6000, rangeMax: 10,
+        aim: 'heroAtWindup', shape: { length: 10, width: 1.2 }, dmgMul: 1.4, damageType: 'fire', priority: 2,
+      },
+      {
+        id: 'root_burst', kind: 'circle', clip: 'Cast03', windupMs: 800, cooldownMs: 5000, initialCooldownMs: 2000, rangeMax: 10,
+        aim: 'heroAtWindup', shape: { radius: 1.8 }, dmgMul: 1.2, status: { type: 'slow', ms: 2000, value: 40 }, priority: 2,
+      },
+      {
+        id: 'root_sweep', kind: 'cone', clip: 'Attack02', windupMs: 700, cooldownMs: 5000,
+        aim: 'heroAtWindup', shape: { radius: 3, arcDeg: 160 }, dmgMul: 1.3, priority: 1,
+      },
+      {
+        id: 'lights_out', kind: 'ring', clip: 'Cast02', windupMs: 1000, cooldownMs: 10000, rangeMax: 10,
+        aim: 'self', shape: { radius: 10, innerRadius: 2.5 }, dmgMul: 1.5, damageType: 'arcane', priority: 3,
+      },
+    ],
+    phases: [
+      {
+        hpBelowPct: 50, enterAction: 'roar', attackSpeedMul: 1.2,
+        abilitiesOn: ['lights_out'],
+        summons: [
+          {
+            monsterId: 'hanged_one', count: 2, at: 'anchors',
+            anchors: [{ col: 20, row: 20 }, { col: 28, row: 20 }],
+            delayMs: 1200, respawns: 0,
+          },
+        ],
+      },
+    ],
+    corpse: { leaves: 'remains' },
+    lootTable: [
+      { quality: 'magic', dropRate: 0.9 },
+      { quality: 'rare', dropRate: 0.5 },
+      { quality: 'legendary', dropRate: 0.05 },
+    ],
+  },
 };
 
 /** All sub-dungeon map data indexed by sub-dungeon ID. */
@@ -178,6 +240,7 @@ export const AllSubDungeons: Record<string, SubDungeonMapData> = {
   sub_dwarf_mine: subDungeonDwarfMine,
   sub_demon_altar: subDungeonDemonAltar,
   sub_rf_pit: SubRfPitMap,
+  sub_hw_barrow: SubHwBarrowMap,
 };
 
 /** Map from parent zone ID → sub-dungeon IDs available in that zone. */
@@ -185,4 +248,5 @@ export const SubDungeonsByZone: Record<string, string[]> = {
   anvil_mountains: ['sub_dwarf_mine'],
   abyss_rift: ['sub_demon_altar'],
   emerald_plains: ['sub_rf_pit'],
+  twilight_forest: ['sub_hw_barrow'],
 };

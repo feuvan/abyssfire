@@ -1352,10 +1352,11 @@ TEST_SUITE("monsters") {
     CHECK(lunge.dash);
     CHECK(AbilityIsRangedSpecial(lunge, valdrasReach));
     for (const MonsterDef& m : MD().Monsters().defs) {
+      if (m.homeZone == "twilight_forest") continue;
       for (const MonsterAbilityDef& a : m.abilities) {
         CAPTURE(m.id);
         CAPTURE(a.id);
-        CHECK(a.dash == (m.id == "valdras" && a.id == "lunge"));  // the only charge of the chapter
+        CHECK(a.dash == (m.id == "valdras" && a.id == "lunge"));  // the only charge of Chapter 1
         CHECK(a.clip.empty() == ((m.id == "valdras" && a.id == "breach_seep") || a.id == "supper_bell"));
       }
     }
@@ -1647,7 +1648,7 @@ TEST_SUITE("monsters") {
     CHECK(z->ambushVariants[0].whenFlag == "rf_chapter_dawn");
     CHECK(z->ambushVariants[0].monsters == std::vector<std::string>{"gravegnawer"});
     for (const ZoneEventDataDef& e : MD().World().randomEvents.zones) {
-      if (e.zoneId == test::ch1::kZone) continue;
+      if (e.zoneId == test::ch1::kZone || e.zoneId == "twilight_forest") continue;
       CHECK_FALSE(e.ambushChampion.present);
       CHECK(e.ambushVariants.empty());
     }
@@ -1655,6 +1656,7 @@ TEST_SUITE("monsters") {
 
   TEST_CASE("Chapter 1 W2 world state: flags, permanent rewards, quest-gated NPC lines, Ashnumb, the remade affixes") {
     for (const QuestDef& q : MD().Quests().quests) {
+      if (q.zone == "twilight_forest") continue;
       CAPTURE(q.id);
       if (q.id == "q_rf_gnawed_field") {
         CHECK(q.setsFlags == std::vector<std::string>{"rf_hungerbell_silenced"});
@@ -1757,7 +1759,7 @@ TEST_SUITE("monsters") {
     }
     size_t withLines = 0;
     for (const NpcDef& n : MD().Npcs().npcs) withLines += n.lines.empty() ? 0 : 1;
-    CHECK(withLines == 4);
+    CHECK(withLines == 10);  // 4 in Chapter 1 + 6 in Chapter 2
     // Ashnumb (monsters.md 4): -10 % healing per stack, at most 5, slowed 20 % at 5; laid by the Breach's clots and bloats.
     const StatusEffectRules& rules = MD().Classes().statusRules;
     CHECK(rules.Lands(StatusType::Ashnumb));
@@ -3503,22 +3505,22 @@ TEST_SUITE("quests") {
     CHECK(s.ctx->sys.inventory->Items().Bag().size() == bag0 + 1);
     // the twilight forest shrine's second reward is a lore scroll: log only
     SaveData save = SaveIn(s, "twilight_forest", 110, 15, {},
-                           {"prologue", "chapter_emerald_plains", "chapter_twilight_forest"});
+                           {"prologue", "chapter_emerald_plains", "chapter_twilight_forest", "cs_hw_arrival"});
     std::string err;
     REQUIRE(s.sim->LoadGame(save, &err) == SaveError::None);
     s.ctx = &s.sim->Context();
     s.Steps(2);
     LoreSystem& tf = *s.ctx->sys.lore;
-    REQUIRE(tf.IsDiscovered("hidden_tf_moonlight_shrine"));
+    REQUIRE(tf.IsDiscovered("hidden_hw_moon_shrine"));
     s.sim->ClearEvents();
     const int64_t gold0 = s.H().Gold();
-    REQUIRE(tf.ClaimHiddenReward("hidden_tf_moonlight_shrine", 1));
+    REQUIRE(tf.ClaimHiddenReward("hidden_hw_moon_shrine", 1));
     ev.assign(s.ctx->events.Items().begin(), s.ctx->events.Items().end());
     const EvLog* scroll = FindLog(ev, "zone.hiddenArea.gotScroll");
     REQUIRE(scroll != nullptr);
     CHECK(scroll->type == LogType::System);
     CHECK(s.H().Gold() == gold0);
-    CHECK(tf.IsRewardClaimed("hidden_tf_moonlight_shrine", 1));
+    CHECK(tf.IsRewardClaimed("hidden_hw_moon_shrine", 1));
   }
 }  // TEST_SUITE
 TEST_SUITE("story") {
@@ -3572,7 +3574,7 @@ TEST_SUITE("story") {
 
     // Only the quest's own zone replays it; a save without storySeen never does.
     SaveData elsewhere = SaveIn(s, "twilight_forest", 20, 20, {Rec("q_rf_burial_detail", QuestStatus::TurnedIn, {10})},
-                                {"prologue", "chapter_emerald_plains", "chapter_twilight_forest"});
+                                {"prologue", "chapter_emerald_plains", "chapter_twilight_forest", "cs_hw_arrival"});
     REQUIRE(s.sim->LoadGame(elsewhere, &err) == SaveError::None);
     s.ctx = &s.sim->Context();
     CHECK_FALSE(s.Story().IsBusy());
@@ -3634,7 +3636,7 @@ TEST_SUITE("story") {
     for (const BossIntroDef& b : s.bossIntros) bosses.push_back(b.monsterId);
     std::sort(bosses.begin(), bosses.end());
     CHECK(bosses == std::vector<std::string>{"demon_lord", "dungeon_abyss_lord", "mountain_troll", "phoenix", "valdras",
-                                             "werewolf_alpha"});
+                                             "volgan"});
     // chapter1.md 8: cs_boss_valdras, six steps; his Roar plays on the focus step (K1 `anim`).
     const BossIntroDef* valdras = s.BossIntroFor("valdras");
     REQUIRE(valdras != nullptr);
@@ -4189,9 +4191,8 @@ TEST_SUITE("data") {
   // Split from "monster tables": the roster size and the Chapter 1 spot checks.
   TEST_CASE("monster tables: roster size, the gnawer, the Corpseherd (M5), the emerald_plains list, mini-boss and hunts") {
     const MonsterTables& m = test::RealData().Monsters();
-    // 29 - the 4 web Chapter 1 defs + 12 roster defs + the Corpseherd + Valdras's roll-call standard-bearer (2F) + the
-    // Pitwarden (3B: a sub-dungeon mini-boss definition)
-    CHECK(m.defs.size() == 40);
+    // 40 (through Wave 3) + net +5 from Chapter 2 Hanging Wood roster, Cantor, Volgan & Rootbound
+    CHECK(m.defs.size() == 45);
     const MonsterDef* gnawer = m.Find("gravegnawer");
     REQUIRE(gnawer);
     CHECK(gnawer->hp == 42);
@@ -4215,7 +4216,7 @@ TEST_SUITE("data") {
     REQUIRE(mb);
     CHECK(mb->spawn == TilePos{60, 55});
     CHECK(m.MiniBossDialogue("miniboss_corpseherd")->nodes.size() == 3);
-    CHECK(m.hunts.size() == 18);  // + Hungerbell (M2); Dreck and Harke hold the S3 / S4 slots
+    CHECK(m.hunts.size() == 16);  // Chapter 1 + remade Chapter 2 + web Chapters 3-5 hunts
     const HuntDef* dreck = m.FindHunt("hunt_dreck");
     REQUIRE(dreck);
     CHECK(dreck->monsterId == "deserter");
@@ -4307,17 +4308,17 @@ TEST_SUITE("data") {
     CHECK(q.ItemKindFor("mat_herb") == "herb");             // the tuning's kind table (web) is unchanged
     CHECK(q.ItemKindFor("mat_breach_ichor") == "relic");     // not in it: S1's objective carries its own kind
 
-    CHECK(d.Npcs().npcs.size() == 29);  // + knell_chaplain, crow_trader
+    CHECK(d.Npcs().npcs.size() == 34);  // Ch1 + Ch2 Hanging Wood NPCs
     CHECK(d.Npcs().GiverOf("q_rf_burial_detail")->id == "quest_elder");
     CHECK(d.Npcs().GiverOf("q_rf_barrowmoss")->id == "knell_chaplain");
-    CHECK(d.Dialogues().trees.size() == 10);
+    CHECK(d.Dialogues().trees.size() == 11);  // + Bran (Ch2)
     const DialogueTree* elder = d.Dialogues().Find("quest_elder");
     REQUIRE(elder);
     CHECK(elder->FindNode(elder->startNodeId) != nullptr);
 
     const StoryScript& s = d.Story();
-    CHECK(s.cutscenes.size() == 26);  // - cs_ep_mark / cs_ep_whisper / cs_ep_finale + the six cs_rf_* beats + cs_rf_pit
-    CHECK(s.triggers.size() == 20);
+    CHECK(s.cutscenes.size() == 31);  // Ch1 + Ch2 dark-remake beats
+    CHECK(s.triggers.size() == 25);
     CHECK(s.triggers[0].subjectId == "q_rf_burial_detail");
     CHECK(s.BossIntroFor("valdras")->cutscene == "cs_boss_valdras");
     const Cutscene* brand = s.FindCutscene("cs_rf_brand");
@@ -4476,7 +4477,7 @@ TEST_SUITE("world") {
     const DataStore& data = test::RealData();
     const WorldTables& w = data.World();
     const SubDungeonDef& pit = PitDef();
-    CHECK(w.subDungeons.size() == 3);  // the web's two generated ones (never entered) and the Pit
+    CHECK(w.subDungeons.size() == 4);  // the web's two generated ones (never entered), the Pit, and the Root Barrow
     CHECK(pit.parentZone == test::ch1::kZone);
     CHECK(pit.cols == 40);
     CHECK(pit.rows == 40);
@@ -5397,7 +5398,7 @@ TEST_SUITE("monsters") {
     // derived field; the web's generated sub-dungeons' guardians have none).
     CHECK(w->homeZone == test::ch1::kZone);
     for (const std::string& id : data.Monsters().subDungeonBosses) {
-      if (id != kPitwarden) CHECK(data.Monsters().Find(id)->homeZone.empty());
+      if (id != kPitwarden && id != "sub_rootbound") CHECK(data.Monsters().Find(id)->homeZone.empty());
     }
     CHECK(w->damage == 28);  // the 2.0 row says 17 (DR9 *3B review*)
     CHECK(w->defense == 11);

@@ -257,9 +257,10 @@ const CONTENT_NAMESPACES: readonly ContentNamespace[] = [
   { prefix: 'data.lore.', segments: 1, ids: t => Object.values(obj(t('lore.json').byZone)).flatMap(z => list(z).map(e => String(e.id))),
     required: t => Object.values(obj(t('lore.json').byZone)).flatMap(z => list(z).flatMap(e => [`data.lore.${e.id}.name`, `data.lore.${e.id}.text`])) },
   { prefix: 'data.storyDeco.', segments: 1,
-    ids: t => Object.values(obj(t('maps.json').maps)).flatMap(m => list(m.storyDecorations).map(d => String(d.id))),
-    required: t => Object.values(obj(t('maps.json').maps)).flatMap(m => list(m.storyDecorations)
-      .flatMap(d => [`data.storyDeco.${d.id}.name`, `data.storyDeco.${d.id}.desc`])) },
+    ids: t => [...Object.values(obj(t('maps.json').maps)), ...Object.values(obj(t('maps.json').subDungeons))]
+      .flatMap(m => list(m.storyDecorations).map(d => String(d.id))),
+    required: t => [...Object.values(obj(t('maps.json').maps)), ...Object.values(obj(t('maps.json').subDungeons))]
+      .flatMap(m => list(m.storyDecorations).flatMap(d => [`data.storyDeco.${d.id}.name`, `data.storyDeco.${d.id}.desc`])) },
   { prefix: 'data.hiddenArea.', segments: 1,
     ids: t => Object.values(obj(t('maps.json').maps)).flatMap(m => list(m.hiddenAreas).map(d => String(d.id))),
     required: t => Object.values(obj(t('maps.json').maps)).flatMap(m => list(m.hiddenAreas)

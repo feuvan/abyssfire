@@ -10,6 +10,9 @@ import { CH1_NPC_STRINGS } from './ch1Npcs';
 import { CH1_QUEST_STRINGS } from './ch1Quests';
 import { CH1_STORY_STRINGS } from './ch1Story';
 import { CH1_WORLD_STRINGS, localeColumn } from './ch1World';
+import { CH2_NPC_STRINGS } from './ch2Npcs';
+import { CH2_QUEST_STRINGS } from './ch2Quests';
+import { CH2_STORY_STRINGS } from './ch2Story';
 import { CH2_WORLD_STRINGS } from './ch2World';
 import { COMBAT_3A_STRINGS } from './combat3aStrings';
 import { WAVE2_STRINGS } from './wave2Strings';
@@ -21,6 +24,9 @@ const zhCN: Readonly<Record<string, string>> = {
   ...localeColumn(CH1_NPC_STRINGS, 0),
   ...localeColumn(CH1_STORY_STRINGS, 0),
   ...localeColumn(CH2_WORLD_STRINGS, 0),
+  ...localeColumn(CH2_QUEST_STRINGS, 0),
+  ...localeColumn(CH2_NPC_STRINGS, 0),
+  ...localeColumn(CH2_STORY_STRINGS, 0),
   ...localeColumn(COMBAT_3A_STRINGS, 0),
   ...localeColumn(WAVE2_STRINGS, 0),
   ...localeColumn(WAVE3_STRINGS, 0),

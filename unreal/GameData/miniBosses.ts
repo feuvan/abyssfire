@@ -75,24 +75,53 @@ export const miniBossEmeraldPlains: MonsterDefinition = {
   ],
 };
 
-// ─── Zone 2: Twilight Forest ──────────────────────────────────────────
+// ─── Zone 2: 绳林 / The Hanging Wood (dark remake, Docs/dark-remake/chapter2.md §10) ───
+// 绳林领唱 / The Cantor of the Hanged (Brother Aldwin, turned): raises Hanged from the Chantry's six corpse seeds,
+// dark-bell aura (`wooddead` attackSpeed x1.2), and safe-inside ring strike `the_rest` below 50% HP.
 export const miniBossTwilightForest: MonsterDefinition = {
-  id: 'miniboss_shadow_weaver',
-  name: '暗影织者',
-  level: 14,
-  hp: 520,
-  damage: 28,
+  id: 'miniboss_cantor',
+  name: '绳林领唱',
+  level: 17,
+  hp: 2400,
+  damage: 30,
   defense: 16,
-  speed: 55,
-  aggroRange: 7,
-  attackRange: 3.0,
-  attackSpeed: 1100,
-  expReward: 140,
-  goldReward: [22, 45],
-  spriteKey: 'monster_shadow_weaver',
+  speed: 46,
+  aggroRange: 8,
+  attackRange: 5.0,
+  attackSpeed: 1400,
+  expReward: 240,
+  goldReward: [25, 50],
+  spriteKey: 'monster_miniboss_cantor',
   elite: true,
   isMiniBoss: true,
   animCategory: 'humanoid',
+  family: 'wooddead',
+  projectileColor: 0x9fe0c8,
+  onHitStatus: [{ status: 'slow', chance: 1, value: { kind: 'fixed', amount: 20 }, durationMs: 2000 }],
+  hitCapHeroMaxHpPct: 35,
+  abilities: [
+    // Opening raise: two bodies at the pull (60s cooldown, immediate)
+    {
+      id: 'open_verse', kind: 'raise', clip: 'Cast01', windupMs: 900, cooldownMs: 60000, rangeMax: 12, aim: 'corpse',
+      priority: 3,
+      summon: { monsterId: 'hanged_one', count: 2, at: 'corpse', radius: 7, capAlive: 3, hpPct: 50 },
+    },
+    // Repeat raise: Lead the Verse, every 8s up to 3 alive
+    {
+      id: 'lead_verse', kind: 'raise', clip: 'Cast01', windupMs: 900, cooldownMs: 8000, initialCooldownMs: 8000, rangeMax: 12,
+      aim: 'corpse', priority: 2,
+      summon: { monsterId: 'hanged_one', count: 1, at: 'corpse', radius: 7, capAlive: 3, perWindowCap: 1, windowMs: 8000, hpPct: 50 },
+    },
+    // The Rest (below 50%): safe-inside ring (outer 5, inner 2) — step in to him or out past 5
+    {
+      id: 'the_rest', kind: 'ring', clip: 'Cast02', windupMs: 900, cooldownMs: 12000, hpBelowPct: 50, aim: 'self',
+      shape: { radius: 5, innerRadius: 2 }, dmgMul: 1.2, damageType: 'arcane',
+      status: { type: 'slow', ms: 3000, value: 30 }, priority: 1,
+    },
+  ],
+  aura: { stat: 'attackSpeed', mul: 1.2, radius: 6, family: 'wooddead' },
+  kite: { min: 3, max: 5 },
+  corpse: { leaves: 'remains' },
   lootTable: [
     { quality: 'magic', dropRate: 0.8 },
     { quality: 'rare', dropRate: 0.35 },
@@ -208,22 +237,22 @@ export const MiniBossDialogues: Record<string, DialogueTree> = {
       },
     },
   },
-  miniboss_shadow_weaver: {
+  miniboss_cantor: {
     startNodeId: 'line1',
     nodes: {
       line1: {
         id: 'line1',
-        text: '森林在低语……你感受到了吗？暮色森林的每一棵树，每一片叶子，都在为我传递信息。',
+        text: '是你啊，孩子。来，站近些，一起唱。',
         nextNodeId: 'line2',
       },
       line2: {
         id: 'line2',
-        text: '我是暗影织者，操纵黑暗的蛛丝。是我召唤了亡灵大军，让这片森林永远笼罩在暮色之中。',
+        text: '我替每个名字念经，念到忘了念给谁。那声音说：那就别让他们走。',
         nextNodeId: 'line3',
       },
       line3: {
         id: 'line3',
-        text: '森林深处隐藏着远古的封印，而你……不配知晓它的秘密。准备迎接永恒的黑暗吧！',
+        text: '你听。钟垒的，绳林的，都在。一个也没有被忘记。',
         isEnd: true,
       },
     },

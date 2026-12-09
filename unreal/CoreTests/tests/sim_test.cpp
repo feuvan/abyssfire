@@ -203,7 +203,7 @@ TEST_SUITE("sim") {
     // on every zone entry once q_kill_werewolf_alpha is turned in.
     auto sim = StartSim(ClassId::Rogue, 13);
     MonsterKilledMsg k;
-    k.defId = "werewolf_alpha";
+    k.defId = "volgan";
     sim->Context().sys.story->OnMonsterKilled(k);
     REQUIRE(sim->Context().sys.story->IsCinematic());
     SaveData mid;

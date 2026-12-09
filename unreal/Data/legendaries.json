@@ -299,6 +299,46 @@
       "specialEffect": "ash_phoenix_pulse",
       "specialEffectValue": 25,
       "specialEffectDescription": "开启觉醒或抵挡致命一击时爆发金烬凤凰冲击，恢复25%最大生命并重置翻滚冷却"
+    },
+    {
+      "id": "leg_volgan_moonfang",
+      "baseId": "w_battle_axe",
+      "name": "沃尔甘的蚀月断链斧",
+      "nameEn": "Volgan's Eclipse Moonfang",
+      "icon": "icon_unique_volgan_moonfang",
+      "procId": "eclipse_howl",
+      "sourceBoss": "volgan",
+      "dungeonExclusive": false,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_volgan_mf_dmg", "name": "噬月裂锋", "stat": "damage", "value": 42},
+        {"affixId": "leg_volgan_mf_str", "name": "断链兽力", "stat": "str", "value": 18},
+        {"affixId": "leg_volgan_mf_aspd", "name": "月蚀狂奔", "stat": "attackSpeed", "value": 12},
+        {"affixId": "leg_volgan_mf_crit", "name": "狼牙撕裂", "stat": "critRate", "value": 10}
+      ],
+      "specialEffect": "eclipse_howl",
+      "specialEffectValue": 145,
+      "specialEffectDescription": "处决或命中蓄力重击释放蚀月黯银新星（奥术范围伤害），并获得+25%攻速与移速持续5秒"
+    },
+    {
+      "id": "leg_cantor_lantern",
+      "baseId": "w_arcane_staff",
+      "name": "绳林领唱的黯钟提灯杖",
+      "nameEn": "Cantor's Choir Lantern",
+      "icon": "icon_unique_cantor_lantern",
+      "procId": "cantor_choir_ring",
+      "sourceBoss": "miniboss_cantor",
+      "dungeonExclusive": false,
+      "bossExclusive": true,
+      "fixedAffixes": [
+        {"affixId": "leg_cantor_lt_dmg", "name": "黯灯余辉", "stat": "damage", "value": 36},
+        {"affixId": "leg_cantor_lt_int", "name": "绳林领唱", "stat": "int", "value": 20},
+        {"affixId": "leg_cantor_lt_spi", "name": "止声颂祷", "stat": "spi", "value": 15},
+        {"affixId": "leg_cantor_lt_cdr", "name": "回响钟环", "stat": "cooldownReduction", "value": 14}
+      ],
+      "specialEffect": "cantor_choir_ring",
+      "specialEffectValue": 130,
+      "specialEffectDescription": "精准弹反或连击第3段投射绳林合唱光环，造成奥术暗影伤害并施加冰缓减速"
     }
   ],
   "uniqueDrops": [
@@ -340,6 +380,13 @@
       "guaranteedFirstKill": false,
       "requiresCursed": true,
       "minFloor": 3
+    },
+    {"bossId": "volgan", "legendaryId": "leg_volgan_moonfang", "dropChance": 0.4, "guaranteedFirstKill": true},
+    {
+      "bossId": "miniboss_cantor",
+      "legendaryId": "leg_cantor_lantern",
+      "dropChance": 0.45,
+      "guaranteedFirstKill": true
     }
   ],
   "lookup": "first legendary (array order, overworld first) whose baseId matches; none → generic legendary (3–5 random affixes)",

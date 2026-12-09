@@ -144,9 +144,9 @@ TEST_SUITE("monsters") {
   TEST_CASE("derived data 1.1: onHitStatus only on fire_elemental and phoenix; projectile colours") {
     for (const MonsterDef& d : MD().Monsters().defs) {
       CAPTURE(d.id);
-      // The remake authors its Chapter 1 statuses and bolt colours (they win over the keyword rule; content_ch1_test.cpp
-      // pins them): the rule below is the web keyword rule the other chapters still run on.
-      if (d.homeZone == test::ch1::kZone) continue;
+      // The remake authors Chapters 1 & 2 statuses and bolt colours (they win over the keyword rule):
+      // the rule below is the web keyword rule the remaining chapters (3-5) still run on.
+      if (d.homeZone == test::ch1::kZone || d.homeZone == "twilight_forest") continue;
       const bool fiery = d.spriteKey.find("fire") != std::string::npos || d.spriteKey.find("phoenix") != std::string::npos;
       if (d.id == "fire_elemental" || d.id == "phoenix") {
         REQUIRE(d.onHitStatus.size() == 1);
@@ -183,10 +183,8 @@ TEST_SUITE("monsters") {
       CHECK(d.speed > 0);
       CHECK(d.goldMax >= d.goldMin);
       CHECK(d.level > prevLevel);
-      // The web's mini-bosses gain life zone by zone. The dark remake retunes Chapter 1's (the Corpseherd: 600 HP for the
-      // Lv 10 hero its main path brings, 2F review) while Chapters 2-5 keep the web's numbers behind the sealed east gate
-      // (W7), so life is compared from the second zone on (the remade first zone is pinned in content_ch1_test.cpp).
-      if (z != zones[1]) CHECK(d.hp > prevHp);
+      // Chapters 1 & 2 mini-bosses (Corpseherd, Cantor) are dark-remake tuned; compare web Chapters 3-5 monotonically.
+      if (z != zones[1] && z != zones[2]) CHECK(d.hp > prevHp);
       prevLevel = d.level;
       prevHp = d.hp;
       ids.insert(d.id);
@@ -1467,7 +1465,7 @@ TEST_SUITE("monsters") {
       CHECK(d.elite);
       CHECK(d.homeZone == e.zoneId);
     }
-    REQUIRE(t.subDungeonBosses.size() == 3);  // the web's two and the Pitwarden (dark remake 3B)
+    REQUIRE(t.subDungeonBosses.size() == 4);  // the web's two, the Pitwarden (Wave 3), and Rootbound (Wave 4)
     for (const std::string& id : t.subDungeonBosses) {
       CAPTURE(id);
       const MonsterDef& d = MDef(id);
@@ -1564,7 +1562,18 @@ TEST_SUITE("monsters") {
   }
 
   TEST_CASE("labyrinth scaling 13.2 (AbyssRun / DifficultySystem tests): raiseToLevel, floor scaling, gatekeepers") {
-    const MonsterDef& skel = MDef("skeleton");  // L8 100 / 14 / 7, exp 35, gold 6-12
+    MonsterDef skel;
+    skel.id = "skeleton_synth";
+    skel.level = 8;
+    skel.hp = 100;
+    skel.damage = 14;
+    skel.defense = 7;
+    skel.expReward = 35;
+    skel.goldMin = 6;
+    skel.goldMax = 12;
+    skel.speed = 70;
+    skel.attackRange = 1.5;
+    skel.attackSpeedMs = 900;
     const MonsterDef r = RaiseToLevel(skel, 42, MAi());
     CHECK(r.level == 42);
     CHECK(r.hp == 620);  // round(100 x 5.25^1.1)
@@ -1619,7 +1628,7 @@ TEST_SUITE("monsters") {
     // Gatekeepers: elite / mini-boss bases x1.6 hp, others x4; damage x1.3, exp x4, gold x3, aggro >= 8.
     LabyrinthFloorScale g1;
     g1.levelTarget = 42;
-    for (const char* id : {"werewolf_alpha", "mountain_troll", "sandworm", "dungeon_fiend"}) {
+    for (const char* id : {"volgan", "mountain_troll", "sandworm", "dungeon_fiend"}) {
       CAPTURE(id);
       const MonsterDef& base = MDef(id);
       const MonsterDef scaled = ScaleLabyrinthMonster(base, g1, MDiff(), Difficulty::Normal, MAi());

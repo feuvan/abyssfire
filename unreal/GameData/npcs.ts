@@ -51,18 +51,28 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
   },
   quest_scout: {
     id: 'quest_scout',
-    name: '侦察兵',
+    name: '割绳人葛蕾',
     type: 'quest',
-    dialogue: ['暮色森林中有不祥的动静...', '你愿意去调查一下吗？'],
-    quests: ['q_explore_forest', 'q_kill_undead', 'q_talk_hermit', 'q_kill_werewolf_alpha', 'q_seal_dark_source', 'q_defend_camp_forest'],
+    dialogue: ['新来的？手给我看看。……烫过的。行，不是执灯的手。'],
+    lines: [
+      afterTurnIn('quest_scout', 'q_talk_hermit'),
+      { key: 'data.npc.quest_scout.dialogue.0' },
+    ],
+    quests: ['q_explore_forest', 'q_kill_undead', 'q_seal_dark_source', 'q_ancient_relic', 'q_defend_camp_forest'],
     dialogueTree: DialogueTrees['quest_scout'],
   },
   forest_hermit: {
     id: 'forest_hermit',
-    name: '森林隐士',
+    name: '熄灯人布兰',
     type: 'quest',
-    dialogue: ['你终于找到我了...亡灵复苏的根源在森林深处的黑暗能量。', '去找到那个黑暗之源，否则整片森林都将沦陷。'],
-    quests: ['q_pet_owl'],
+    dialogue: ['灯我不点了。点着的时候，我看见的都是该吊的人。'],
+    lines: [
+      { key: 'data.npc.forest_hermit.active.q_ancient_relic', when: { quest: 'q_ancient_relic', state: 'active' } },
+      afterTurnIn('forest_hermit', 'q_seal_dark_source'),
+      { key: 'data.npc.forest_hermit.dialogue.0' },
+    ],
+    quests: ['q_talk_hermit', 'q_kill_werewolf_alpha', 'q_pet_owl'],
+    dialogueTree: DialogueTrees['forest_hermit'],
   },
   blacksmith_advanced: {
     id: 'blacksmith_advanced',
@@ -152,27 +162,65 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
     shopItems: ['c_hp_potion_s', 'c_hp_potion_m', 'c_mp_potion_s', 'c_mp_potion_m', 'c_antidote', 'c_tp_scroll', 'c_id_scroll', 'g_ruby_1', 'g_sapphire_1', 'g_emerald_1', 'g_topaz_1'],
   },
 
+  // ─── Chapter 2 (dark remake, chapter2.md §3.2): Hollow Mill & Crow Carts NPCs ───
+  mill_smith: {
+    id: 'mill_smith',
+    name: '磨坊主哈尔',
+    type: 'blacksmith',
+    dialogue: ['石磨的铁箍，我一圈圈拆下来打刀。面是磨不成了。'],
+    lines: [afterTurnIn('mill_smith', 'q_lost_scout'), { key: 'data.npc.mill_smith.dialogue.0' }],
+    shopItems: ['w_short_sword', 'w_broad_sword', 'w_dagger', 'w_stiletto', 'w_short_bow', 'w_oak_staff', 'w_wooden_shield', 'a_leather_helm', 'a_leather_armor', 'a_leather_gloves', 'a_leather_boots', 'a_leather_belt'],
+  },
+  mill_trader: {
+    id: 'mill_trader',
+    name: '粮婆贝丝',
+    type: 'merchant',
+    dialogue: ['按人头，一人一勺。别跟我讲价，跟你的肚子讲。'],
+    lines: [
+      { key: 'data.npc.mill_trader.after.hw_barrow_cleansed', when: { flag: 'hw_barrow_cleansed' } },
+      { key: 'data.npc.mill_trader.dialogue.0' },
+    ],
+    shopItems: ['c_hp_potion_s', 'c_hp_potion_m', 'c_mp_potion_s', 'c_mp_potion_m', 'c_antidote', 'g_ruby_1', 'g_sapphire_1', 'g_emerald_1', 'g_topaz_1'],
+  },
+  mill_stash: {
+    id: 'mill_stash',
+    name: '看仓的奥多',
+    type: 'stash',
+    dialogue: ['面仓空了，正好放东西。走了的人留下的，我都没动。'],
+  },
+  mill_wick: {
+    id: 'mill_wick',
+    name: '老韦',
+    type: 'quest',
+    dialogue: ['我数麻袋。数清楚了，夜里才睡得着。'],
+  },
+  crow_carter: {
+    id: 'crow_carter',
+    name: '拾荒人乔里',
+    type: 'merchant',
+    dialogue: ['鸦嫂叫我先来探路。林子里捡得到的只有绳子——好绳子，没人要。'],
+    shopItems: ['c_hp_potion_s', 'c_hp_potion_m', 'c_mp_potion_s', 'c_mp_potion_m', 'c_antidote', 'g_ruby_1', 'g_sapphire_1', 'g_emerald_1', 'g_topaz_1'],
+  },
+
   forest_tracker: {
     id: 'forest_tracker',
-    name: '森林猎人',
+    name: '守犬人赫达',
     type: 'quest',
-    dialogue: [
-      '嘘！小声点……暮色森林里到处都是捕食者的耳目。',
-      '自从黑暗能量蔓延开来，连普通的狼都变成了凶残的狼人。',
-      '我在追踪一头巨大的暗影狼，它的巢穴就在南边的幽暗洞窟中。如果你胆子够大，可以去看看。',
-    ],
+    dialogue: ['我家替月祭司养了九代狗，都是沃尔甘的种。现在，我替它们收尸。'],
+    lines: [afterTurnIn('forest_tracker', 'q_kill_werewolf_alpha'), { key: 'data.npc.forest_tracker.dialogue.0' }],
     quests: ['q_collect_wolf_pelts', 'q_lost_scout'],
   },
   forest_spirit_medium: {
     id: 'forest_spirit_medium',
-    name: '通灵巫女',
+    name: '殓婆诺拉',
     type: 'quest',
-    dialogue: [
-      '你感受到了吗？……那些逝去的灵魂在哭泣。',
-      '暮色森林的亡灵并非邪恶之物，它们是被黑暗力量困住的可怜灵魂。',
-      '在森林深处有一座被遗忘的月光祭坛，也许能净化它们……但那里被强大的亡灵守卫着。',
+    dialogue: ['把耳朵贴在绳上，听得见名字。没人问过他们叫什么——除了我。'],
+    lines: [
+      { key: 'data.npc.forest_spirit_medium.active.q_ancient_relic', when: { quest: 'q_ancient_relic', state: 'active' } },
+      { key: 'data.npc.forest_spirit_medium.after.hw_barrow_cleansed', when: { flag: 'hw_barrow_cleansed' } },
+      { key: 'data.npc.forest_spirit_medium.dialogue.0' },
     ],
-    quests: ['q_spider_nest', 'q_investigate_corruption_forest', 'q_ancient_relic', 'q_pet_cat'],
+    quests: ['q_spider_nest', 'q_investigate_corruption_forest', 'q_pet_cat'],
   },
 
   // ─── Zone 3: Anvil Mountains — New Field NPCs ────────────────────────

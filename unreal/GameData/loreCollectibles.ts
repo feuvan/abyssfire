@@ -102,46 +102,43 @@ const emeraldPlainsLore: LoreEntry[] = [
   },
 ];
 
-// ─── Zone 2: Twilight Forest (暮色森林) ────────────────────────────────
+// ─── Zone 2: The Hanging Wood (绳林, chapter2.md §12) ─────────────────
 const twilightForestLore: LoreEntry[] = [
   {
-    id: 'lore_tf_01',
+    id: 'lore_hw_01',
     zone: 'twilight_forest',
-    name: '树灵遗刻',
-    text: '这棵古树的树皮上刻着树灵族的文字："暮色森林的永夜并非自然现象。数百年前，一位强大的巫师为了追求永生，将自己与森林的生命之树融为一体，却意外释放了黑暗能量，让整片森林永坠暮光。"',
+    name: '执灯令',
+    text: '凡月下行礼者，以巫论处，悬于其所拜之树。——奉圣主印',
     col: 50,
     row: 65,
     spriteType: 'carved_stone',
     hidden: false,
   },
   {
-    id: 'lore_tf_02',
+    id: 'lore_hw_02',
     zone: 'twilight_forest',
-    name: '符文石柱',
-    text: '一根覆满苔藓的符文石柱，散发着幽暗的光芒。石柱上的符文记载："封印暗影的关键在于森林深处的三座祭坛。当三座祭坛同时点亮时，黑暗将被驱散，森林将重现光明。"然而祭坛的位置已被刻意抹去。',
+    name: '被凿的石',
+    text: '祠前的石头上刻着六行名字。第六行被凿平了。凿得很旧，也很仔细。石面上还留着拓过的墨痕。',
     col: 109,
     row: 24,
     spriteType: 'rune_pillar',
     hidden: true,
   },
   {
-    id: 'lore_tf_03',
+    id: 'lore_hw_03',
     zone: 'twilight_forest',
-    name: '亡灵手札',
-    text: '一本被黑暗能量侵蚀的手札："我是最后一个目睹森林变化的人类。暗影织者并非天生的恶物——她曾是守护森林的精灵，被黑暗力量腐化后变成了如今的模样。也许，净化她才是拯救森林的真正方法。"',
-    // 4A dry run (chapter2.md §12, §14, DECISIONS DR19): moved from (25,105) into the Dark Lantern's camp (a generator
-    // landmark). The spec's (96,58) is open camp ground on the raw grid but under the camp's corner torch / barrel on the
-    // built one (W11 blockers); (97,59) is the nearest tile a hero can stand on.
+    name: '首灯手记',
+    text: '我怕死。树不会死。那个声音说，树里还有地方。今夜我去母橡。——威斯坦',
     col: 97,
     row: 59,
     spriteType: 'old_scroll',
     hidden: true,
   },
   {
-    id: 'lore_tf_04',
+    id: 'lore_hw_04',
     zone: 'twilight_forest',
-    name: '月光碎片',
-    text: '一块在暮色中散发着银白光芒的碎片。传说这是远古月亮女神留下的遗物，能够驱散黑暗。碎片表面映射出森林曾经的模样——阳光穿透茂密的树叶，鸟儿在枝头歌唱，一片生机盎然。',
+    name: '月井碎片',
+    text: '一片冷的银。照得出你的脸，照不出月亮。',
     col: 80,
     row: 89,
     spriteType: 'crystal_shard',

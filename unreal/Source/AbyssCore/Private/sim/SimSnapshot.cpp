@@ -20,6 +20,7 @@ void Snapshot::ClearDynamic() {
   bossBar = BossBarView{};
   prompt = InteractPromptView{};
   pet = PetView{};
+  eclipse = EclipseSnapshot{};
 }
 
 void SimImpl::BuildSnapshot() {
