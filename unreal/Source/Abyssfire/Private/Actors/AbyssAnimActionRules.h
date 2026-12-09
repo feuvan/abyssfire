@@ -368,4 +368,31 @@ namespace AbyssAnimActionRules
 	{
 		return !bDormant && !bAggro && !bHeldOrStunned && IdleMs >= WaitMs;
 	}
+
+	// =================================================================================================================
+	// 3A action combat clip fallbacks (Parry, Riposte, HeavyCharge, HeavyRelease, Staggered, Execution, Awaken, Strafe)
+	// =================================================================================================================
+
+	struct FCombatClipFallbacks
+	{
+		std::string_view Candidates[4] = {};
+		int Count = 0;
+	};
+
+	/**
+	 * Fallback clip chain when an EvPlayAnim names one of the 3A combat action clips that an older asset does not ship.
+	 * Returns Count == 0 for any clip outside the extended combat set so existing resolution stays untouched.
+	 */
+	inline FCombatClipFallbacks CombatClipFallbacks(std::string_view RequestedClip)
+	{
+		if (RequestedClip == "Parry")        return { { "Parry", "Attack02", "Attack01", {} }, 3 };
+		if (RequestedClip == "Riposte")      return { { "Riposte", "Attack03", "Attack02", "Attack01" }, 4 };
+		if (RequestedClip == "HeavyCharge")  return { { "HeavyCharge", "Cast01", "Attack02", "Attack01" }, 4 };
+		if (RequestedClip == "HeavyRelease") return { { "HeavyRelease", "Attack03", "Attack02", "Attack01" }, 4 };
+		if (RequestedClip == "Staggered")    return { { "Staggered", "Stun", "Hurt", {} }, 3 };
+		if (RequestedClip == "Execution")    return { { "Execution", "Attack03", "Cast02", "Attack01" }, 4 };
+		if (RequestedClip == "Awaken")       return { { "Awaken", "Roar", "Cast02", "Cast01" }, 4 };
+		if (RequestedClip == "Strafe")       return { { "Strafe", "Run", "Walk", {} }, 3 };
+		return {};
+	}
 }

@@ -471,11 +471,18 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 	}
 	const EAbyssQualityTier Tier = GameInstance->GetQualityTier();
 	FAbyssQualityProfile Profile;
-	Profile.Tier = Tier == EAbyssQualityTier::Low ? 0 : (Tier == EAbyssQualityTier::High ? 2 : 1);
+	switch (Tier)
+	{
+	case EAbyssQualityTier::Low: Profile.Tier = 0; break;
+	case EAbyssQualityTier::Balanced: Profile.Tier = 1; break;
+	case EAbyssQualityTier::High: Profile.Tier = 2; break;
+	case EAbyssQualityTier::Epic: Profile.Tier = 3; break;
+	}
 	Profile.bMobile = AbyssPlatform::IsMobilePlatform();
+	const int32 TableTier = FMath::Clamp(Profile.Tier, 0, 2);
 	if (Data != nullptr)
 	{
-		const abyss::RenderQualityProfileDef& Def = Data->RenderQualityProfiles().profiles[static_cast<size_t>(Profile.Tier)];
+		const abyss::RenderQualityProfileDef& Def = Data->RenderQualityProfiles().profiles[static_cast<size_t>(TableTier)];
 		Profile.MaxDynamicLights = Def.maxDynamicLights;
 		Profile.LightingUpdateIntervalMs = static_cast<float>(Def.lightingUpdateIntervalMs);
 		Profile.ParticleFrequencyMultiplier = static_cast<float>(Def.particleFrequencyMultiplier);
@@ -486,8 +493,17 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 	else
 	{
 		static const float Scales[] = { 1.f, 1.5f, 2.f };
-		Profile.ResolutionScale = Scales[Profile.Tier];
+		Profile.ResolutionScale = Scales[TableTier];
 		Profile.bBloom = Profile.bColorGrading = Profile.Tier > 0;
+	}
+	if (AbyssQualityRules::UsesNextGenDesktop(Profile.Tier, Profile.bMobile))
+	{
+		Profile.MaxDynamicLights = AbyssQualityRules::EpicMaxDynamicLights;
+		Profile.LightingUpdateIntervalMs = 16.f;
+		Profile.ParticleFrequencyMultiplier = FMath::Min(Profile.ParticleFrequencyMultiplier > 0.f ? Profile.ParticleFrequencyMultiplier : 1.f, 0.85f);
+		Profile.bBloom = true;
+		Profile.bColorGrading = true;
+		Profile.ResolutionScale = 2.f;
 	}
 	const float Override = AbyssPlatform::GetRenderScaleOverride();
 	if (Override > 0.f)
@@ -524,8 +540,9 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 	{
 		// Each write goes through AbyssConsoleVars: only when the value we want changed and the engine's differs, so a
 		// console A/B survives; an unknown name logs one Warning and is listed by the autotest report.
-		// 3D resolution cap: 720 x scale px of height (ue58-platform.md 6.8); UI stays native. Follows the window size.
-		const float Percentage = AbyssQualityRules::ScreenPercentage(ViewportHeight, Quality.ResolutionScale);
+		// 3D resolution cap: native 100 % uncapped on desktop Epic (Tier 3) unless overridden, else 720 x scale px.
+		const float Percentage = AbyssQualityRules::ScreenPercentageForTier(
+			ViewportHeight, Quality.ResolutionScale, Quality.Tier, Quality.bMobile, Override > 0.f);
 		if (Percentage > 0.f)
 		{
 			AbyssConsoleVars::Apply(TEXT("r.ScreenPercentage"), Percentage);
@@ -540,8 +557,14 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 			// r.Shadow.MaxCSMResolution 2048 (high tier) and its defaults.
 			AbyssConsoleVars::Apply(TEXT("r.Shadow.MaxCSMResolution"), Quality.Tier == 0 ? 2048 : 4096);
 			AbyssConsoleVars::Apply(TEXT("r.Shadow.RadiusThreshold"), 0.f);
-			// DECISIONS P14: SSAO on balanced (1 level) / high (2 levels); the zone post-process sets its intensity (0 on low).
+			// DECISIONS P14: SSAO on balanced (1 level) / high & epic (2 levels); the zone post-process sets intensity.
 			AbyssConsoleVars::Apply(TEXT("r.AmbientOcclusionLevels"), Quality.Tier == 0 ? 0 : (Quality.Tier == 1 ? 1 : 2));
+			// UE 5.8 Desktop Epic (Tier 3): Lumen GI & Reflections, Virtual Shadow Maps, Volumetric Fog.
+			const bool bNextGen = AbyssQualityRules::UsesNextGenDesktop(Quality.Tier, Quality.bMobile);
+			AbyssConsoleVars::Apply(TEXT("r.DynamicGlobalIlluminationMethod"), bNextGen ? 1 : 0);
+			AbyssConsoleVars::Apply(TEXT("r.ReflectionMethod"), bNextGen ? 1 : 0);
+			AbyssConsoleVars::Apply(TEXT("r.Shadow.Virtual.Enable"), bNextGen ? 1 : 0);
+			AbyssConsoleVars::Apply(TEXT("r.VolumetricFog"), bNextGen ? 1 : 0);
 		}
 	}
 	if (!Plan.bProfile)
@@ -2242,6 +2265,7 @@ void UAbyssWorldBuilder::UpdateCamera(const abyss::Snapshot& Snap, float RealDel
 			}
 		}
 	}
+	CameraRig->SetBossFramingActive(Snap.bossBar.show || !Snap.arenas.empty());
 	CameraRig->UpdateRig(RealDelta, HeroFocus, true);
 	// P10 / P14: the sun's CSM distance and the fog start follow the zoom (re-fitted past 2 %); look cvars apply live.
 	if (ZoneActor != nullptr)
@@ -2738,6 +2762,25 @@ void UAbyssWorldBuilder::HandlePotionDropped(const abyss::EvPotionDropped& Event
 void UAbyssWorldBuilder::HandleHit(const abyss::EvHit& Event)
 {
 	HitSlots.Add(Event.target, Event.numberSlot);
+	// Directional camera strike kick on hero heavy hits, crits, and killing blows.
+	if (CameraRig != nullptr && bCameraShakeEnabled && Event.source == abyss::kHeroEntityId
+		&& (Event.crit || Event.killed || Event.weight == abyss::HitWeight::Heavy))
+	{
+		const AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId);
+		const AAbyssCharacterActor* Target = FindCharacter(Event.target);
+		if (Hero != nullptr && Target != nullptr)
+		{
+			const FVector TargetPos = Target->GetActorLocation();
+			const FVector HeroPos = Hero->GetActorLocation();
+			const FVector2D HitDir(TargetPos.X - HeroPos.X, TargetPos.Y - HeroPos.Y);
+			if (!HitDir.IsNearlyZero())
+			{
+				const float Amp = Event.killed ? 38.f : (Event.weight == abyss::HitWeight::Heavy ? 32.f : 24.f);
+				const float Dur = Event.killed ? 0.22f : 0.16f;
+				CameraRig->AddDirectionalKick(HitDir, Amp, Dur);
+			}
+		}
+	}
 }
 
 void UAbyssWorldBuilder::HandleFloatingText(const abyss::EvFloatingText& Event)

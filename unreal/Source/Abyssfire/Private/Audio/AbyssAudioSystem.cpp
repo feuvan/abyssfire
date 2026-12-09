@@ -298,6 +298,7 @@ void UAbyssAudioSystem::Initialize(FSubsystemCollectionBase& Collection)
 	Remake = MakeShared<FAbyssAudioRemake>();
 	MusicVoices.SetNum(AbyssAudioSystemPrivate::MusicSlots);
 	MusicComponents.SetNum(AbyssAudioSystemPrivate::MusicSlots);
+	MusicStemComponents.SetNum(AbyssAudioSystemPrivate::MusicSlots * 4);
 
 	UAbyssGameInstance* GI = GetAbyssGameInstance();
 	check(GI != nullptr);
@@ -379,6 +380,7 @@ void UAbyssAudioSystem::Deinitialize()
 	EmitterComponents.Reset();
 	Remake.Reset();
 	MusicComponents.Reset();
+	MusicStemComponents.Reset();
 	Sounds.Reset();
 	bReady = false;
 	Super::Deinitialize();
@@ -654,6 +656,10 @@ void UAbyssAudioSystem::SetSuspended(bool bSuspend)
 	{
 		Persistent.Add(Comp.Get());
 	}
+	for (const TObjectPtr<UAudioComponent>& Comp : MusicStemComponents)
+	{
+		Persistent.Add(Comp.Get());
+	}
 	Persistent.Add(StingerComponent.Get());
 	Persistent.Add(WhisperComponent.Get());
 	Persistent.Add(AmbienceComponent.Get());
@@ -818,6 +824,55 @@ double UAbyssAudioSystem::ResolveTrackDuration(const FAbyssMusicTrackDef& Track,
 	return 0.0;
 }
 
+bool UAbyssAudioSystem::IsMusicVoiceSounding(int32 Slot) const
+{
+	if (!MusicVoices.IsValidIndex(Slot))
+	{
+		return false;
+	}
+	if (MusicVoices[Slot].bFourStem)
+	{
+		for (int32 S = 0; S < 4; ++S)
+		{
+			const int32 Idx = Slot * 4 + S;
+			if (MusicStemComponents.IsValidIndex(Idx) && AbyssAudioSystemPrivate::IsSounding(MusicStemComponents[Idx]))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+	return MusicComponents.IsValidIndex(Slot) && AbyssAudioSystemPrivate::IsSounding(MusicComponents[Slot]);
+}
+
+UAudioComponent* UAbyssAudioSystem::EnsureStemComponent(int32 Slot, int32 StemIndex, USoundBase* Sound)
+{
+	UWorld* AudioWorld = GetAudioWorld();
+	const int32 FlatIdx = Slot * 4 + StemIndex;
+	if (AudioWorld == nullptr || StemIndex < 0 || StemIndex >= 4 || !MusicStemComponents.IsValidIndex(FlatIdx))
+	{
+		return nullptr;
+	}
+	TObjectPtr<UAudioComponent>& Comp = MusicStemComponents[FlatIdx];
+	if (!IsValid(Comp) || Comp->GetWorld() != AudioWorld)
+	{
+		Comp = UGameplayStatics::CreateSound2D(AudioWorld, Sound, 1.f, 1.f, 0.f, nullptr,
+			/*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
+		if (Comp != nullptr)
+		{
+			Comp->bIsUISound = true;
+			Comp->bAllowSpatialization = false;
+		}
+		return Comp;
+	}
+	if (Comp->IsPlaying())
+	{
+		Comp->Stop();
+	}
+	Comp->SetSound(Sound);
+	return Comp;
+}
+
 UAudioComponent* UAbyssAudioSystem::EnsureMusicComponent(int32 Slot, USoundBase* Sound)
 {
 	UWorld* AudioWorld = GetAudioWorld();
@@ -856,11 +911,27 @@ void UAbyssAudioSystem::PlayMusic(FName TrackKey, float FadeOutSec, float FadeIn
 	{
 		const FMusicVoice& Voice = MusicVoices[I];
 		if (Voice.bActive && Voice.TrackKey == TrackKey && !TrackKey.IsNone() && !bRestart &&
-			AbyssAudioSystemPrivate::IsSounding(MusicComponents[I]))
+			IsMusicVoiceSounding(I))
 		{
 			return;
 		}
 	}
+
+	auto StopSlotComponents = [this](int32 SlotIdx)
+	{
+		if (MusicComponents.IsValidIndex(SlotIdx) && IsValid(MusicComponents[SlotIdx]))
+		{
+			MusicComponents[SlotIdx]->Stop();
+		}
+		for (int32 S = 0; S < 4; ++S)
+		{
+			const int32 FlatIdx = SlotIdx * 4 + S;
+			if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+			{
+				MusicStemComponents[FlatIdx]->Stop();
+			}
+		}
+	};
 
 	// 1) A voice still fading out from an earlier change stops now (never orphaned, FIX Q4).
 	for (int32 I = 0; I < MusicVoices.Num(); ++I)
@@ -869,10 +940,7 @@ void UAbyssAudioSystem::PlayMusic(FName TrackKey, float FadeOutSec, float FadeIn
 		if (Voice.bFadingOut)
 		{
 			ResumePositions.Add(Voice.TrackKey, Voice.PositionSec);
-			if (IsValid(MusicComponents[I]))
-			{
-				MusicComponents[I]->Stop();
-			}
+			StopSlotComponents(I);
 			Voice = FMusicVoice();
 		}
 	}
@@ -885,21 +953,31 @@ void UAbyssAudioSystem::PlayMusic(FName TrackKey, float FadeOutSec, float FadeIn
 			continue;
 		}
 		ResumePositions.Add(Voice.TrackKey, Voice.PositionSec);
-		UAudioComponent* Comp = MusicComponents[I];
 		// A paused (soundtrack) voice would never advance its fade: it stops at once.
-		if (AbyssAudioSystemPrivate::IsSounding(Comp) && FadeOutSec > 0.f && !Voice.bPaused)
+		if (IsMusicVoiceSounding(I) && FadeOutSec > 0.f && !Voice.bPaused)
 		{
-			Comp->FadeOut(FadeOutSec, 0.f, EAudioFaderCurve::Linear);
+			if (Voice.bFourStem)
+			{
+				for (int32 S = 0; S < 4; ++S)
+				{
+					const int32 FlatIdx = I * 4 + S;
+					if (MusicStemComponents.IsValidIndex(FlatIdx) && AbyssAudioSystemPrivate::IsSounding(MusicStemComponents[FlatIdx]))
+					{
+						MusicStemComponents[FlatIdx]->FadeOut(FadeOutSec, 0.f, EAudioFaderCurve::Linear);
+					}
+				}
+			}
+			else if (MusicComponents.IsValidIndex(I) && AbyssAudioSystemPrivate::IsSounding(MusicComponents[I]))
+			{
+				MusicComponents[I]->FadeOut(FadeOutSec, 0.f, EAudioFaderCurve::Linear);
+			}
 			Voice.bActive = false;
 			Voice.bFadingOut = true;
 			Voice.FadeOutRemainingSec = FadeOutSec;
 		}
 		else
 		{
-			if (IsValid(Comp))
-			{
-				Comp->Stop();
-			}
+			StopSlotComponents(I);
 			Voice = FMusicVoice();
 		}
 	}
@@ -911,6 +989,94 @@ void UAbyssAudioSystem::PlayMusic(FName TrackKey, float FadeOutSec, float FadeIn
 		return;  // silence (no theme for the zone)
 	}
 	const FAbyssMusicTrackDef Track = Manifest.ResolveTrack(TrackKey);
+
+	// Try synchronized 4-stem interactive playback first when the track defines stem SoundWaves.
+	if (Track.HasStems())
+	{
+		USoundBase* StemSounds[4] = { nullptr, nullptr, nullptr, nullptr };
+		int32 LoadedStems = 0;
+		for (int32 S = 0; S < 4; ++S)
+		{
+			if (!Track.StemAssets[S].IsNone())
+			{
+				StemSounds[S] = GetSound(Track.StemAssets[S], AbyssAudioSystemPrivate::MusicFolder);
+				if (StemSounds[S] != nullptr)
+				{
+					++LoadedStems;
+				}
+			}
+		}
+		if (StemSounds[0] != nullptr && LoadedStems >= 2)
+		{
+			const int32 Slot = FindFreeMusicSlot();
+			if (Slot != INDEX_NONE)
+			{
+				const double Duration = ResolveTrackDuration(Track, StemSounds[0]);
+				double StartSec = 0.0;
+				if (!bRestart)
+				{
+					if (const double* Saved = ResumePositions.Find(TrackKey))
+					{
+						StartSec = Duration > 0.0 ? FMath::Fmod(*Saved, Duration) : 0.0;
+					}
+				}
+				FMusicVoice& Voice = MusicVoices[Slot];
+				Voice = FMusicVoice();
+				Voice.TrackKey = TrackKey;
+				Voice.Gain = Track.Gain;
+				Voice.PositionSec = StartSec;
+				Voice.DurationSec = Duration;
+				Voice.bLoop = bLoopRequested;
+				Voice.bActive = true;
+				Voice.bFourStem = true;
+
+				const float Bus = MusicBusGain();
+				int32 StartedCount = 0;
+				for (int32 S = 0; S < 4; ++S)
+				{
+					const FAbyssAudioAssetDef* StemAssetDef = !Track.StemAssets[S].IsNone() ? Manifest.FindAsset(Track.StemAssets[S]) : nullptr;
+					Voice.StemAssetGains[S] = StemAssetDef != nullptr ? StemAssetDef->Gain : 1.f;
+					if (StemSounds[S] == nullptr)
+					{
+						const int32 FlatIdx = Slot * 4 + S;
+						if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+						{
+							MusicStemComponents[FlatIdx]->Stop();
+						}
+						continue;
+					}
+					UAudioComponent* StemComp = EnsureStemComponent(Slot, S, StemSounds[S]);
+					if (StemComp == nullptr)
+					{
+						continue;
+					}
+					const float StemVol = FMath::Max(0.0001f, Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus);
+					StemComp->SetVolumeMultiplier(StemVol);
+					if (FadeInSec > 0.f)
+					{
+						StemComp->FadeIn(FadeInSec, 1.f, static_cast<float>(StartSec), EAudioFaderCurve::Linear);
+					}
+					else
+					{
+						StemComp->Play(static_cast<float>(StartSec));
+					}
+					if (bSuspended)
+					{
+						StemComp->SetPaused(true);
+					}
+					++StartedCount;
+				}
+				if (StartedCount > 0)
+				{
+					UE_LOG(LogAbyss, Verbose, TEXT("Audio: 4-stem music %s (%d stems at %.2f s, fade out %.2f / in %.2f)"),
+						*TrackKey.ToString(), StartedCount, StartSec, FadeOutSec, FadeInSec);
+					return;
+				}
+				Voice = FMusicVoice();
+			}
+		}
+	}
+
 	USoundBase* Sound = GetSound(Track.Asset, AbyssAudioSystemPrivate::MusicFolder);
 	if (Sound == nullptr)
 	{
@@ -983,6 +1149,14 @@ void UAbyssAudioSystem::StopAllMusic()
 		{
 			MusicComponents[I]->Stop();
 		}
+		for (int32 S = 0; S < 4; ++S)
+		{
+			const int32 FlatIdx = I * 4 + S;
+			if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+			{
+				MusicStemComponents[FlatIdx]->Stop();
+			}
+		}
 		MusicVoices[I] = FMusicVoice();
 	}
 	CurrentTrack = NAME_None;
@@ -991,6 +1165,20 @@ void UAbyssAudioSystem::StopAllMusic()
 
 void UAbyssAudioSystem::TickMusic(float RealDeltaSec)
 {
+	// Smoothly crossfade 4-stem layer gains toward live combat threat targets.
+	AbyssMusicRules::FStemMix CurrentMix;
+	AbyssMusicRules::FStemMix TargetMix;
+	for (int32 S = 0; S < 4; ++S)
+	{
+		CurrentMix.Gain[S] = StemMixCurrent[S];
+		TargetMix.Gain[S] = StemMixTarget[S];
+	}
+	AbyssMusicRules::StepStemMix(CurrentMix, TargetMix, bSuspended ? 0.f : RealDeltaSec);
+	for (int32 S = 0; S < 4; ++S)
+	{
+		StemMixCurrent[S] = CurrentMix.Gain[S];
+	}
+
 	const float Bus = MusicBusGain();
 	for (int32 I = 0; I < MusicVoices.Num(); ++I)
 	{
@@ -999,7 +1187,6 @@ void UAbyssAudioSystem::TickMusic(float RealDeltaSec)
 		{
 			continue;
 		}
-		UAudioComponent* Comp = MusicComponents.IsValidIndex(I) ? MusicComponents[I].Get() : nullptr;
 		const bool bHeld = bSuspended || Voice.bPaused;
 		if (!bHeld)
 		{
@@ -1013,20 +1200,33 @@ void UAbyssAudioSystem::TickMusic(float RealDeltaSec)
 		{
 			ResumePositions.Add(Voice.TrackKey, Voice.PositionSec);
 		}
+
+		const bool bSounding = IsMusicVoiceSounding(I);
 		if (Voice.bFadingOut)
 		{
 			Voice.FadeOutRemainingSec -= bHeld ? 0.0 : RealDeltaSec;
-			if (Voice.FadeOutRemainingSec <= 0.0 || !AbyssAudioSystemPrivate::IsSounding(Comp))
+			if (Voice.FadeOutRemainingSec <= 0.0 || !bSounding)
 			{
-				if (IsValid(Comp))
+				if (Voice.bFourStem)
 				{
-					Comp->Stop();
+					for (int32 S = 0; S < 4; ++S)
+					{
+						const int32 FlatIdx = I * 4 + S;
+						if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+						{
+							MusicStemComponents[FlatIdx]->Stop();
+						}
+					}
+				}
+				else if (MusicComponents.IsValidIndex(I) && IsValid(MusicComponents[I]))
+				{
+					MusicComponents[I]->Stop();
 				}
 				Voice = FMusicVoice();
 				continue;
 			}
 		}
-		else if (!bHeld && !AbyssAudioSystemPrivate::IsSounding(Comp))
+		else if (!bHeld && !bSounding)
 		{
 			// A one-shot (victory) reached its end; the director sends the next track after its hold.
 			Voice = FMusicVoice();
@@ -1036,15 +1236,45 @@ void UAbyssAudioSystem::TickMusic(float RealDeltaSec)
 			Voice.PositionSec >= Voice.DurationSec)
 		{
 			// One-shot request on a looping asset: end it at its length.
-			if (IsValid(Comp))
+			if (Voice.bFourStem)
 			{
-				Comp->FadeOut(0.25f, 0.f, EAudioFaderCurve::Linear);
+				for (int32 S = 0; S < 4; ++S)
+				{
+					const int32 FlatIdx = I * 4 + S;
+					if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+					{
+						MusicStemComponents[FlatIdx]->FadeOut(0.25f, 0.f, EAudioFaderCurve::Linear);
+					}
+				}
+			}
+			else if (MusicComponents.IsValidIndex(I) && IsValid(MusicComponents[I]))
+			{
+				MusicComponents[I]->FadeOut(0.25f, 0.f, EAudioFaderCurve::Linear);
 			}
 			Voice.bActive = false;
 			Voice.bFadingOut = true;
 			Voice.FadeOutRemainingSec = 0.25;
 		}
-		AbyssAudioSystemPrivate::SetVolumeIfChanged(Comp, Voice.Gain * Bus);
+
+		if (Voice.bFourStem)
+		{
+			for (int32 S = 0; S < 4; ++S)
+			{
+				const int32 FlatIdx = I * 4 + S;
+				UAudioComponent* StemComp = MusicStemComponents.IsValidIndex(FlatIdx) ? MusicStemComponents[FlatIdx].Get() : nullptr;
+				if (IsValid(StemComp) && StemComp->IsPlaying())
+				{
+					// Keep silent stems at a tiny non-zero floor so all 4 layers stay sample-synchronized.
+					const float StemVol = FMath::Max(0.0001f, Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus);
+					AbyssAudioSystemPrivate::SetVolumeIfChanged(StemComp, StemVol);
+				}
+			}
+		}
+		else
+		{
+			UAudioComponent* Comp = MusicComponents.IsValidIndex(I) ? MusicComponents[I].Get() : nullptr;
+			AbyssAudioSystemPrivate::SetVolumeIfChanged(Comp, Voice.Gain * Bus);
+		}
 	}
 }
 
@@ -1910,8 +2140,70 @@ void UAbyssAudioSystem::HandleFrame(const abyss::Snapshot& Snap, const FAbyssFra
 		}
 	}
 	BindHero(Snap);
+	UpdateCombatThreat(Snap);
 	TickFootstepFallback(Snap, static_cast<float>(Frame.RealDeltaMs / 1000.0));
 	TickRemake(Snap, static_cast<float>(FMath::Max(0.0, Frame.RealDeltaMs) / 1000.0));
+}
+
+void UAbyssAudioSystem::UpdateCombatThreat(const abyss::Snapshot& Snap)
+{
+	AbyssMusicRules::FThreatInputs Inputs;
+	Inputs.bBossActive = Snap.bossBar.show || !Snap.arenas.empty();
+	Inputs.bHeroAwakening = Snap.hero.resonating;
+	[&](const auto& HeroViewRef)
+	{
+		if constexpr (requires { HeroViewRef.awakened; })
+		{
+			Inputs.bHeroAwakening = Inputs.bHeroAwakening || HeroViewRef.awakened;
+		}
+	}(Snap.hero);
+	if (Snap.hero.maxHp > 0.0)
+	{
+		Inputs.HeroHpFraction = static_cast<float>(FMath::Clamp(Snap.hero.hp / Snap.hero.maxHp, 0.0, 1.0));
+	}
+	constexpr double CombatRangeSq = 14.0 * 14.0;
+	const uint32 StunBit = 1u << static_cast<uint32>(abyss::StatusType::Stun);
+	for (const abyss::MonsterView& Monster : Snap.monsters)
+	{
+		if (!Monster.alive)
+		{
+			continue;
+		}
+		const bool bEngaged = Monster.state == abyss::MonsterState::Chase || Monster.state == abyss::MonsterState::Attack;
+		const double DistSq = FMath::Square(Monster.pos.x - Snap.hero.pos.x) + FMath::Square(Monster.pos.y - Snap.hero.pos.y);
+		if (!bEngaged && DistSq > CombatRangeSq)
+		{
+			continue;
+		}
+		if (bEngaged)
+		{
+			++Inputs.ActiveHostiles;
+			if (Monster.elite)
+			{
+				Inputs.bHasElite = true;
+			}
+			if ((Monster.statusMask & StunBit) != 0u)
+			{
+				Inputs.bHasStaggered = true;
+			}
+			[&](const auto& MonsterViewRef)
+			{
+				if constexpr (requires { MonsterViewRef.staggered; })
+				{
+					if (MonsterViewRef.staggered)
+					{
+						Inputs.bHasStaggered = true;
+					}
+				}
+			}(Monster);
+		}
+	}
+	const AbyssMusicRules::ECombatThreat Threat = AbyssMusicRules::ClassifyCombatThreat(Inputs);
+	const AbyssMusicRules::FStemMix Mix = AbyssMusicRules::TargetStemMix(Threat);
+	for (int32 S = 0; S < 4; ++S)
+	{
+		StemMixTarget[S] = Mix.Gain[S];
+	}
 }
 
 void UAbyssAudioSystem::BindHero(const abyss::Snapshot& Snap)
@@ -2783,7 +3075,18 @@ void UAbyssAudioSystem::JukeboxSetPaused(bool bPaused)
 		return;
 	}
 	Voice.bPaused = bPaused;
-	if (UAudioComponent* Comp = MusicComponents[Slot].Get(); IsValid(Comp))
+	if (Voice.bFourStem)
+	{
+		for (int32 S = 0; S < 4; ++S)
+		{
+			const int32 FlatIdx = Slot * 4 + S;
+			if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+			{
+				MusicStemComponents[FlatIdx]->SetPaused(bPaused || bSuspended);
+			}
+		}
+	}
+	else if (UAudioComponent* Comp = MusicComponents[Slot].Get(); IsValid(Comp))
 	{
 		Comp->SetPaused(bPaused || bSuspended);
 	}
@@ -2802,16 +3105,35 @@ void UAbyssAudioSystem::JukeboxSeek(float Seconds)
 		return;
 	}
 	FMusicVoice& Voice = MusicVoices[Slot];
-	UAudioComponent* Comp = MusicComponents[Slot].Get();
-	if (!IsValid(Comp))
-	{
-		return;
-	}
 	const double MaxSec = Voice.DurationSec > 0.0 ? FMath::Max(0.0, Voice.DurationSec - 0.05) : TNumericLimits<float>::Max();
 	const double Target = FMath::Clamp(static_cast<double>(Seconds), 0.0, MaxSec);
-	Comp->SetVolumeMultiplier(Voice.Gain * MusicBusGain());
-	Comp->Play(static_cast<float>(Target));
-	Comp->SetPaused(Voice.bPaused || bSuspended);
+	if (Voice.bFourStem)
+	{
+		const float Bus = MusicBusGain();
+		for (int32 S = 0; S < 4; ++S)
+		{
+			const int32 FlatIdx = Slot * 4 + S;
+			UAudioComponent* StemComp = MusicStemComponents.IsValidIndex(FlatIdx) ? MusicStemComponents[FlatIdx].Get() : nullptr;
+			if (IsValid(StemComp) && StemComp->Sound != nullptr)
+			{
+				const float StemVol = FMath::Max(0.0001f, Voice.Gain * Voice.StemAssetGains[S] * StemMixCurrent[S] * Bus);
+				StemComp->SetVolumeMultiplier(StemVol);
+				StemComp->Play(static_cast<float>(Target));
+				StemComp->SetPaused(Voice.bPaused || bSuspended);
+			}
+		}
+	}
+	else
+	{
+		UAudioComponent* Comp = MusicComponents[Slot].Get();
+		if (!IsValid(Comp))
+		{
+			return;
+		}
+		Comp->SetVolumeMultiplier(Voice.Gain * MusicBusGain());
+		Comp->Play(static_cast<float>(Target));
+		Comp->SetPaused(Voice.bPaused || bSuspended);
+	}
 	Voice.PositionSec = Target;
 	ResumePositions.Add(Voice.TrackKey, Target);
 }
@@ -2890,7 +3212,18 @@ void UAbyssAudioSystem::TickJukebox()
 	{
 		Voice.PositionSec = Voice.DurationSec;
 		Voice.bPaused = true;
-		if (UAudioComponent* Comp = MusicComponents[Slot].Get(); IsValid(Comp))
+		if (Voice.bFourStem)
+		{
+			for (int32 S = 0; S < 4; ++S)
+			{
+				const int32 FlatIdx = Slot * 4 + S;
+				if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+				{
+					MusicStemComponents[FlatIdx]->SetPaused(true);
+				}
+			}
+		}
+		else if (UAudioComponent* Comp = MusicComponents[Slot].Get(); IsValid(Comp))
 		{
 			Comp->SetPaused(true);
 		}
@@ -2909,7 +3242,18 @@ void UAbyssAudioSystem::EndJukebox()
 		if (MusicVoices[I].bPaused)
 		{
 			MusicVoices[I].bPaused = false;
-			if (MusicComponents.IsValidIndex(I) && IsValid(MusicComponents[I]))
+			if (MusicVoices[I].bFourStem)
+			{
+				for (int32 S = 0; S < 4; ++S)
+				{
+					const int32 FlatIdx = I * 4 + S;
+					if (MusicStemComponents.IsValidIndex(FlatIdx) && IsValid(MusicStemComponents[FlatIdx]))
+					{
+						MusicStemComponents[FlatIdx]->SetPaused(bSuspended);
+					}
+				}
+			}
+			else if (MusicComponents.IsValidIndex(I) && IsValid(MusicComponents[I]))
 			{
 				MusicComponents[I]->SetPaused(bSuspended);
 			}
@@ -2956,11 +3300,12 @@ FString UAbyssAudioSystem::DescribeState() const
 	for (int32 I = 0; I < MusicVoices.Num(); ++I)
 	{
 		const FMusicVoice& Voice = MusicVoices[I];
-		Out += FString::Printf(TEXT("  voice %d: %s %s%s pos %.2f / %.2f s gain %.3f playing=%d\n"), I,
+		Out += FString::Printf(TEXT("  voice %d: %s %s%s%s pos %.2f / %.2f s gain %.3f playing=%d\n"), I,
 			*Voice.TrackKey.ToString(), Voice.bActive ? TEXT("active") : (Voice.bFadingOut ? TEXT("fading") : TEXT("idle")),
 			Voice.bPaused ? TEXT(" paused") : TEXT(""),
+			Voice.bFourStem ? TEXT(" [4-stem]") : TEXT(""),
 			Voice.PositionSec, Voice.DurationSec, Voice.Gain,
-			MusicComponents.IsValidIndex(I) && AbyssAudioSystemPrivate::IsSounding(MusicComponents[I]) ? 1 : 0);
+			IsMusicVoiceSounding(I) ? 1 : 0);
 	}
 	for (const TPair<FName, double>& Pair : ResumePositions)
 	{

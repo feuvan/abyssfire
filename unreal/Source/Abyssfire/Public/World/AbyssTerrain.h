@@ -18,6 +18,14 @@ namespace abyss
 	class ZoneGrid;
 }
 
+struct FAbyssTerrainDais
+{
+	FVector2D TileCenter = FVector2D::ZeroVector;
+	float RadiusTiles = 3.5f;
+	float ElevationCm = 42.f;
+	float BlendTiles = 2.5f;
+};
+
 struct FAbyssTerrainSettings
 {
 	int32 SkirtTiles = 18;
@@ -28,6 +36,12 @@ struct FAbyssTerrainSettings
 	float BankWidthTiles = 0.3f;
 	float SkirtHillCm = 180.f;
 	float SkirtRampTiles = 4.f;
+	/** Amplified 3D terrain verticality: multi-octave rolling relief, sunken dirt trenches, raised stone roads,
+	 *  carved river/seep banks, and elevated camp/boss daises. Automatically suppressed when bVoidRock is true. */
+	bool bEnableRelief = true;
+	float ReliefScale = 1.f;
+	float MacroReliefCm = 38.f;
+	TArray<FAbyssTerrainDais> DaisPoints;
 	/**
 	 * Wave 3 (a sub-dungeon is cut out of solid rock; implementation-plan.md 3D notes 23 / 24): the ground under wall
 	 * tiles that touch no open tile, and everything beyond the map, is void - vertex colour A = 0 there (bilinear over
@@ -65,8 +79,10 @@ public:
 	bool IsWaterTile(int32 Col, int32 Row) const;
 	bool InMap(int32 Col, int32 Row) const { return Col >= 0 && Row >= 0 && Col < Cols && Row < Rows; }
 
-	/** Ground height (uu) at a UE world XY: bilinear on the vertex grid (exactly 0 on walkable ground). */
+	/** Ground height (uu) at a UE world XY: bilinear on the vertex grid. */
 	float GetHeight(double WorldX, double WorldY) const;
+	/** Smooth terrain surface normal at a UE world XY (central difference on GetHeight). */
+	FVector GetNormal(double WorldX, double WorldY) const;
 	/** Ray / height-field intersection (input picking, ue58-platform.md 8.4). Dir need not be normalised. */
 	bool Raycast(const FVector& Origin, const FVector& Dir, double MaxDistance, FVector& OutHit) const;
 
@@ -87,6 +103,7 @@ private:
 	int32 VertexIndex(int32 I, int32 J) const { return J * VertsX + I; }
 	FVector2D VertexTilePos(int32 I, int32 J) const;
 	float ComputeWaterDistance(double X, double Y) const;
+	float SampleTileGridBilinear(const TArray<float>& Grid, double X, double Y, float OutsideValue) const;
 	float ComputeHeight(double X, double Y, float& OutWaterDepth01, float& OutWall01, float& OutSkirt01) const;
 	FVector VertexNormal(int32 I, int32 J) const;
 
@@ -95,6 +112,8 @@ private:
 	int32 Rows = 0;
 	TArray<uint8> Tiles;      // row-major tile types
 	TArray<uint8> Walkable;   // row-major
+	TArray<float> SmoothedTileRelief; // row-major smoothed tile-type sculptural relief (uu)
+	TArray<float> WaterBankFactor;    // row-major [0..1]: 1 at/adjacent to water, 0 away from water
 	int32 VertsX = 0;
 	int32 VertsY = 0;
 	double OriginX = 0.0;     // tile-space position of vertex (0, 0)

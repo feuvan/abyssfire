@@ -17,10 +17,10 @@ namespace AbyssPlatform
 	ABYSSFIRE_API bool ResolveTouchMode(EAbyssControlLayout Layout);
 
 	/**
-	 * The render tier (ue58-platform.md 6.8). Explicit setting wins; else the console variable abyss.Quality (0/1/2,
-	 * set by device profiles on mobile or -abyssquality=<0|1|2|low|balanced|high>); else on mobile Balanced; else the
-	 * web rule (RenderQuality.ts:50-62) on the default window: <= 4 cores or <= 4 GB -> Low; physical pixel budget
-	 * W*H > 5 000 000 -> Low; DPI scale >= 2 and budget <= 3 700 000 -> High; else Balanced.
+	 * The render tier (ue58-platform.md 6.8). Explicit setting wins; else the console variable abyss.Quality (0/1/2/3,
+	 * set by device profiles on mobile or -abyssquality=<0|1|2|3|low|balanced|high|epic>); else on mobile Balanced;
+	 * else on Apple Silicon Mac or high-end desktop (>= 8 cores & >= 16 GB RAM) Epic; else the web rule on the default
+	 * window: <= 4 cores or <= 4 GB -> Low; pixel budget > 5M -> Low; DPI >= 2 and <= 3.7M -> High; else Balanced.
 	 */
 	ABYSSFIRE_API EAbyssQualityTier ResolveQualityTier(EAbyssQualitySetting Setting);
 
