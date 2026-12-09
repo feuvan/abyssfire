@@ -1066,7 +1066,7 @@ def classify_texture(name: str) -> tuple[str, str, bool]:
         return "mask", paths.TEXTURES_DIR, False
     if name.startswith("T_AF_PBR_") and name.endswith("_E"):
         return "world", paths.TEXTURES_DIR, True
-    if name.startswith("T_UI_Portrait_") or name.startswith("T_UI_Emblem_"):
+    if name.startswith("T_UI_Portrait_") or name.startswith("T_UI_Emblem_") or name.startswith("portrait_"):
         return "ui_portrait", paths.UI_PORTRAITS_DIR, True
     if name.startswith("T_UI_") or name.startswith("icon_"):
         return "ui_icon", paths.UI_ICONS_DIR, True
@@ -1299,6 +1299,78 @@ def plan_terrain_instances(data: dict[str, Any], textures: list[TextureEntry], p
                     textures=lab_bound,
                 ),
                 "terrain labyrinth obsidian",
+            ))
+
+    # Wave 4: Chapter 2 Hanging Wood & Root Barrow dedicated 2K PBR terrain instances
+    # (`MI_AF_Terrain_HangingWood` for twilight_forest, `MI_AF_Terrain_Barrow` for sub_hw_barrow).
+    hw_surf = tpbr.get("HangingWoodMoss") if isinstance(tpbr, dict) else None
+    if isinstance(hw_surf, dict):
+        hw_bc = str((hw_surf.get("bc") or {}).get("name") or "")
+        hw_n = str((hw_surf.get("n") or {}).get("name") or "")
+        hw_orm = str((hw_surf.get("orm") or {}).get("name") or "")
+        hw_h = str((hw_surf.get("h") or {}).get("name") or "")
+        if hw_bc in have and hw_n in have and hw_orm in have and hw_h in have:
+            hw_section = (data.get("terrain") or {}).get("hangwood")
+            hw_layers = hw_section.get("layers") if isinstance(hw_section, dict) else {}
+            hw_details = str(((hw_section.get("details") or {}).get("texture") or "")) if isinstance(hw_section, dict) else ""
+            hw_water = str(((hw_layers.get("3") or {}).get("texture") or "")) if isinstance(hw_layers, dict) else ""
+
+            hw_bound: dict[str, str] = {}
+            for tile in paths.TERRAIN_PAINT_TILES:
+                if tile == 3 and hw_water in have:
+                    hw_bound[paths.terrain_layer_param(tile)] = hw_water
+                else:
+                    hw_bound[paths.terrain_layer_param(tile)] = hw_bc
+            if hw_details in have:
+                hw_bound[paths.TERRAIN_DETAILS_PARAM] = hw_details
+            hw_bound["TerrainPBR0_N"] = hw_n
+            hw_bound["TerrainPBR0_ORM"] = hw_orm
+            hw_bound["TerrainPBR0_H"] = hw_h
+            mud_surf = tpbr.get("RuttedMudTrench")
+            if isinstance(mud_surf, dict):
+                for ch, suffix in (("n", "N"), ("orm", "ORM"), ("h", "H")):
+                    tname = str((mud_surf.get(ch) or {}).get("name") or "")
+                    if tname and tname in have:
+                        hw_bound[f"TerrainPBR1_{suffix}"] = tname
+            out.append((
+                InstancePlan(
+                    "MI_AF_Terrain_HangingWood",
+                    paths.M_TERRAIN_PAINTED,
+                    scalars={"TerrainNormalStrength": 1.12},
+                    textures=hw_bound,
+                ),
+                "terrain hanging wood moss",
+            ))
+
+            # Subterranean Root Barrow: moss-encrusted crypt flagstones blending CathedralFlagstone + HangingWoodMoss
+            stone_surf = tpbr.get("CathedralFlagstone") if isinstance(tpbr, dict) else None
+            stone_bc = str((stone_surf.get("bc") or {}).get("name") or "") if isinstance(stone_surf, dict) else ""
+            barrow_bound: dict[str, str] = {}
+            for tile in paths.TERRAIN_PAINT_TILES:
+                if tile == 3 and hw_water in have:
+                    barrow_bound[paths.terrain_layer_param(tile)] = hw_water
+                elif tile == 2 and stone_bc in have:
+                    barrow_bound[paths.terrain_layer_param(tile)] = stone_bc
+                else:
+                    barrow_bound[paths.terrain_layer_param(tile)] = hw_bc
+            if hw_details in have:
+                barrow_bound[paths.TERRAIN_DETAILS_PARAM] = hw_details
+            barrow_bound["TerrainPBR0_N"] = hw_n
+            barrow_bound["TerrainPBR0_ORM"] = hw_orm
+            barrow_bound["TerrainPBR0_H"] = hw_h
+            if isinstance(stone_surf, dict):
+                for ch, suffix in (("n", "N"), ("orm", "ORM"), ("h", "H")):
+                    tname = str((stone_surf.get(ch) or {}).get("name") or "")
+                    if tname and tname in have:
+                        barrow_bound[f"TerrainPBR1_{suffix}"] = tname
+            out.append((
+                InstancePlan(
+                    "MI_AF_Terrain_Barrow",
+                    paths.M_TERRAIN_PAINTED,
+                    scalars={"PrimaryTileId": 2.0, "TerrainNormalStrength": 1.15},
+                    textures=barrow_bound,
+                ),
+                "terrain root barrow",
             ))
     return out
 

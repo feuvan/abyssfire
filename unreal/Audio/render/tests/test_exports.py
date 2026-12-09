@@ -38,10 +38,10 @@ SR = 48000
 
 pytestmark = pytest.mark.skipif(not MANIFEST.exists(), reason="no rendered exports in this checkout")
 
-# Chapter 1 + Wave 2 package budget (README "Package budget"; Wave 2 adds 4-stem Labyrinth adaptive music + 8 SFX).
-BUDGET_OGG_MB = {"Music": 24.0, "Ambience": 4.0, "SFX": 2.8, "Stingers": 1.2, "Footsteps": 0.1}
-BUDGET_TOTAL_OGG_MB = 31.5
-BUDGET_RETAINED_MB = 2.9  # RETAIN_ON_LOAD ADPCM, resident for the whole session (4 bits per sample)
+# Chapter 1 + Wave 2 + Wave 4 package budget (Wave 4 adds 4-stem hangwood_eclipse adaptive music + 6 Ch2 SFX).
+BUDGET_OGG_MB = {"Music": 26.0, "Ambience": 4.0, "SFX": 3.2, "Stingers": 1.2, "Footsteps": 0.1}
+BUDGET_TOTAL_OGG_MB = 34.0
+BUDGET_RETAINED_MB = 3.3  # RETAIN_ON_LOAD ADPCM, resident for the whole session (4 bits per sample)
 
 
 @pytest.fixture(scope="module")
@@ -353,6 +353,49 @@ def test_wave3_breach_and_armor_sfx_cues(manifest):
     )
     for cid, asset_name in w3_cues:
         assert cid in manifest["cues"], f"Missing Wave 3 cue: {cid}"
+        assert manifest["cues"][cid]["assets"] == [asset_name], cid
+        assert manifest["cues"][cid].get("loop", False) is False, cid
+        e = manifest["assets"][asset_name]
+        assert e["sampleRate"] == 48000 and e["channels"] == 1 and e["loop"] is False, asset_name
+        assert -3.5 <= e["peakDbfs"] <= -2.5, f"{asset_name}: peak {e['peakDbfs']} dBFS outside -3.5..-2.5 dBFS"
+        assert e["truePeakDbtp"] <= -1.0 and e["limiterGainReductionDb"] == 0.0, asset_name
+
+
+def test_wave4_hangwood_stems_and_sfx_cues(manifest):
+    """Wave 4 3A: 4-stem sample-synchronized hangwood_eclipse adaptive track + 6 normalized Ch2 hybrid-foley SFX."""
+    rules = _import_rules()
+    hw_group = manifest["musicStems"]["hangwood_eclipse"]
+    expected_stems = {
+        "Ambient": "SW_MUS_HangwoodStem_Ambient",
+        "Tension": "SW_MUS_HangwoodStem_Tension",
+        "Percussion": "SW_MUS_HangwoodStem_Percussion",
+        "Choir": "SW_MUS_HangwoodStem_Choir",
+    }
+    expected_lower = {k.lower(): v for k, v in expected_stems.items()}
+    assert hw_group["stems"] == expected_stems
+    assert hw_group["tracks"] == ["hangwood_eclipse"]
+    assert hw_group["lengthSec"] == 32.0
+    assert manifest["music"]["hangwood_eclipse"]["loop"] is True
+    assert manifest["music"]["hangwood_eclipse"]["stems"] == expected_lower
+
+    frame_counts = set()
+    for name in expected_stems.values():
+        e = manifest["assets"][name]
+        assert e["kind"] == "music" and e["channels"] == 2 and e["loop"] is True
+        assert rules.settings_for(e)[3] is True, f"{name} must import with PLAY_WHEN_SILENT"
+        frame_counts.add(e["frames"])
+    assert frame_counts == {1536000}, f"Hangwood stems must be 32s sample-synchronized: {frame_counts}"
+
+    w4_cues = (
+        ("sfx_volgan_chain_snap", "SW_SFX_VolganChainSnap"),
+        ("sfx_volgan_howl", "SW_SFX_VolganHowl"),
+        ("sfx_volgan_eclipse", "SW_SFX_VolganEclipse"),
+        ("sfx_hanged_drop", "SW_SFX_HangedDrop"),
+        ("sfx_unique_eclipse_howl", "SW_SFX_UniqueEclipseHowl"),
+        ("sfx_unique_cantor_choir", "SW_SFX_UniqueCantorChoir"),
+    )
+    for cid, asset_name in w4_cues:
+        assert cid in manifest["cues"], f"Missing Wave 4 cue: {cid}"
         assert manifest["cues"][cid]["assets"] == [asset_name], cid
         assert manifest["cues"][cid].get("loop", False) is False, cid
         e = manifest["assets"][asset_name]
