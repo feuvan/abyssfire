@@ -22,12 +22,14 @@ class SAbyssCombatLog;
 class SAbyssDodgePlate;
 class SAbyssHudBottom;
 class SAbyssInfoPlate;
+class SAbyssLabyrinthHudOverlay;
 class SAbyssMinimap;
 class SAbyssNotices;
 class SAbyssPetMedallion;
 class SAbyssQuestTracker;
 class SAbyssTargetFrame;
 class SAbyssTouchControls;
+class SBox;
 class SConstraintCanvas;
 
 class SAbyssHud : public SCompoundWidget
@@ -74,6 +76,8 @@ private:
 	TSharedPtr<SAbyssDodgePlate> DodgePlate;
 	TSharedPtr<SAbyssBuffRow> Buffs;
 	TSharedPtr<SAbyssPetMedallion> PetMedallion;
+	TSharedPtr<SAbyssLabyrinthHudOverlay> LabyrinthOverlay;
+	TSharedPtr<SBox> EmberTowerButtonBox;
 	TSharedPtr<SAbyssNotices> Notices;
 	TWeakPtr<SAbyssTouchControls> TouchControls;
 	double NextTrackerRefresh = 0.0;

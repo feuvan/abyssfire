@@ -2,6 +2,7 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/SOverlay.h"
 
@@ -25,8 +26,10 @@
 #include "UI/Hud/AbyssMinimapTexture.h"
 #include "UI/Hud/SAbyssHudBottom.h"
 #include "UI/Hud/SAbyssHudWidgets.h"
+#include "UI/Hud/SAbyssLabyrinthHudOverlay.h"
 #include "UI/Hud/SAbyssMinimap.h"
 #include "UI/Hud/SAbyssNotices.h"
+#include "UI/Widgets/AbyssUiWidgets.h"
 #include "World/AbyssSubDungeonRules.h"
 
 void SAbyssHud::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiContext>& InContext, const TSharedRef<FAbyssMinimapTexture>& InMinimap)
@@ -47,7 +50,27 @@ void SAbyssHud::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiCon
 	SAssignNew(DodgePlate, SAbyssDodgePlate, InContext, StateRef);
 	SAssignNew(Buffs, SAbyssBuffRow, InContext, StateRef);
 	SAssignNew(PetMedallion, SAbyssPetMedallion, InContext, StateRef);
+	SAssignNew(LabyrinthOverlay, SAbyssLabyrinthHudOverlay, InContext);
 	SAssignNew(Notices, SAbyssNotices, InContext);
+
+	SAssignNew(EmberTowerButtonBox, SBox)
+	.Visibility(EVisibility::Collapsed)
+	[
+		SNew(SAbyssButton, InContext)
+		.Text_Lambda([this]()
+		{
+			return FText::AsCultureInvariant(FString::Printf(TEXT("%s [H]"),
+				*Ctx->LocOrStr("ui.emberTower.title", TEXT("Ember Tower"))));
+		})
+		.Kind(EAbyssButtonKind::Primary)
+		.FontPx(11.f)
+		.Width(134.f)
+		.Height(26.f)
+		.OnClicked_Lambda([this]()
+		{
+			Ctx->PressAction(EAbyssInputAction::PanelEmberTower);
+		})
+	];
 
 	ChildSlot
 	[
@@ -57,6 +80,10 @@ void SAbyssHud::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiCon
 		[
 			SAssignNew(Canvas, SConstraintCanvas)
 			.Visibility(EVisibility::SelfHitTestInvisible)
+		]
+		+ SOverlay::Slot()
+		[
+			LabyrinthOverlay.ToSharedRef()
 		]
 		+ SOverlay::Slot()
 		[
@@ -80,6 +107,10 @@ void SAbyssHud::RebuildLayout()
 	Bottom->RebuildLayout();
 	CombatLog->SetTouch(bTouch);
 	Tracker->SetTouch(bTouch);
+	if (LabyrinthOverlay.IsValid())
+	{
+		LabyrinthOverlay->MarkDirty();
+	}
 	bTrackerDirty = true;
 
 	const auto Place = [this](const TSharedRef<SWidget>& Widget, const FAnchors& Anchors, const FVector2D& Offset, const FVector2D& Alignment)
@@ -100,6 +131,7 @@ void SAbyssHud::RebuildLayout()
 		Place(Bottom.ToSharedRef(), FAnchors(0.5f, 1.f), FVector2D(0.0, 0.0), FVector2D(0.5, 1.0));
 		Place(CombatLog.ToSharedRef(), FAnchors(0.f, 1.f), FVector2D(12.0, -12.0), FVector2D(0.0, 1.0));
 		Place(DodgePlate.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 12.0), FVector2D(0.0, 0.0));
+		Place(EmberTowerButtonBox.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(142.0, 12.0), FVector2D(0.0, 0.0));
 		Place(Buffs.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 44.0), FVector2D(0.0, 0.0));
 		Place(TargetFrame.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 10.0), FVector2D(0.5, 0.0));
 		Place(BossBar.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 48.0), FVector2D(0.5, 0.0));
@@ -115,6 +147,7 @@ void SAbyssHud::RebuildLayout()
 		const FVector2D LogSize = CombatLog->GetDesignSize();
 		Place(CombatLog.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(16.0, CombatLog->IsExpanded() ? 130.0 : 458.0 - LogSize.Y), FVector2D(0.0, 0.0));
 		Place(Buffs.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(16.0, 92.0), FVector2D(0.0, 0.0));
+		Place(EmberTowerButtonBox.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(16.0, 130.0), FVector2D(0.0, 0.0));
 		Place(TargetFrame.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(-96.0 + TargetFrameX, 10.0), FVector2D(0.5, 0.0));
 		Place(BossBar.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 48.0), FVector2D(0.5, 0.0));
 		Place(InfoPlate.ToSharedRef(), FAnchors(1.f, 0.f), FVector2D(-222.0, 130.0), FVector2D(0.0, 0.0));
@@ -174,6 +207,15 @@ void SAbyssHud::Sync(const abyss::Snapshot& Snap, const FAbyssFrameInfo& Frame)
 		Tracker->Refresh(Snap, false);
 		bTrackerDirty = false;
 		NextTrackerRefresh = Now + 0.25;
+	}
+	if (LabyrinthOverlay.IsValid())
+	{
+		LabyrinthOverlay->Sync(Snap);
+	}
+	if (EmberTowerButtonBox.IsValid())
+	{
+		const bool bShowTowerBtn = !Snap.cinematic && (Snap.homesteadView.towerUnlocked || Snap.homesteadView.inTower);
+		EmberTowerButtonBox->SetVisibility(bShowTowerBtn ? EVisibility::Visible : EVisibility::Collapsed);
 	}
 	if (bLayoutTouch)
 	{

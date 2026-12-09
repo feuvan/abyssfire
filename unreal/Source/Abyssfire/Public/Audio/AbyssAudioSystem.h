@@ -221,6 +221,10 @@ private:
 	void HandleElementalReaction(const abyss::EvElementalReaction& Event);
 	void HandlePropDestroyed(const abyss::EvPropDestroyed& Event);
 	void HandleWallSlam(const abyss::EvWallSlam& Event);
+	// ---- Wave 2: Abyss Labyrinth 2.0 & Ember Tower SFX ----
+	void HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event);
+	void HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event);
+	void HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event);
 
 	// ---- dark remake (U7): tables, music arbitration, ambience layers, cue triggers ----
 	/** Parses the manifest's U7 sections into the remake state (once the manifest is loaded). */

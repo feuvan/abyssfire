@@ -565,3 +565,53 @@ void UAbyssUiSubsystem::PlayUiSound(abyss::SfxId Cue) const
 	Event.source = abyss::kNoEntity;
 	GameInstance->GetEventRouter().On<abyss::EvSfx>().Broadcast(Event);
 }
+
+void UAbyssUiSubsystem::SetEmberTowerPanelOpen(bool bOpen)
+{
+	if (RootWidget.IsValid())
+	{
+		RootWidget->SetEmberTowerOpen(bOpen);
+	}
+}
+
+bool UAbyssUiSubsystem::IsEmberTowerPanelOpen() const
+{
+	return RootWidget.IsValid() && RootWidget->IsEmberTowerOpen();
+}
+
+bool UAbyssUiSubsystem::IsLabyrinthBoonModalOpen() const
+{
+	return RootWidget.IsValid() && RootWidget->IsLabyrinthBoonModalOpen();
+}
+
+void UAbyssUiSubsystem::OpenPanelById(abyss::PanelId Panel)
+{
+	if (RootWidget.IsValid())
+	{
+		RootWidget->OpenPanel(Panel);
+	}
+}
+
+void UAbyssUiSubsystem::ClosePanelById(abyss::PanelId Panel)
+{
+	if (RootWidget.IsValid())
+	{
+		RootWidget->ClosePanel(Panel);
+	}
+}
+
+void UAbyssUiSubsystem::ShowItemTooltipShowcase(const abyss::ItemInstance& Item)
+{
+	if (RootWidget.IsValid())
+	{
+		RootWidget->ShowItemTooltipShowcase(Item);
+	}
+}
+
+void UAbyssUiSubsystem::HideItemTooltipShowcase()
+{
+	if (RootWidget.IsValid())
+	{
+		RootWidget->HideItemTooltipShowcase();
+	}
+}

@@ -346,7 +346,7 @@ abyss::SimConfig UAbyssGameInstance::MakeSimConfig() const
 {
 	abyss::SimConfig Config;
 	Config.touchMode = bTouchMode;
-	Config.milestone1 = true;   // U6 / Q3
+	Config.milestone1 = false;  // Wave 2: Ember Tower Meta-Hub & Abyss Labyrinth 2.0 live by default
 #if UE_BUILD_SHIPPING
 	Config.enableDebugCommands = false;
 #else

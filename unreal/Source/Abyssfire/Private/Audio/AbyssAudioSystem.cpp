@@ -330,6 +330,10 @@ void UAbyssAudioSystem::Initialize(FSubsystemCollectionBase& Collection)
 	Router.On<abyss::EvElementalReaction>().AddUObject(this, &UAbyssAudioSystem::HandleElementalReaction);
 	Router.On<abyss::EvPropDestroyed>().AddUObject(this, &UAbyssAudioSystem::HandlePropDestroyed);
 	Router.On<abyss::EvWallSlam>().AddUObject(this, &UAbyssAudioSystem::HandleWallSlam);
+	// Wave 2: Abyss Labyrinth 2.0 & Ember Tower SFX.
+	Router.On<abyss::EvLabyrinthFloorCleared>().AddUObject(this, &UAbyssAudioSystem::HandleLabyrinthFloorCleared);
+	Router.On<abyss::EvLabyrinthRunEnded>().AddUObject(this, &UAbyssAudioSystem::HandleLabyrinthRunEnded);
+	Router.On<abyss::EvEmberTowerUpdated>().AddUObject(this, &UAbyssAudioSystem::HandleEmberTowerUpdated);
 	Router.OnFrame.AddUObject(this, &UAbyssAudioSystem::HandleFrame);
 	Router.OnSessionStarted.AddUObject(this, &UAbyssAudioSystem::HandleSessionStarted);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssAudioSystem::HandleSessionEnded);
@@ -1716,6 +1720,10 @@ void UAbyssAudioSystem::HandleZone(const abyss::EvZone& Event)
 		break;
 	case abyss::EvZone::Phase::Entered:
 	{
+		if (bReady && !bSuspended && Event.mapId == "abyss_labyrinth")
+		{
+			PlayWave2UiCue(FName(TEXT("sfx_labyrinth_rift_enter")));
+		}
 		FName Asset;
 		const UAbyssGameInstance* GI = GetAbyssGameInstance();
 		if (const FName* ByZone = Manifest.Ambience.ByZone.Find(AbyssAudioSystemPrivate::ToName(Event.mapId)))
@@ -2174,6 +2182,12 @@ void UAbyssAudioSystem::HandleFrame(const abyss::Snapshot& Snap, const FAbyssFra
 		}
 	}
 	BindHero(Snap);
+	if (Snap.labyrinth.active != bLabyrinthMusicActive
+		|| (Snap.labyrinth.active && Snap.labyrinth.cursed) != bLabyrinthMusicCursed
+		|| (Snap.labyrinth.active && Snap.labyrinth.wardenFloor) != bLabyrinthMusicWarden)
+	{
+		SetLabyrinthMusicContext(Snap.labyrinth.active, Snap.labyrinth.cursed, Snap.labyrinth.wardenFloor);
+	}
 	UpdateCombatThreat(Snap);
 	TickFootstepFallback(Snap, static_cast<float>(Frame.RealDeltaMs / 1000.0));
 	TickRemake(Snap, static_cast<float>(FMath::Max(0.0, Frame.RealDeltaMs) / 1000.0));
@@ -3089,6 +3103,38 @@ void UAbyssAudioSystem::HandleWallSlam(const abyss::EvWallSlam& Event)
 	if (bReady && !bSuspended)
 	{
 		PlayNamedCue(FName(TEXT("poise_break")), FVector2D(Event.pos.x, Event.pos.y));
+	}
+}
+
+void UAbyssAudioSystem::HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event)
+{
+	if (bReady && !bSuspended)
+	{
+		PlayWave2UiCue(FName(TEXT("sfx_labyrinth_rift_enter")));
+	}
+}
+
+void UAbyssAudioSystem::HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event)
+{
+	if (bReady && !bSuspended && Event.extracted)
+	{
+		PlayWave2UiCue(FName(TEXT("sfx_labyrinth_rift_enter")));
+	}
+}
+
+void UAbyssAudioSystem::HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event)
+{
+	if (!bReady || bSuspended)
+	{
+		return;
+	}
+	if (Event.action == "buyBlessing" || Event.action == "harvest" || Event.action == "claimExpedition")
+	{
+		PlayWave2UiCue(FName(TEXT("sfx_tower_blessing")));
+	}
+	else if (Event.action == "upgrade" || Event.action == "combineGem" || Event.action == "unlock" || Event.action == "unlockTower")
+	{
+		PlayWave2UiCue(FName(TEXT("sfx_tower_upgrade")));
 	}
 }
 

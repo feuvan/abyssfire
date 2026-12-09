@@ -197,6 +197,10 @@ public:
 	// U11: the T_UI_* art is shipped (Art/Export manifest 'ui'); a miss is logged once per asset name by the subsystem.
 	/** T_UI_ItemIcon_<icon>__<base>, then T_UI_ItemIcon_<icon>, then T_UI_ItemIcon_<base> (art-inventory 9). */
 	const FSlateBrush* ItemIcon(const std::string& BaseId) const;
+	/** Resolves Wave 2 Bespoke Boss Unique `icon_unique_*` artwork first, then falls back to ItemIcon(Item.baseId). */
+	const FSlateBrush* ItemIcon(const abyss::ItemInstance& Item) const;
+	/** Wave 2 Patron Boon 256x256 icon (`icon_boon_*`). */
+	const FSlateBrush* BoonIcon(const std::string& IconName) const;
 	/** T_UI_SkillIcon_<id>: the emblem plate (frame drawn by AbyssUi::PaintSkillTile). */
 	const FSlateBrush* SkillIcon(const std::string& SkillId) const;
 	/** T_UI_QuestItem_<kind> (herb, gel, pendant in Chapter 1). */

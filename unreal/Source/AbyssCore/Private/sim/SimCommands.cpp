@@ -242,6 +242,17 @@ void SimImpl::ApplyCommand(const Command& cmd) {
               if (std::optional<ItemInstance> it = CreateLegendaryItem(lc, c.arg, lv); it.has_value()) {
                 rewards->GrantItem(*it, OverflowPolicy::Stash, ItemSource::Debug);
               }
+            } else if (c.op == "killAll") {
+              std::vector<EntityId> aliveIds;
+              for (const MonsterInstance& m : monsters->All()) {
+                if (m.IsAlive()) aliveIds.push_back(m.id);
+              }
+              DamageFlags df{};
+              df.attacker = kHeroEntityId;
+              df.source = KillSource::HeroBasic;
+              for (EntityId id : aliveIds) {
+                monsters->ApplyDamage(id, 1e9, df);
+              }
             } else {
               LogWarning("CmdDebug: unknown op " + c.op);
             }

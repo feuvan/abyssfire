@@ -30,6 +30,13 @@ export const WAVE2_STRINGS: Readonly<Record<string, readonly [string, string]>> 
   'ui.labyrinth.fallen': ['你在迷宫第 {floor} 层倒下，带回战利品与 {embers} 余烬返回余烬之塔。', 'Fallen on Floor {floor}. Returned to Ember Tower with loot and {embers} Embers.'],
   'ui.labyrinth.boonPicked': ['获得恩赐：{name} (Lv.{rank})', 'Boon acquired: {name} (Rank {rank})'],
   'ui.labyrinth.uniqueDrop': ['首领专属暗金掉落：{name}', 'Boss Unique dropped: {name}'],
+  'labyrinth2.log.unlocked': ['深渊迷宫已解锁！前往余烬之塔开启裂隙门。', 'Abyss Labyrinth unlocked! Visit the Ember Tower Rift Gate.'],
+  'labyrinth2.log.floorEntered': ['踏入深渊迷宫第 {floor} 层。', 'Entered Abyss Labyrinth Floor {floor}.'],
+  'labyrinth2.log.floorEnteredCursed': ['踏入诅咒深渊迷宫第 {floor} 层（+40%余烬 / +60%掉宝）！', 'Entered Cursed Abyss Labyrinth Floor {floor} (+40% Embers / +60% MF)!'],
+  'labyrinth2.log.floorCleared': ['第 {floor} 层已肃清，获得 {embers} 余烬！', 'Floor {floor} cleared! Earned {embers} Embers.'],
+  'labyrinth2.log.boonPicked': ['获得渊火恩赐：{name} (Lv.{rank})', 'Acquired Run Boon: {name} (Rank {rank})'],
+  'labyrinth2.log.extracted': ['成功从第 {floor} 层携烬撤离，获得 {embers} 余烬！', 'Extracted from Floor {floor} with {embers} Embers!'],
+  'labyrinth2.log.runFailed': ['在第 {floor} 层倒下，带回 {embers} 余烬返回余烬之塔。', 'Fallen on Floor {floor}. Returned to Ember Tower with {embers} Embers.'],
 
   // ── 15 Run Boons ───────────────────────────────────────────────────────────
   'data.labyrinth2.boon.ember_parry_nova.name': ['余烬反震新星', 'Ember Parry Nova'],

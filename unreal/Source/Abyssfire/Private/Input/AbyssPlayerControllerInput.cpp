@@ -131,6 +131,7 @@ namespace
 		EAbyssInputAction::PanelAchievements,
 		EAbyssInputAction::PanelSettings,
 		EAbyssInputAction::PanelPets,
+		EAbyssInputAction::PanelEmberTower,
 	};
 }
 
@@ -672,6 +673,15 @@ void AAbyssPlayerController::HandleAbyssActionStarted(EAbyssInputAction Action)
 	const int32 SkillSlot = AbyssInputSkillSlot(Action);
 	if (SkillSlot != INDEX_NONE)
 	{
+		// Wave 2: keyboard 1/2/3 quick-pick while the Hades 3-Card Boon Draft modal is open.
+		if (Snap->labyrinth.boonDraftOpen && !Snap->labyrinth.boonOffers.empty())
+		{
+			if (SkillSlot >= 0 && static_cast<size_t>(SkillSlot) < Snap->labyrinth.boonOffers.size())
+			{
+				SubmitCommand(abyss::CmdLabyrinthPickBoon{ SkillSlot });
+			}
+			return;
+		}
 		CastAbyssSkill(SkillSlot, Device, bFromInjection);
 		return;
 	}
@@ -738,6 +748,18 @@ void AAbyssPlayerController::HandleAbyssActionStarted(EAbyssInputAction Action)
 	case EAbyssInputAction::PanelSettings:
 	case EAbyssInputAction::PanelPets:
 		ToggleAbyssPanel(Action, Device);
+		return;
+	case EAbyssInputAction::PanelEmberTower:
+		if (Snap->homesteadView.towerUnlocked || Snap->homesteadView.inTower)
+		{
+			if (InputSubsystem != nullptr)
+			{
+				FAbyssUiInputRequest TowerRequest;
+				TowerRequest.Kind = EAbyssUiRequest::ToggleEmberTower;
+				TowerRequest.Device = Device;
+				InputSubsystem->RouteUiRequest(TowerRequest);
+			}
+		}
 		return;
 	default:
 		return;

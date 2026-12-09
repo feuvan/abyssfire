@@ -2076,10 +2076,14 @@ void AAbyssZoneActor::ApplyFog()
 			const AbyssLabyrinthPresentationRules::FMoodAtmosphereProfile Atmo =
 				AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Wave2Profile, ModStd, LabyrinthFloorNumber);
 			ScatterAlbedo = AbyssWorldUtil::ColorFromRgb(Atmo.VolumetricAlbedoRgb);
-			EmissiveLift = FLinearColor(Atmo.VolumetricEmissiveRgb[0], Atmo.VolumetricEmissiveRgb[1],
-				Atmo.VolumetricEmissiveRgb[2], 1.f);
-			ScatteringDistribution = Atmo.VolumetricScatteringDistribution;
-			ExtinctionScale = Atmo.VolumetricExtinctionScale;
+			// Keep volumetric self-emissive subtle (0.002..0.007) so the 2K Labyrinth obsidian terrain, walls,
+			// heroes, and dynamic spell lights stay crisp and legible through the Blood-Moon volumetric mist.
+			const float EmissiveScale = (Wave2Profile == AbyssLabyrinthPresentationRules::EZoneMoodProfile::EmberTower) ? 0.35f : 0.14f;
+			EmissiveLift = FLinearColor(Atmo.VolumetricEmissiveRgb[0] * EmissiveScale,
+				Atmo.VolumetricEmissiveRgb[1] * EmissiveScale,
+				Atmo.VolumetricEmissiveRgb[2] * EmissiveScale, 1.f);
+			ScatteringDistribution = FMath::Clamp(Atmo.VolumetricScatteringDistribution, 0.25f, 0.60f);
+			ExtinctionScale = FMath::Min(Atmo.VolumetricExtinctionScale, 1.10f);
 		}
 		else if (bBreachMood)
 		{
@@ -2647,8 +2651,8 @@ void AAbyssZoneActor::ApplyWave2Atmosphere(bool bLive)
 		RimColor = BaseWave2RimColor;
 
 		Mood.FogColor = AbyssWorldUtil::ColorFromRgb(Atmo.FogColorRgb);
-		Mood.FogDensity = Atmo.FogDensity;
-		Mood.FogMaxOpacity = Atmo.FogMaxOpacity;
+		Mood.FogDensity = FMath::Min(Atmo.FogDensity, 0.42f);
+		Mood.FogMaxOpacity = FMath::Min(Atmo.FogMaxOpacity, 0.24f);
 		Mood.VignetteAlpha = Atmo.VignetteAlpha;
 		Mood.Contrast = Atmo.Contrast;
 		Mood.Saturation = Atmo.Saturation;
@@ -2657,9 +2661,9 @@ void AAbyssZoneActor::ApplyWave2Atmosphere(bool bLive)
 		if (Sun != nullptr)
 		{
 			Sun->SetLightFColor(KeyBytes);
-			Sun->SetIntensity(UE_PI * Atmo.KeyLightIntensityScale * AppliedPulseScale);
+			Sun->SetIntensity(UE_PI * FMath::Max(1.08f, Atmo.KeyLightIntensityScale) * AppliedPulseScale);
 			const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
-			Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? Atmo.SunVolumetricScattering : 0.f);
+			Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? FMath::Min(Atmo.SunVolumetricScattering, 1.45f) : 0.f);
 		}
 	}
 
@@ -2724,13 +2728,20 @@ UStaticMesh* AAbyssZoneActor::ResolveSpecialPropMesh(FName PrimaryAssetName, TCo
 	{
 		if (!PrimaryAssetName.IsNone())
 		{
-			const FString PropsPackage = FString::Printf(TEXT("/Game/Abyssfire/Meshes/Props/%s"), *PrimaryAssetName.ToString());
-			if (FPackageName::DoesPackageExist(PropsPackage))
+			const TCHAR* PropFolders[] = {
+				TEXT("/Game/Abyssfire/Props"),
+				TEXT("/Game/Abyssfire/Meshes/Props"),
+			};
+			for (const TCHAR* Folder : PropFolders)
 			{
-				const FSoftObjectPath PropsPath(FString::Printf(TEXT("%s.%s"), *PropsPackage, *PrimaryAssetName.ToString()));
-				if (UStaticMesh* Loaded = Cast<UStaticMesh>(Assets->LoadObjectAt(PropsPath, UStaticMesh::StaticClass())))
+				const FString PropsPackage = FString::Printf(TEXT("%s/%s"), Folder, *PrimaryAssetName.ToString());
+				if (FPackageName::DoesPackageExist(PropsPackage))
 				{
-					return Loaded;
+					const FSoftObjectPath PropsPath(FString::Printf(TEXT("%s.%s"), *PropsPackage, *PrimaryAssetName.ToString()));
+					if (UStaticMesh* Loaded = Cast<UStaticMesh>(Assets->LoadObjectAt(PropsPath, UStaticMesh::StaticClass())))
+					{
+						return Loaded;
+					}
 				}
 			}
 			if (UStaticMesh* ByName = Assets->LoadStaticMeshByName(PrimaryAssetName))

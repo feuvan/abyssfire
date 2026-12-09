@@ -62,6 +62,7 @@
 #include "World/AbyssQualityRules.h"
 #include "World/AbyssSetPieceRules.h"
 #include "World/AbyssSubDungeonRules.h"
+#include "World/AbyssLabyrinthPresentationRules.h"
 #include "World/AbyssThemeRules.h"
 #include "World/AbyssWorldStateRules.h"
 #include "World/AbyssZoneActor.h"
@@ -398,6 +399,13 @@ void UAbyssWorldBuilder::BindEvents()
 	Router.On<abyss::EvElementalReaction>().AddUObject(this, &UAbyssWorldBuilder::HandleElementalReaction);
 	Router.On<abyss::EvPropDestroyed>().AddUObject(this, &UAbyssWorldBuilder::HandlePropDestroyed);
 	Router.On<abyss::EvWallSlam>().AddUObject(this, &UAbyssWorldBuilder::HandleWallSlam);
+	// Wave 2: Abyss Labyrinth 2.0, Ember Tower & Bespoke Boss Uniques.
+	Router.On<abyss::EvUniqueProc>().AddUObject(this, &UAbyssWorldBuilder::HandleUniqueProc);
+	Router.On<abyss::EvLabyrinthBoonOffered>().AddUObject(this, &UAbyssWorldBuilder::HandleLabyrinthBoonOffered);
+	Router.On<abyss::EvLabyrinthBoonPicked>().AddUObject(this, &UAbyssWorldBuilder::HandleLabyrinthBoonPicked);
+	Router.On<abyss::EvLabyrinthFloorCleared>().AddUObject(this, &UAbyssWorldBuilder::HandleLabyrinthFloorCleared);
+	Router.On<abyss::EvLabyrinthRunEnded>().AddUObject(this, &UAbyssWorldBuilder::HandleLabyrinthRunEnded);
+	Router.On<abyss::EvEmberTowerUpdated>().AddUObject(this, &UAbyssWorldBuilder::HandleEmberTowerUpdated);
 	Router.OnSessionEnded.AddUObject(this, &UAbyssWorldBuilder::HandleSessionEnded);
 	SettingsHandle = GameInstance->OnSettingsChanged.AddUObject(this, &UAbyssWorldBuilder::ApplySettings);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
@@ -740,30 +748,9 @@ void UAbyssWorldBuilder::BuildZone(const abyss::Snapshot& Snap)
 	}
 	ZoneActor->SetUserExposureEv(BrightnessEv);
 	ZoneActor->BuildZone(Snap, *Data, *Assets, Quality);
+	bLabyrinthBoonPedestalPlaced = false;
 	// Wave 2: synchronize Ember Tower wings or Labyrinth visual + adaptive music context on zone build.
-	if (AbyssThemeRules::IsEmberTowerZone(Snap.zone.mapId))
-	{
-		if (CachedEmberTowerWingStages.Num() > 0)
-		{
-			ZoneActor->SyncEmberTowerWingVisuals(CachedEmberTowerWingStages);
-		}
-		bLabyrinthVisualActive = false;
-		bLabyrinthVisualCursed = false;
-		LabyrinthVisualModifier = NAME_None;
-		LabyrinthVisualFloor = 1;
-	}
-	else if (AbyssThemeRules::IsLabyrinthZone(Snap.zone.mapId))
-	{
-		bLabyrinthVisualActive = true;
-		ZoneActor->SetLabyrinthVisualState(true, bLabyrinthVisualCursed, LabyrinthVisualModifier, LabyrinthVisualFloor);
-	}
-	else
-	{
-		bLabyrinthVisualActive = false;
-		bLabyrinthVisualCursed = false;
-		LabyrinthVisualModifier = NAME_None;
-		LabyrinthVisualFloor = 1;
-	}
+	SyncWave2Presentation(Snap, /*bForce*/ true);
 	// U4: the set pieces' audio emitter spots (Ashwheat's barred doors knock from their knock sockets). The audio system
 	// cleared the last zone's on EvZone{Exited}; its EvZone{Entered} handler runs after this build.
 	BindAudioCues();
@@ -2563,6 +2550,7 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 	}
 	UpdateSubDungeon(Snap);   // U6: the cleanse sequence's swaps and recipes, before the mood reads its progress
 	UpdateZoneMood(Snap);
+	SyncWave2Presentation(Snap, /*bForce*/ false);
 	if (ZoneActor != nullptr)
 	{
 		ZoneActor->TickAtmosphere(RealDelta);
@@ -3340,6 +3328,182 @@ void UAbyssWorldBuilder::HandleWallSlam(const abyss::EvWallSlam& Event)
 	}
 }
 
+void UAbyssWorldBuilder::HandleUniqueProc(const abyss::EvUniqueProc& Event)
+{
+	IAbyssWorldUi* Ui = GetWorldUi();
+	if (Ui == nullptr || Event.procId.empty())
+	{
+		return;
+	}
+	FAbyssFloatingTextRequest Request;
+	Request.Kind = abyss::FloatingTextKind::Custom;
+	Request.Anchor = Event.hero;
+	Request.WorldLocation = GroundAt(Event.origin);
+	Request.OverheadLocation = Request.WorldLocation + FVector(0.0, 0.0, 215.0);
+	Request.bCrit = true;
+	Request.Element = abyss::DamageType::Fire;
+	Request.Text = abyss::LocText{ "ui.unique.proc." + Event.procId };
+	Ui->ShowFloatingText(Request);
+}
+
+void UAbyssWorldBuilder::HandleLabyrinthBoonOffered(const abyss::EvLabyrinthBoonOffered& Event)
+{
+	const UAbyssGameInstance* GI = GetAbyssGameInstance();
+	const abyss::Snapshot* Snap = GI ? GI->GetSnapshot() : nullptr;
+	if (ZoneActor != nullptr && Snap != nullptr)
+	{
+		const abyss::Vec2 PedestalTile{
+			Snap->zone.cols > 0 ? static_cast<double>(Snap->zone.cols) * 0.5 : Snap->hero.pos.x + 2.0,
+			Snap->zone.rows > 0 ? static_cast<double>(Snap->zone.rows) * 0.5 : Snap->hero.pos.y
+		};
+		ZoneActor->SpawnOrUpdateLabyrinthProp(FName(TEXT("boon_pedestal")), GroundAt(PedestalTile), 0.f);
+		bLabyrinthBoonPedestalPlaced = true;
+	}
+	if (CameraRig != nullptr)
+	{
+		const FLinearColor FlashCol = Event.cursed ? FLinearColor(0.68f, 0.20f, 0.85f) : FLinearColor(1.0f, 0.72f, 0.26f);
+		CameraRig->Flash(FlashCol, 240.f, 0.16f);
+	}
+}
+
+void UAbyssWorldBuilder::HandleLabyrinthBoonPicked(const abyss::EvLabyrinthBoonPicked& Event)
+{
+	if (CameraRig != nullptr)
+	{
+		FLinearColor FlashCol(1.0f, 0.54f, 0.14f);
+		if (Event.patron == abyss::LabyrinthPatron::Frost)
+		{
+			FlashCol = FLinearColor(0.28f, 0.78f, 1.0f);
+		}
+		else if (Event.patron == abyss::LabyrinthPatron::Breach)
+		{
+			FlashCol = FLinearColor(0.66f, 0.24f, 0.98f);
+		}
+		CameraRig->Flash(FlashCol, 280.f, 0.20f);
+	}
+}
+
+void UAbyssWorldBuilder::HandleLabyrinthFloorCleared(const abyss::EvLabyrinthFloorCleared& Event)
+{
+	const UAbyssGameInstance* GI = GetAbyssGameInstance();
+	const abyss::Snapshot* Snap = GI ? GI->GetSnapshot() : nullptr;
+	if (ZoneActor != nullptr && Snap != nullptr && !bLabyrinthBoonPedestalPlaced)
+	{
+		const abyss::Vec2 CenterTile{
+			Snap->zone.cols > 0 ? static_cast<double>(Snap->zone.cols) * 0.5 : Snap->hero.pos.x + 2.0,
+			Snap->zone.rows > 0 ? static_cast<double>(Snap->zone.rows) * 0.5 : Snap->hero.pos.y
+		};
+		ZoneActor->SpawnOrUpdateLabyrinthProp(FName(TEXT("boon_pedestal")), GroundAt(CenterTile), 0.f);
+		bLabyrinthBoonPedestalPlaced = true;
+	}
+	if (CameraRig != nullptr)
+	{
+		CameraRig->Flash(FLinearColor(1.0f, 0.78f, 0.28f), 320.f, 0.22f);
+	}
+}
+
+void UAbyssWorldBuilder::HandleLabyrinthRunEnded(const abyss::EvLabyrinthRunEnded& Event)
+{
+	bLabyrinthBoonPedestalPlaced = false;
+	if (CameraRig != nullptr && Event.extracted)
+	{
+		CameraRig->Flash(FLinearColor(0.95f, 0.72f, 0.28f), 360.f, 0.25f);
+	}
+}
+
+void UAbyssWorldBuilder::HandleEmberTowerUpdated(const abyss::EvEmberTowerUpdated& Event)
+{
+	const UAbyssGameInstance* GI = GetAbyssGameInstance();
+	const abyss::Snapshot* Snap = GI ? GI->GetSnapshot() : nullptr;
+	if (Snap != nullptr)
+	{
+		SyncWave2Presentation(*Snap, /*bForce*/ true);
+	}
+	if (CameraRig != nullptr && (Event.action == "upgrade" || Event.action == "buyBlessing"))
+	{
+		CameraRig->Flash(FLinearColor(1.0f, 0.68f, 0.22f), 260.f, 0.18f);
+	}
+}
+
+void UAbyssWorldBuilder::SyncWave2Presentation(const abyss::Snapshot& Snap, bool bForce)
+{
+	// 1. Sync Ember Tower wing visuals + Rift Gate whenever inside Ember Tower (or when wing levels changed).
+	if (!Snap.homesteadView.wings.empty())
+	{
+		TArray<TPair<FName, int32>> NewStages;
+		NewStages.Reserve(static_cast<int32>(Snap.homesteadView.wings.size()));
+		for (const abyss::HomesteadWingView& Wing : Snap.homesteadView.wings)
+		{
+			const int32 Stage = Wing.unlocked
+				? static_cast<int32>(AbyssLabyrinthPresentationRules::WingStageFromLevel(Wing.level))
+				: 0;
+			NewStages.Emplace(FName(*AbyssText::ToFString(Wing.id)), Stage);
+		}
+		bool bWingsChanged = bForce || (NewStages.Num() != CachedEmberTowerWingStages.Num());
+		if (!bWingsChanged)
+		{
+			for (int32 I = 0; I < NewStages.Num(); ++I)
+			{
+				if (NewStages[I].Key != CachedEmberTowerWingStages[I].Key || NewStages[I].Value != CachedEmberTowerWingStages[I].Value)
+				{
+					bWingsChanged = true;
+					break;
+				}
+			}
+		}
+		if (bWingsChanged)
+		{
+			CachedEmberTowerWingStages = NewStages;
+			if (ZoneActor != nullptr && (Snap.homesteadView.inTower || AbyssThemeRules::IsEmberTowerZone(Snap.zone.mapId)))
+			{
+				ZoneActor->SyncEmberTowerWingVisuals(CachedEmberTowerWingStages);
+			}
+		}
+	}
+
+	// 2. Sync Labyrinth mood, Cursed modifier, Floor number, and 4-stem music context.
+	const bool bInLabyrinth = Snap.labyrinth.active || AbyssThemeRules::IsLabyrinthZone(Snap.zone.mapId);
+	const bool bCursed = bInLabyrinth && Snap.labyrinth.cursed;
+	const bool bWarden = bInLabyrinth && (Snap.labyrinth.wardenFloor || (Snap.labyrinth.floor > 0 && (Snap.labyrinth.floor % 3) == 0));
+	const FName ModName = (bCursed && !Snap.labyrinth.curseId.empty())
+		? FName(*AbyssText::ToFString(Snap.labyrinth.curseId))
+		: NAME_None;
+	const int32 FloorNum = FMath::Max(1, Snap.labyrinth.floor);
+
+	if (bForce
+		|| bInLabyrinth != bLabyrinthVisualActive
+		|| bCursed != bLabyrinthVisualCursed
+		|| bWarden != bLabyrinthVisualWarden
+		|| ModName != LabyrinthVisualModifier
+		|| FloorNum != LabyrinthVisualFloor)
+	{
+		bLabyrinthVisualActive = bInLabyrinth;
+		bLabyrinthVisualCursed = bCursed;
+		bLabyrinthVisualWarden = bWarden;
+		LabyrinthVisualModifier = ModName;
+		LabyrinthVisualFloor = FloorNum;
+		if (ZoneActor != nullptr)
+		{
+			ZoneActor->SetLabyrinthVisualState(bLabyrinthVisualActive, bLabyrinthVisualCursed, LabyrinthVisualModifier, LabyrinthVisualFloor);
+		}
+		if (UAbyssAudioSystem* Audio = UAbyssAudioSystem::Get(this))
+		{
+			Audio->SetLabyrinthMusicContext(bLabyrinthVisualActive, bLabyrinthVisualCursed, bLabyrinthVisualWarden);
+		}
+	}
+
+	// 3. Ensure Boon Pedestal prop is present on cleared / boon-draft Labyrinth floors.
+	if (bInLabyrinth && (Snap.labyrinth.floorCleared || Snap.labyrinth.boonDraftOpen) && !bLabyrinthBoonPedestalPlaced && ZoneActor != nullptr)
+	{
+		const abyss::Vec2 CenterTile{
+			Snap.zone.cols > 0 ? static_cast<double>(Snap.zone.cols) * 0.5 : Snap.hero.pos.x + 2.0,
+			Snap.zone.rows > 0 ? static_cast<double>(Snap.zone.rows) * 0.5 : Snap.hero.pos.y
+		};
+		ZoneActor->SpawnOrUpdateLabyrinthProp(FName(TEXT("boon_pedestal")), GroundAt(CenterTile), 0.f);
+		bLabyrinthBoonPedestalPlaced = true;
+	}
+}
+
 void UAbyssWorldBuilder::HandlePet(const abyss::EvPet& Event)
 {
 	// Evolution changes the beast's look (beast_<id>_e<stage>): rebuild its actor in place.
@@ -3439,6 +3603,8 @@ void UAbyssWorldBuilder::HandleSessionEnded()
 	bStoryFocusActive = false;
 	bLabyrinthVisualActive = false;
 	bLabyrinthVisualCursed = false;
+	bLabyrinthVisualWarden = false;
+	bLabyrinthBoonPedestalPlaced = false;
 	LabyrinthVisualModifier = NAME_None;
 	LabyrinthVisualFloor = 1;
 	CachedEmberTowerWingStages.Reset();
