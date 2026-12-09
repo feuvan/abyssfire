@@ -67,13 +67,19 @@ export const CHAPTER_CONFIG: ChapterConfig = {
       chapterFinaleCutscene: 'cs_rf_finale',
       dawnFlag: 'rf_chapter_dawn',
     },
+    // Chapter 2, the Hanging Wood (chapter2.md): M4 kills Volgan, M5 cleanses the Root Barrow and sets hw_chapter_dawn.
+    {
+      zone: 'twilight_forest',
+      storyBoss: { monsterId: 'volgan', notAfterQuestTurnIn: 'q_kill_werewolf_alpha' },
+      chapterCompleteQuest: 'q_seal_dark_source',
+      chapterFinaleCutscene: 'cs_tf_finale',
+      dawnFlag: 'hw_chapter_dawn',
+    },
   ],
-  // The Chapter 2 gate stays shut until the content switch (chapter2.md §21 4G) gives it `openWhen {flag: 'rf_chapter_dawn'}`.
-  // The Hanging Wood's east road (chapter2.md §2, 4A dry run, DECISIONS DR19) is sealed for good until Chapter 3 exists;
-  // twilight_forest is behind the first gate, so nothing in Chapter 1 reads this row.
+  // Wave 4 campaign unsealing: Chapter 2 opens on Chapter 1 dawn (`rf_chapter_dawn`); Chapters 3-5 open on Chapter 2 dawn (`hw_chapter_dawn`).
   sealedGates: [
-    { exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2' },
-    { exitTo: 'anvil_mountains', messageKey: 'zone.exit.sealedChapter3' },
+    { exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2', openWhen: { flag: 'rf_chapter_dawn' } },
+    { exitTo: 'anvil_mountains', messageKey: 'zone.exit.sealedChapter3', openWhen: { flag: 'hw_chapter_dawn' } },
   ],
   // The remade prologue (six slides) and the Red Field's chapter card keep their web beat ids.
   contentUpgrade: { version: 2, replayBeats: ['prologue', 'chapter_emerald_plains'] },

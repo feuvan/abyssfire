@@ -393,7 +393,7 @@ TEST_SUITE("quests") {
       }
       CHECK(seen.size() == t.nodes.size());
     }
-    CHECK(npcTrees == 5);
+    CHECK(npcTrees == 6);  // 5 web trees + Bran (Ch2)
     // The elder's one-time reward node: content_ch1_test.cpp.
   }
 }
@@ -639,7 +639,7 @@ TEST_SUITE("story") {
     std::vector<StoryBeatFinishedMsg> done;
     s.ctx->bus.Subscribe<StoryBeatFinishedMsg>([&done](const StoryBeatFinishedMsg& m) { done.push_back(m); });
     MonsterKilledMsg m;
-    m.defId = "werewolf_alpha";
+    m.defId = "volgan";
     s.Story().OnMonsterKilled(m);
     CHECK(s.Story().IsCinematic());  // no delay
     CHECK(s.Story().Playback().beat.id == "cs_tf_moonfang");
@@ -676,7 +676,7 @@ TEST_SUITE("story") {
         }
       });
       MonsterKilledMsg m;
-      m.defId = "werewolf_alpha";
+      m.defId = "volgan";
       st->OnMonsterKilled(m);
       REQUIRE(st->Playback().beat.id == "cs_tf_moonfang");
       if (mode == 0) {
@@ -764,7 +764,7 @@ TEST_SUITE("quests") {
     save.player.tileRow = 36;
     save.quests = {Rec("q_defend_camp_forest", QuestStatus::Active, {0})};
     save.hasStorySeen = true;
-    save.storySeen = {"prologue", "chapter_emerald_plains", "chapter_twilight_forest"};
+    save.storySeen = {"prologue", "chapter_emerald_plains", "chapter_twilight_forest", "cs_hw_arrival"};
     std::string err;
     REQUIRE(s.sim->LoadGame(save, &err) == SaveError::None);
     s.ctx = &s.sim->Context();
@@ -781,7 +781,7 @@ TEST_SUITE("quests") {
       REQUIRE(s.Qw().Defend().waveActive);
       CHECK(guard > 290);  // 5 s delay (> 5000 ms)
       const std::vector<EntityId> ids = s.Qw().Defend().waveMonsters;
-      CHECK(ids.size() == static_cast<size_t>(3 + wave));
+      CHECK(ids.size() == static_cast<size_t>(5 + wave));  // authored Ch2 defend waves: 5, 6, 7
       for (EntityId id : ids) s.Kill(id);
       s.Story().FinishAllBeats();  // Q8 kept: a wave may roll a zone boss whose kill plays a cutscene
       s.Steps(1);
@@ -813,7 +813,7 @@ TEST_SUITE("quests") {
   TEST_CASE("Q11: the defend target's protect log and label use data.defendTarget.<id>") {
     QwSim s;
     SaveData save = SaveIn(s, "twilight_forest", 41, 36, {Rec("q_defend_camp_forest", QuestStatus::Active, {0})},
-                           {"prologue", "chapter_emerald_plains", "chapter_twilight_forest"});
+                           {"prologue", "chapter_emerald_plains", "chapter_twilight_forest", "cs_hw_arrival"});
     std::string err;
     REQUIRE(s.sim->LoadGame(save, &err) == SaveError::None);
     s.ctx = &s.sim->Context();
@@ -826,7 +826,7 @@ TEST_SUITE("quests") {
     const DefendState& d = s.Qw().Defend();
     REQUIRE(d.active);
     CHECK(d.nameKey == "data.defendTarget.defend_camp_forest");
-    CHECK(EnglishStrings().NameOr(d.nameKey, d.name) == "Camp Bonfire");
+    CHECK(EnglishStrings().NameOr(d.nameKey, d.name) == "Gret's Ladder");
   }
 
   TEST_CASE("0.3: an NPC line without an i18n key is logged as its zh data line, never as the raw key") {

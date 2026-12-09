@@ -140,40 +140,100 @@ export const CUTSCENES: Record<string, Cutscene> = {
       { kind: 'say', speaker: { npc: 'knell_chaplain' }, text: 'story.cs_rf_finale.13' },
     ],
   },
-  // Ch.2 — the hermit reveals the sixth sage, Ignaroth (after q_talk_hermit).
+  // ─── Chapter 2 (dark remake, chapter2.md §8): The Hanging Wood ───
+  cs_hw_arrival: {
+    id: 'cs_hw_arrival',
+    steps: [
+      { kind: 'narrate', text: 'story.cs_hw_arrival.1' },
+      { kind: 'narrate', text: 'story.cs_hw_arrival.2' },
+      { kind: 'whisper', text: 'story.cs_hw_arrival.3' },
+      { kind: 'focus', target: { npc: 'quest_scout' } },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_arrival.5' },
+      { kind: 'narrate', text: 'story.cs_hw_arrival.6' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_arrival.7' },
+    ],
+  },
+  cs_hw_empty_rope: {
+    id: 'cs_hw_empty_rope',
+    steps: [
+      { kind: 'focus', target: { npc: 'quest_scout' } },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_empty_rope.2' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_empty_rope.3' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_empty_rope.4' },
+      { kind: 'narrate', text: 'story.cs_hw_empty_rope.5' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_empty_rope.6' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_empty_rope.7' },
+      { kind: 'whisper', text: 'story.cs_hw_empty_rope.8' },
+      { kind: 'say', speaker: 'hero', text: 'story.cs_hw_empty_rope.9' },
+    ],
+  },
+  cs_hw_dream: {
+    id: 'cs_hw_dream',
+    steps: [
+      { kind: 'narrate', text: 'story.cs_hw_dream.1' },
+      { kind: 'narrate', text: 'story.cs_hw_dream.2' },
+      { kind: 'whisper', text: 'story.cs_hw_dream.3' },
+      { kind: 'narrate', text: 'story.cs_hw_dream.4' },
+      { kind: 'focus', target: { npc: 'quest_scout' } },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_hw_dream.6' },
+    ],
+  },
+  cs_hw_cantor: {
+    id: 'cs_hw_cantor',
+    steps: [
+      { kind: 'focus', target: { col: 55, row: 30 }, ms: 900 },
+      { kind: 'narrate', text: 'story.cs_hw_cantor.2' },
+      { kind: 'narrate', text: 'story.cs_hw_cantor.3' },
+      { kind: 'narrate', text: 'story.cs_hw_cantor.4' },
+      { kind: 'say', speaker: 'hero', text: 'story.cs_hw_cantor.5' },
+      { kind: 'narrate', text: 'story.cs_hw_cantor.6' },
+      { kind: 'whisper', text: 'story.cs_hw_cantor.7' },
+      { kind: 'narrate', text: 'story.cs_hw_cantor.8' },
+    ],
+  },
+  // Ch.2 — Bran reveals the erased name, Ignaroth (after q_talk_hermit, at the Dark Lantern).
   cs_tf_hermit: {
     id: 'cs_tf_hermit',
     steps: [
-      { kind: 'narrate', text: 'story.cs_tf_hermit.1' },
-      { kind: 'focus', target: { npc: 'forest_hermit' }, ms: 1400 },
+      { kind: 'focus', target: { npc: 'forest_hermit' } },
+      { kind: 'narrate', text: 'story.cs_tf_hermit.2' },
       { kind: 'say', speaker: { npc: 'forest_hermit' }, text: 'story.cs_tf_hermit.3' },
       { kind: 'say', speaker: { npc: 'forest_hermit' }, text: 'story.cs_tf_hermit.4' },
       { kind: 'say', speaker: { npc: 'forest_hermit' }, text: 'story.cs_tf_hermit.5' },
       { kind: 'say', speaker: { npc: 'forest_hermit' }, text: 'story.cs_tf_hermit.6' },
       { kind: 'say', speaker: { npc: 'forest_hermit' }, text: 'story.cs_tf_hermit.7' },
-      { kind: 'say', speaker: { npc: 'forest_hermit' }, text: 'story.cs_tf_hermit.8' },
-      { kind: 'focus', target: 'player' },
-      { kind: 'whisper', text: 'story.cs_tf_hermit.10' },
-      { kind: 'focus', target: { npc: 'quest_scout' } },
-      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_tf_hermit.12' },
+      { kind: 'shake', intensity: 0.006, ms: 400 },
+      { kind: 'whisper', text: 'story.cs_tf_hermit.9' },
+      { kind: 'say', speaker: { npc: 'forest_hermit' }, text: 'story.cs_tf_hermit.10' },
     ],
   },
-  // Ch.2 — the Moon Seal rekindles; moonlight returns (after q_seal_dark_source).
+  cs_hw_barrow: {
+    id: 'cs_hw_barrow',
+    steps: [
+      { kind: 'narrate', text: 'story.cs_hw_barrow.1' },
+      { kind: 'focus', target: 'player' },
+      { kind: 'narrate', text: 'story.cs_hw_barrow.3' },
+      { kind: 'narrate', text: 'story.cs_hw_barrow.4' },
+      { kind: 'whisper', text: 'story.cs_hw_barrow.5' },
+      { kind: 'wait', ms: 800 },
+    ],
+  },
+  // Ch.2 — the Moon Seal rekindles; moonlight returns to the Hanging Wood (after q_seal_dark_source).
   cs_tf_finale: {
     id: 'cs_tf_finale',
     steps: [
-      { kind: 'focus', target: 'player' },
-      { kind: 'narrate', text: 'story.cs_tf_finale.2' },
-      { kind: 'flash', color: 0xdfe8ff, ms: 600 },
-      { kind: 'narrate', text: 'story.cs_tf_finale.4' },
-      { kind: 'narrate', text: 'story.cs_tf_finale.5' },
-      { kind: 'focus', target: { npc: 'forest_spirit_medium' } },
-      { kind: 'say', speaker: { npc: 'forest_spirit_medium' }, text: 'story.cs_tf_finale.7' },
       { kind: 'focus', target: { npc: 'quest_scout' } },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_tf_finale.2' },
+      { kind: 'flash', color: 0xdfe8ff, ms: 600 },
+      { kind: 'title', title: 'story.cs_tf_finale.title', subtitle: 'story.cs_tf_finale.subtitle' },
+      { kind: 'narrate', text: 'story.cs_tf_finale.3' },
+      { kind: 'narrate', text: 'story.cs_tf_finale.4' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_tf_finale.5' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_tf_finale.6' },
+      { kind: 'whisper', text: 'story.cs_tf_finale.7' },
+      { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_tf_finale.8' },
       { kind: 'say', speaker: { npc: 'quest_scout' }, text: 'story.cs_tf_finale.9' },
-      { kind: 'whisper', text: 'story.cs_tf_finale.10' },
-      { kind: 'narrate', text: 'story.cs_tf_finale.11' },
-      { kind: 'narrate', text: 'story.cs_tf_finale.12' },
+      { kind: 'narrate', text: 'story.cs_tf_finale.10' },
     ],
   },
   // Ch.3 — the Hammer of Fate is reforged (after q_reforge_artifact).
@@ -308,17 +368,20 @@ export const CUTSCENES: Record<string, Cutscene> = {
       { kind: 'narrate', text: 'story.cs_ar_fall.14' },
     ],
   },
-  // Ch.2 — Volgan's cub finds the hero by its father's body (first werewolf_alpha kill; grants pet_storm_wolf).
+  // Ch.2 — Volgan's cub finds the hero by its father's body (first volgan kill; grants pet_storm_wolf).
   cs_tf_moonfang: {
     id: 'cs_tf_moonfang',
     steps: [
-      { kind: 'focus', target: 'player' },
+      { kind: 'focus', target: { col: 90, row: 90 }, ms: 800 },
       { kind: 'narrate', text: 'story.cs_tf_moonfang.2' },
-      { kind: 'narrate', text: 'story.cs_tf_moonfang.3' },
-      { kind: 'title', title: 'story.cs_tf_moonfang.4.title', subtitle: 'story.cs_tf_moonfang.4.subtitle' },
+      { kind: 'say', speaker: { monster: 'volgan' }, text: 'story.cs_tf_moonfang.3' },
+      { kind: 'say', speaker: 'hero', text: 'story.cs_tf_moonfang.4' },
       { kind: 'narrate', text: 'story.cs_tf_moonfang.5' },
-      { kind: 'say', speaker: 'hero', text: 'story.cs_tf_moonfang.6' },
-      { kind: 'narrate', text: 'story.cs_tf_moonfang.7' },
+      { kind: 'narrate', text: 'story.cs_tf_moonfang.6' },
+      { kind: 'title', title: 'story.cs_tf_moonfang.7.title', subtitle: 'story.cs_tf_moonfang.7.subtitle' },
+      { kind: 'narrate', text: 'story.cs_tf_moonfang.8' },
+      { kind: 'say', speaker: 'hero', text: 'story.cs_tf_moonfang.9' },
+      { kind: 'whisper', text: 'story.cs_tf_moonfang.10' },
     ],
   },
   // Ch.4 — Helia leaves one ember behind (after the Sun Seal finale; grants pet_phoenix).
@@ -375,17 +438,17 @@ export const CUTSCENES: Record<string, Cutscene> = {
       { kind: 'say', speaker: 'hero', text: 'story.cs_boss_valdras.6' },
     ],
   },
-  // Boss intro — werewolf_alpha.
-  cs_boss_werewolf_alpha: {
-    id: 'cs_boss_werewolf_alpha',
+  // Boss intro — volgan (dark remake, chapter2.md §8).
+  cs_boss_volgan: {
+    id: 'cs_boss_volgan',
     steps: [
-      { kind: 'focus', target: { monster: 'werewolf_alpha' }, ms: 800 },
-      { kind: 'narrate', text: 'story.cs_boss_werewolf_alpha.2' },
-      { kind: 'title', title: 'story.boss.werewolf_alpha.name', subtitle: 'story.boss.werewolf_alpha.epithet' },
-      { kind: 'say', speaker: { monster: 'werewolf_alpha' }, text: 'story.cs_boss_werewolf_alpha.4' },
-      { kind: 'whisper', text: 'story.cs_boss_werewolf_alpha.5' },
-      { kind: 'shake', intensity: 0.006, ms: 400 },
-      { kind: 'focus', target: 'player', ms: 600 },
+      { kind: 'focus', target: { monster: 'volgan' }, ms: 800, anim: 'roar' },
+      { kind: 'narrate', text: 'story.cs_boss_volgan.2' },
+      { kind: 'title', title: 'story.boss.volgan.name', subtitle: 'story.boss.volgan.epithet' },
+      { kind: 'say', speaker: { monster: 'volgan' }, text: 'story.cs_boss_volgan.4' },
+      { kind: 'say', speaker: { monster: 'volgan' }, text: 'story.cs_boss_volgan.5' },
+      { kind: 'whisper', text: 'story.cs_boss_volgan.6' },
+      { kind: 'say', speaker: 'hero', text: 'story.cs_boss_volgan.7' },
     ],
   },
   // Boss intro — mountain_troll.
@@ -450,7 +513,7 @@ export const CUTSCENES: Record<string, Cutscene> = {
 // ─── Boss introductions (first sight of each zone boss) ───
 export const BOSS_INTROS: BossIntro[] = [
   { monsterId: 'valdras', name: 'story.boss.valdras.name', epithet: 'story.boss.valdras.epithet', cutscene: 'cs_boss_valdras' },
-  { monsterId: 'werewolf_alpha', name: 'story.boss.werewolf_alpha.name', epithet: 'story.boss.werewolf_alpha.epithet', cutscene: 'cs_boss_werewolf_alpha' },
+  { monsterId: 'volgan', name: 'story.boss.volgan.name', epithet: 'story.boss.volgan.epithet', cutscene: 'cs_boss_volgan' },
   { monsterId: 'mountain_troll', name: 'story.boss.mountain_troll.name', epithet: 'story.boss.mountain_troll.epithet', cutscene: 'cs_boss_mountain_troll' },
   { monsterId: 'phoenix', name: 'story.boss.phoenix.name', epithet: 'story.boss.phoenix.epithet', cutscene: 'cs_boss_phoenix' },
   { monsterId: 'demon_lord', name: 'story.boss.demon_lord.name', epithet: 'story.boss.demon_lord.epithet', cutscene: 'cs_boss_demon_lord' },
@@ -471,7 +534,14 @@ export const STORY_TRIGGERS: StoryTrigger[] = [
   { on: 'monster_killed', monsterId: 'valdras', cutscene: 'cs_rf_marshal_falls', whileQuest: 'q_rf_marshal' },
   // Wave 3: the first entry of the Pit of the Faithful (a sub-dungeon is a zone for the trigger, K7).
   { on: 'zone_entered', zoneId: 'sub_rf_pit', cutscene: 'cs_rf_pit' },
+  // Chapter 2 (chapter2.md §8 "Triggers").
+  { on: 'zone_entered', zoneId: 'twilight_forest', cutscene: 'cs_hw_arrival' },
+  { on: 'quest_turned_in', questId: 'q_kill_undead', cutscene: 'cs_hw_empty_rope' },
+  { on: 'quest_turned_in', questId: 'q_defend_camp_forest', cutscene: 'cs_hw_dream' },
+  { on: 'monster_killed', monsterId: 'miniboss_cantor', cutscene: 'cs_hw_cantor', whileQuest: 'q_talk_hermit' },
   { on: 'quest_turned_in', questId: 'q_talk_hermit', cutscene: 'cs_tf_hermit' },
+  { on: 'monster_killed', monsterId: 'volgan', cutscene: 'cs_tf_moonfang', grantPet: 'pet_storm_wolf' },
+  { on: 'zone_entered', zoneId: 'sub_hw_barrow', cutscene: 'cs_hw_barrow' },
   { on: 'quest_turned_in', questId: 'q_seal_dark_source', cutscene: 'cs_tf_finale' },
   { on: 'quest_turned_in', questId: 'q_reforge_artifact', cutscene: 'cs_am_hammer' },
   { on: 'quest_turned_in', questId: 'q_kill_stone_guardian', cutscene: 'cs_am_finale' },
@@ -482,7 +552,6 @@ export const STORY_TRIGGERS: StoryTrigger[] = [
   { on: 'quest_turned_in', questId: 'q_collect_demon_essence', cutscene: 'cs_ar_altar' },
   { on: 'quest_turned_in', questId: 'q_forge_seal', cutscene: 'cs_ar_seal' },
   { on: 'monster_killed', monsterId: 'demon_lord', cutscene: 'cs_ar_fall' },
-  { on: 'monster_killed', monsterId: 'werewolf_alpha', cutscene: 'cs_tf_moonfang', grantPet: 'pet_storm_wolf' },
   { on: 'zone_entered', zoneId: 'ember_tower', cutscene: 'cs_tower_home' },
 ];
 

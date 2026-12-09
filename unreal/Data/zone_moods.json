@@ -10,11 +10,12 @@
   "themeByZone": {
     "emerald_plains": "march",
     "ember_tower": "plains",
-    "twilight_forest": "forest",
+    "twilight_forest": "hangwood",
     "anvil_mountains": "mountain",
     "scorching_desert": "desert",
     "abyss_rift": "abyss",
-    "sub_rf_pit": "pit"
+    "sub_rf_pit": "pit",
+    "sub_hw_barrow": "barrow"
   },
   "moods": {
     "plains": {
@@ -136,6 +137,66 @@
       "contrast": 1.08,
       "lift": [0.006, 0.002, -0.006],
       "gain": [0.024, 0.01, -0.004]
+    },
+    "hangwood": {
+      "ambient": 9413544,
+      "ambientAlpha": 0.34,
+      "vignette": 329738,
+      "vignetteAlpha": 0.62,
+      "haze": 4082250,
+      "hazeAlpha": 0.16,
+      "saturation": 0.62,
+      "contrast": 1.14,
+      "lift": [-0.012, -0.004, 0.002],
+      "gain": [-0.004, 0.006, 0.012]
+    },
+    "hangwood_dawn": {
+      "ambient": 12110048,
+      "ambientAlpha": 0.28,
+      "vignette": 526864,
+      "vignetteAlpha": 0.48,
+      "haze": 5924472,
+      "hazeAlpha": 0.1,
+      "saturation": 0.74,
+      "contrast": 1.08,
+      "lift": [0.002, 0.004, 0.01],
+      "gain": [0.006, 0.012, 0.024]
+    },
+    "gallows_oak": {
+      "ambient": 6191728,
+      "ambientAlpha": 0.38,
+      "vignette": 264199,
+      "vignetteAlpha": 0.66,
+      "haze": 1977898,
+      "hazeAlpha": 0.16,
+      "saturation": 0.56,
+      "contrast": 1.16,
+      "lift": [-0.014, -0.008, -0.004],
+      "gain": [0, 0.01, 0.004]
+    },
+    "barrow": {
+      "ambient": 5138016,
+      "ambientAlpha": 0.42,
+      "vignette": 197893,
+      "vignetteAlpha": 0.74,
+      "haze": 1581600,
+      "hazeAlpha": 0.1,
+      "saturation": 0.56,
+      "contrast": 1.16,
+      "lift": [-0.014, -0.01, -0.006],
+      "gain": [-0.008, 0.004, 0.008]
+    },
+    "barrow_cleansed": {
+      "ambient": 12635360,
+      "ambientAlpha": 0.3,
+      "vignette": 526864,
+      "vignetteAlpha": 0.48,
+      "haze": 4608106,
+      "hazeAlpha": 0.08,
+      "saturation": 0.76,
+      "contrast": 1.08,
+      "lift": [0.004, 0.006, 0.012],
+      "gain": [0.01, 0.014, 0.026]
     }
   },
   "palettes": {
@@ -207,12 +268,13 @@
   },
   "weather": {
     "emerald_plains": {"type": "none", "ambience": "ashfall", "tint": 13617856},
-    "twilight_forest": {"type": "none", "ambience": "wisps"},
+    "twilight_forest": {"type": "none", "ambience": "wood_mist", "tint": 11519168},
     "anvil_mountains": {"type": "snow", "ambience": "dust_motes", "tint": 14477556},
     "scorching_desert": {"type": "sand", "ambience": "dust_motes", "tint": 15784104},
     "abyss_rift": {"type": "ember_storm", "ambience": "sparks"},
     "ember_tower": {"type": "none", "ambience": "pollen", "tint": 16771232},
-    "sub_rf_pit": {"type": "none"}
+    "sub_rf_pit": {"type": "none"},
+    "sub_hw_barrow": {"type": "none"}
   },
   "weatherByTheme": {
     "plains": "ember_tower",
@@ -220,7 +282,8 @@
     "mountain": "anvil_mountains",
     "desert": "scorching_desert",
     "abyss": "abyss_rift",
-    "march": "emerald_plains"
+    "march": "emerald_plains",
+    "hangwood": "twilight_forest"
   },
   "ambientDustTint": {
     "emerald_plains": 8965256,
@@ -301,6 +364,17 @@
       "bannerDark": "#0a090a",
       "torchFlame": 16756832,
       "tentColor": "#3a3028"
+    },
+    "hangwood": {
+      "wallColor": "#2a2824",
+      "wallDark": "#161614",
+      "wallLight": "#403e38",
+      "wallTop": "#525048",
+      "groundColor": "#202220",
+      "bannerColor": "#101414",
+      "bannerDark": "#080a0a",
+      "torchFlame": 16756832,
+      "tentColor": "#32302a"
     }
   },
   "port": {
@@ -314,28 +388,54 @@
       "march_dawn": {"color": 6973024, "maxOpacity": 0.3, "density": 0.95},
       "breach_rim": {"color": 3811912, "maxOpacity": 0.45, "density": 1.25},
       "pit": {"color": 1711140, "maxOpacity": 0.5, "density": 1.3},
-      "pit_cleansed": {"color": 3812900, "maxOpacity": 0.32, "density": 1}
+      "pit_cleansed": {"color": 3812900, "maxOpacity": 0.32, "density": 1},
+      "hangwood": {"color": 3029564, "maxOpacity": 0.48, "density": 1.3},
+      "hangwood_dawn": {"color": 4608618, "maxOpacity": 0.32, "density": 1},
+      "gallows_oak": {"color": 2240556, "maxOpacity": 0.52, "density": 1.35},
+      "barrow": {"color": 1317914, "maxOpacity": 0.52, "density": 1.3},
+      "barrow_cleansed": {"color": 3028548, "maxOpacity": 0.3, "density": 1}
     },
     "decision": "P14 (art pass)",
-    "lightScale": {"march": 0.32, "march_dawn": 0.22, "breach_rim": 0.4, "pit": 0.5, "pit_cleansed": 0.3},
+    "lightScale": {
+      "march": 0.32,
+      "march_dawn": 0.22,
+      "breach_rim": 0.4,
+      "pit": 0.5,
+      "pit_cleansed": 0.3,
+      "hangwood": 0.36,
+      "hangwood_dawn": 0.26,
+      "gallows_oak": 0.42,
+      "barrow": 0.5,
+      "barrow_cleansed": 0.3
+    },
     "moodWeather": {
       "march_dawn": {"type": "none", "ambience": "dust_motes"},
       "breach_rim": {"type": "none", "ambience": "sparks", "tint": 11546576},
-      "pit_cleansed": {"type": "none", "ambience": "pit_embers"}
+      "pit_cleansed": {"type": "none", "ambience": "pit_embers"},
+      "hangwood_dawn": {"type": "none", "ambience": "moon_motes"},
+      "gallows_oak": {"type": "none", "ambience": "sparks", "tint": 10477768},
+      "barrow_cleansed": {"type": "none", "ambience": "moon_motes"}
     },
     "windupTint": {
       "march": {"normal": 13705006, "elite": 16726600},
       "march_dawn": {"normal": 13705006, "elite": 16726600},
       "breach_rim": {"normal": 13705006, "elite": 16726600},
       "pit": {"normal": 13705006, "elite": 16726600},
-      "pit_cleansed": {"normal": 13705006, "elite": 16726600}
+      "pit_cleansed": {"normal": 13705006, "elite": 16726600},
+      "hangwood": {"normal": 13705006, "elite": 16726600},
+      "hangwood_dawn": {"normal": 13705006, "elite": 16726600},
+      "gallows_oak": {"normal": 13705006, "elite": 16726600},
+      "barrow": {"normal": 13705006, "elite": 16726600},
+      "barrow_cleansed": {"normal": 13705006, "elite": 16726600}
     }
   },
   "remake": {
     "source": ["unreal/GameData/world.ts"],
     "replaced": [
       "zoneMoods.themeByZone.emerald_plains",
+      "zoneMoods.themeByZone.twilight_forest",
       "zoneMoods.weather.emerald_plains",
+      "zoneMoods.weather.twilight_forest",
       "zoneMoods.weatherByTheme.plains"
     ],
     "added": [
@@ -344,29 +444,56 @@
       "zoneMoods.moods.breach_rim",
       "zoneMoods.moods.pit",
       "zoneMoods.moods.pit_cleansed",
+      "zoneMoods.moods.hangwood",
+      "zoneMoods.moods.hangwood_dawn",
+      "zoneMoods.moods.gallows_oak",
+      "zoneMoods.moods.barrow",
+      "zoneMoods.moods.barrow_cleansed",
       "zoneMoods.themeByZone.sub_rf_pit",
+      "zoneMoods.themeByZone.sub_hw_barrow",
       "zoneMoods.weather.ember_tower",
       "zoneMoods.weather.sub_rf_pit",
+      "zoneMoods.weather.sub_hw_barrow",
       "zoneMoods.weatherByTheme.march",
+      "zoneMoods.weatherByTheme.hangwood",
       "zoneMoods.campThemes.march",
+      "zoneMoods.campThemes.hangwood",
       "zoneMoods.fog.march",
       "zoneMoods.fog.march_dawn",
       "zoneMoods.fog.breach_rim",
       "zoneMoods.fog.pit",
       "zoneMoods.fog.pit_cleansed",
+      "zoneMoods.fog.hangwood",
+      "zoneMoods.fog.hangwood_dawn",
+      "zoneMoods.fog.gallows_oak",
+      "zoneMoods.fog.barrow",
+      "zoneMoods.fog.barrow_cleansed",
       "zoneMoods.lightScale.march",
       "zoneMoods.lightScale.march_dawn",
       "zoneMoods.lightScale.breach_rim",
       "zoneMoods.lightScale.pit",
       "zoneMoods.lightScale.pit_cleansed",
+      "zoneMoods.lightScale.hangwood",
+      "zoneMoods.lightScale.hangwood_dawn",
+      "zoneMoods.lightScale.gallows_oak",
+      "zoneMoods.lightScale.barrow",
+      "zoneMoods.lightScale.barrow_cleansed",
       "zoneMoods.moodWeather.march_dawn",
       "zoneMoods.moodWeather.breach_rim",
       "zoneMoods.moodWeather.pit_cleansed",
+      "zoneMoods.moodWeather.hangwood_dawn",
+      "zoneMoods.moodWeather.gallows_oak",
+      "zoneMoods.moodWeather.barrow_cleansed",
       "zoneMoods.windupTint.march",
       "zoneMoods.windupTint.march_dawn",
       "zoneMoods.windupTint.breach_rim",
       "zoneMoods.windupTint.pit",
-      "zoneMoods.windupTint.pit_cleansed"
+      "zoneMoods.windupTint.pit_cleansed",
+      "zoneMoods.windupTint.hangwood",
+      "zoneMoods.windupTint.hangwood_dawn",
+      "zoneMoods.windupTint.gallows_oak",
+      "zoneMoods.windupTint.barrow",
+      "zoneMoods.windupTint.barrow_cleansed"
     ]
   }
 }

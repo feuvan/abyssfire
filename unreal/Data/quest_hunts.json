@@ -70,25 +70,51 @@
       "questId": "q_collect_wolf_pelts",
       "zone": "twilight_forest",
       "huntId": "hunt_greymane",
-      "monsterId": "werewolf",
-      "name": "独眼灰鬃",
+      "monsterId": "hound_packleader",
+      "name": "灰鬃",
       "col": 22,
       "row": 96,
       "hpMul": 4,
       "dmgMul": 1.5,
-      "minions": {"monsterId": "werewolf", "count": 2}
+      "minions": {"monsterId": "moon_hound", "count": 2},
+      "abilities": [
+        {
+          "id": "long_howl",
+          "kind": "call",
+          "clip": "Cast01",
+          "windupMs": 1000,
+          "cooldownMs": 16000,
+          "rangeMax": 10,
+          "aim": "self",
+          "buff": {"stat": "damage", "mul": 1.3, "ms": 6000, "radius": 10, "family": "moonbitten"}
+        }
+      ]
     },
     {
       "questId": "q_lost_scout",
       "zone": "twilight_forest",
-      "huntId": "hunt_scout_ghoul",
-      "monsterId": "zombie",
-      "name": "食尸鬼“裂颚”",
+      "huntId": "hunt_riftjaw",
+      "monsterId": "moonsick",
+      "name": "裂颚",
       "col": 48,
-      "row": 80,
+      "row": 79,
       "hpMul": 3.5,
       "dmgMul": 1.4,
-      "revealAfterPrevious": true
+      "revealAfterPrevious": true,
+      "abilities": [
+        {
+          "id": "leap",
+          "kind": "circle",
+          "clip": "Cast01",
+          "windupMs": 900,
+          "cooldownMs": 8000,
+          "rangeMin": 3,
+          "rangeMax": 7,
+          "aim": "heroAtWindup",
+          "shape": {"radius": 2},
+          "dmgMul": 1.6
+        }
+      ]
     },
     {
       "questId": "q_mountain_bandits",
@@ -221,32 +247,6 @@
       "hpMul": 4,
       "dmgMul": 1.3,
       "revealAfterPrevious": true
-    },
-    {
-      "questId": "q_pet_cat",
-      "zone": "twilight_forest",
-      "huntId": "hunt_shade_binder",
-      "monsterId": "skeleton",
-      "name": "缚影者",
-      "col": 42,
-      "row": 90,
-      "hpMul": 3.5,
-      "dmgMul": 1.3,
-      "revealAfterPrevious": true,
-      "minions": {"monsterId": "zombie", "count": 2}
-    },
-    {
-      "questId": "q_investigate_corruption_forest",
-      "zone": "twilight_forest",
-      "huntId": "hunt_rot_mother",
-      "monsterId": "zombie",
-      "name": "腐化之母",
-      "col": 18,
-      "row": 62,
-      "hpMul": 4,
-      "dmgMul": 1.4,
-      "revealAfterPrevious": true,
-      "minions": {"monsterId": "zombie", "count": 2}
     }
   ],
   "defsNormal": {
@@ -339,46 +339,124 @@
     },
     "hunt_greymane": {
       "id": "hunt_greymane",
-      "name": "独眼灰鬃",
-      "level": 13,
-      "hp": 960,
-      "damage": 33,
+      "name": "灰鬃",
+      "level": 17,
+      "hp": 1880,
+      "damage": 45,
       "defense": 17,
-      "speed": 80,
+      "speed": 115,
+      "aggroRange": 8,
+      "attackRange": 1.5,
+      "attackSpeed": 1000,
+      "expReward": 104,
+      "goldReward": [12, 24],
+      "spriteKey": "monster_hound_packleader",
+      "animCategory": "beast",
+      "family": "moonbitten",
+      "hitCapHeroMaxHpPct": 35,
+      "packAggro": 8,
+      "corpse": {"leaves": "remains"},
+      "abilities": [
+        {
+          "id": "pounce",
+          "kind": "line",
+          "clip": "Pounce",
+          "windupMs": 700,
+          "cooldownMs": 5000,
+          "rangeMin": 2,
+          "rangeMax": 4.5,
+          "aim": "hero",
+          "shape": {"length": 4, "width": 1.2},
+          "dmgMul": 1.4,
+          "dash": true,
+          "priority": 1
+        },
+        {
+          "id": "howl",
+          "kind": "call",
+          "clip": "Cast01",
+          "windupMs": 1000,
+          "cooldownMs": 10000,
+          "rangeMax": 10,
+          "aim": "self",
+          "buff": {"stat": "attackSpeed", "mul": 1.2, "ms": 5000, "radius": 10, "family": "moonbitten"},
+          "priority": 2
+        },
+        {
+          "id": "long_howl",
+          "kind": "call",
+          "clip": "Cast01",
+          "windupMs": 1000,
+          "cooldownMs": 16000,
+          "rangeMax": 10,
+          "aim": "self",
+          "buff": {"stat": "damage", "mul": 1.3, "ms": 6000, "radius": 10, "family": "moonbitten"}
+        }
+      ],
+      "lootTable": [
+        {"quality": "magic", "dropRate": 0.25},
+        {"quality": "rare", "dropRate": 0.06}
+      ],
+      "elite": true,
+      "isMiniBoss": true
+    },
+    "hunt_riftjaw": {
+      "id": "hunt_riftjaw",
+      "name": "裂颚",
+      "level": 16,
+      "hp": 1190,
+      "damage": 39,
+      "defense": 17,
+      "speed": 60,
       "aggroRange": 7,
-      "attackRange": 1.8,
-      "attackSpeed": 800,
-      "expReward": 260,
-      "goldReward": [36, 72],
-      "spriteKey": "monster_werewolf",
+      "attackRange": 1.7,
+      "attackSpeed": 950,
+      "expReward": 70,
+      "goldReward": [18, 36],
+      "spriteKey": "monster_moonsick",
+      "animCategory": "humanoid",
+      "family": "moonbitten",
+      "hitCapHeroMaxHpPct": 35,
+      "corpse": {"leaves": "corpse"},
+      "abilities": [
+        {
+          "id": "rake",
+          "kind": "cone",
+          "clip": "Attack02",
+          "windupMs": 700,
+          "cooldownMs": 5000,
+          "aim": "hero",
+          "shape": {"radius": 2.2, "arcDeg": 100},
+          "dmgMul": 1.3,
+          "status": {"type": "bleed", "ms": 3000, "value": 5}
+        },
+        {
+          "id": "leap",
+          "kind": "circle",
+          "clip": "Cast01",
+          "windupMs": 900,
+          "cooldownMs": 8000,
+          "rangeMin": 3,
+          "rangeMax": 7,
+          "aim": "heroAtWindup",
+          "shape": {"radius": 2},
+          "dmgMul": 1.6
+        }
+      ],
+      "phases": [
+        {
+          "hpBelowPct": 40,
+          "enterAction": "roar",
+          "speedMul": 1.6,
+          "attackSpeedMul": 1.3,
+          "damageTakenMul": 1.15
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.35},
         {"quality": "magic", "dropRate": 0.15},
         {"quality": "rare", "dropRate": 0.03}
       ],
-      "animCategory": "beast",
-      "elite": true,
-      "isMiniBoss": true
-    },
-    "hunt_scout_ghoul": {
-      "id": "hunt_scout_ghoul",
-      "name": "食尸鬼“裂颚”",
-      "level": 10,
-      "hp": 630,
-      "damage": 17,
-      "defense": 14,
-      "speed": 30,
-      "aggroRange": 7,
-      "attackRange": 1.2,
-      "attackSpeed": 2000,
-      "expReward": 158,
-      "goldReward": [24, 48],
-      "spriteKey": "monster_zombie",
-      "lootTable": [
-        {"quality": "normal", "dropRate": 0.45},
-        {"quality": "magic", "dropRate": 0.1}
-      ],
-      "animCategory": "humanoid",
       "elite": true,
       "isMiniBoss": true
     },
@@ -634,56 +712,17 @@
       "animCategory": "large",
       "elite": true,
       "isMiniBoss": true
-    },
-    "hunt_shade_binder": {
-      "id": "hunt_shade_binder",
-      "name": "缚影者",
-      "level": 8,
-      "hp": 350,
-      "damage": 18,
-      "defense": 8,
-      "speed": 70,
-      "aggroRange": 7,
-      "attackRange": 1.5,
-      "attackSpeed": 900,
-      "expReward": 123,
-      "goldReward": [18, 36],
-      "spriteKey": "monster_skeleton",
-      "lootTable": [
-        {"quality": "normal", "dropRate": 0.4},
-        {"quality": "magic", "dropRate": 0.08}
-      ],
-      "animCategory": "humanoid",
-      "elite": true,
-      "isMiniBoss": true
-    },
-    "hunt_rot_mother": {
-      "id": "hunt_rot_mother",
-      "name": "腐化之母",
-      "level": 10,
-      "hp": 720,
-      "damage": 17,
-      "defense": 14,
-      "speed": 30,
-      "aggroRange": 7,
-      "attackRange": 1.2,
-      "attackSpeed": 2000,
-      "expReward": 180,
-      "goldReward": [24, 48],
-      "spriteKey": "monster_zombie",
-      "lootTable": [
-        {"quality": "normal", "dropRate": 0.45},
-        {"quality": "magic", "dropRate": 0.1}
-      ],
-      "animCategory": "humanoid",
-      "elite": true,
-      "isMiniBoss": true
     }
   },
   "remake": {
-    "source": ["unreal/GameData/monsters/emerald_plains.ts", "unreal/GameData/quests/all_quests.ts"],
+    "source": [
+      "unreal/GameData/monsters/emerald_plains.ts",
+      "unreal/GameData/monsters/twilight_forest.ts",
+      "unreal/GameData/quests/all_quests.ts"
+    ],
     "modules": {
       "src/data/monsters/emerald_plains.ts": "unreal/GameData/monsters/emerald_plains.ts",
+      "src/data/monsters/twilight_forest.ts": "unreal/GameData/monsters/twilight_forest.ts",
       "src/data/quests/all_quests.ts": "unreal/GameData/quests/all_quests.ts"
     }
   }

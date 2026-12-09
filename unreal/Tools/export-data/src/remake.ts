@@ -293,12 +293,14 @@ export type OverridePath =
   | 'zoneMoods.campThemes' | 'zoneMoods.fog' | 'zoneMoods.lightScale' | 'zoneMoods.moodWeather' | 'zoneMoods.windupTint'
   | 'eliteAffixes.definitions' | 'eliteAffixes.zoneAffixCounts'
   | 'terrainStyles' | 'themeParents'
-  | 'statusEffects';
+  | 'statusEffects'
+  | 'abyssRun.floorThemes';
 
 const OVERRIDE_PATHS: readonly OverridePath[] = ['achievements', 'randomEvents', 'zoneMoods.themeByZone', 'zoneMoods.moods',
   'zoneMoods.palettes', 'zoneMoods.weather', 'zoneMoods.weatherByTheme', 'zoneMoods.campThemes', 'zoneMoods.fog',
   'zoneMoods.lightScale', 'zoneMoods.moodWeather', 'zoneMoods.windupTint',
-  'eliteAffixes.definitions', 'eliteAffixes.zoneAffixCounts', 'terrainStyles', 'themeParents', 'statusEffects'];
+  'eliteAffixes.definitions', 'eliteAffixes.zoneAffixCounts', 'terrainStyles', 'themeParents', 'statusEffects',
+  'abyssRun.floorThemes'];
 const ENTRY_KEYS = new Set(['replace', 'add', 'remove']);
 const applied = new Set<OverridePath>();
 

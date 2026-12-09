@@ -54,22 +54,33 @@
       ]
     },
     "twilight_forest": {
-      "ambushMonsters": ["wolf", "bandit"],
+      "ambushMonsters": ["moon_hound"],
       "ambushCount": [4, 6],
       "merchantItems": ["steel_sword", "chain_armor", "hp_potion", "mp_potion"],
       "puzzleDescriptions": [
         {
-          "prompt": "古树的树根形成了一个迷宫，需要找到正确的路径。",
-          "solution": "沿着发光的苔藓前进",
-          "reward": "获得了经验和金币!",
+          "prompt": "五块石头刻着月相，从朔到望。",
+          "solution": "按月相盈亏排好五块石头",
+          "reward": "月相石依次落定，石缝里滚出一个布包。",
           "rewardGold": 80,
           "rewardExp": 60
         }
       ],
       "puzzleSpriteKey": "decor_event_puzzle_root_altar",
-      "rescueNpcName": "受伤的猎人",
+      "rescueNpcName": "网里的人",
       "rescueNpcSpriteKey": "npc_rescue_wounded_hunter",
-      "rescueReward": {"gold": 60, "exp": 50}
+      "rescueReward": {"gold": 60, "exp": 50},
+      "rescueMonsters": ["lamp_netter"],
+      "ambushChampion": {
+        "chance": 0.1,
+        "mix": [
+          {"monsterId": "lamp_warden", "count": 1},
+          {"monsterId": "lamp_netter", "count": 3}
+        ],
+        "leader": "lamp_warden",
+        "sharedAffix": true,
+        "leaderLoot": "magic"
+      }
     },
     "anvil_mountains": {
       "ambushMonsters": ["golem", "harpy"],
@@ -134,6 +145,6 @@
   },
   "remake": {
     "source": ["unreal/GameData/world.ts"],
-    "replaced": ["randomEvents.emerald_plains"]
+    "replaced": ["randomEvents.emerald_plains", "randomEvents.twilight_forest"]
   }
 }

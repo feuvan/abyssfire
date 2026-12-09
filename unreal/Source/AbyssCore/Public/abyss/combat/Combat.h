@@ -288,6 +288,9 @@ class ABYSS_API CombatSystem {
   void FireUniqueGraveCleave(Vec2 center);
   void FireUniqueAbyssVolley(Vec2 origin, Vec2 aimDir);
   bool FireUniqueAshPhoenixPulse(bool fatalDefiance);
+  // Wave 4: Chapter 2 Bespoke Boss Uniques (leg_volgan_moonfang, leg_cantor_lantern).
+  void FireUniqueEclipseHowl(Vec2 center);
+  void FireUniqueCantorChoirRing(Vec2 origin);
 
   // ---- per-step hooks, called by GameSim in classes 16 order ----
   void TickPassives(double dtMs);   // step 6: Life Regen, Unyielding proc (60 s), Dual Wield buff

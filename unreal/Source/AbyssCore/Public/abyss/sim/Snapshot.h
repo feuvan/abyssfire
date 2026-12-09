@@ -502,6 +502,17 @@ struct BreachSnapshot {
   int32_t breachShards = 0;
 };
 
+// Wave 4: Chapter 2 Volgan Act-3 Eclipse state (reconstructible after load/reconnect for UE 5.8 darkening).
+struct EclipseSnapshot {
+  bool active = false;
+  EntityId volganEntity = kNoEntity;
+  int32_t volganPhase = 0;
+  Vec2 center;
+  double radius = 0.0;
+  double fromRadius = 0.0;
+  double targetRadius = 0.0;
+};
+
 struct ABYSS_API Snapshot {
   // ---- clock / flow ----
   double simNowMs = 0;
@@ -571,6 +582,8 @@ struct ABYSS_API Snapshot {
   HomesteadSnapshot homesteadView;
   // Wave 3: Dynamic Breach Fissure Incursion view (appended).
   BreachSnapshot breach;
+  // Wave 4: Chapter 2 Volgan Eclipse state (appended).
+  EclipseSnapshot eclipse;
 
   // Clears the per-step vectors (keeps capacity). `monsters` / `npcs` are not cleared: MonsterSystem / ZoneRuntime
   // FillSnapshot resize them and assign EVERY field of each reused view (a new MonsterView / NpcView field must be set
