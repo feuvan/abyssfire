@@ -36,11 +36,16 @@
 #include "AbyssVfxSystem.generated.h"
 
 class AActor;
+class FAbyssDynamicLightPool;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UNiagaraComponent;
+class UNiagaraSystem;
+class UPointLightComponent;
 class USceneComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 class UTexture;
 
 /** Everything a recipe needs from the event that plays it. Positions are world (ground points unless noted). */
@@ -168,6 +173,19 @@ public:
 	void SetHandleBlow(int32 Handle, const FVector2D& Blow);
 	/** Named anim notify of a character (FX_HammerStrike, FX_*, Foot*): plays `notify.<Name>` / `npc.<Name>` when it exists. */
 	void PlayNotify(AActor* Actor, FName NotifyName);
+
+	// ---- 3A desktop spectacle: dynamic shadow-casting lights, Niagara & fractured physics debris ----
+	/** Spawns a transient shadow-casting spell/parry/awakening/hit dynamic point light with smooth attack/decay. */
+	void SpawnDynamicSpellLight(const FVector& WorldPos, const FLinearColor& Color, float Intensity, float RadiusCm,
+		float AttackSec = 0.04f, float HoldSec = 0.06f, float DecaySec = 0.32f, bool bPreferShadows = true);
+	/** Spawns a /Game/Abyssfire/VFX/Niagara/NS_* system at a world location (no-op if the asset is not authored yet). */
+	UNiagaraComponent* SpawnNiagaraBurst(FName SystemName, const FVector& WorldPos,
+		const FRotator& Rotation = FRotator::ZeroRotator, const FLinearColor& Color = FLinearColor::White, float Scale = 1.f);
+	/** Spawns an attached /Game/Abyssfire/VFX/Niagara/NS_* system on a component/socket. */
+	UNiagaraComponent* SpawnNiagaraAttached(FName SystemName, USceneComponent* AttachTo, FName SocketName = NAME_None,
+		const FLinearColor& Color = FLinearColor::White, float Scale = 1.f, bool bPooled = true);
+	/** Spawns pooled fractured debris chunks (SM_Frac_<PropId>_* or procedural wood/stone shards) with bounce & 2.5 s fade. */
+	void SpawnFracturedDebris(FName PropId, const FVector& WorldPos, const FVector& HitDir, int32 ChunkCount = 7);
 
 	const FAbyssVfxLibrary& GetLibrary() const { return Library; }
 	int32 GetLiveParticleCount() const { return Particles.Num(); }
@@ -390,6 +408,11 @@ private:
 	void UpdateProjectiles(const FAbyssFrameInfo& Frame);
 	void UpdateStatusLoops(const abyss::Snapshot& Snap);
 	void UpdateLights(float DeltaSec);
+	void UpdateDynamicLightPool(float RealDeltaSec, const abyss::Snapshot& Snap);
+	void UpdateDebris(float DeltaSec);
+	UNiagaraSystem* LoadNiagaraSystem(FName SystemName);
+	UStaticMesh* LoadDebrisChunkMesh(FName PropId, int32 VariantIndex);
+	UStaticMeshComponent* AcquireDebrisComponent(int32& OutSlot);
 	/** DECISIONS R18: recomputes LightScale from the zone mood when the zone changes. */
 	void UpdateLightScale(const abyss::Snapshot& Snap);
 	/**
@@ -449,6 +472,51 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture> FallbackSprite;
+
+	/** Pooled movable UPointLightComponents (up to 12; top 6 cast whole-scene shadows on desktop High/Epic). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UPointLightComponent>> DynamicPointLights;
+
+	/** Cached /Game/Abyssfire/VFX/Niagara/NS_* systems (GC-tracked). */
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UNiagaraSystem>> NiagaraCache;
+
+	/** Pooled fractured physics debris mesh components attached to RenderActor (GC-tracked). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> DebrisComponents;
+
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UStaticMesh>> DebrisMeshCache;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> FallbackDebrisCube;
+
+	/** Solid tinted MID (M_AF_FX_Mesh) for procedural fallback debris shards so they never sample a palette atlas. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> FallbackDebrisMaterial;
+
+	/** Attached weapon-swing Niagara ribbon (NS_WeaponTrail_{Ember,Frost,Shadow}) on hero weapon_r. */
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> HeroWeaponTrailComp;
+	FName ActiveHeroWeaponTrailName;
+
+	struct FDebrisChunk
+	{
+		int32 ComponentSlot = INDEX_NONE;
+		FVector Position = FVector::ZeroVector;
+		FVector Velocity = FVector::ZeroVector;
+		FRotator Rotation = FRotator::ZeroRotator;
+		FVector AngularVelDegS = FVector::ZeroVector;
+		FVector BaseScale = FVector::OneVector;
+		float AgeSec = 0.f;
+		float LifeSec = 2.5f;
+		bool bSettled = false;
+	};
+
+	TSharedPtr<FAbyssDynamicLightPool> DynamicLightPool;
+	TSet<FName> MissingNiagaraSystems;
+	TSet<FName> MissingDebrisMeshes;
+	TArray<FDebrisChunk> ActiveDebris;
 
 	TArray<FPool> Pools;
 	TMap<FName, int32> PoolIndexByKey;

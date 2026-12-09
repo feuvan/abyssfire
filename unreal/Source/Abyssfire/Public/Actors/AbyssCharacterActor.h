@@ -122,6 +122,10 @@ struct FAbyssCharacterFrame
 {
 	FVector Location = FVector::ZeroVector;   // feet on the ground
 	FVector2D Facing = FVector2D::ZeroVector; // desired facing (UE XY, unit); zero = keep
+	/** Actual travel direction (UE XY, unit) for strafe/backpedal split locomotion; zero = fall back to Facing. */
+	FVector2D MoveDir = FVector2D::ZeroVector;
+	/** Live camera orbit yaw (degrees) so single-view rigs always face the active orbiting camera. */
+	float CameraYawDeg = 45.f;
 	float SpeedCmS = 0.f;
 	bool bMoving = false;
 	bool bAlive = true;
@@ -326,6 +330,16 @@ private:
 		bool bFaceFollowsCore = false;
 		float TelegraphRemainingSec = 0.f;
 		float TelegraphTotalSec = 0.f;
+		/** Active action clip metadata for seamless mid-action promote/demote between full-body and upper-body split. */
+		FName ClipName;
+		float PlayRate = 1.f;
+		bool bForceLoop = false;
+		const char* BlendState = "attack";
+		bool bCanSplitUpper = false;
+		/** Spine-split upper-body action: legs keep running/strafing while upper body swings/aims. */
+		bool bUpperBodyOnly = false;
+		/** Moving opposite to aim (>110 deg): reverse leg stride (or Strafe clip) so feet never moonwalk. */
+		bool bBackpedalLegs = false;
 	};
 
 	UAnimSequence* FindClip(FName ClipName) const;
@@ -335,6 +349,10 @@ private:
 	/** bForceLoop: hold / stun poses loop whatever the clip's own loop flag (AbyssAnimActionRules::ForcesLoop). */
 	void PlayClip(const FAbyssArtClip& Clip, float Rate, float StartSec, const char* ToState, bool bForceLoop = false);
 	void UpdateLocomotion(const FAbyssCharacterFrame& Frame);
+	/** Promotes/demotes hero actions between full-body and spine-split upper-body with move/stop hysteresis. */
+	void SyncUpperBodySplit(const FAbyssCharacterFrame& Frame, const FAbyssFrameInfo& Info, float DeltaSec);
+	/** Game-thread terrain sampling for two-bone foot IK and upper-body aim yaw twist. */
+	void UpdateUpperBodyAndFootIk(const FAbyssCharacterFrame& Frame);
 	/** Advances CurrentYawDeg; true when it changed (PresentFrame applies it together with the location). */
 	bool UpdateFacing(const FAbyssCharacterFrame& Frame, float DeltaSec);
 	/** bSingleView: the facing shown for a desired one (se / sw toward the camera; bAimed keeps an aim in front). */
@@ -540,6 +558,11 @@ private:
 	float IdleVariantRemainingSec = -1.f;
 	/** The last frame's visual delta (UpdateLocomotion's clock for the idle variant). */
 	float LocomotionDeltaSec = 0.f;
+	bool bLastFrameMoving = false;
+	FVector2D LastMoveFacing = FVector2D::ZeroVector;
+	/** Hysteresis timers for upper-body split promotion (>=120 ms moving) and demotion (>=100 ms stopped). */
+	float SustainedMoveSec = 0.f;
+	float SustainedStopSec = 0.f;
 	const char* CurrentState = "idle";   // anim_timing.json transition state names
 	int32 AttackVariant = 0;
 	float FreezeRemainingMs = 0.f;

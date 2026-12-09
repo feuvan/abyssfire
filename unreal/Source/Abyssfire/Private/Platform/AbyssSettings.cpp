@@ -17,6 +17,7 @@ namespace
 		case EAbyssQualitySetting::Low: return "low";
 		case EAbyssQualitySetting::Balanced: return "balanced";
 		case EAbyssQualitySetting::High: return "high";
+		case EAbyssQualitySetting::Epic: return "epic";
 		}
 		return "auto";
 	}
@@ -27,6 +28,7 @@ namespace
 		if (Text == "low") { Out = EAbyssQualitySetting::Low; return true; }
 		if (Text == "balanced" || Text == "mid") { Out = EAbyssQualitySetting::Balanced; return true; }
 		if (Text == "high") { Out = EAbyssQualitySetting::High; return true; }
+		if (Text == "epic") { Out = EAbyssQualitySetting::Epic; return true; }
 		return false;
 	}
 
@@ -186,6 +188,7 @@ const TCHAR* LexToString(EAbyssQualitySetting Value)
 	case EAbyssQualitySetting::Low: return TEXT("Low");
 	case EAbyssQualitySetting::Balanced: return TEXT("Balanced");
 	case EAbyssQualitySetting::High: return TEXT("High");
+	case EAbyssQualitySetting::Epic: return TEXT("Epic");
 	}
 	return TEXT("Auto");
 }
@@ -197,6 +200,7 @@ const TCHAR* LexToString(EAbyssQualityTier Value)
 	case EAbyssQualityTier::Low: return TEXT("Low");
 	case EAbyssQualityTier::Balanced: return TEXT("Balanced");
 	case EAbyssQualityTier::High: return TEXT("High");
+	case EAbyssQualityTier::Epic: return TEXT("Epic");
 	}
 	return TEXT("Balanced");
 }

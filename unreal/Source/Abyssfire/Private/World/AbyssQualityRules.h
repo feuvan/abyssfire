@@ -56,6 +56,30 @@ namespace AbyssQualityRules
 		return Raw < MinScreenPercentage ? MinScreenPercentage : (Raw > MaxScreenPercentage ? MaxScreenPercentage : Raw);
 	}
 
+	/** Next-gen UE 5.8 desktop rendering features (Lumen GI/Reflections, VSM, Volumetric Fog) are active on Tier 3 (Epic) desktop. */
+	inline constexpr bool UsesNextGenDesktop(int Tier, bool bMobile)
+	{
+		return !bMobile && Tier >= 3;
+	}
+
+	/** Dynamic light slot cap for desktop Epic (Tier 3). */
+	inline constexpr int EpicMaxDynamicLights = 64;
+
+	/** Tier-aware r.ScreenPercentage: desktop Epic (Tier 3) runs at native 100 % uncapped (Retina/4K) unless an explicit
+	 *  abyss.RenderScale override is active; Tier 0..2 and Mobile keep the 720 x scale height cap. */
+	inline float ScreenPercentageForTier(int ViewportRows, float ResolutionScale, int Tier, bool bMobile, bool bHasScaleOverride)
+	{
+		if (ViewportRows <= 0)
+		{
+			return 0.f;
+		}
+		if (UsesNextGenDesktop(Tier, bMobile) && !bHasScaleOverride)
+		{
+			return MaxScreenPercentage;
+		}
+		return ScreenPercentage(ViewportRows, ResolutionScale);
+	}
+
 	// ---- apply on change ----
 	/** The fields of FAbyssQualityProfile (World/AbyssWorldTypes.h), UE-free. */
 	struct FProfileKey

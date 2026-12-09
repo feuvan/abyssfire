@@ -648,4 +648,94 @@ namespace AbyssMusicRules
 		Source Last = Source::None;
 		int LastLayer = -1;
 	};
+
+	// =================================================================================================================
+	// 4-stem interactive combat music mixer (Ambient, Tension, Percussion, Choir)
+	// =================================================================================================================
+
+	enum class EStemLayer : unsigned char
+	{
+		Ambient = 0,
+		Tension = 1,
+		Percussion = 2,
+		Choir = 3,
+		Count = 4,
+	};
+
+	enum class ECombatThreat : unsigned char
+	{
+		Idle = 0,
+		PackCombat = 1,
+		EliteOrStagger = 2,
+		BossOrAwakening = 3,
+	};
+
+	struct FThreatInputs
+	{
+		int ActiveHostiles = 0;
+		bool bHasElite = false;
+		bool bHasStaggered = false;
+		bool bBossActive = false;
+		bool bHeroAwakening = false;
+		float HeroHpFraction = 1.f;
+	};
+
+	struct FStemMix
+	{
+		float Gain[4] = { 1.f, 0.f, 0.f, 0.f };
+	};
+
+	inline ECombatThreat ClassifyCombatThreat(const FThreatInputs& In)
+	{
+		if (In.bBossActive || In.bHeroAwakening)
+		{
+			return ECombatThreat::BossOrAwakening;
+		}
+		if (In.bHasElite || In.bHasStaggered || In.ActiveHostiles >= 4
+			|| (In.ActiveHostiles > 0 && In.HeroHpFraction < 0.35f))
+		{
+			return ECombatThreat::EliteOrStagger;
+		}
+		if (In.ActiveHostiles > 0)
+		{
+			return ECombatThreat::PackCombat;
+		}
+		return ECombatThreat::Idle;
+	}
+
+	inline FStemMix TargetStemMix(ECombatThreat Threat)
+	{
+		switch (Threat)
+		{
+		case ECombatThreat::Idle:            return FStemMix{ { 1.00f, 0.00f, 0.00f, 0.00f } };
+		case ECombatThreat::PackCombat:      return FStemMix{ { 0.85f, 0.85f, 0.72f, 0.00f } };
+		case ECombatThreat::EliteOrStagger:  return FStemMix{ { 0.70f, 1.00f, 1.00f, 0.45f } };
+		case ECombatThreat::BossOrAwakening: return FStemMix{ { 0.55f, 1.00f, 1.00f, 1.00f } };
+		}
+		return FStemMix{ { 1.00f, 0.00f, 0.00f, 0.00f } };
+	}
+
+	/** Smoothly approaches Target gains: swells quickly into combat, breathes down gracefully out of combat. */
+	inline void StepStemMix(FStemMix& Current, const FStemMix& Target, float DeltaSec,
+		float FadeInSec = 1.1f, float FadeOutSec = 2.4f)
+	{
+		if (DeltaSec <= 0.f)
+		{
+			return;
+		}
+		const float UpStep = FadeInSec > 0.01f ? (DeltaSec / FadeInSec) : 1.f;
+		const float DownStep = FadeOutSec > 0.01f ? (DeltaSec / FadeOutSec) : 1.f;
+		for (int i = 0; i < 4; ++i)
+		{
+			const float Diff = Target.Gain[i] - Current.Gain[i];
+			if (Diff > 0.f)
+			{
+				Current.Gain[i] = (Diff <= UpStep) ? Target.Gain[i] : (Current.Gain[i] + UpStep);
+			}
+			else if (Diff < 0.f)
+			{
+				Current.Gain[i] = (-Diff <= DownStep) ? Target.Gain[i] : (Current.Gain[i] - DownStep);
+			}
+		}
+	}
 }

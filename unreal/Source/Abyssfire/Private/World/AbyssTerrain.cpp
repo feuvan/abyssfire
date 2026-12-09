@@ -9,8 +9,11 @@
 namespace AbyssTerrainPrivate
 {
 	constexpr uint8 TileGrass = 0;
+	constexpr uint8 TileDirt = 1;
+	constexpr uint8 TileStone = 2;
 	constexpr uint8 TileWater = 3;
 	constexpr uint8 TileWall = 4;
+	constexpr uint8 TileCamp = 5;
 	constexpr uint8 TileCampWall = 6;
 
 	float SmoothStep01(float T)
@@ -34,6 +37,65 @@ namespace AbyssTerrainPrivate
 		const float B = FMath::Lerp(Lattice(X0, Y0 + 1), Lattice(X0 + 1, Y0 + 1), Fx);
 		return FMath::Lerp(A, B, Fy);
 	}
+
+	/** Multi-octave fBm in [-1, 1] for rolling natural battlefield terrain. */
+	float Fbm3(double X, double Y, int32 SeedSalt)
+	{
+		const float N1 = ValueNoise(X / 16.0, Y / 16.0, SeedSalt + 101) * 2.f - 1.f;
+		const float N2 = ValueNoise(X / 7.5, Y / 7.5, SeedSalt + 211) * 2.f - 1.f;
+		const float N3 = ValueNoise(X / 3.2, Y / 3.2, SeedSalt + 307) * 2.f - 1.f;
+		return 0.58f * N1 + 0.29f * N2 + 0.13f * N3;
+	}
+
+	/** Base sculptural height offset (cm) per tile type before smoothing. */
+	float BaseTileReliefCm(uint8 TileType)
+	{
+		switch (TileType)
+		{
+		case TileDirt:     return -24.f; // sunken battlefield trenches & worn hollows
+		case TileStone:    return  22.f; // raised stone roadways & causeways
+		case TileWall:     return  46.f; // raised perimeter earthwork berms
+		case TileCamp:     return  32.f; // elevated camp footing
+		case TileCampWall: return  52.f; // fortified camp rampart earthwork
+		case TileWater:    return   0.f; // water carved separately into river/seep basin
+		case TileGrass:
+		default:           return   0.f;
+		}
+	}
+
+	void BlurGridSeparable(TArray<float>& Grid, int32 Cols, int32 Rows, int32 Passes)
+	{
+		if (Cols <= 1 || Rows <= 1 || Passes <= 0)
+		{
+			return;
+		}
+		TArray<float> Temp;
+		Temp.SetNumUninitialized(Cols * Rows);
+		for (int32 Pass = 0; Pass < Passes; ++Pass)
+		{
+			for (int32 R = 0; R < Rows; ++R)
+			{
+				const int32 RowBase = R * Cols;
+				for (int32 C = 0; C < Cols; ++C)
+				{
+					const float L = Grid[RowBase + FMath::Max(0, C - 1)];
+					const float M = Grid[RowBase + C];
+					const float Ri = Grid[RowBase + FMath::Min(Cols - 1, C + 1)];
+					Temp[RowBase + C] = 0.25f * L + 0.5f * M + 0.25f * Ri;
+				}
+			}
+			for (int32 R = 0; R < Rows; ++R)
+			{
+				const int32 Ru = FMath::Max(0, R - 1) * Cols;
+				const int32 Rm = R * Cols;
+				const int32 Rd = FMath::Min(Rows - 1, R + 1) * Cols;
+				for (int32 C = 0; C < Cols; ++C)
+				{
+					Grid[Rm + C] = 0.25f * Temp[Ru + C] + 0.5f * Temp[Rm + C] + 0.25f * Temp[Rd + C];
+				}
+			}
+		}
+	}
 }
 
 void FAbyssTerrainMesh::Reset()
@@ -41,6 +103,8 @@ void FAbyssTerrainMesh::Reset()
 	Vertices.Reset();
 	Triangles.Reset();
 	Normals.Reset();
+	TangentX.Reset();
+	FlipTangentY.Reset();
 	UV0.Reset();
 	UV1.Reset();
 	Colors.Reset();
@@ -52,6 +116,8 @@ void FAbyssTerrainField::Reset()
 	Rows = 0;
 	Tiles.Reset();
 	Walkable.Reset();
+	SmoothedTileRelief.Reset();
+	WaterBankFactor.Reset();
 	Heights.Reset();
 	VertexColors.Reset();
 	VertsX = 0;
@@ -85,6 +151,73 @@ void FAbyssTerrainField::Build(const abyss::ZoneGrid& Grid, const FAbyssTerrainS
 		{
 			Tiles[Row * Cols + Col] = static_cast<uint8>(Grid.Tile(Col, Row));
 			Walkable[Row * Cols + Col] = Grid.Walkable(Col, Row) ? 1 : 0;
+		}
+	}
+
+	// Precompute smoothed tile-type sculptural relief and river/seep bank proximity mask.
+	if (Settings.bEnableRelief && !Settings.bVoidRock && Settings.ReliefScale > 0.f)
+	{
+		SmoothedTileRelief.SetNumUninitialized(Cols * Rows);
+		WaterBankFactor.SetNumUninitialized(Cols * Rows);
+		for (int32 Row = 0; Row < Rows; ++Row)
+		{
+			for (int32 Col = 0; Col < Cols; ++Col)
+			{
+				const int32 Idx = Row * Cols + Col;
+				const uint8 T = Tiles[Idx];
+				SmoothedTileRelief[Idx] = AbyssTerrainPrivate::BaseTileReliefCm(T);
+				WaterBankFactor[Idx] = (T == AbyssTerrainPrivate::TileWater) ? 1.f : 0.f;
+			}
+		}
+		AbyssTerrainPrivate::BlurGridSeparable(SmoothedTileRelief, Cols, Rows, 2);
+		// Build exact shoreline bank proximity mask so even 1-tile seeps saturate at the shore edge (no floating water shelf).
+		for (int32 Row = 0; Row < Rows; ++Row)
+		{
+			for (int32 Col = 0; Col < Cols; ++Col)
+			{
+				const int32 Idx = Row * Cols + Col;
+				if (Tiles[Idx] == AbyssTerrainPrivate::TileWater)
+				{
+					WaterBankFactor[Idx] = 1.f;
+					continue;
+				}
+				float Best = 0.f;
+				for (int32 Dr = -2; Dr <= 2; ++Dr)
+				{
+					const int32 Nr = Row + Dr;
+					if (Nr < 0 || Nr >= Rows) continue;
+					for (int32 Dc = -2; Dc <= 2; ++Dc)
+					{
+						const int32 Nc = Col + Dc;
+						if (Nc < 0 || Nc >= Cols) continue;
+						if (Tiles[Nr * Cols + Nc] == AbyssTerrainPrivate::TileWater)
+						{
+							const float Dist = FMath::Sqrt(static_cast<float>(Dc * Dc + Dr * Dr));
+							// Distance 1.0..1.42 (immediate shoreline) saturates at 1.0; distance 2.0 tapers smoothly.
+							const float Prox = Dist <= 1.45f ? 1.f : FMath::Clamp(1.f - (Dist - 1.45f) / 1.4f, 0.f, 1.f);
+							Best = FMath::Max(Best, Prox);
+						}
+					}
+				}
+				WaterBankFactor[Idx] = Best;
+			}
+		}
+		AbyssTerrainPrivate::BlurGridSeparable(WaterBankFactor, Cols, Rows, 1);
+		// Re-saturate water tiles and immediate orthogonal/diagonal neighbours after the smoothing pass.
+		for (int32 Row = 0; Row < Rows; ++Row)
+		{
+			for (int32 Col = 0; Col < Cols; ++Col)
+			{
+				const int32 Idx = Row * Cols + Col;
+				if (Tiles[Idx] == AbyssTerrainPrivate::TileWater)
+				{
+					WaterBankFactor[Idx] = 1.f;
+				}
+				else
+				{
+					WaterBankFactor[Idx] = FMath::Clamp(WaterBankFactor[Idx] * 1.35f, 0.f, 1.f);
+				}
+			}
 		}
 	}
 
@@ -201,6 +334,28 @@ float FAbyssTerrainField::ComputeWaterDistance(double X, double Y) const
 	return static_cast<float>(Best);
 }
 
+float FAbyssTerrainField::SampleTileGridBilinear(const TArray<float>& Grid, double X, double Y, float OutsideValue) const
+{
+	if (Grid.Num() != Cols * Rows || Cols <= 0 || Rows <= 0)
+	{
+		return OutsideValue;
+	}
+	const int32 C0 = FMath::FloorToInt32(X);
+	const int32 R0 = FMath::FloorToInt32(Y);
+	const float Fx = static_cast<float>(X - C0);
+	const float Fy = static_cast<float>(Y - R0);
+	auto At = [this, &Grid](int32 C, int32 R) -> float
+	{
+		const int32 ClampedC = FMath::Clamp(C, 0, Cols - 1);
+		const int32 ClampedR = FMath::Clamp(R, 0, Rows - 1);
+		return Grid[ClampedR * Cols + ClampedC];
+	};
+	return FMath::Lerp(
+		FMath::Lerp(At(C0, R0), At(C0 + 1, R0), Fx),
+		FMath::Lerp(At(C0, R0 + 1), At(C0 + 1, R0 + 1), Fx),
+		Fy);
+}
+
 float FAbyssTerrainField::ComputeHeight(double X, double Y, float& OutWaterDepth01, float& OutWall01, float& OutSkirt01) const
 {
 	using namespace AbyssTerrainPrivate;
@@ -225,11 +380,61 @@ float FAbyssTerrainField::ComputeHeight(double X, double Y, float& OutWaterDepth
 			FMath::Lerp(IsWall(C0, R0 + 1), IsWall(C0 + 1, R0 + 1), Fx), Fy);
 	}
 
-	// Skirt hills outside the map rectangle.
+	// Skirt distance outside the map rectangle.
 	const double Dx = FMath::Max3(0.0, -0.5 - X, X - (Cols - 0.5));
 	const double Dy = FMath::Max3(0.0, -0.5 - Y, Y - (Rows - 0.5));
 	const double Outside = FMath::Sqrt(Dx * Dx + Dy * Dy);
 	OutSkirt01 = Settings.SkirtRampTiles > 0.f ? SmoothStep01(static_cast<float>(Outside / Settings.SkirtRampTiles)) : 0.f;
+
+	// Amplified 3D verticality inside the playable zone (smoothly attenuated into river banks and skirt hills).
+	if (Settings.bEnableRelief && !Settings.bVoidRock && Settings.ReliefScale > 0.f && WaterDistance <= 0.f)
+	{
+		const float ReliefScale = Settings.ReliefScale;
+		const float BankMask = SampleTileGridBilinear(WaterBankFactor, X, Y, 0.f);
+		// Carve river/seep banks smoothly down toward shoreline level (Z ~ 0..+4 cm) so water surface (-12 cm) sits
+		// cleanly inside sculpted channels without ever clipping walkable land.
+		const float DryWeight = (1.f - SmoothStep01(BankMask)) * (1.f - OutSkirt01);
+
+		const float TileRelief = SampleTileGridBilinear(SmoothedTileRelief, X, Y, 0.f);
+		float MacroRelief = Fbm3(X, Y, 17) * Settings.MacroReliefCm;
+		// Subtle furrow micro-undulation on trenches/ground.
+		const float Furrow = (ValueNoise(X * 0.7, Y * 0.7, 503) * 2.f - 1.f) * 5.f;
+		float LandRelief = (MacroRelief + TileRelief + Furrow) * ReliefScale;
+
+		// Elevated camp & boss daises: smooth flattened plateau with a natural approach ramp.
+		float DaisWeightMax = 0.f;
+		float DaisTargetCm = 0.f;
+		for (const FAbyssTerrainDais& Dais : Settings.DaisPoints)
+		{
+			const float Dist = static_cast<float>(FMath::Sqrt(
+				FMath::Square(X - Dais.TileCenter.X) + FMath::Square(Y - Dais.TileCenter.Y)));
+			const float W = 1.f - SmoothStep01((Dist - Dais.RadiusTiles) / FMath::Max(0.5f, Dais.BlendTiles));
+			if (W > DaisWeightMax)
+			{
+				DaisWeightMax = W;
+				DaisTargetCm = Dais.ElevationCm * ReliefScale;
+			}
+		}
+		if (DaisWeightMax > 0.f)
+		{
+			// Flatten noisy relief inside the dais and lift cleanly to the dais elevation.
+			const float Flattened = LandRelief * (1.f - 0.85f * DaisWeightMax);
+			LandRelief = FMath::Lerp(Flattened, DaisTargetCm, DaisWeightMax);
+		}
+
+		// Slight carved bank lip right outside water edges (BankMask in 0.2..0.7) for crisp riverbanks.
+		const float BankRim = FMath::Sin(FMath::Clamp(BankMask, 0.f, 1.f) * PI) * 8.f * ReliefScale * (1.f - OutSkirt01);
+		Height += LandRelief * DryWeight + BankRim;
+		// Guarantee land within ~1.5 tiles of any water tile (including 1-tile seeps) stays safely above the water
+		// surface so water quads never float as a visible shelf over sunken dirt/trench relief.
+		if (BankMask > 0.20f)
+		{
+			const float MinShoreCm = Settings.WaterSurfaceCm + 8.f;
+			Height = FMath::Max(Height, MinShoreCm);
+		}
+	}
+
+	// Skirt hills outside the map rectangle.
 	if (Outside > 0.0)
 	{
 		const float Broad = ValueNoise(X / 6.0, Y / 6.0, 11);
@@ -262,6 +467,18 @@ float FAbyssTerrainField::GetHeight(double WorldX, double WorldY) const
 	const float H01 = Heights[VertexIndex(I0, J0 + 1)];
 	const float H11 = Heights[VertexIndex(I0 + 1, J0 + 1)];
 	return FMath::Lerp(FMath::Lerp(H00, H10, Tx), FMath::Lerp(H01, H11, Tx), Ty);
+}
+
+FVector FAbyssTerrainField::GetNormal(double WorldX, double WorldY) const
+{
+	if (!IsValid())
+	{
+		return FVector::UpVector;
+	}
+	const double Eps = FMath::Max(12.0, Step * AbyssUnits::TileUU * 0.5);
+	const double DhDx = (static_cast<double>(GetHeight(WorldX + Eps, WorldY)) - static_cast<double>(GetHeight(WorldX - Eps, WorldY))) / (2.0 * Eps);
+	const double DhDy = (static_cast<double>(GetHeight(WorldX, WorldY + Eps)) - static_cast<double>(GetHeight(WorldX, WorldY - Eps))) / (2.0 * Eps);
+	return FVector(-DhDx, -DhDy, 1.0).GetSafeNormal();
 }
 
 bool FAbyssTerrainField::Raycast(const FVector& Origin, const FVector& Dir, double MaxDistance, FVector& OutHit) const
@@ -363,6 +580,30 @@ FVector FAbyssTerrainField::VertexNormal(int32 I, int32 J) const
 	return FVector(-DhDx, -DhDy, 1.0).GetSafeNormal();
 }
 
+void FAbyssTerrainField::VertexTangent(int32 I, int32 J, const FVector& Normal, FVector& OutTangentX, bool& OutFlipY) const
+{
+	const int32 Il = FMath::Max(I - 1, 0);
+	const int32 Ir = FMath::Min(I + 1, VertsX - 1);
+	const int32 Jd = FMath::Max(J - 1, 0);
+	const int32 Ju = FMath::Min(J + 1, VertsY - 1);
+	const double SpanX = (Ir - Il) * Step * AbyssUnits::TileUU;
+	const double SpanY = (Ju - Jd) * Step * AbyssUnits::TileUU;
+	const double DhDx = SpanX > 0.0 ? (Heights[VertexIndex(Ir, J)] - Heights[VertexIndex(Il, J)]) / SpanX : 0.0;
+	const double DhDy = SpanY > 0.0 ? (Heights[VertexIndex(I, Ju)] - Heights[VertexIndex(I, Jd)]) / SpanY : 0.0;
+
+	// UV0 = (col, row) -> +U = +X, +V = +Y. Orthogonalize TangentX = (1, 0, dh/dx) against Normal.
+	const FVector RawT(1.0, 0.0, DhDx);
+	const FVector RawB(0.0, 1.0, DhDy);
+	FVector OrthoT = RawT - Normal * FVector::DotProduct(Normal, RawT);
+	if (!OrthoT.Normalize())
+	{
+		OrthoT = FVector(1.0, 0.0, 0.0);
+	}
+	OutTangentX = OrthoT;
+	// UE KismetProceduralMeshLibrary convention: flip bitangent when (N x T) disagrees with +V bitangent.
+	OutFlipY = FVector::DotProduct(FVector::CrossProduct(Normal, OrthoT), RawB) < 0.0;
+}
+
 void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerrainMesh& OutGround, FAbyssTerrainMesh& OutWater) const
 {
 	OutGround.Reset();
@@ -386,6 +627,8 @@ void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerr
 	const int32 H = J1 - J0 + 1;
 	OutGround.Vertices.Reserve(W * H);
 	OutGround.Normals.Reserve(W * H);
+	OutGround.TangentX.Reserve(W * H);
+	OutGround.FlipTangentY.Reserve(W * H);
 	OutGround.UV0.Reserve(W * H);
 	OutGround.UV1.Reserve(W * H);
 	OutGround.Colors.Reserve(W * H);
@@ -394,8 +637,14 @@ void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerr
 		for (int32 I = I0; I <= I1; ++I)
 		{
 			const FVector2D P = VertexTilePos(I, J);
+			const FVector N = VertexNormal(I, J);
+			FVector T;
+			bool bFlipY = false;
+			VertexTangent(I, J, N, T, bFlipY);
 			OutGround.Vertices.Add(FVector(P.X * AbyssUnits::TileUU, P.Y * AbyssUnits::TileUU, Heights[VertexIndex(I, J)]));
-			OutGround.Normals.Add(VertexNormal(I, J));
+			OutGround.Normals.Add(N);
+			OutGround.TangentX.Add(T);
+			OutGround.FlipTangentY.Add(bFlipY);
 			OutGround.UV0.Add(P);
 			OutGround.UV1.Add(P / 3.0);
 			OutGround.Colors.Add(VertexColors[VertexIndex(I, J)]);
@@ -445,6 +694,8 @@ void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerr
 					const float Depth = Settings.BankWidthTiles > 0.f ? FMath::Clamp(Distance / Settings.BankWidthTiles, 0.f, 1.f) : 1.f;
 					OutWater.Vertices.Add(FVector(X * AbyssUnits::TileUU, Y * AbyssUnits::TileUU, Settings.WaterSurfaceCm));
 					OutWater.Normals.Add(FVector::UpVector);
+					OutWater.TangentX.Add(FVector(1.0, 0.0, 0.0));
+					OutWater.FlipTangentY.Add(FVector::DotProduct(FVector::CrossProduct(FVector::UpVector, FVector(1.0, 0.0, 0.0)), FVector(0.0, 1.0, 0.0)) < 0.0);
 					OutWater.UV0.Add(FVector2D(X, Y));
 					OutWater.UV1.Add(FVector2D(X, Y) / 3.0);
 					OutWater.Colors.Add(FLinearColor(Shore, Depth, 0.f, 1.f));
@@ -470,7 +721,6 @@ void FAbyssTerrainField::BuildChunkMeshes(int32 ChunkX, int32 ChunkY, FAbyssTerr
 void FAbyssTerrainField::BuildTileTexture(TArray<uint8>& OutBGRA, uint8 WallPaintTile) const
 {
 	using namespace AbyssTerrainPrivate;
-	constexpr uint8 TileCamp = 5;
 	OutBGRA.SetNumZeroed(FMath::Max(0, Cols * Rows * 4));
 	for (int32 Row = 0; Row < Rows; ++Row)
 	{

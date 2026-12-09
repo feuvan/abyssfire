@@ -33,8 +33,11 @@ public class Abyssfire : ModuleRules
 			"AudioMixer",                  // runtime audio layer (audio.md)
 			"ProceduralMeshComponent",     // zone terrain / water meshes built at runtime (world agent; plugin enabled in
 			                               // Abyssfire.uproject)
+			"Niagara",                     // GPU ribbons, embers, loot beams & combat VFX systems (plugin enabled in
+			                               // Abyssfire.uproject)
+			"AnimationCore",               // AnimationCore::SolveTwoBoneIK for worker-thread foot terrain IK
 		});
-		// "UMG" only if UMG widgets are used (9.1); "Niagara" only if Niagara assets are adopted (6.9).
+		// "UMG" only if UMG widgets are used (9.1).
 
 		// Exported data tables and bundled fonts are staged into the pak / IoStore container (UFS) on every platform and
 		// read at runtime through the pak-aware platform file (ue58-platform.md 10.1). `...` = recursive.

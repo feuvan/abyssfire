@@ -60,13 +60,31 @@ public:
 	/** Next update places the camera on the focus without lag (zone entry, respawn, long teleports). */
 	void SnapToFocus(const FVector& HeroFocus);
 
-	// ---- zoom (input agent) ----
-	/** Positive = zoom in. One wheel notch = 1.0 (10 % of the range). */
+	// ---- zoom & orbit (input agent) ----
+	/** Positive = zoom in. One wheel notch = 1.0 (10 % of the range; 0.60x .. 1.35x with dynamic pitch/FOV curve). */
 	void AddZoomInput(float Notches);
 	void SetZoomFactor(float DistanceFactor);
 	float GetZoomFactor() const { return ZoomTarget; }
 	/** Level-up zoom pulse (combat-feel.md 11.8): distance x Scale over InSec, back over OutSec. */
 	void PulseZoom(float Scale, float InSec, float OutSec);
+	/** Execution / finisher close-up dolly punch (0.86x over 70 ms in, 320 ms smooth return). */
+	void TriggerExecutionDolly();
+	/** Smooth 360-degree camera yaw orbit around the hero focus. */
+	void AddOrbitInput(float DeltaYawDeg);
+	void SetOrbitYaw(float TargetYawDeg);
+	/** Smoothly eases camera yaw back to the zone's home angle (45 deg). */
+	void ResetOrbitToHome();
+	float GetHomeYawDegrees() const { return HomeYawDeg; }
+	float GetTargetYawDegrees() const { return YawTargetDeg; }
+
+	// ---- dynamic action framing ----
+	/** Cursor look-ahead along a ground XY direction (Strength 0..1 -> up to 140 cm smooth lead). */
+	void SetAimLeadOffset(const FVector2D& GroundAimDir, float Strength);
+	/** Directional strike / parry spring impulse along ground XY (respects shake setting). */
+	void AddDirectionalKick(const FVector2D& GroundDir, float AmplitudeCm, float DurationSec);
+	/** Automatic tactical pull-back (1.08x) during boss encounters / active arenas. */
+	void SetBossFramingActive(bool bActive);
+	bool IsBossFramingActive() const { return bBossFraming; }
 
 	// ---- shake / fades ----
 	void SetShakeEnabled(bool bEnabled)
@@ -123,21 +141,34 @@ private:
 	TObjectPtr<UCameraComponent> Camera;
 
 	// framing
+	float HomeYawDeg = 45.f;
 	float YawDeg = 45.f;
+	float YawTargetDeg = 45.f;
+	bool bOrbitReturningHome = false;
+	float BasePitchDeg = -50.f;
 	float PitchDeg = -50.f;
+	float BaseFovHDeg = 35.f;
 	float FovHDeg = 35.f;
 	float DefaultDistance = 2124.9f;
 	float FocusZ = 50.f;
-	float ZoomMin = 0.75f;
-	float ZoomMax = 1.25f;
+	float ZoomMin = 0.60f;
+	float ZoomMax = 1.35f;
 	float FollowLagSec = 0.12f;
 	float TanHalfFovY = 0.1773f;
 	float CurrentFovH = 35.f;
 
-	// follow
+	// follow & dynamic action offsets
 	FVector Focus = FVector::ZeroVector;
 	bool bSnapNext = true;
 	float SoftFollowRemainingSec = 0.f;
+	FVector2D AimLeadTarget = FVector2D::ZeroVector;
+	FVector2D AimLeadCurrent = FVector2D::ZeroVector;
+	FVector2D KickDir = FVector2D::ZeroVector;
+	float KickAmplitudeCm = 0.f;
+	float KickDurationSec = 0.f;
+	float KickElapsedSec = 0.f;
+	bool bBossFraming = false;
+	float BossZoomMultiplier = 1.f;
 
 	// zoom
 	float ZoomTarget = 1.f;
