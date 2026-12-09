@@ -93,7 +93,7 @@ class LookParameterTests(unittest.TestCase):
                 "Foliage": 0.6}
         seen = set()
         for inst in self.plan.instances.values():
-            if inst.parent not in (paths.M_TOON, paths.M_TOON_FOLIAGE):
+            if inst.parent not in (paths.M_TOON, paths.M_STYLIZED_PBR, paths.M_TOON_FOLIAGE):
                 self.assertNotIn("CastShadowStrength", inst.scalars, inst.name)
                 continue
             family = inst.palette.split("_")[0]
@@ -524,7 +524,8 @@ class PngTests(unittest.TestCase):
         gens = pngio.default_textures("/Game/X", "/Game/Y")
         names = {g.name for g in gens}
         self.assertEqual(names, {paths.T_DEFAULT_WHITE, paths.T_DEFAULT_PALETTE_P, paths.T_DEFAULT_TILE_IDS,
-                                 paths.T_DEFAULT_GLOW})
+                                 paths.T_DEFAULT_GLOW, paths.T_DEFAULT_NORMAL, paths.T_DEFAULT_ORM,
+                                 paths.T_DEFAULT_HEIGHT, paths.T_DEFAULT_BLACK})
         glow = next(g for g in gens if g.name == paths.T_DEFAULT_GLOW)
         self.assertEqual(len(glow.rgba), 64 * 64 * 4)
         centre = glow.rgba[(32 * 64 + 32) * 4 + 3]

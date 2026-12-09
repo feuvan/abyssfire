@@ -197,4 +197,13 @@ def default_textures(default_folder: str, fx_folder: str, shadow_amt: float = 0.
         # Soft round glow (64^2, the web Glow texture size, art-inventory-ch1.md 8.4).
         GeneratedTexture(paths.T_DEFAULT_GLOW, fx_folder, f"{paths.T_DEFAULT_GLOW}.png", 64, 64,
                          glow_rgba(64), False, "fx"),
+        # Stylized PBR defaults: flat tangent normal (128, 128, 255), neutral ORM (AO=1, Rough=0.82, Metal=0), mid height.
+        GeneratedTexture(paths.T_DEFAULT_NORMAL, default_folder, f"{paths.T_DEFAULT_NORMAL}.png", 4, 4,
+                         solid_rgba(4, 4, (128, 128, 255, 255)), False, "normal"),
+        GeneratedTexture(paths.T_DEFAULT_ORM, default_folder, f"{paths.T_DEFAULT_ORM}.png", 4, 4,
+                         solid_rgba(4, 4, (255, byte(0.82), 0, 255)), False, "mask"),
+        GeneratedTexture(paths.T_DEFAULT_HEIGHT, default_folder, f"{paths.T_DEFAULT_HEIGHT}.png", 4, 4,
+                         solid_rgba(4, 4, (128, 128, 128, 255)), False, "mask"),
+        GeneratedTexture(paths.T_DEFAULT_BLACK, default_folder, f"{paths.T_DEFAULT_BLACK}.png", 4, 4,
+                         solid_rgba(4, 4, (0, 0, 0, 255)), True, "palette_bc"),
     ]

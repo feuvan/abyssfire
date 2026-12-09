@@ -258,6 +258,21 @@ class SoundWave(Object):
     _defaults = {"duration": 1.0, "num_channels": 1, "looping": False}
 
 
+class NiagaraSystem(Object):
+    _defaults = {"warmup_time": 0.0}
+
+    def __init__(self, *a: Any, **k: Any) -> None:
+        super().__init__(*a, **k)
+        self._emitters: list[Object] = []
+        self._user_params: dict[str, Any] = {}
+
+    def get_emitter_handles(self) -> list[Object]:
+        return list(self._emitters)
+
+    def set_user_parameter_color(self, name: str, color: LinearColor) -> None:
+        self._user_params[name] = color
+
+
 class World(Object):
     def __init__(self, *a: Any, **k: Any) -> None:
         super().__init__(*a, **k)
@@ -763,9 +778,13 @@ class EditorAssetSubsystem:
         return [p for p in REGISTRY if p.startswith(directory.rstrip("/") + "/")]
 
     def duplicate_asset(self, src: str, dst: str) -> Any:
-        if src != "/Engine/BasicShapes/Plane":
-            return None
-        return register(StaticMesh(), dst)
+        if src == "/Engine/BasicShapes/Plane":
+            return register(StaticMesh(), dst)
+        if src.startswith("/Niagara/DefaultAssets/Templates/"):
+            ns = NiagaraSystem()
+            ns._emitters = [Object(name=f"Emitter_{src.rsplit('/', 1)[-1]}")]
+            return register(ns, dst)
+        return None
 
 
 class AssetTools:
