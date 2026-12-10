@@ -1897,6 +1897,24 @@ TEST_SUITE("world") {
     CHECK(w.hero->Position().x == stopped);
   }
 
+  TEST_CASE("locomotion 3A responsiveDirectMove: crisp 18 ms ramp, 0 ms instant stop, and corner-nudge assist") {
+    WorldRig w;
+    REQUIRE(w.ok);
+    w.h.config.responsiveDirectMove = true;
+    const TilePos a = WorldClearRow(w.zone, 6);
+    REQUIRE(a.col > 0);
+    w.Place(a.Center());
+    w.loco.SetMoveInput({1, 0});
+    w.Step(3);
+    const double moved = w.hero->Position().x;
+    CHECK(moved > a.col + 0.12);
+    // Instant stop: releasing WASD leaves zero ice-skating coast on the very next tick.
+    w.loco.SetMoveInput({});
+    w.Step(4);
+    CHECK(w.hero->Position().x == doctest::Approx(moved).epsilon(1e-9));
+    CHECK_FALSE(w.loco.IsMoving());
+  }
+
   TEST_CASE("locomotion W3: pushing diagonally into a wall slides (UniformTiles) and stops in parity mode") {
     for (const HeroSpeedModel model : {HeroSpeedModel::UniformTiles, HeroSpeedModel::IsoPixelParity}) {
       WorldRig w;

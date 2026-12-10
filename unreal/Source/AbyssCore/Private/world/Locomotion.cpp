@@ -273,16 +273,41 @@ bool HeroLocomotion::TryDirectStep(Vec2 delta, bool slide) {
     return true;
   }
   if (!slide) return false;  // web parity: only the destination is checked, no sliding (W3)
-  // W3 FIX: axis-separated retry, col component first, then row.
-  const Vec2 nc(pos.x + delta.x, pos.y);
-  if (delta.x != 0 && walkable(nc)) {
-    hero.SetPosition(nc);
+
+  // Try dominant axis first so 45-degree isometric WASD movement does not bias unpredictably toward col over row.
+  const bool xFirst = std::abs(delta.x) >= std::abs(delta.y);
+  const Vec2 first(xFirst ? pos.x + delta.x : pos.x, xFirst ? pos.y : pos.y + delta.y);
+  const double firstDelta = xFirst ? delta.x : delta.y;
+  if (firstDelta != 0 && walkable(first)) {
+    hero.SetPosition(first);
     return true;
   }
-  const Vec2 nr(pos.x, pos.y + delta.y);
-  if (delta.y != 0 && walkable(nr)) {
-    hero.SetPosition(nr);
+  const Vec2 second(xFirst ? pos.x : pos.x + delta.x, xFirst ? pos.y + delta.y : pos.y);
+  const double secondDelta = xFirst ? delta.y : delta.x;
+  if (secondDelta != 0 && walkable(second)) {
+    hero.SetPosition(second);
     return true;
+  }
+
+  // 3A responsive corner-nudge assist: when brushing the edge of a tree/barrel/doorway head-on, glide around the open side.
+  if (ctx_.config.responsiveDirectMove) {
+    const double stepLen = delta.Length();
+    if (stepLen > 1e-6) {
+      const Vec2 dir = delta / stepLen;
+      const Vec2 perp(-dir.y, dir.x);
+      for (const double probe : {0.32, 0.56}) {
+        const bool leftClear = walkable(n + perp * probe);
+        const bool rightClear = walkable(n - perp * probe);
+        if (leftClear != rightClear) {
+          const Vec2 nudgeDir = leftClear ? perp : (perp * -1.0);
+          const Vec2 nudged = pos + nudgeDir * (stepLen * 0.85);
+          if (walkable(nudged)) {
+            hero.SetPosition(nudged);
+            return true;
+          }
+        }
+      }
+    }
   }
   return false;
 }
@@ -308,17 +333,23 @@ bool HeroLocomotion::TickDirect(double dtMs, double speedMul) {
     return true;
   }
   const double full = hero.GroundSpeedTilesPerSec() * speedMul;
+  const double rampMs = ctx_.config.responsiveDirectMove ? 18.0 : wc.heroRampMs;
+  const double stopMs = ctx_.config.responsiveDirectMove ? 0.0 : wc.heroStopMs;
   if (hasInput) {
     hold_ = HoldMoveState{};
     path_.clear();
     const Vec2 dir = input_.Normalized();
     lastDir_ = dir;
-    directSpeed_ = wc.heroRampMs > 0 ? (std::min)(full, directSpeed_ + full * dtMs / wc.heroRampMs) : full;
+    directSpeed_ = rampMs > 0 ? (std::min)(full, directSpeed_ + full * dtMs / rampMs) : full;
     if (directSpeed_ > full) directSpeed_ = full;  // a slow applied mid-run caps the speed at once
   } else if (directSpeed_ > 0 && path_.empty()) {
+    if (stopMs <= 0.0) {
+      directSpeed_ = 0;
+      return false;
+    }
     // 60 ms stop: coast along the last direction while decelerating (S5).
     const double base = hero.GroundSpeedTilesPerSec();
-    directSpeed_ = wc.heroStopMs > 0 ? (std::max)(0.0, directSpeed_ - base * dtMs / wc.heroStopMs) : 0.0;
+    directSpeed_ = (std::max)(0.0, directSpeed_ - base * dtMs / stopMs);
     directSpeed_ = (std::min)(directSpeed_, full);
     if (directSpeed_ <= 0) return false;
   } else {

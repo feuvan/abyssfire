@@ -90,6 +90,9 @@ struct SimConfig {
   int32_t maxStepsPerFrame = 4;               // S1 spiral-of-death clamp
   double maxFrameMs = 250;                    // ue58-platform 13: resume from background
   bool enableDebugCommands = false;
+  // 3A Action-RPG responsive WASD direct movement: 18 ms crisp micro-ramp, 0 ms instant stop (zero ice-skating),
+  // dominant-axis wall sliding & perpendicular corner-nudge assist. Disabled by default so legacy S5 parity tests stay exact.
+  bool responsiveDirectMove = false;
 };
 
 // Non-owning pointers to the runtime subsystems, in construction order. Never null once GameSim::Create returned.

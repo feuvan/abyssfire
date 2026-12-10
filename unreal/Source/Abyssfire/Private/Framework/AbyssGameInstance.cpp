@@ -347,6 +347,7 @@ abyss::SimConfig UAbyssGameInstance::MakeSimConfig() const
 	abyss::SimConfig Config;
 	Config.touchMode = bTouchMode;
 	Config.milestone1 = false;  // Wave 2: Ember Tower Meta-Hub & Abyss Labyrinth 2.0 live by default
+	Config.responsiveDirectMove = true;  // Crisp 3A WASD feel: 18 ms micro-ramp, 0 ms instant stop, corner-nudge wall slide
 #if UE_BUILD_SHIPPING
 	Config.enableDebugCommands = false;
 #else
