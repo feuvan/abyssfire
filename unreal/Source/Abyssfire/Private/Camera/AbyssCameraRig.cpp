@@ -26,8 +26,9 @@ namespace AbyssCameraRigPrivate
 	constexpr float ZoomSmoothingSec = 0.08f;
 	constexpr float OrbitSmoothingSec = 0.09f;
 	constexpr float OrbitResetSmoothingSec = 0.22f;
-	constexpr float AimLeadSmoothingSec = 0.22f;
-	constexpr float MaxAimLeadCm = 140.f;
+	constexpr float AimLeadSmoothingSec = 0.18f;
+	constexpr float MaxAimLeadCm = 45.f;
+	constexpr float ResponsiveFollowLagCapSec = 0.05f;
 	constexpr float BossFramingZoom = 1.08f;
 	constexpr float BossFramingSmoothingSec = 0.45f;
 	constexpr float ExpandedZoomMin = 0.60f;
@@ -75,7 +76,7 @@ void AAbyssCameraRig::Configure(const FAbyssArtShading& Shading, const abyss::Wo
 		// Expanded 3A action camera range: allow at least 0.60x..1.35x so dynamic pitch-on-zoom & tactical overview both shine.
 		ZoomMin = FMath::Min(static_cast<float>(Constants->cameraZoomMin), AbyssCameraRigPrivate::ExpandedZoomMin);
 		ZoomMax = FMath::Max(static_cast<float>(Constants->cameraZoomMax), AbyssCameraRigPrivate::ExpandedZoomMax);
-		FollowLagSec = static_cast<float>(Constants->cameraFollowLagSec);
+		FollowLagSec = FMath::Min(static_cast<float>(Constants->cameraFollowLagSec), AbyssCameraRigPrivate::ResponsiveFollowLagCapSec);
 		if (!Shading.bValid)
 		{
 			HomeYawDeg = static_cast<float>(Constants->cameraYawDeg);

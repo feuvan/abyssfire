@@ -322,9 +322,11 @@ void AAbyssPlayerController::RefreshAbyssMappingContexts(bool bStoryActive)
 		const bool bHas = EnhancedSubsystem->HasMappingContext(Entry.Context);
 		if (bWant && !bHas)
 		{
-			// Default options: keys held across the rebuild are ignored until released, so the press that closed a story
-			// beat (A / Space / LMB) does not also cast / dodge / click once IMC_Story is gone (world 7.4).
-			EnhancedSubsystem->AddMappingContext(Entry.Context, Entry.Priority);
+			// Keep held WASD keys alive when gameplay KBM context attaches/refreshes; keep ignore-until-release on
+			// IMC_Story so the key that closed a story beat never double-fires Space/LMB.
+			FModifyContextOptions Options;
+			Options.bIgnoreAllPressedKeysUntilRelease = (Entry.Bit != AbyssPcInput_CtxKbm);
+			EnhancedSubsystem->AddMappingContext(Entry.Context, Entry.Priority, Options);
 		}
 		else if (!bWant && bHas)
 		{
@@ -427,7 +429,18 @@ void AAbyssPlayerController::TickAbyssMovement(const abyss::Snapshot& Snap)
 	// S5 / save-ui-input 5.2: screen-space direction -> tile direction with the live camera yaw, magnitude dropped (Q15).
 	// Re-sent every frame while held (the web reads the keys every frame; a freeze or a zone entry clears the core's
 	// direct input), zero once on release and again when an input block lifts.
-	const abyss::Vec2 Direction = AbyssInputMath::ScreenInputToTileDir(GetAbyssMoveInput(), GetAbyssCameraYaw());
+	const FVector2D RawMove = GetAbyssMoveInput();
+	if (!RawMove.IsNearlyZero(1.0e-4) && !Snap.inputBlocked && !Snap.cinematic && FSlateApplication::IsInitialized())
+	{
+		// After clicking any Slate panel/button, ensure keyboard focus returns to the viewport once gameplay resumes.
+		FSlateApplication& SlateApp = FSlateApplication::Get();
+		const TSharedPtr<SViewport> ViewportWidget = SlateApp.GetGameViewport();
+		if (ViewportWidget.IsValid() && SlateApp.GetKeyboardFocusedWidget() != ViewportWidget)
+		{
+			SlateApp.SetAllUserFocusToGameViewport();
+		}
+	}
+	const abyss::Vec2 Direction = AbyssInputMath::ScreenInputToTileDir(RawMove, GetAbyssCameraYaw());
 	if (Direction.LengthSq() > 0.0)
 	{
 		SubmitCommand(abyss::CmdSetMoveInput{Direction, /*screenSpace*/ false});
@@ -688,9 +701,25 @@ void AAbyssPlayerController::HandleAbyssActionStarted(EAbyssInputAction Action)
 	switch (Action)
 	{
 	case EAbyssInputAction::Dodge:
-		// C8 / combat 8.1 FIX: the current move direction (keys, stick, joystick), else zero = the hero's facing.
-		SubmitCommand(abyss::CmdDodge{GetAbyssCoreScreenDir()});
+	{
+		// C8 / combat 8.1: current WASD / stick direction if held; otherwise in desktop KBM mouse-primary play dodge toward
+		// the mouse cursor when over the world (Diablo IV / PoE 2 feel), else zero = hero's facing.
+		abyss::Vec2 DodgeDir = GetAbyssCoreScreenDir();
+		const bool bDesktopKbm = !bFromInjection && Device == EAbyssInputDevice::KeyboardMouse && !bAbyssTouchLayout;
+		if (DodgeDir.LengthSq() <= 1e-12 && bDesktopKbm && IsAbyssCursorOverWorld())
+		{
+			bool bHasPoint = false;
+			abyss::Vec2 CursorPoint;
+			const abyss::Vec2 TileAim = ComputeCursorAimDir(*Snap, bHasPoint, CursorPoint);
+			if (bHasPoint && TileAim.LengthSq() > 1e-12)
+			{
+				// Exact inverse of abyss::ScreenDirToTile(s) = {s.x + s.y, -s.x + s.y}.
+				DodgeDir = abyss::Vec2((TileAim.x - TileAim.y) * 0.5, (TileAim.x + TileAim.y) * 0.5);
+			}
+		}
+		SubmitCommand(abyss::CmdDodge{DodgeDir});
 		return;
+	}
 	case EAbyssInputAction::TargetCycle:
 		SubmitCommand(abyss::CmdCycleTarget{});
 		return;
@@ -1015,22 +1044,32 @@ void AAbyssPlayerController::TickAbyssOrbitAndAimLead(const abyss::Snapshot& Sna
 		Rig->AddOrbitInput(static_cast<float>(OrbitDeltaDeg));
 	}
 
-	// 4. Continuous cursor aim-lead offset (desktop KBM over world)
+	// 4. Gentle viewport-space cursor aim-lead (desktop KBM over world):
+	// Only active while holding a free-aim attack (LMB attack hold / Shift+LMB / RMB charged heavy) so hovering to click
+	// monsters/loot never shifts the world under the cursor and walking with WASD never rubber-bands the camera.
 	const UAbyssInputSubsystem* InputSubsystem = GetAbyssInputSubsystem();
 	const bool bDesktopKbm = !bAbyssTouchLayout && InputSubsystem != nullptr
 		&& InputSubsystem->GetLastInputDevice() == EAbyssInputDevice::KeyboardMouse;
+	const bool bActivelyAiming = bAbyssLmbAttackHold || bAbyssRmbDown;
 	FVector2D MousePosition;
-	if (bDesktopKbm && !Snap.inputBlocked && GetAbyssMouseViewportPosition(MousePosition) && IsAbyssCursorOverWorld())
+	int32 ViewW = 0;
+	int32 ViewH = 0;
+	GetViewportSize(ViewW, ViewH);
+	if (bDesktopKbm && bActivelyAiming && !Snap.inputBlocked && ViewW > 1 && ViewH > 1
+		&& GetAbyssMouseViewportPosition(MousePosition) && IsAbyssCursorOverWorld())
 	{
-		abyss::Vec2 GroundTile;
-		if (PickAbyssGroundTile(MousePosition, Snap, GroundTile))
+		const double NdcX = FMath::Clamp((MousePosition.X / static_cast<double>(ViewW)) * 2.0 - 1.0, -1.0, 1.0);
+		const double NdcY = FMath::Clamp(1.0 - (MousePosition.Y / static_cast<double>(ViewH)) * 2.0, -1.0, 1.0);
+		const FVector2D Ndc(NdcX, NdcY);
+		const double Radial = Ndc.Size();
+		constexpr double Deadzone = 0.25;
+		if (Radial > Deadzone)
 		{
-			const abyss::Vec2 Delta = GroundTile - Snap.hero.pos;
-			const double Dist = Delta.Length();
-			if (Dist > 0.25)
+			const float Strength = static_cast<float>(FMath::Clamp((Radial - Deadzone) / (1.0 - Deadzone), 0.0, 1.0));
+			const FVector2D GroundDir = Rig->ScreenToGroundDirection(Ndc / Radial);
+			if (!GroundDir.IsNearlyZero())
 			{
-				const float Strength = static_cast<float>(FMath::Clamp((Dist - 0.25) / 5.75, 0.0, 1.0));
-				Rig->SetAimLeadOffset(FVector2D(Delta.x / Dist, Delta.y / Dist), Strength);
+				Rig->SetAimLeadOffset(GroundDir, Strength);
 				return;
 			}
 		}
@@ -1238,7 +1277,11 @@ bool AAbyssPlayerController::PressAbyssWorld(const FVector2D& ScreenPosition, in
 	}
 
 	// 1. An entity under the pointer (projected bounds, smart hover priority: NPC/Loot/Prop interact as before).
-	const bool bClassic = bTouchPress || IsClassicClickToMove();
+	// Default is Classic Mouse Click/Hold-to-Move (Diablo/PoE feel); holding Shift + LMB forces a stand-still free-aim
+	// 3A attack toward the cursor even on empty ground or distant targets.
+	const bool bForceStandAttack = !bTouchPress
+		&& (IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift));
+	const bool bClassic = bTouchPress || (IsClassicClickToMove() && !bForceStandAttack);
 	const float SlopPixels = (bTouchPress ? AbyssPcInput_TouchSlopSlate : AbyssPcInput_MouseSlopSlate) * GetUiDpiScale();
 	const FAbyssPickResult Pick = AbyssPicking::PickEntity(*this, ScreenPosition, SlopPixels);
 	switch (Pick.Action)
@@ -1261,31 +1304,42 @@ bool AAbyssPlayerController::PressAbyssWorld(const FVector2D& ScreenPosition, in
 		}
 		return false;
 	case EAbyssPickAction::Interact:
-		SubmitCommand(abyss::CmdInteract{ Pick.Id });       // W8 / Q6: walk there, act on arrival
-		return false;
+		if (!bForceStandAttack)
+		{
+			SubmitCommand(abyss::CmdInteract{ Pick.Id });       // W8 / Q6: walk there, act on arrival
+			return false;
+		}
+		break;
 	case EAbyssPickAction::PickUp:
-		SubmitCommand(abyss::CmdPickUp{ Pick.Id });         // I10 Q22: walk there, pick up on arrival
-		return false;
+		if (!bForceStandAttack)
+		{
+			SubmitCommand(abyss::CmdPickUp{ Pick.Id });         // I10 Q22: walk there, pick up on arrival
+			return false;
+		}
+		break;
 	case EAbyssPickAction::WalkTo:
-	{
-		// Proximity-only objects: a press at their tile (the core chain walks there and starts the hold).
-		const abyss::Vec2 Tile = AbyssInputMath::ClampTileToZone(Pick.Tile, Snap->zone.cols, Snap->zone.rows);
-		SubmitCommand(abyss::CmdPointerPress{ Tile, abyss::PointerButton::Primary, PointerId });
-		OutHoldTile = AbyssPcInput_RoundedTile(Tile);
-		return true;
-	}
+		if (!bForceStandAttack)
+		{
+			// Proximity-only objects: a press at their tile (the core chain walks there and starts the hold).
+			const abyss::Vec2 Tile = AbyssInputMath::ClampTileToZone(Pick.Tile, Snap->zone.cols, Snap->zone.rows);
+			SubmitCommand(abyss::CmdPointerPress{ Tile, abyss::PointerButton::Primary, PointerId });
+			OutHoldTile = AbyssPcInput_RoundedTile(Tile);
+			return true;
+		}
+		break;
 	case EAbyssPickAction::None:
 		break;
 	}
 
-	// 2. Ground click: clicking near an Exit or SubDungeonEntrance interacts/walks there as before; otherwise in 3A mode
-	// fire a free-aim spatial CmdPrimaryAttack toward the cursor ground tile (or Classic Click-to-Move when toggled).
+	// 2. Ground click: clicking near a Breach Fissure interacts; otherwise in Classic Mouse mode walk/hold-to-move,
+	// or with Shift+LMB (or Free-Aim mode) fire a stand-still spatial CmdPrimaryAttack toward the cursor ground tile.
 	abyss::Vec2 GroundTile;
 	if (!PickAbyssGroundTile(ScreenPosition, *Snap, GroundTile))
 	{
 		return false;
 	}
 	// Wave 3: clicking directly on or near a dormant Breach Fissure walks there & opens it via CmdInteract.
+	if (!bForceStandAttack)
 	{
 		const double BreachRadiusSq = 1.85 * 1.85;
 		for (const abyss::WorldMarkerView& Marker : Snap->markers)
@@ -1301,15 +1355,18 @@ bool AAbyssPlayerController::PressAbyssWorld(const FVector2D& ScreenPosition, in
 	if (!bClassic)
 	{
 		bool bClickedExit = false;
-		const double ExitRadiusSq = AbyssPcInput_ExitClickRadiusTiles * AbyssPcInput_ExitClickRadiusTiles;
-		for (const abyss::WorldMarkerView& Marker : Snap->markers)
+		if (!bForceStandAttack)
 		{
-			if (Marker.kind == abyss::MarkerKind::Exit || Marker.kind == abyss::MarkerKind::SubDungeonEntrance)
+			const double ExitRadiusSq = AbyssPcInput_ExitClickRadiusTiles * AbyssPcInput_ExitClickRadiusTiles;
+			for (const abyss::WorldMarkerView& Marker : Snap->markers)
 			{
-				if (abyss::DistSq(Marker.pos, GroundTile) <= ExitRadiusSq)
+				if (Marker.kind == abyss::MarkerKind::Exit || Marker.kind == abyss::MarkerKind::SubDungeonEntrance)
 				{
-					bClickedExit = true;
-					break;
+					if (abyss::DistSq(Marker.pos, GroundTile) <= ExitRadiusSq)
+					{
+						bClickedExit = true;
+						break;
+					}
 				}
 			}
 		}
@@ -1384,6 +1441,14 @@ UAbyssInputSubsystem* AAbyssPlayerController::GetAbyssInputSubsystem() const
 
 double AAbyssPlayerController::GetAbyssCameraYaw() const
 {
+	if (const AAbyssCameraRig* ViewRig = Cast<AAbyssCameraRig>(GetViewTarget()))
+	{
+		return static_cast<double>(ViewRig->GetYawDegrees());
+	}
+	if (const AAbyssCameraRig* CachedRig = AbyssCameraRig.Get())
+	{
+		return static_cast<double>(CachedRig->GetYawDegrees());
+	}
 	if (PlayerCameraManager != nullptr)
 	{
 		return PlayerCameraManager->GetCameraRotation().Yaw;
@@ -1393,6 +1458,36 @@ double AAbyssPlayerController::GetAbyssCameraYaw() const
 
 FVector2D AAbyssPlayerController::GetAbyssMoveInput() const
 {
+	if (AbyssInputAppState != EAbyssAppState::InGame)
+	{
+		return FVector2D::ZeroVector;
+	}
+	// Never keep running if the macOS / desktop window lost focus (Cmd-Tab / app deactivated).
+	if (FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsActive())
+	{
+		return FVector2D::ZeroVector;
+	}
+	// Poll live hardware WASD / arrow state directly so UI clicks, modal transitions, and Enhanced Input context
+	// rebuilds never drop held movement keys or leave stale stuck input after release.
+	const bool bUp = IsInputKeyDown(EKeys::W) || IsInputKeyDown(EKeys::Up);
+	const bool bDown = IsInputKeyDown(EKeys::S) || IsInputKeyDown(EKeys::Down);
+	const bool bLeft = IsInputKeyDown(EKeys::A) || IsInputKeyDown(EKeys::Left);
+	const bool bRight = IsInputKeyDown(EKeys::D) || IsInputKeyDown(EKeys::Right);
+	const FVector2D KbmMove(
+		(bRight ? 1.0 : 0.0) - (bLeft ? 1.0 : 0.0),
+		(bUp ? 1.0 : 0.0) - (bDown ? 1.0 : 0.0));
+	if (!KbmMove.IsNearlyZero(1.0e-4))
+	{
+		return KbmMove;
+	}
+	// Fall back to Enhanced Input only when a gamepad left stick or virtual touch joystick is actively driving IA_Move.
+	const UAbyssInputSubsystem* InputSubsystem = GetAbyssInputSubsystem();
+	const bool bNonKbmMoveActive = InputSubsystem != nullptr
+		&& (InputSubsystem->IsVirtualStickActive() || InputSubsystem->GetLastInputDevice() == EAbyssInputDevice::Gamepad);
+	if (!bNonKbmMoveActive)
+	{
+		return FVector2D::ZeroVector;
+	}
 	const UEnhancedInputComponent* EnhancedComponent = Cast<UEnhancedInputComponent>(InputComponent);
 	const UAbyssInputConfig* ActionConfig = AbyssInputConfig;
 	const UInputAction* MoveAction = ActionConfig != nullptr ? ActionConfig->GetAction(EAbyssInputAction::Move) : nullptr;

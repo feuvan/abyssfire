@@ -50,7 +50,8 @@ static TAutoConsoleVariable<int32> CVarAbyssIdleVariant(
 
 namespace AbyssCharacterPrivate
 {
-	constexpr float TurnRateDegPerSec = 720.f;   // M11 (render-only), also used for the hero
+	constexpr float TurnRateDegPerSec = 720.f;       // M11 (render-only) for monsters / NPCs
+	constexpr float HeroTurnRateDegPerSec = 1620.f;  // Crisp 3A WASD direction reversals (~0.11s for 180 deg)
 	constexpr float YawDeadbandDeg = 2.f;
 	// DECISIONS C14 (4): a hero attack / cast faces its aim before the beat - the turn ends by half the Contact / Release
 	// offset and never takes longer than this (a 180 degree turn reads as a quick pivot, not a snap).
@@ -1338,16 +1339,29 @@ void AAbyssCharacterActor::OnPlayAnim(const abyss::EvPlayAnim& Event, const FAby
 				|| ActionState.Action == EAbyssCharacterAction::Cast
 				|| ActionState.Action == EAbyssCharacterAction::Signature)
 			&& Body != nullptr && Body->GetBoneIndex(FName(TEXT("spine_01"))) != INDEX_NONE;
-		ActionState.bUpperBodyOnly = false;
-		ActionState.bBackpedalLegs = false;
-		// Start full-body here; SyncUpperBodySplit promotes on PresentFrame iff the hero is actually moving this frame,
-		// so click/auto-attack stops never lose their full-body stance and lunge.
-		if (UAbyssAnimInstance* Anim = GetAnim())
+		// If the hero is ALREADY running with WASD when the swing starts, enter upper-body split immediately so legs
+		// never freeze/skate for 120 ms on every attack; stationary swings keep their full-body stance and lunge.
+		if (ActionState.bCanSplitUpper && bLastFrameMoving)
 		{
-			Anim->ClearUpperBodyAction(0.04f);
+			ActionState.bUpperBodyOnly = true;
+			ActionState.bBackpedalLegs = false;
+			if (UAbyssAnimInstance* Anim = GetAnim())
+			{
+				Anim->SetUpperBodyAction(FindClip(Clip->Name), bForceLoop, Rate, 0.04f, 0.10f, StartSec, Clip->Notifies);
+			}
+			LocomotionClip = NAME_None;
 		}
-		PlayClip(*Clip, Rate, StartSec, State, bForceLoop);
-		LocomotionClip = NAME_None;
+		else
+		{
+			ActionState.bUpperBodyOnly = false;
+			ActionState.bBackpedalLegs = false;
+			if (UAbyssAnimInstance* Anim = GetAnim())
+			{
+				Anim->ClearUpperBodyAction(0.04f);
+			}
+			PlayClip(*Clip, Rate, StartSec, State, bForceLoop);
+			LocomotionClip = NAME_None;
+		}
 	}
 }
 
@@ -2649,7 +2663,7 @@ bool AAbyssCharacterActor::UpdateFacing(const FAbyssCharacterFrame& Frame, float
 		{
 			return false;
 		}
-		float RateDegPerSec = TurnRateDegPerSec;
+		float RateDegPerSec = EntityKind == abyss::EntityKind::Hero ? HeroTurnRateDegPerSec : TurnRateDegPerSec;
 		if (AimBudgetSec > 0.f && DeltaSec > 0.f)
 		{
 			// The rest of the turn over the budget left (the last frame of the budget closes it).
@@ -3214,6 +3228,14 @@ void AAbyssCharacterActor::PresentFrame(const FAbyssCharacterFrame& Frame, const
 
 	// ---- live camera yaw (single-view rigs track the orbiting camera every frame) & split promotion ----
 	SingleViewCameraYawDeg = Frame.CameraYawDeg;
+	// Once a Hero attack's contact beat has fired, release facing lock if the player is actively moving with WASD so
+	// the hero turns cleanly into their travel direction instead of crab-walking during post-swing follow-through.
+	if (EntityKind == abyss::EntityKind::Hero && ActionState.bFaceLock && ActionState.Action == EAbyssCharacterAction::Attack
+		&& ActionBeatSimMs > 0.0 && Info.RenderSimMs >= ActionBeatSimMs
+		&& Frame.bMoving && Frame.SpeedCmS > AbyssCharacterPrivate::MinMovingSpeedCmS)
+	{
+		ActionState.bFaceLock = false;
+	}
 	SyncUpperBodySplit(Frame, Info, ActionDelta);
 
 	// ---- root ----
