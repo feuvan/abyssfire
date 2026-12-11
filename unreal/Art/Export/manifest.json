@@ -7284,6 +7284,313 @@
     "toon": 7318
    }
   },
+  "SK_Mon_DesertScorpion": {
+   "anims": [],
+   "baseRig": "SK_Mon_MoonHound",
+   "bones": 36,
+   "boundsCm": {
+    "max": [
+     60.799,
+     153.346,
+     179.9
+    ],
+    "min": [
+     -60.211,
+     -92.525,
+     -1.45
+    ]
+   },
+   "category": "Monsters",
+   "clipLibrary": "SK_Mon_MoonHound",
+   "fbx": "Monsters/SK_Mon_DesertScorpion.fbx",
+   "gameIds": [
+    "monster_desert_scorpion",
+    "desert_scorpion",
+    "monster_sandworm",
+    "sandworm"
+   ],
+   "heightCm": 181.3,
+   "kind": "SkeletalMesh",
+   "lods": [
+    {
+     "asset": "SK_Mon_DesertScorpion_LOD1",
+     "fbx": "Monsters/SK_Mon_DesertScorpion_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 1893,
+      "toon": 1893
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SK_Mon_DesertScorpion",
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "monster",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 3.0,
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.5
+    }
+   ],
+   "notes": "Phase B3 Ch4 Armored Desert Scorpion & Sandworm on SKEL_Quadruped rig.",
+   "outline": {
+    "class": "monster",
+    "outlinePx1080": 3.0,
+    "widthCm": 1.5
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SK_Mon_DesertScorpion_BC.png",
+     "name": "T_AF_PBR_SK_Mon_DesertScorpion_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SK_Mon_DesertScorpion_E.png",
+     "name": "T_AF_PBR_SK_Mon_DesertScorpion_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SK_Mon_DesertScorpion_N.png",
+     "name": "T_AF_PBR_SK_Mon_DesertScorpion_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SK_Mon_DesertScorpion_ORM.png",
+     "name": "T_AF_PBR_SK_Mon_DesertScorpion_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SK_Mon_DesertScorpion/preview.png"
+   ],
+   "scale": 1.0,
+   "skeleton": "SKEL_Quadruped",
+   "sockets": [
+    {
+     "bone": "root",
+     "name": "fx_feet",
+     "relLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ]
+    },
+    {
+     "bone": "spine_04",
+     "name": "fx_chest",
+     "relLocCm": [
+      -0.0,
+      -7.278,
+      10.844
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      26.0,
+      60.0
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_head",
+     "relLocCm": [
+      0.0,
+      -7.27,
+      -1.171
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      65.85,
+      65.05
+     ]
+    },
+    {
+     "bone": "root",
+     "name": "fx_overhead",
+     "relLocCm": [
+      0.0,
+      -105.0,
+      18.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      18.0,
+      105.0
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_eye_l",
+     "relLocCm": [
+      4.6,
+      -8.116,
+      -3.564
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      4.6,
+      67.2,
+      67.2
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_eye_r",
+     "relLocCm": [
+      -4.6,
+      -8.116,
+      -3.564
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      -4.6,
+      67.2,
+      67.2
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "mouth",
+     "relLocCm": [
+      -0.0,
+      -14.185,
+      2.969
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      71.69,
+      59.496
+     ]
+    },
+    {
+     "bone": "jaw",
+     "name": "bite",
+     "relLocCm": [
+      0.0,
+      -14.832,
+      -1.158
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      78.12,
+      58.444
+     ]
+    },
+    {
+     "bone": "neck_01",
+     "name": "collar",
+     "relLocCm": [
+      -0.0,
+      -7.18,
+      10.393
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      39.625,
+      58.69
+     ]
+    },
+    {
+     "bone": "tail_03",
+     "name": "tail_tip",
+     "relLocCm": [
+      -0.0,
+      -14.239,
+      -0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -87.0,
+      55.6
+     ]
+    },
+    {
+     "bone": "root",
+     "name": "fx_elite",
+     "relLocCm": [
+      0.0,
+      -137.0,
+      26.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      26.0,
+      137.0
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 4214,
+    "toon": 4214
+   }
+  },
   "SK_Mon_Deserter": {
    "anims": [
     {
@@ -8445,6 +8752,277 @@
    "triangles": {
     "outline": 3616,
     "toon": 6814
+   }
+  },
+  "SK_Mon_FireElemental": {
+   "anims": [],
+   "baseRig": "SK_Mon_RisenFootman",
+   "bones": 43,
+   "boundsCm": {
+    "max": [
+     117.699,
+     38.613,
+     214.412
+    ],
+    "min": [
+     -117.699,
+     -38.711,
+     -1.5
+    ]
+   },
+   "category": "Monsters",
+   "clipLibrary": "SK_Mon_RisenFootman",
+   "fbx": "Monsters/SK_Mon_FireElemental.fbx",
+   "gameIds": [
+    "monster_fire_elemental",
+    "fire_elemental",
+    "monster_phoenix",
+    "phoenix",
+    "monster_sand_wraith",
+    "monster_sub_altar_keeper"
+   ],
+   "heightCm": 215.9,
+   "kind": "SkeletalMesh",
+   "lods": [
+    {
+     "asset": "SK_Mon_FireElemental_LOD1",
+     "fbx": "Monsters/SK_Mon_FireElemental_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 3424,
+      "toon": 3424
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SK_Mon_FireElemental",
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "monster",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 3.0,
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.5
+    }
+   ],
+   "notes": "Phase B3 Ch4 Blazing Solar Fire Elemental, Phoenix & Sand Wraith on SKEL_Human rig.",
+   "outline": {
+    "class": "monster",
+    "outlinePx1080": 3.0,
+    "widthCm": 1.5
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SK_Mon_FireElemental_BC.png",
+     "name": "T_AF_PBR_SK_Mon_FireElemental_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SK_Mon_FireElemental_E.png",
+     "name": "T_AF_PBR_SK_Mon_FireElemental_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SK_Mon_FireElemental_N.png",
+     "name": "T_AF_PBR_SK_Mon_FireElemental_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SK_Mon_FireElemental_ORM.png",
+     "name": "T_AF_PBR_SK_Mon_FireElemental_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SK_Mon_FireElemental/preview.png"
+   ],
+   "scale": 1.0,
+   "skeleton": "SKEL_Human",
+   "sockets": [
+    {
+     "bone": "root",
+     "name": "fx_feet",
+     "relLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ]
+    },
+    {
+     "bone": "spine_03",
+     "name": "fx_chest",
+     "relLocCm": [
+      0.0,
+      33.075,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      96.8
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_head",
+     "relLocCm": [
+      0.0,
+      -8.237,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      162.272
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_overhead",
+     "relLocCm": [
+      0.0,
+      -46.964,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      201.0
+     ]
+    },
+    {
+     "bone": "hand_l",
+     "name": "fx_hand_l",
+     "relLocCm": [
+      0.0,
+      -5.084,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      50.903,
+      5.739,
+      87.141
+     ]
+    },
+    {
+     "bone": "hand_r",
+     "name": "fx_hand_r",
+     "relLocCm": [
+      -0.0,
+      -5.084,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      -50.903,
+      5.739,
+      87.141
+     ]
+    },
+    {
+     "bone": "eye_l",
+     "name": "fx_eye_l",
+     "relLocCm": [
+      -0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      4.178,
+      8.577,
+      161.897
+     ]
+    },
+    {
+     "bone": "eye_r",
+     "name": "fx_eye_r",
+     "relLocCm": [
+      -0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      -4.178,
+      8.577,
+      161.897
+     ]
+    },
+    {
+     "bone": "root",
+     "name": "fx_elite",
+     "relLocCm": [
+      0.398,
+      -206.266,
+      3.337
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.398,
+      3.337,
+      206.266
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 7618,
+    "toon": 7618
    }
   },
   "SK_Mon_Gargoyle": {
@@ -36491,6 +37069,96 @@
     "toon": 2316
    }
   },
+  "SM_Foliage_Desert_Cactus": {
+   "boundsCm": {
+    "max": [
+     81.792,
+     69.2,
+     318.2
+    ],
+    "min": [
+     -86.85,
+     -69.2,
+     -1.2
+    ]
+   },
+   "category": "Foliage",
+   "fbx": "Foliage/SM_Foliage_Desert_Cactus.fbx",
+   "gameIds": [
+    "cactus",
+    "cactus_barrel"
+   ],
+   "heightCm": 319.4,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Foliage_Desert_Cactus_LOD1",
+     "fbx": "Foliage/SM_Foliage_Desert_Cactus_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 336,
+      "toon": 336
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Foliage_Desert_Cactus",
+     "palette": "Foliage_Plains",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Foliage_Plains",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B3 Ch4 Scorching Desert fluted saguaro & barrel cactus cluster.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Desert_Cactus_BC.png",
+     "name": "T_AF_PBR_SM_Foliage_Desert_Cactus_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Desert_Cactus_E.png",
+     "name": "T_AF_PBR_SM_Foliage_Desert_Cactus_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Desert_Cactus_N.png",
+     "name": "T_AF_PBR_SM_Foliage_Desert_Cactus_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Desert_Cactus_ORM.png",
+     "name": "T_AF_PBR_SM_Foliage_Desert_Cactus_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Foliage_Desert_Cactus/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 764,
+    "toon": 764
+   }
+  },
   "SM_Foliage_Hangwood_Oak_A": {
    "boundsCm": {
     "max": [
@@ -55870,6 +56538,273 @@
     "toon": 1652
    }
   },
+  "SM_Prop_Desert_BuriedPalace": {
+   "boundsCm": {
+    "max": [
+     233.028,
+     161.585,
+     417.567
+    ],
+    "min": [
+     -233.028,
+     -191.585,
+     -1.213
+    ]
+   },
+   "category": "Props",
+   "fbx": "Props/SM_Prop_Desert_BuriedPalace.fbx",
+   "gameIds": [
+    "sand_buried_structure"
+   ],
+   "heightCm": 418.8,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Prop_Desert_BuriedPalace_LOD1",
+     "fbx": "Props/SM_Prop_Desert_BuriedPalace_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 380,
+      "toon": 380
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Prop_Desert_BuriedPalace",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "interactive",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 2.0,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.3
+    }
+   ],
+   "notes": "Phase B3 Ch4 half-buried sun-temple palace colonnade with glowing bronze sun-disc.",
+   "outline": {
+    "class": "interactive",
+    "outlinePx1080": 2.0,
+    "widthCm": 1.3
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_BuriedPalace_BC.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_BuriedPalace_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_BuriedPalace_E.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_BuriedPalace_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_BuriedPalace_N.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_BuriedPalace_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_BuriedPalace_ORM.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_BuriedPalace_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Prop_Desert_BuriedPalace/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 868,
+    "toon": 868
+   }
+  },
+  "SM_Prop_Desert_NomadTent": {
+   "boundsCm": {
+    "max": [
+     191.051,
+     156.051,
+     378.101
+    ],
+    "min": [
+     -191.051,
+     -156.051,
+     -1.2
+    ]
+   },
+   "category": "Props",
+   "fbx": "Props/SM_Prop_Desert_NomadTent.fbx",
+   "gameIds": [
+    "setpiece_nomad_tent"
+   ],
+   "heightCm": 379.3,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Prop_Desert_NomadTent_LOD1",
+     "fbx": "Props/SM_Prop_Desert_NomadTent_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 660,
+      "toon": 660
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Prop_Desert_NomadTent",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B3 Ch4 Scorching Desert oasis nomad tent with crimson tapestry & amphorae.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_NomadTent_BC.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_NomadTent_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_NomadTent_E.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_NomadTent_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_NomadTent_N.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_NomadTent_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_NomadTent_ORM.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_NomadTent_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Prop_Desert_NomadTent/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 1500,
+    "toon": 1500
+   }
+  },
+  "SM_Prop_Desert_RibBones": {
+   "boundsCm": {
+    "max": [
+     185.574,
+     106.2,
+     164.998
+    ],
+    "min": [
+     -158.018,
+     -106.2,
+     -1.2
+    ]
+   },
+   "category": "Props",
+   "fbx": "Props/SM_Prop_Desert_RibBones.fbx",
+   "gameIds": [
+    "bones"
+   ],
+   "heightCm": 166.2,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Prop_Desert_RibBones_LOD1",
+     "fbx": "Props/SM_Prop_Desert_RibBones_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 366,
+      "toon": 366
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Prop_Desert_RibBones",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B3 Ch4 sun-bleached colossal desert leviathan ribcage & horned skull.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_RibBones_BC.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_RibBones_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_RibBones_E.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_RibBones_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_RibBones_N.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_RibBones_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Desert_RibBones_ORM.png",
+     "name": "T_AF_PBR_SM_Prop_Desert_RibBones_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Prop_Desert_RibBones/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 832,
+    "toon": 832
+   }
+  },
   "SM_Prop_Event_RunePillar": {
    "blocking": false,
    "boundsCm": {
@@ -62155,6 +63090,97 @@
     "vertexColor": "AF_Data.g = sway weight (0 rigid base .. 1 free tip), AF_Data.b = phase 0..1 (toon vertices; hull AF_Data.rgb = its normal)",
     "weightRule": "0 on the pole, crossbar, finial and base; cloth (and its trims / emblem) 0 at the bar -> 1 at the tail; phase per cloth panel + along its width",
     "weights": "vertex"
+   }
+  },
+  "SM_Rock_Desert_Sandstone": {
+   "boundsCm": {
+    "max": [
+     167.778,
+     114.116,
+     272.277
+    ],
+    "min": [
+     -169.376,
+     -114.116,
+     -1.167
+    ]
+   },
+   "category": "Rocks",
+   "fbx": "Rocks/SM_Rock_Desert_Sandstone.fbx",
+   "gameIds": [
+    "outcrop_desert",
+    "boulder_sand",
+    "rock_sand"
+   ],
+   "heightCm": 273.4,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Rock_Desert_Sandstone_LOD1",
+     "fbx": "Rocks/SM_Rock_Desert_Sandstone_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 116,
+      "toon": 116
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Rock_Desert_Sandstone",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B3 Ch4 wind-eroded stratified red-ochre sandstone mesa outcrop & boulder.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Desert_Sandstone_BC.png",
+     "name": "T_AF_PBR_SM_Rock_Desert_Sandstone_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Desert_Sandstone_E.png",
+     "name": "T_AF_PBR_SM_Rock_Desert_Sandstone_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Desert_Sandstone_N.png",
+     "name": "T_AF_PBR_SM_Rock_Desert_Sandstone_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Desert_Sandstone_ORM.png",
+     "name": "T_AF_PBR_SM_Rock_Desert_Sandstone_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Rock_Desert_Sandstone/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 264,
+    "toon": 264
    }
   },
   "SM_Rock_March_AshBoulder_A": {
@@ -90745,11 +91771,15 @@
   "beast_pet_sprite": "SK_Pet_Lanternwisp",
   "beast_pet_sprite_e1": "SK_Pet_Lanternwisp_E1",
   "beast_pet_sprite_e2": "SK_Pet_Lanternwisp_E2",
+  "bones": "SM_Prop_Desert_RibBones",
   "boulder": "SM_Rock_Plains_MossBoulder_A",
   "boulder@march": "SM_Rock_March_AshBoulder_A",
+  "boulder_sand": "SM_Rock_Desert_Sandstone",
   "boulder_snow": "SM_Rock_Mountain_SlateOutcrop",
   "bush": "SM_Foliage_Plains_BerryBush_B",
   "bush@march": "SM_Foliage_March_Briar_B",
+  "cactus": "SM_Foliage_Desert_Cactus",
+  "cactus_barrel": "SM_Foliage_Desert_Cactus",
   "camp_banner": "SM_Prop_Camp_Banner",
   "camp_banner@march": "SM_Prop_March_KnellwatchBanner",
   "camp_barrel": "SM_Prop_Camp_Barrel",
@@ -90781,6 +91811,7 @@
   "decor_treasure_chest@march": "SK_Prop_March_Strongbox",
   "decor_war_banner": "SM_Prop_Story_GoblinTotem",
   "decor_war_banner@march": "SM_Prop_March_RedBanner",
+  "desert_scorpion": "SK_Mon_DesertScorpion",
   "elite_crown": "SM_FX_EliteCrown",
   "elite_crown@march": "SM_FX_EliteCrown_March",
   "elite_sigil": "SM_FX_EliteSigil",
@@ -90790,6 +91821,7 @@
   "exit_portal@pit": "SM_Pit_AshSteps",
   "exit_sealed": "SM_Prop_ExitGate_Sealed",
   "exit_sealed@march": "SM_Prop_March_WagonBarricade",
+  "fire_elemental": "SK_Mon_FireElemental",
   "flower": "SM_Foliage_Plains_FlowerPatch_B",
   "flower@march": "SM_Foliage_March_AshPoppy_B",
   "fx_clue": "SM_FX_ClueMagnifier",
@@ -90862,8 +91894,10 @@
   "monster_breachclot": "SK_Mon_Breachclot",
   "monster_cinderbloat": "SK_Mon_Cinderbloat",
   "monster_dead_standard_bearer": "SK_Mon_DeadStandardBearer",
+  "monster_desert_scorpion": "SK_Mon_DesertScorpion",
   "monster_deserter": "SK_Mon_Deserter",
   "monster_deserter_drummer": "SK_Mon_DeserterDrummer",
+  "monster_fire_elemental": "SK_Mon_FireElemental",
   "monster_gargoyle": "SK_Mon_Gargoyle",
   "monster_goblin": "SK_Mon_Goblin",
   "monster_goblin_chief": "SK_Mon_GoblinChief",
@@ -90874,11 +91908,15 @@
   "monster_moon_hound": "SK_Mon_MoonHound",
   "monster_mountain_troll": "SK_Mon_StoneGolem",
   "monster_oath_zealot": "SK_Mon_OathZealot",
+  "monster_phoenix": "SK_Mon_FireElemental",
   "monster_risen_arbalest": "SK_Mon_RisenArbalest",
   "monster_risen_footman": "SK_Mon_RisenFootman",
   "monster_risen_shieldbearer": "SK_Mon_RisenShieldbearer",
+  "monster_sand_wraith": "SK_Mon_FireElemental",
+  "monster_sandworm": "SK_Mon_DesertScorpion",
   "monster_slime": "SK_Mon_Slime",
   "monster_stone_golem": "SK_Mon_StoneGolem",
+  "monster_sub_altar_keeper": "SK_Mon_FireElemental",
   "monster_sub_mine_guardian": "SK_Mon_StoneGolem",
   "monster_sub_pitwarden": "SK_Mon_Pitwarden",
   "monster_valdras": "SK_Mon_Valdras",
@@ -90907,6 +91945,7 @@
   "npc_stash@march": "SK_NPC_StashKeeper_March",
   "npc_wandering_merchant": "SK_NPC_WanderingMerchant",
   "npc_wandering_merchant@march": "SK_NPC_WanderingMerchant_March",
+  "outcrop_desert": "SM_Rock_Desert_Sandstone",
   "outcrop_mountain": "SM_Rock_Mountain_SlateOutcrop",
   "outcrop_plains": "SM_Outcrop_Plains_V5",
   "outcrop_plains@march": "SM_Outcrop_March_V5",
@@ -90916,6 +91955,7 @@
   "palisade_plains": "SM_Palisade_Plains_Stake_C",
   "palisade_plains@march": "SM_Palisade_March_Pew_C",
   "pet_sprite": "SK_Pet_Lanternwisp",
+  "phoenix": "SK_Mon_FireElemental",
   "pickup_gold_coin": "SM_Pickup_GoldCoin",
   "pine": "SM_Foliage_Mountain_SnowPine",
   "player_mage": "SK_Hero_Mage",
@@ -90939,7 +91979,10 @@
   "quest_marker_progress": "SM_UI_QuestMarker_QuestGrey",
   "rock": "SM_Rock_Plains_Cluster_C",
   "rock@march": "SM_Rock_March_BrokenStone_C",
+  "rock_sand": "SM_Rock_Desert_Sandstone",
   "rock_slate": "SM_Rock_Mountain_SlateOutcrop",
+  "sand_buried_structure": "SM_Prop_Desert_BuriedPalace",
+  "sandworm": "SK_Mon_DesertScorpion",
   "setpiece_ashwheat_cottage": "SM_Prop_March_AshwheatCottage_B",
   "setpiece_banner_ring": "SM_Prop_March_RingBanner_B",
   "setpiece_bell_frame": "SM_Prop_March_BellFrame",
@@ -90952,6 +91995,7 @@
   "setpiece_helmet_stake": "SM_Prop_March_HelmetStake_B",
   "setpiece_hollow_mill": "SM_Prop_Hangwood_HollowMill",
   "setpiece_name_wall": "SM_Prop_March_NameWall",
+  "setpiece_nomad_tent": "SM_Prop_Desert_NomadTent",
   "setpiece_pit_ash_drift": "SM_Pit_AshDrift_B",
   "setpiece_pit_ash_steps": "SM_Pit_AshSteps",
   "setpiece_pit_flame_niche": "SM_Pit_FlameNiche",
@@ -93760,6 +94804,56 @@
     "size": 2048,
     "surface": "camp",
     "tileIndex": 5
+   },
+   "DesertCracked": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertCracked_BC.png",
+     "name": "T_AF_TerrainPBR_DesertCracked_BC",
+     "srgb": true
+    },
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertCracked_H.png",
+     "name": "T_AF_TerrainPBR_DesertCracked_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertCracked_N.png",
+     "name": "T_AF_TerrainPBR_DesertCracked_N",
+     "srgb": false
+    },
+    "note": "Parched terracotta cracked sandstone hardpan with drifted sand seams",
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertCracked_ORM.png",
+     "name": "T_AF_TerrainPBR_DesertCracked_ORM",
+     "srgb": false
+    },
+    "size": 2048,
+    "tileIndex": 13
+   },
+   "DesertDune": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertDune_BC.png",
+     "name": "T_AF_TerrainPBR_DesertDune_BC",
+     "srgb": true
+    },
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertDune_H.png",
+     "name": "T_AF_TerrainPBR_DesertDune_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertDune_N.png",
+     "name": "T_AF_TerrainPBR_DesertDune_N",
+     "srgb": false
+    },
+    "note": "Sun-baked golden ochre wind-rippled desert sand dunes",
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_DesertDune_ORM.png",
+     "name": "T_AF_TerrainPBR_DesertDune_ORM",
+     "srgb": false
+    },
+    "size": 2048,
+    "tileIndex": 12
    },
    "HangingWoodMoss": {
     "bc": {

@@ -522,17 +522,22 @@ TEST_SUITE("data") {
 TEST_SUITE("monsters") {
   TEST_CASE("C2 R1: M7 runs per chapter row - each zone's own story boss, quests and chapter completion") {
     const DataStore& d = test::RealData();
-    // Chapter 2's zone: its boss is the StoryBoss there (no respawn), Chapter 1's quests do not touch it.
+    // Chapter 2's zone: its boss stays absent before its main quest is triggered, and spawns as StoryBoss once active.
     {
-      C2MonsterRig rig(d, kCh2Zone, 7, Vec2(5, 58));
-      REQUIRE(rig.ok);
-      rig.quests.Load({C2Record(d, test::ch1::kQuestM4, QuestStatus::TurnedIn)});
-      rig.monsters.SpawnZonePopulation();
-      std::vector<const MonsterInstance*> bosses = rig.AliveOf(kCh2Boss);
+      C2MonsterRig pre(d, kCh2Zone, 7, Vec2(5, 58));
+      REQUIRE(pre.ok);
+      pre.quests.Load({C2Record(d, test::ch1::kQuestM4, QuestStatus::TurnedIn)});
+      pre.monsters.SpawnZonePopulation();
+      CHECK(pre.AliveOf(kCh2Boss).empty());
+      // Accepting Chapter 2's boss quest brings Volgan in once.
+      pre.quests.Load({C2Record(d, test::ch1::kQuestM4, QuestStatus::TurnedIn),
+                       C2Record(d, kCh2BossQuest, QuestStatus::Active)});
+      CHECK(pre.monsters.SpawnStoryBossForQuests().size() == 1);
+      std::vector<const MonsterInstance*> bosses = pre.AliveOf(kCh2Boss);
       REQUIRE(bosses.size() == 1);
       CHECK(bosses[0]->role == MonsterRole::StoryBoss);
       CHECK(bosses[0]->noRespawn);
-      CHECK(rig.monsters.ZoneChapter() == d.FindChapter(kCh2Zone));
+      CHECK(pre.monsters.ZoneChapter() == d.FindChapter(kCh2Zone));
       // Its own quest turned in: gone; the chapter complete too: farmable again.
       C2MonsterRig after(d, kCh2Zone, 7, Vec2(5, 58));
       after.quests.Load({C2Record(d, kCh2BossQuest, QuestStatus::TurnedIn)});
@@ -542,18 +547,19 @@ TEST_SUITE("monsters") {
       done.quests.Load({C2Record(d, kCh2BossQuest, QuestStatus::TurnedIn), C2Record(d, kCh2Closing, QuestStatus::TurnedIn)});
       done.monsters.SpawnZonePopulation();
       CHECK(done.AliveOf(kCh2Boss).size() == 1);
-      // Killed before its quest, then its quest accepted: it comes back once (the M7 amendment, per row).
+      // Before its quest, SpawnStoryBossForQuests does nothing; once active, it spawns the boss.
       C2MonsterRig back(d, kCh2Zone, 9, Vec2(5, 58));
       back.monsters.SpawnZonePopulation();
-      back.Kill(back.AliveOf(kCh2Boss).front()->id);
+      CHECK(back.AliveOf(kCh2Boss).empty());
       CHECK(back.monsters.SpawnStoryBossForQuests().empty());
       back.quests.Load({C2Record(d, kCh2BossQuest, QuestStatus::Active)});
       CHECK(back.monsters.SpawnStoryBossForQuests().size() == 1);
     }
-    // Chapter 1's zone keeps its own row: Chapter 2's quests do not block Valdras; his own does.
+    // Chapter 1's zone keeps its own row: Chapter 2's quests do not unlock or block Valdras; his own quest gates him.
     {
       C2MonsterRig rig(d, kCh1Zone, 7, Vec2(15, 22));
-      rig.quests.Load({C2Record(d, kCh2BossQuest, QuestStatus::TurnedIn)});
+      rig.quests.Load({C2Record(d, kCh2BossQuest, QuestStatus::TurnedIn),
+                       C2Record(d, test::ch1::kQuestM4, QuestStatus::Active)});
       rig.monsters.SpawnZonePopulation();
       std::vector<const MonsterInstance*> v = rig.AliveOf(test::ch1::kStoryBoss);
       REQUIRE(v.size() == 1);
@@ -563,9 +569,10 @@ TEST_SUITE("monsters") {
       blocked.monsters.SpawnZonePopulation();
       CHECK(blocked.AliveOf(test::ch1::kStoryBoss).empty());
     }
-    // Without the Chapter 2 row, Volgan falls back to a regular spawn of its zone.
+    // Without the Chapter 2 row, Volgan falls back to a regular spawn of its zone once his main quest is triggered.
     {
       C2MonsterRig rig(OneChapterOnly(), kCh2Zone, 7, Vec2(5, 58));
+      rig.quests.Load({C2Record(OneChapterOnly(), kCh2BossQuest, QuestStatus::Active)});
       rig.monsters.SpawnZonePopulation();
       std::vector<const MonsterInstance*> a = rig.AliveOf(kCh2Boss);
       REQUIRE(a.size() == 1);
@@ -766,6 +773,8 @@ TEST_SUITE("monsters") {
     const std::unique_ptr<DataStore> d = TetheredBoss(R"({"radius": 1.5})");
     std::unique_ptr<GameSim> sim = C2Start(*d, 19);
     SimContext& ctx = sim->Context();
+    ctx.sys.quests->Load({C2Record(*d, test::ch1::kQuestM4, QuestStatus::Active)});
+    ctx.sys.monsters->SpawnStoryBossForQuests();
     const EntityId boss = ctx.sys.monsters->NearestAliveOfDef(test::ch1::kStoryBoss, ctx.sys.hero->Position());
     REQUIRE(boss != kNoEntity);
     const MonsterInstance* m = ctx.sys.monsters->Find(boss);
@@ -1034,7 +1043,8 @@ TEST_SUITE("monsters") {
     CHECK(a != c);
     MESSAGE("C2 R4 replay digest (seed 41): " << a);
     // Pinned on GCC and Clang (re-pin with the value the message prints when the event order changes on purpose).
-    CHECK(a == 7406280612144982574ull);
+    // Phase B3 playtest fix: re-pinned because chapter story bosses no longer spawn before their main quest is triggered.
+    CHECK(a == 10158501128888670946ull);
   }
 }
 
@@ -1244,6 +1254,8 @@ TEST_SUITE("world") {
     REQUIRE_FALSE(row.summons.empty());
     std::unique_ptr<GameSim> sim = C2Start(*d, 37);
     SimContext& ctx = sim->Context();
+    ctx.sys.quests->Load({C2Record(*d, test::ch1::kQuestM4, QuestStatus::Active)});
+    ctx.sys.monsters->SpawnStoryBossForQuests();
     const EntityId boss = ctx.sys.monsters->NearestAliveOfDef(test::ch1::kStoryBoss, ctx.sys.hero->Position());
     REQUIRE(boss != kNoEntity);
     ctx.sys.locomotion->Teleport(ctx.sys.monsters->Find(boss)->pos + Vec2(4, 0), TeleportReason::Debug);

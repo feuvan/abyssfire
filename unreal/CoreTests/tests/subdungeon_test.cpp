@@ -3015,6 +3015,7 @@ TEST_SUITE("world") {
     // 3B review: re-pinned - the cleanse now settles what still stood (EvMonsterCollapsed for each).
     // Stage H: re-pinned - the parent zone's trench detail stands at (30,24) (map.spawnAt), so its placements move.
     // 3A Action-RPG Wave 1: re-pinned for poise/stagger & velocity dodge-roll combat events (GCC = Clang).
-    CHECK(a == 8075795303166017623ull);
+    // Phase B3 playtest fix: re-pinned because chapter story bosses no longer spawn before their main quest is triggered.
+    CHECK(a == 16764867963891947797ull);
   }
 }

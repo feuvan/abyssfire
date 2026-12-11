@@ -2635,8 +2635,9 @@ TEST_SUITE("world") {
     // pinned (GCC = Clang; 2F review: Valdras / Corpseherd numbers, affix rules; 3B: the regulars' exp, the Corpseherd's
     // life; 3B review: Valdras 10400; stage H: the trench detail stands at (30,24), map.spawnAt; Wave 3 close-out: the
     // patrol keep-off, monster_ai.json port.patrolCampAggroMul - the surface's patrols near Knellwatch, baf5ec5ed99a65ff;
-    // its review: a respawn's tile follows the same ring - the trench detail's variant respawn)
-    CHECK(std::string(hex) == "48490d0ffea6bb34");
+    // its review: a respawn's tile follows the same ring - the trench detail's variant respawn;
+    // Phase B3 playtest fix: re-pinned because story bosses no longer spawn before their main quest is triggered)
+    CHECK(std::string(hex) == "f26e77c5a94cc788");
   }
   // ===================================================================================================================
   // 2F review: ambush variants, the champion's notFlag, boss affix pins

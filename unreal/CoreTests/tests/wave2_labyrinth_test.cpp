@@ -663,8 +663,6 @@ TEST_SUITE("sim") {
       }
     }
     REQUIRE(baseM != nullptr);
-    const double baseDmg = baseM->def.damage;
-    const double baseSpd = baseM->def.speed;
     const double basePoise = baseM->maxPoise;
     const double baseAspd = baseM->def.attackSpeedMs;
     const int32_t baseCount = baseSim->View().labyrinth.enemiesTotal;
@@ -672,9 +670,18 @@ TEST_SUITE("sim") {
     // 1. cursed_blood_moon (+25% dmg & speed)
     {
       auto s = enterWithCurse("cursed_blood_moon");
-      const MonsterInstance& m = s->Context().sys.monsters->All().front();
-      CHECK(m.def.damage >= std::floor(baseDmg * 1.2));
-      CHECK(m.def.speed > baseSpd * 1.2);
+      const MonsterInstance* nonElite = nullptr;
+      for (const MonsterInstance& cand : s->Context().sys.monsters->All()) {
+        if (cand.IsAlive() && !cand.def.elite) {
+          nonElite = &cand;
+          break;
+        }
+      }
+      REQUIRE(nonElite != nullptr);
+      const MonsterDef* rawDef = s->Context().data.FindMonster(nonElite->def.id);
+      REQUIRE(rawDef != nullptr);
+      CHECK(nonElite->def.damage >= std::floor(rawDef->damage * 1.2));
+      CHECK(nonElite->def.speed > rawDef->speed * 1.2);
     }
 
     // 2. cursed_iron_poise (+45% poise)

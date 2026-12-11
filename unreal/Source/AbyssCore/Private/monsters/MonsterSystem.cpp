@@ -186,10 +186,40 @@ bool MonsterSystem::StoryBossBlocked() const {
   const ChapterDef* ch = ZoneChapter();
   const QuestSystem* quests = ctx_.sys.quests;
   if (ch == nullptr || quests == nullptr || ch->storyBossNotAfterQuestTurnIn.empty()) return false;
+  // Before the chapter's main boss quest is first accepted/triggered, do not spawn the story boss.
+  if (!quests->HasRecord(ch->storyBossNotAfterQuestTurnIn)) return true;
   if (!quests->IsTurnedIn(ch->storyBossNotAfterQuestTurnIn)) return false;
   // Chapter complete: farmable again (once per visit).
   return !(ch->storyBossFarmableAfterChapter && !ch->chapterCompleteQuest.empty() &&
            quests->IsTurnedIn(ch->chapterCompleteQuest));
+}
+
+bool MonsterSystem::IsBossIntroMonster(std::string_view defId) const {
+  for (const BossIntroDef& intro : ctx_.data.Story().bossIntros) {
+    if (intro.monsterId == defId) return true;
+  }
+  return false;
+}
+
+bool MonsterSystem::MainQuestBossLocked(std::string_view defId) const {
+  const QuestSystem* quests = ctx_.sys.quests;
+  const ZoneRuntime* zone = ctx_.sys.zone;
+  if (quests == nullptr || zone == nullptr || !zone->HasZone() || ZoneSubDungeon() != nullptr) return false;
+  const ChapterDef* ch = ZoneChapter();
+  if (ch != nullptr && !ch->storyBossId.empty() && defId == ch->storyBossId) {
+    return StoryBossBlocked();
+  }
+  if (!IsBossIntroMonster(defId)) return false;
+  const std::string& zoneId = zone->MapId();
+  for (const QuestDef& q : ctx_.data.Quests().quests) {
+    if (q.category != QuestCategory::Main || q.zone != zoneId) continue;
+    for (const QuestObjectiveDef& o : q.objectives) {
+      if (o.type == ObjectiveType::Kill && o.targetId == defId) {
+        return !quests->HasRecord(q.id);
+      }
+    }
+  }
+  return false;
 }
 
 void MonsterSystem::SpawnZonePopulation() {
@@ -203,7 +233,6 @@ void MonsterSystem::SpawnZonePopulation() {
   Rng& rng = ctx_.Rand(RngStream::Ai);
   const int32_t cols = world_.cols > 0 ? world_.cols : map.cols;
   const int32_t rows = world_.rows > 0 ? world_.rows : map.rows;
-  const bool storyBlocked = StoryBossBlocked();
   const ChapterDef* chapter = ZoneChapter();  // DR18 [R1]: the story boss of this zone's chapter row
   const std::string storyBossId = chapter != nullptr ? chapter->storyBossId : std::string();
   // K7: a cleansed sub-dungeon stays empty (no draw); in a sub-dungeon the elites roll the parent zone's affix count.
@@ -230,11 +259,11 @@ void MonsterSystem::SpawnZonePopulation() {
         base = tables.FindForZone(zoneId, members[i].monsterId);
         if (base == nullptr) continue;
         role = MonsterRole::Regular;
+        if (MainQuestBossLocked(base->id)) {
+          base = nullptr;
+          continue;
+        }
         if (!storyBossId.empty() && base->id == storyBossId) {
-          if (storyBlocked) {  // M7: not after its quest is turned in (unless the chapter is complete)
-            base = nullptr;
-            continue;
-          }
           if (chapter->storyBossOncePerVisit) role = MonsterRole::StoryBoss;  // never respawns within the visit
         }
         def = ScaleMonsterForDifficulty(*base, ctx_.data.Combat().difficulty, ctx_.session.difficulty);
@@ -370,38 +399,58 @@ std::vector<EntityId> MonsterSystem::SpawnStoryBossForQuests() {
   ZoneRuntime* zone = ctx_.sys.zone;
   const MonsterTables& tables = ctx_.data.Monsters();
   const ChapterDef* chapter = ZoneChapter();  // DR18 [R1]: this zone's chapter row
-  if (ctx_.sys.quests == nullptr || zone == nullptr || !zone->HasZone() || chapter == nullptr ||
-      chapter->storyBossId.empty()) {
+  if (ctx_.sys.quests == nullptr || zone == nullptr || !zone->HasZone()) {
     return out;
   }
-  const std::string& storyBossId = chapter->storyBossId;
   if (ctx_.data.World().FindSubDungeon(zone->MapId()) != nullptr) return out;
-  if (StoryBossBlocked()) return out;  // M7: away after its quest (until the chapter is done)
-  for (const MonsterInstance& m : monsters_) {
-    if (m.def.id != storyBossId) continue;
-    if (m.IsAlive()) return out;
-    // A dead one with its respawn timer pending comes back by itself (oncePerVisit off: the Regular role respawns
-    // after respawnDelayMs), so spawning another now would make two.
-    if (RespawnPending(m.id)) return out;
-  }
-  if (!OpenQuestNeedsKill(storyBossId)) return out;
-  EnsureZoneGrid();
+  const std::string storyBossId = chapter != nullptr ? chapter->storyBossId : std::string();
   const MapDef& map = zone->Map();
   const std::string zoneId = zone->MapId();
-  for (const MapSpawnDef& spawn : map.spawns) {  // its spawn entries, at their anchors (no placement draw)
-    const MonsterDef* base = tables.FindForZone(zoneId, spawn.monsterId);
-    if (base == nullptr || base->id != storyBossId) continue;
-    if (!Walkable(spawn.pos.col, spawn.pos.row)) continue;
-    const MonsterDef def = ScaleMonsterForDifficulty(*base, ctx_.data.Combat().difficulty, ctx_.session.difficulty);
-    for (int32_t i = 0; i < spawn.count; ++i) {
-      MonsterSpawnParams p;
-      p.baseDef = &def;
-      p.alreadyScaled = true;
-      p.tile = spawn.pos;
-      p.role = chapter->storyBossOncePerVisit ? MonsterRole::StoryBoss : MonsterRole::Regular;
-      p.rollAffixes = def.elite;
-      const EntityId id = Spawn(p);
-      if (id != kNoEntity) out.push_back(id);
+
+  // Collect every zone boss (chapter story boss or overworld BossIntro boss) eligible to spawn on quest acceptance.
+  std::vector<std::string> bossIds;
+  if (!storyBossId.empty()) bossIds.push_back(storyBossId);
+  for (const MapSpawnDef& spawn : map.spawns) {
+    if (IsBossIntroMonster(spawn.monsterId) &&
+        std::find(bossIds.begin(), bossIds.end(), spawn.monsterId) == bossIds.end()) {
+      bossIds.push_back(spawn.monsterId);
+    }
+  }
+  if (bossIds.empty()) return out;
+
+  EnsureZoneGrid();
+  for (const std::string& bossId : bossIds) {
+    if (MainQuestBossLocked(bossId)) continue;
+    bool present = false;
+    for (const MonsterInstance& m : monsters_) {
+      if (m.def.id != bossId) continue;
+      if (m.IsAlive() || RespawnPending(m.id)) {
+        present = true;
+        break;
+      }
+    }
+    if (present || !OpenQuestNeedsKill(bossId)) continue;
+    for (const MapSpawnDef& spawn : map.spawns) {  // its spawn entries, at their anchors (no placement draw)
+      const MonsterDef* base = tables.FindForZone(zoneId, spawn.monsterId);
+      if (base == nullptr || base->id != bossId) continue;
+      const MonsterDef def = ScaleMonsterForDifficulty(*base, ctx_.data.Combat().difficulty, ctx_.session.difficulty);
+      TilePos tile = spawn.pos;
+      if (def.tether.present && def.tether.hasCentre && Walkable(def.tether.centre.col, def.tether.centre.row)) {
+        tile = def.tether.centre;
+      }
+      if (!Walkable(tile.col, tile.row)) continue;
+      for (int32_t i = 0; i < spawn.count; ++i) {
+        MonsterSpawnParams p;
+        p.baseDef = &def;
+        p.alreadyScaled = true;
+        p.tile = tile;
+        p.role = (chapter != nullptr && bossId == storyBossId && chapter->storyBossOncePerVisit)
+                     ? MonsterRole::StoryBoss
+                     : MonsterRole::Regular;
+        p.rollAffixes = def.elite;
+        const EntityId id = Spawn(p);
+        if (id != kNoEntity) out.push_back(id);
+      }
     }
   }
   return out;
