@@ -21940,6 +21940,140 @@
         "sockets": [],
         "triangles": {"outline": 772, "toon": 2316}
       },
+      "SM_Foliage_Hangwood_Oak_A": {
+        "boundsCm": {
+          "max": [256.622, 171.681, 581.611],
+          "min": [-238.155, -240.342, -1.077]
+        },
+        "category": "Foliage",
+        "fbx": "Foliage/SM_Foliage_Hangwood_Oak_A.fbx",
+        "gameIds": ["tree_forest"],
+        "heightCm": 582.7,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Foliage_Hangwood_Oak_A_LOD1",
+            "fbx": "Foliage/SM_Foliage_Hangwood_Oak_A_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 1018, "toon": 1018}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Foliage_Hangwood_Oak_A",
+            "palette": "Foliage_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Foliage_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B1 Hanging Wood Moon-Oak A (chapter2.md §1): gnarled oak with draped hemp ropes & shroud-wrapped bundles (no empty nooses).",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_A_BC.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_A_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_A_E.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_A_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_A_N.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_A_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_A_ORM.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_A_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Foliage_Hangwood_Oak_A/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 2314, "toon": 2314}
+      },
+      "SM_Foliage_Hangwood_Oak_B": {
+        "boundsCm": {
+          "max": [312.825, 209.188, 727.185],
+          "min": [-290.307, -293.578, -1.044]
+        },
+        "category": "Foliage",
+        "fbx": "Foliage/SM_Foliage_Hangwood_Oak_B.fbx",
+        "gameIds": ["tree_forest_tall"],
+        "heightCm": 728.2,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Foliage_Hangwood_Oak_B_LOD1",
+            "fbx": "Foliage/SM_Foliage_Hangwood_Oak_B_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 1298, "toon": 1298}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Foliage_Hangwood_Oak_B",
+            "palette": "Foliage_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Foliage_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B1 Hanging Wood Towering Moon-Oak / Mother Gallows-Oak B: massive buttress roots, double boughs & shroud-wrapped bundles.",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_B_BC.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_B_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_B_E.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_B_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_B_N.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_B_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Hangwood_Oak_B_ORM.png",
+            "name": "T_AF_PBR_SM_Foliage_Hangwood_Oak_B_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Foliage_Hangwood_Oak_B/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 2954, "toon": 2954}
+      },
       "SM_Foliage_March_AshCap_A": {
         "blocking": false,
         "boundsCm": {
@@ -33897,6 +34031,73 @@
         ],
         "triangles": {"outline": 2064, "toon": 2064}
       },
+      "SM_Prop_Barrow_RootPillar": {
+        "boundsCm": {
+          "max": [120.453, 120.471, 366.624],
+          "min": [-119.957, -119.909, -1.157]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_Barrow_RootPillar.fbx",
+        "gameIds": ["barrow_root_pillar"],
+        "heightCm": 367.8,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Prop_Barrow_RootPillar_LOD1",
+            "fbx": "Props/SM_Prop_Barrow_RootPillar_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 628, "toon": 628}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_Barrow_RootPillar",
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B1 Root Barrow subterranean pillar: damp crypt stone column strangled by gnarled oak roots with silver Well-Ring relief.",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Barrow_RootPillar_BC.png",
+            "name": "T_AF_PBR_SM_Prop_Barrow_RootPillar_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Barrow_RootPillar_E.png",
+            "name": "T_AF_PBR_SM_Prop_Barrow_RootPillar_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Barrow_RootPillar_N.png",
+            "name": "T_AF_PBR_SM_Prop_Barrow_RootPillar_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Barrow_RootPillar_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_Barrow_RootPillar_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_Barrow_RootPillar/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 1428, "toon": 1428}
+      },
       "SM_Prop_BoonPedestal": {
         "boundsCm": {
           "max": [57.009, 128.3, 57.009],
@@ -35324,6 +35525,219 @@
         "scale": 1,
         "sockets": [],
         "triangles": {"outline": 896, "toon": 3232}
+      },
+      "SM_Prop_Hangwood_HollowMill": {
+        "boundsCm": {
+          "max": [242.699, 197.478, 453.051],
+          "min": [-214.051, -197.478, -1.2]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_Hangwood_HollowMill.fbx",
+        "gameIds": ["setpiece_hollow_mill"],
+        "heightCm": 454.3,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Prop_Hangwood_HollowMill_LOD1",
+            "fbx": "Props/SM_Prop_Hangwood_HollowMill_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 2096, "toon": 2096}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_Hangwood_HollowMill",
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B1 Hollow Mill watermill hub centerpiece (chapter2.md §3.1): stopped mossy waterwheel, propped millstone & flour sacks.",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HollowMill_BC.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HollowMill_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HollowMill_E.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HollowMill_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HollowMill_N.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HollowMill_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HollowMill_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HollowMill_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_Hangwood_HollowMill/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [-125, 110, 445],
+            "name": "fx_chimney",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 4764, "toon": 4764}
+      },
+      "SM_Prop_Hangwood_HookRack": {
+        "boundsCm": {
+          "max": [119.051, 59.309, 246.992],
+          "min": [-126.864, -35.051, -1.119]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_Hangwood_HookRack.fbx",
+        "gameIds": ["hangwood_hook_rack"],
+        "heightCm": 248.1,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Prop_Hangwood_HookRack_LOD1",
+            "fbx": "Props/SM_Prop_Hangwood_HookRack_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 814, "toon": 814}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_Hangwood_HookRack",
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B1 Gret's cutting-hook wall rack (chapter2.md §3.1): iron hook poles, wooden ladder, cut frayed rope coils & 40-notch tally post.",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HookRack_BC.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HookRack_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HookRack_E.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HookRack_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HookRack_N.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HookRack_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_HookRack_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_HookRack_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_Hangwood_HookRack/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 1852, "toon": 1852}
+      },
+      "SM_Prop_Hangwood_LanternPost": {
+        "boundsCm": {
+          "max": [35.992, 104.401, 319.864],
+          "min": [-39.03, -35.992, -1.084]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_Hangwood_LanternPost.fbx",
+        "gameIds": ["hangwood_lantern_post"],
+        "heightCm": 320.9,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Prop_Hangwood_LanternPost_LOD1",
+            "fbx": "Props/SM_Prop_Hangwood_LanternPost_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 1070, "toon": 1070}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_Hangwood_LanternPost",
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "interactive",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2,
+            "palette": "Props_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "notes": "Phase B1 Lamp-Bearer forged-iron lantern pole with warm amber caged lantern for Lantern Row, Chantry & Dark Lantern.",
+        "outline": {"class": "interactive", "outlinePx1080": 2, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_LanternPost_BC.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_LanternPost_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_LanternPost_E.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_LanternPost_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_LanternPost_N.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_LanternPost_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Hangwood_LanternPost_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_Hangwood_LanternPost_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_Hangwood_LanternPost/preview.png"],
+        "scale": 1,
+        "sockets": [
+          {
+            "locCm": [0, -82, 240],
+            "name": "fx_lantern",
+            "rotDeg": [0, 0, 0]
+          }
+        ],
+        "triangles": {"outline": 2432, "toon": 2432}
       },
       "SM_Prop_LabyrinthRiftGate": {
         "boundsCm": {
@@ -49740,6 +50154,7 @@
       }
     },
     "gameIds": {
+      "barrow_root_pillar": "SM_Prop_Barrow_RootPillar",
       "beast_pet_sprite": "SK_Pet_Lanternwisp",
       "beast_pet_sprite_e1": "SK_Pet_Lanternwisp_E1",
       "beast_pet_sprite_e2": "SK_Pet_Lanternwisp_E2",
@@ -49806,6 +50221,8 @@
       "grass": "SM_Foliage_Plains_GrassTuft_C",
       "grass@march": "SM_Foliage_March_AshGrass_C",
       "guide_arrow": "SM_FX_GuideArrow",
+      "hangwood_hook_rack": "SM_Prop_Hangwood_HookRack",
+      "hangwood_lantern_post": "SM_Prop_Hangwood_LanternPost",
       "hunt_dreck": "SK_Mon_Deserter",
       "hunt_harke": "SK_Mon_Deserter",
       "hunt_hungerbell": "SK_Mon_Bonegorger",
@@ -49933,6 +50350,7 @@
       "setpiece_burned_bridge_ditch": "SM_Prop_March_BurnedBridge_Ditch",
       "setpiece_hearth_dressing": "SM_Prop_March_HearthDressing",
       "setpiece_helmet_stake": "SM_Prop_March_HelmetStake_B",
+      "setpiece_hollow_mill": "SM_Prop_Hangwood_HollowMill",
       "setpiece_name_wall": "SM_Prop_March_NameWall",
       "setpiece_pit_ash_drift": "SM_Pit_AshDrift_B",
       "setpiece_pit_ash_steps": "SM_Pit_AshSteps",
@@ -49954,6 +50372,8 @@
       "treasure_chest@march": "SK_Prop_March_Strongbox",
       "tree": "SM_Foliage_Plains_Oak_C",
       "tree@march": "SM_Foliage_March_DeadOak_C",
+      "tree_forest": "SM_Foliage_Hangwood_Oak_A",
+      "tree_forest_tall": "SM_Foliage_Hangwood_Oak_B",
       "tree_round": "SM_Foliage_Plains_FruitTree_B",
       "tree_round@march": "SM_Foliage_March_CharredOrchard_B",
       "wall_pit": "SM_Pit_Wall_C"

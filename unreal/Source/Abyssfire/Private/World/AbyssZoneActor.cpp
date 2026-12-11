@@ -278,17 +278,15 @@ namespace AbyssZonePrivate
 			OutIds.Add(FName(*Type));
 			OutIds.Add(Id(TEXT("decor_%s"), Type));
 		}
-		// Forest (Chapter 2 Hanging Wood)
+		// Forest (Chapter 2 Hanging Wood — Phase B1 bespoke SM_Foliage_Hangwood_Oak_A/B resolve directly on tree_forest/tree_forest_tall!)
 		if (Type == TEXT("tree_forest"))
 		{
 			OutIds.Add(FName(TEXT("tree")));
-			OutScaleMul = 1.18f;
 		}
 		else if (Type == TEXT("tree_forest_tall"))
 		{
 			OutIds.Add(FName(TEXT("tree")));
 			OutIds.Add(FName(TEXT("tree_round")));
-			OutScaleMul = 1.38f;
 		}
 		else if (Type == TEXT("fern") || Type == TEXT("dry_shrub") || Type == TEXT("cactus") || Type == TEXT("cactus_barrel"))
 		{
@@ -331,6 +329,7 @@ namespace AbyssZonePrivate
 		// Story landmark sprite types
 		else if (Type == TEXT("skeletal_remains"))
 		{
+			OutIds.Add(FName(TEXT("hangwood_lantern_post")));
 			OutIds.Add(FName(TEXT("decor_event_puzzle_rune_pillar")));
 			OutIds.Add(FName(TEXT("rock")));
 		}
@@ -1403,7 +1402,10 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 		return Tile == abyss::TileType::Wall || Tile == abyss::TileType::CampWall;
 	};
 	const bool bForestCanopyWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Forest;
-	const FName ForestWallTreeIds[] = { FName(TEXT("tree")), FName(TEXT("tree_round")) };
+	const bool bRootBarrowCrypt = bInsideSubDungeon && AbyssThemeRules::IsRootBarrowZone(ZoneMapId);
+	const FName ForestWallTreeIds[] = { FName(TEXT("tree_forest")), FName(TEXT("tree_forest_tall")),
+		FName(TEXT("tree")), FName(TEXT("tree_round")) };
+	const FName BarrowPillarIds[] = { FName(TEXT("barrow_root_pillar")) };
 
 	for (int32 Row = 0; Row < Grid->Rows(); ++Row)
 	{
@@ -1439,16 +1441,25 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 					SubDungeonState->bThemedWall = SubDungeonState->bThemedWall
 						|| (!PresentationTheme.IsNone() && WallArt != nullptr && !WallArt->GameIds.Contains(OutcropIds[0]));
 				}
-				// In Hanging Wood / forest zones, dress forest barrier walls with towering dark oak canopies so the
-				// 17% wall clusters read as dense ancient woods overhanging the paths instead of bare rock ledges.
+				// In Hanging Wood / forest zones, dress forest barrier walls with bespoke rope-draped Moon-Oak canopies
+				// so the 17% wall clusters read as dense ancient woods overhanging the paths instead of bare rock ledges.
 				if (bForestCanopyWalls && (Hash % 5u < 3u))
 				{
-					const float TreeScale = 1.15f + 0.35f * HashUnit(Hash >> 9);
+					const float TreeScale = 0.92f + 0.30f * HashUnit(Hash >> 9);
 					const float TreeYaw = static_cast<float>((Hash >> 4) % 360u);
 					const double Jx = (HashUnit(Hash >> 12) - 0.5) * 0.25;
 					const double Jy = (HashUnit(Hash >> 16) - 0.5) * 0.25;
-					PlaceArt(ForestWallTreeIds, Hash >> 2, GroundPoint(Col + Jx, Row + Jy), TreeYaw, TreeScale,
+					const FName PickedWallTree[] = {
+						(Hash & 1u) != 0u ? FName(TEXT("tree_forest_tall")) : FName(TEXT("tree_forest")),
+						FName(TEXT("tree")),
+					};
+					PlaceArt(PickedWallTree, Hash >> 2, GroundPoint(Col + Jx, Row + Jy), TreeYaw, TreeScale,
 						/*bOccluder*/ true, WallFadeTarget);
+				}
+				else if (bRootBarrowCrypt && (Hash % 6u == 0u))
+				{
+					// Phase B1: line Root Barrow crypt walls with root-strangled Well-Ring stone pillars.
+					PlaceArt(BarrowPillarIds, Hash >> 3, WallLoc, Yaw, 1.0f, /*bOccluder*/ true, WallFadeTarget);
 				}
 			}
 			else if (Type == abyss::TileType::CampWall)
@@ -1591,16 +1602,19 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 	// Placed on the far (+y) camp perimeter behind NPC slots (never occluding NPCs or blocking walkable lanes).
 	if (AbyssThemeRules::IsHangingWoodZone(ZoneMapId))
 	{
+		const FName HollowMillIds[] = { FName(TEXT("setpiece_hollow_mill")), FName(TEXT("setpiece_ashwheat_cottage")) };
+		const FName HookRackIds[] = { FName(TEXT("hangwood_hook_rack")), FName(TEXT("setpiece_ashwheat_cottage")) };
 		const FName CottageIds[] = { FName(TEXT("setpiece_ashwheat_cottage")) };
 		const FName WagonIds[] = { FName(TEXT("setpiece_sheepfold_wagon")) };
 		const FName HearthDressIds[] = { FName(TEXT("setpiece_hearth_dressing")) };
 		const FName AnvilIds[] = { FName(TEXT("npc_scenery_anvil")) };
-		const FName LanternPostIds[] = { FName(TEXT("decor_event_puzzle_rune_pillar")) };
+		const FName LanternPostIds[] = { FName(TEXT("hangwood_lantern_post")), FName(TEXT("decor_event_puzzle_rune_pillar")) };
 		const FName AltarIds[] = { FName(TEXT("decor_broken_altar")) };
 		const FName RuinsIds[] = { FName(TEXT("decor_ruins")) };
 		const FName RitualIds[] = { FName(TEXT("setpiece_ritual_circle")) };
 		const FName DaisIds[] = { FName(TEXT("setpiece_breach_dais")) };
-		const FName OakIds[] = { FName(TEXT("tree")), FName(TEXT("tree_round")) };
+		const FName MotherOakIds[] = { FName(TEXT("tree_forest_tall")), FName(TEXT("tree")) };
+		const FName FlankOakIds[] = { FName(TEXT("tree_forest")), FName(TEXT("tree_round")) };
 
 		auto FaceToward = [this](double FromCol, double FromRow, double ToCol, double ToRow) -> float
 		{
@@ -1613,11 +1627,12 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 			const double Cy = static_cast<double>(Map->camps[CampIdx].pos.row);
 			if (CampIdx == 0)
 			{
-				// Camp 1: 空磨坊 / The Hollow Mill (18, 52) — timber mill house, flour granary, threshing hearth stools, Harl's anvil
+				// Camp 1: 空磨坊 / The Hollow Mill (18, 52) — bespoke stopped-wheel Hollow Mill, Gret's cutting-hook rack & ladder,
+				// threshing hearth stools & blankets, and Harl's millstone anvil stump.
 				PlaceArt(HearthDressIds, 101u, GroundPoint(Cx, Cy), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
-				PlaceArt(CottageIds, 0u, GroundPoint(Cx + 3.2, Cy + 4.1), FaceToward(Cx + 3.2, Cy + 4.1, Cx, Cy), 1.05f, true, DecorFadeTarget);
-				PlaceArt(CottageIds, 1u, GroundPoint(Cx - 3.2, Cy + 4.1), FaceToward(Cx - 3.2, Cy + 4.1, Cx, Cy), 0.95f, true, DecorFadeTarget);
-				PlaceArt(AnvilIds, 102u, GroundPoint(Cx + 0.6, Cy + 3.1), FaceToward(Cx + 0.6, Cy + 3.1, Cx, Cy), 1.f, false, 0.f);
+				PlaceArt(HollowMillIds, 0u, GroundPoint(Cx + 3.2, Cy + 4.3), FaceToward(Cx + 3.2, Cy + 4.3, Cx, Cy), 1.0f, true, DecorFadeTarget);
+				PlaceArt(HookRackIds, 0u, GroundPoint(Cx - 2.9, Cy + 3.9), FaceToward(Cx - 2.9, Cy + 3.9, Cx, Cy), 1.0f, true, DecorFadeTarget);
+				PlaceArt(AnvilIds, 102u, GroundPoint(Cx + 0.5, Cy + 3.1), FaceToward(Cx + 0.5, Cy + 3.1, Cx, Cy), 1.f, false, 0.f);
 			}
 			else if (CampIdx == 1)
 			{
@@ -1628,7 +1643,7 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 			}
 			else if (CampIdx == 2)
 			{
-				// Camp 3: 熄灯庐 / The Dark Lantern (100, 62) — Bran's timber hut, unlit door lantern post, stone lectern
+				// Camp 3: 熄灯庐 / The Dark Lantern (100, 62) — Bran's timber hut, unlit Lamp-Bearer lantern pole, stone lectern
 				PlaceArt(CottageIds, 0u, GroundPoint(Cx + 2.8, Cy + 3.9), FaceToward(Cx + 2.8, Cy + 3.9, Cx, Cy), 0.92f, true, DecorFadeTarget);
 				PlaceArt(LanternPostIds, 301u, GroundPoint(Cx + 1.0, Cy + 3.2), FaceCameraYaw + MeshYawOffsetDeg, 1.f, true, DecorFadeTarget);
 				PlaceArt(AltarIds, 302u, GroundPoint(Cx - 2.6, Cy + 3.2), FaceToward(Cx - 2.6, Cy + 3.2, Cx, Cy), 0.9f, false, 0.f);
@@ -1643,15 +1658,15 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 				FaceCameraYaw + MeshYawOffsetDeg, 1.f, true, DecorFadeTarget);
 			FAbyssZoneEffectSpot LanternGlow;
 			LanternGlow.RecipeId = FName(TEXT("camp.torch"));
-			LanternGlow.Location = PostLoc;
+			LanternGlow.Location = PostLoc + FVector(0.0, 0.0, 220.0);
 			EffectSpots.Add(MoveTemp(LanternGlow));
 		}
 		PlaceArt(RuinsIds, 601u, GroundPoint(55.0, 26.2), FaceToward(55.0, 26.2, 55.0, 30.0), 1.15f, true, DecorFadeTarget);
 		PlaceArt(RitualIds, 602u, GroundPoint(55.0, 30.0), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
 		PlaceArt(DaisIds, 701u, GroundPoint(90.0, 90.0), FaceCameraYaw + MeshYawOffsetDeg, 1.1f, false, 0.f);
-		PlaceArt(OakIds, 0u, GroundPoint(90.0, 86.8), FaceCameraYaw + MeshYawOffsetDeg, 2.15f, true, WallFadeTarget);
-		PlaceArt(OakIds, 1u, GroundPoint(86.4, 87.2), 40.f, 1.45f, true, WallFadeTarget);
-		PlaceArt(OakIds, 2u, GroundPoint(93.6, 87.2), 195.f, 1.45f, true, WallFadeTarget);
+		PlaceArt(MotherOakIds, 0u, GroundPoint(90.0, 86.8), FaceCameraYaw + MeshYawOffsetDeg, 1.65f, true, WallFadeTarget);
+		PlaceArt(FlankOakIds, 1u, GroundPoint(86.2, 87.2), 40.f, 1.15f, true, WallFadeTarget);
+		PlaceArt(FlankOakIds, 2u, GroundPoint(93.8, 87.2), 195.f, 1.15f, true, WallFadeTarget);
 	}
 }
 
