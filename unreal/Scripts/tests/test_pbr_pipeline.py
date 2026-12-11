@@ -1076,6 +1076,33 @@ class Wave4AssetForgeTests(unittest.TestCase):
         self.assertIn("hangwood_eclipse", audio_manifest["musicStems"])
         self.assertEqual(audio_manifest["musicStems"]["hangwood_eclipse"]["frames"], 1536000)
 
+    def test_phase_b1_6_hangwood_bespoke_assets_2k_pbr_and_game_ids(self) -> None:
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        assets = raw.get("assets") or {}
+        expected = {
+            "SM_Prop_Hangwood_HollowMill": "setpiece_hollow_mill",
+            "SM_Foliage_Hangwood_Oak_A": "tree_forest",
+            "SM_Foliage_Hangwood_Oak_B": "tree_forest_tall",
+            "SM_Prop_Hangwood_LanternPost": "hangwood_lantern_post",
+            "SM_Prop_Hangwood_HookRack": "hangwood_hook_rack",
+            "SM_Prop_Barrow_RootPillar": "barrow_root_pillar",
+        }
+        plan = manifest.build_plan(paths.MANIFEST_PATH)
+        for aid, gid in expected.items():
+            entry = assets.get(aid)
+            self.assertIsNotNone(entry, f"Phase B1 asset missing from manifest.json: {aid}")
+            assert entry is not None
+            self.assertEqual(entry.get("kind"), "StaticMesh")
+            self.assertIn(gid, entry.get("gameIds") or [], aid)
+            self.assertTrue((paths.EXPORT_DIR / entry["fbx"]).is_file(), aid)
+            self.assertTrue((paths.EXPORT_DIR / entry["lods"][0]["fbx"]).is_file(), aid)
+            self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / aid / "preview.png").is_file(), aid)
+            pbr = entry.get("pbrTextures") or {}
+            self.assertEqual(pbr.get("size"), 2048, aid)
+            for ch in ("baseColor", "normal", "orm", "emissive"):
+                self.assertTrue((paths.EXPORT_DIR / pbr[ch]["file"]).is_file(), f"{aid}:{ch}")
+            self.assertIn(f"MI_AF_PBR_{aid}", plan.instances, aid)
+
 
 if __name__ == "__main__":
     unittest.main()
