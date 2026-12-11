@@ -766,8 +766,39 @@ const FSlateBrush* FAbyssUiContext::Portrait(const std::string& ArtId) const
 			const std::string_view ThemeName = AbyssThemeRules::ThemeOf(Data->FindMap(Snap->zone.mapId));
 			Theme = ThemeName.empty() ? NAME_None : FName(*AbyssText::ToFString(ThemeName));
 		}
-		const FName SpeakerIds[] = { FName(*Id), FName(*(TEXT("npc_") + Stripped)), FName(*(TEXT("monster_") + Stripped)),
-			FName(*Stripped) };
+		TArray<FName, TInlineAllocator<8>> SpeakerIds = { FName(*Id), FName(*(TEXT("npc_") + Stripped)),
+			FName(*(TEXT("monster_") + Stripped)), FName(*Stripped) };
+		if (Data != nullptr)
+		{
+			const std::string StrippedStd = AbyssText::ToStd(Stripped);
+			if (const abyss::NpcDef* Npc = Data->FindNpc(StrippedStd))
+			{
+				if (StrippedStd == "crow_carter")
+				{
+					SpeakerIds.Add(FName(TEXT("npc_crow_trader")));
+				}
+				else if (StrippedStd == "quest_scout" || StrippedStd == "forest_tracker")
+				{
+					SpeakerIds.Add(FName(TEXT("npc_plains_wanderer")));
+				}
+				else if (StrippedStd == "mill_wick" || StrippedStd == "quest_warden" || StrippedStd == "tower_warden")
+				{
+					SpeakerIds.Add(FName(TEXT("npc_knell_chaplain")));
+				}
+				else if (StrippedStd == "forest_spirit_medium")
+				{
+					SpeakerIds.Add(FName(TEXT("npc_plains_herbalist")));
+				}
+				switch (Npc->type)
+				{
+				case abyss::NpcType::Blacksmith: SpeakerIds.Add(FName(TEXT("npc_blacksmith"))); break;
+				case abyss::NpcType::Stash:      SpeakerIds.Add(FName(TEXT("npc_stash"))); break;
+				case abyss::NpcType::Merchant:   SpeakerIds.Add(FName(TEXT("npc_merchant"))); break;
+				case abyss::NpcType::Quest:
+				default:                         SpeakerIds.Add(FName(TEXT("npc_quest_elder"))); break;
+				}
+			}
+		}
 		SpeakerArt = Assets->GetManifest().ResolveFirst(SpeakerIds, 0, Theme);
 	}
 	if (!Theme.IsNone() && SpeakerArt != nullptr && !SpeakerArt->Portrait.IsNone())

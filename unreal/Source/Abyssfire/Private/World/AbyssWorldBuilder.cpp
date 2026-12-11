@@ -1065,8 +1065,46 @@ const FAbyssArtAsset* UAbyssWorldBuilder::ResolveCharacterArt(abyss::EntityKind 
 		Ids = { N(TEXT("player_") + Art), N(Art), N(TEXT("player_") + Def) };
 		break;
 	case abyss::EntityKind::Monster:
+	{
 		Ids = { N(Art), N(TEXT("monster_") + Art), N(Def), N(TEXT("monster_") + Def) };
+		// Safe category-matched skeletal fallback so Ch3-5 / Labyrinth monsters never spawn hidden when bespoke art is absent.
+		const abyss::DataStore* Data = GetData();
+		const abyss::MonsterDef* Mon = Data != nullptr ? Data->FindMonster(DefId) : nullptr;
+		const abyss::AnimRig Rig = Mon != nullptr ? Mon->animCategory : abyss::AnimRig::Humanoid;
+		switch (Rig)
+		{
+		case abyss::AnimRig::Beast:
+			Ids.Add(FName(TEXT("monster_moon_hound")));
+			Ids.Add(FName(TEXT("monster_bonegorger")));
+			break;
+		case abyss::AnimRig::Large:
+			Ids.Add(FName(TEXT("monster_valdras")));
+			Ids.Add(FName(TEXT("monster_sub_pitwarden")));
+			Ids.Add(FName(TEXT("monster_goblin_chief")));
+			break;
+		case abyss::AnimRig::Demonic:
+			Ids.Add(FName(TEXT("monster_miniboss_corpseherd")));
+			Ids.Add(FName(TEXT("monster_oath_zealot")));
+			Ids.Add(FName(TEXT("monster_breachclot")));
+			break;
+		case abyss::AnimRig::Flying:
+			Ids.Add(FName(TEXT("monster_breachclot")));
+			Ids.Add(FName(TEXT("monster_cinderbloat")));
+			Ids.Add(FName(TEXT("monster_miniboss_cantor")));
+			break;
+		case abyss::AnimRig::Serpentine:
+			Ids.Add(FName(TEXT("monster_bonegorger")));
+			Ids.Add(FName(TEXT("monster_gravegnawer")));
+			break;
+		case abyss::AnimRig::Humanoid:
+		default:
+			Ids.Add(FName(TEXT("monster_risen_footman")));
+			Ids.Add(FName(TEXT("monster_oath_zealot")));
+			Ids.Add(FName(TEXT("monster_hanged_one")));
+			break;
+		}
 		break;
+	}
 	case abyss::EntityKind::Npc:
 	{
 		const abyss::DataStore* Data = GetData();
@@ -1080,10 +1118,55 @@ const FAbyssArtAsset* UAbyssWorldBuilder::ResolveCharacterArt(abyss::EntityKind 
 		Ids.Add(N(TEXT("npc_") + Def));
 		Ids.Add(N(Def));
 		Ids.Add(N(Art));
+		// Deterministic role/character fallbacks so Chapter 2-5 and Ember Tower NPCs (e.g. Hanging Wood's mill_* camp NPCs)
+		// always render with distinct, role-appropriate skeletal rigs instead of hiding when no bespoke NPC mesh exists.
+		if (DefId == "crow_carter")
+		{
+			Ids.Add(FName(TEXT("npc_crow_trader")));
+			Ids.Add(FName(TEXT("npc_wandering_merchant")));
+		}
+		else if (DefId == "quest_scout" || DefId == "forest_tracker" || DefId == "desert_archaeologist"
+			|| DefId == "abyss_fallen_knight")
+		{
+			Ids.Add(FName(TEXT("npc_plains_wanderer")));
+		}
+		else if (DefId == "mill_wick" || DefId == "quest_warden" || DefId == "tower_warden"
+			|| DefId == "mountain_miner" || DefId == "quest_dwarf" || DefId == "tower_dwarf")
+		{
+			Ids.Add(FName(TEXT("npc_knell_chaplain")));
+		}
+		else if (DefId == "forest_spirit_medium" || DefId == "desert_water_diviner"
+			|| DefId == "quest_nomad" || DefId == "tower_nomad")
+		{
+			Ids.Add(FName(TEXT("npc_plains_herbalist")));
+		}
+		if (Npc != nullptr)
+		{
+			switch (Npc->type)
+			{
+			case abyss::NpcType::Blacksmith:
+				Ids.Add(FName(TEXT("npc_blacksmith")));
+				break;
+			case abyss::NpcType::Stash:
+				Ids.Add(FName(TEXT("npc_stash")));
+				break;
+			case abyss::NpcType::Merchant:
+				Ids.Add(FName(TEXT("npc_merchant")));
+				Ids.Add(FName(TEXT("npc_plains_herbalist")));
+				break;
+			case abyss::NpcType::Quest:
+			default:
+				Ids.Add(FName(TEXT("npc_quest_elder")));
+				Ids.Add(FName(TEXT("npc_plains_wanderer")));
+				break;
+			}
+		}
+		Ids.Add(FName(TEXT("npc_quest_elder")));
 		break;
 	}
 	case abyss::EntityKind::Pet:
-		Ids = { N(Art), N(TEXT("beast_") + Def), N(TEXT("pet_") + Def), N(Def) };
+		Ids = { N(Art), N(TEXT("beast_") + Def), N(TEXT("pet_") + Def), N(Def),
+			FName(TEXT("beast_pet_sprite")), FName(TEXT("pet_sprite")) };
 		break;
 	default:
 		Ids = { N(Art), N(TEXT("npc_") + Art), N(Def), N(TEXT("decor_") + Art) };
