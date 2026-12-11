@@ -8447,6 +8447,273 @@
     "toon": 6814
    }
   },
+  "SK_Mon_Gargoyle": {
+   "anims": [],
+   "baseRig": "SK_Mon_RisenFootman",
+   "bones": 43,
+   "boundsCm": {
+    "max": [
+     118.068,
+     22.906,
+     203.161
+    ],
+    "min": [
+     -117.996,
+     -85.471,
+     -1.5
+    ]
+   },
+   "category": "Monsters",
+   "clipLibrary": "SK_Mon_RisenFootman",
+   "fbx": "Monsters/SK_Mon_Gargoyle.fbx",
+   "gameIds": [
+    "monster_gargoyle",
+    "gargoyle"
+   ],
+   "heightCm": 204.7,
+   "kind": "SkeletalMesh",
+   "lods": [
+    {
+     "asset": "SK_Mon_Gargoyle_LOD1",
+     "fbx": "Monsters/SK_Mon_Gargoyle_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 3412,
+      "toon": 3412
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SK_Mon_Gargoyle",
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "monster",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 3.0,
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.5
+    }
+   ],
+   "notes": "Phase B2 Ch3 Winged Alpine Stone Gargoyle on SKEL_Human rig.",
+   "outline": {
+    "class": "monster",
+    "outlinePx1080": 3.0,
+    "widthCm": 1.5
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SK_Mon_Gargoyle_BC.png",
+     "name": "T_AF_PBR_SK_Mon_Gargoyle_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SK_Mon_Gargoyle_E.png",
+     "name": "T_AF_PBR_SK_Mon_Gargoyle_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SK_Mon_Gargoyle_N.png",
+     "name": "T_AF_PBR_SK_Mon_Gargoyle_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SK_Mon_Gargoyle_ORM.png",
+     "name": "T_AF_PBR_SK_Mon_Gargoyle_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SK_Mon_Gargoyle/preview.png"
+   ],
+   "scale": 1.0,
+   "skeleton": "SKEL_Human",
+   "sockets": [
+    {
+     "bone": "root",
+     "name": "fx_feet",
+     "relLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ]
+    },
+    {
+     "bone": "spine_03",
+     "name": "fx_chest",
+     "relLocCm": [
+      0.0,
+      33.075,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      96.8
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_head",
+     "relLocCm": [
+      0.0,
+      -8.237,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      162.272
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_overhead",
+     "relLocCm": [
+      0.0,
+      -46.964,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      201.0
+     ]
+    },
+    {
+     "bone": "hand_l",
+     "name": "fx_hand_l",
+     "relLocCm": [
+      0.0,
+      -5.084,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      50.903,
+      5.739,
+      87.141
+     ]
+    },
+    {
+     "bone": "hand_r",
+     "name": "fx_hand_r",
+     "relLocCm": [
+      -0.0,
+      -5.084,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      -50.903,
+      5.739,
+      87.141
+     ]
+    },
+    {
+     "bone": "eye_l",
+     "name": "fx_eye_l",
+     "relLocCm": [
+      -0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      4.178,
+      8.577,
+      161.897
+     ]
+    },
+    {
+     "bone": "eye_r",
+     "name": "fx_eye_r",
+     "relLocCm": [
+      -0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      -4.178,
+      8.577,
+      161.897
+     ]
+    },
+    {
+     "bone": "root",
+     "name": "fx_elite",
+     "relLocCm": [
+      0.398,
+      -206.266,
+      3.337
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.398,
+      3.337,
+      206.266
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 7594,
+    "toon": 7594
+   }
+  },
   "SK_Mon_Goblin": {
    "anims": [
     {
@@ -15224,6 +15491,315 @@
     },
     "outline": 1152,
     "toon": 2924
+   }
+  },
+  "SK_Mon_StoneGolem": {
+   "anims": [],
+   "baseRig": "SK_Mon_Valdras",
+   "bones": 45,
+   "boundsCm": {
+    "max": [
+     87.401,
+     45.8,
+     264.568
+    ],
+    "min": [
+     -87.401,
+     -48.47,
+     -1.782
+    ]
+   },
+   "category": "Monsters",
+   "clipLibrary": "SK_Mon_Valdras",
+   "fbx": "Monsters/SK_Mon_StoneGolem.fbx",
+   "gameIds": [
+    "monster_stone_golem",
+    "stone_golem",
+    "monster_mountain_troll",
+    "mountain_troll",
+    "monster_iron_guardian",
+    "monster_sub_mine_guardian"
+   ],
+   "heightCm": 266.3,
+   "kind": "SkeletalMesh",
+   "lods": [
+    {
+     "asset": "SK_Mon_StoneGolem_LOD1",
+     "fbx": "Monsters/SK_Mon_StoneGolem_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 5375,
+      "toon": 5375
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SK_Mon_StoneGolem",
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "boss",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 3.5,
+     "palette": "Monsters_Hangwood",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.8
+    }
+   ],
+   "notes": "Phase B2 Ch3 Chained Alpine Granite & Molten-Forge Stone Golem Colossus on SKEL_Human boss rig.",
+   "outline": {
+    "class": "boss",
+    "outlinePx1080": 3.5,
+    "widthCm": 1.8
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SK_Mon_StoneGolem_BC.png",
+     "name": "T_AF_PBR_SK_Mon_StoneGolem_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SK_Mon_StoneGolem_E.png",
+     "name": "T_AF_PBR_SK_Mon_StoneGolem_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SK_Mon_StoneGolem_N.png",
+     "name": "T_AF_PBR_SK_Mon_StoneGolem_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SK_Mon_StoneGolem_ORM.png",
+     "name": "T_AF_PBR_SK_Mon_StoneGolem_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SK_Mon_StoneGolem/preview.png"
+   ],
+   "scale": 1.0,
+   "skeleton": "SKEL_Human",
+   "sockets": [
+    {
+     "bone": "root",
+     "name": "fx_feet",
+     "relLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      0.0
+     ]
+    },
+    {
+     "bone": "spine_03",
+     "name": "fx_chest",
+     "relLocCm": [
+      0.0,
+      44.317,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      115.5
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_head",
+     "relLocCm": [
+      0.0,
+      -8.864,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      195.226
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_overhead",
+     "relLocCm": [
+      0.0,
+      -53.864,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -0.0,
+      240.226
+     ]
+    },
+    {
+     "bone": "hand_l",
+     "name": "fx_hand_l",
+     "relLocCm": [
+      -0.0,
+      -6.5,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      60.155,
+      8.478,
+      106.031
+     ]
+    },
+    {
+     "bone": "hand_r",
+     "name": "fx_hand_r",
+     "relLocCm": [
+      0.0,
+      -6.5,
+      0.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      -60.155,
+      8.478,
+      106.031
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "visor",
+     "relLocCm": [
+      0.0,
+      -11.891,
+      14.754
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      14.754,
+      198.253
+     ]
+    },
+    {
+     "bone": "standard_02",
+     "name": "standard_top",
+     "relLocCm": [
+      -0.0,
+      -44.843,
+      1.089
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -40.0,
+      254.0
+     ]
+    },
+    {
+     "bone": "flag_02",
+     "name": "banner",
+     "relLocCm": [
+      0.0,
+      -12.667,
+      0.4
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -42.816,
+      194.0
+     ]
+    },
+    {
+     "bone": "spine_03",
+     "name": "standard_root",
+     "relLocCm": [
+      0.0,
+      12.596,
+      -20.4
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      -20.4,
+      147.221
+     ]
+    },
+    {
+     "bone": "head",
+     "name": "fx_elite",
+     "relLocCm": [
+      0.0,
+      -78.864,
+      36.0
+     ],
+     "relRotDeg": [
+      0,
+      0,
+      0
+     ],
+     "restLocCm": [
+      0.0,
+      36.0,
+      265.226
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 11968,
+    "toon": 11968
    }
   },
   "SK_Mon_Valdras": {
@@ -37445,6 +38021,95 @@
     "material": "M_AF_Toon_Foliage / M_AF_Outline_Foliage (AF_Wind: height-based today)",
     "uv1": "UVWind: U = sway weight, V = phase (toon + hull loops: sway both alike)",
     "vertexColor": "AF_Data.g = sway weight (0 rigid base .. 1 free tip), AF_Data.b = phase 0..1 (toon vertices; hull AF_Data.rgb = its normal)"
+   }
+  },
+  "SM_Foliage_Mountain_SnowPine": {
+   "boundsCm": {
+    "max": [
+     181.52,
+     173.593,
+     543.114
+    ],
+    "min": [
+     -181.52,
+     -183.932,
+     -1.138
+    ]
+   },
+   "category": "Foliage",
+   "fbx": "Foliage/SM_Foliage_Mountain_SnowPine.fbx",
+   "gameIds": [
+    "pine"
+   ],
+   "heightCm": 544.3,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Foliage_Mountain_SnowPine_LOD1",
+     "fbx": "Foliage/SM_Foliage_Mountain_SnowPine_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 532,
+      "toon": 532
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Foliage_Mountain_SnowPine",
+     "palette": "Foliage_Plains",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Foliage_Plains",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B2 Ch3 Anvil Mountains snow-laden alpine pine conifer.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Mountain_SnowPine_BC.png",
+     "name": "T_AF_PBR_SM_Foliage_Mountain_SnowPine_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Mountain_SnowPine_E.png",
+     "name": "T_AF_PBR_SM_Foliage_Mountain_SnowPine_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Mountain_SnowPine_N.png",
+     "name": "T_AF_PBR_SM_Foliage_Mountain_SnowPine_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Foliage_Mountain_SnowPine_ORM.png",
+     "name": "T_AF_PBR_SM_Foliage_Mountain_SnowPine_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Foliage_Mountain_SnowPine/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 1212,
+    "toon": 1212
    }
   },
   "SM_Foliage_Plains_BerryBush_A": {
@@ -60774,6 +61439,287 @@
     "toon": 1804
    }
   },
+  "SM_Prop_Mountain_CollapsedPillar": {
+   "boundsCm": {
+    "max": [
+     156.491,
+     133.947,
+     334.301
+    ],
+    "min": [
+     -191.333,
+     -86.051,
+     -1.183
+    ]
+   },
+   "category": "Props",
+   "fbx": "Props/SM_Prop_Mountain_CollapsedPillar.fbx",
+   "gameIds": [
+    "collapsed_pillar"
+   ],
+   "heightCm": 335.5,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Prop_Mountain_CollapsedPillar_LOD1",
+     "fbx": "Props/SM_Prop_Mountain_CollapsedPillar_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 1906,
+      "toon": 1906
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Prop_Mountain_CollapsedPillar",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B2 Ch3 collapsed dwarven canyon bridge abutment pillar with chains & snow drift.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_BC.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_E.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_N.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_ORM.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_CollapsedPillar_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Prop_Mountain_CollapsedPillar/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 4332,
+    "toon": 4332
+   }
+  },
+  "SM_Prop_Mountain_DwarfForge": {
+   "boundsCm": {
+    "max": [
+     218.068,
+     177.059,
+     471.051
+    ],
+    "min": [
+     -218.068,
+     -172.722,
+     -1.051
+    ]
+   },
+   "category": "Props",
+   "fbx": "Props/SM_Prop_Mountain_DwarfForge.fbx",
+   "gameIds": [
+    "setpiece_dwarf_forge"
+   ],
+   "heightCm": 472.1,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Prop_Mountain_DwarfForge_LOD1",
+     "fbx": "Props/SM_Prop_Mountain_DwarfForge_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 2288,
+      "toon": 2288
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Prop_Mountain_DwarfForge",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B2 Ch3 Anvil Mountains dwarven chained-anvil forge hub & abandoned forge landmark.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfForge_BC.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfForge_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfForge_E.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfForge_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfForge_N.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfForge_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfForge_ORM.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfForge_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Prop_Mountain_DwarfForge/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [
+    {
+     "locCm": [
+      0.0,
+      56.0,
+      165.0
+     ],
+     "name": "fx_hearth",
+     "rotDeg": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "triangles": {
+    "outline": 5200,
+    "toon": 5200
+   }
+  },
+  "SM_Prop_Mountain_DwarfStatue": {
+   "boundsCm": {
+    "max": [
+     109.381,
+     83.138,
+     367.3
+    ],
+    "min": [
+     -109.381,
+     -77.138,
+     -1.138
+    ]
+   },
+   "category": "Props",
+   "fbx": "Props/SM_Prop_Mountain_DwarfStatue.fbx",
+   "gameIds": [
+    "ancient_statue"
+   ],
+   "heightCm": 368.4,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Prop_Mountain_DwarfStatue_LOD1",
+     "fbx": "Props/SM_Prop_Mountain_DwarfStatue_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 406,
+      "toon": 406
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Prop_Mountain_DwarfStatue",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "interactive",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 2.0,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.3
+    }
+   ],
+   "notes": "Phase B2 Ch3 Dwarven War-King Brun monument statue holding runic warhammer.",
+   "outline": {
+    "class": "interactive",
+    "outlinePx1080": 2.0,
+    "widthCm": 1.3
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfStatue_BC.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfStatue_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfStatue_E.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfStatue_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfStatue_N.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfStatue_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Prop_Mountain_DwarfStatue_ORM.png",
+     "name": "T_AF_PBR_SM_Prop_Mountain_DwarfStatue_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Prop_Mountain_DwarfStatue/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 924,
+    "toon": 924
+   }
+  },
   "SM_Prop_RootBarrowGate": {
    "boundsCm": {
     "max": [
@@ -61533,6 +62479,97 @@
    "triangles": {
     "outline": 208,
     "toon": 328
+   }
+  },
+  "SM_Rock_Mountain_SlateOutcrop": {
+   "boundsCm": {
+    "max": [
+     158.666,
+     122.279,
+     258.834
+    ],
+    "min": [
+     -159.16,
+     -92.369,
+     -1.172
+    ]
+   },
+   "category": "Rocks",
+   "fbx": "Rocks/SM_Rock_Mountain_SlateOutcrop.fbx",
+   "gameIds": [
+    "outcrop_mountain",
+    "boulder_snow",
+    "rock_slate"
+   ],
+   "heightCm": 260.0,
+   "kind": "StaticMesh",
+   "lods": [
+    {
+     "asset": "SM_Rock_Mountain_SlateOutcrop_LOD1",
+     "fbx": "Rocks/SM_Rock_Mountain_SlateOutcrop_LOD1.fbx",
+     "index": 1,
+     "screenSize": 0.25,
+     "triangles": {
+      "outline": 202,
+      "toon": 202
+     }
+    }
+   ],
+   "materialSlots": [
+    {
+     "index": 0,
+     "name": "MI_AF_PBR_SM_Rock_Mountain_SlateOutcrop",
+     "palette": "Props_March",
+     "parent": "M_AF_StylizedPBR"
+    },
+    {
+     "class": "decor",
+     "index": 1,
+     "name": "M_AF_Outline",
+     "outlineMix": 0.4,
+     "outlinePx1080": 1.2,
+     "palette": "Props_March",
+     "parent": "M_AF_Outline",
+     "widthCm": 1.2
+    }
+   ],
+   "notes": "Phase B2 Ch3 Anvil Mountains angular snow-dusted alpine slate outcrop & boulder.",
+   "outline": {
+    "class": "decor",
+    "outlinePx1080": 1.2,
+    "widthCm": 1.2
+   },
+   "pbrTextures": {
+    "baseColor": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_BC.png",
+     "name": "T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_BC",
+     "srgb": true
+    },
+    "emissive": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_E.png",
+     "name": "T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_E",
+     "srgb": true
+    },
+    "normal": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_N.png",
+     "name": "T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_N",
+     "srgb": false
+    },
+    "orm": {
+     "file": "Textures/T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_ORM.png",
+     "name": "T_AF_PBR_SM_Rock_Mountain_SlateOutcrop_ORM",
+     "srgb": false
+    },
+    "size": 2048
+   },
+   "previews": [
+    "../Previews/SM_Rock_Mountain_SlateOutcrop/preview.png"
+   ],
+   "scale": 1.0,
+   "sockets": [],
+   "triangles": {
+    "outline": 460,
+    "toon": 460
    }
   },
   "SM_Rock_Plains_Cluster_A": {
@@ -89703,12 +90740,14 @@
   }
  },
  "gameIds": {
+  "ancient_statue": "SM_Prop_Mountain_DwarfStatue",
   "barrow_root_pillar": "SM_Prop_Barrow_RootPillar",
   "beast_pet_sprite": "SK_Pet_Lanternwisp",
   "beast_pet_sprite_e1": "SK_Pet_Lanternwisp_E1",
   "beast_pet_sprite_e2": "SK_Pet_Lanternwisp_E2",
   "boulder": "SM_Rock_Plains_MossBoulder_A",
   "boulder@march": "SM_Rock_March_AshBoulder_A",
+  "boulder_snow": "SM_Rock_Mountain_SlateOutcrop",
   "bush": "SM_Foliage_Plains_BerryBush_B",
   "bush@march": "SM_Foliage_March_Briar_B",
   "camp_banner": "SM_Prop_Camp_Banner",
@@ -89727,6 +90766,7 @@
   "camp_well": "SM_Prop_Camp_Well",
   "camp_well@march": "SM_Prop_March_Well",
   "clue_mark": "SM_FX_ClueMagnifier",
+  "collapsed_pillar": "SM_Prop_Mountain_CollapsedPillar",
   "decor_broken_altar": "SM_Prop_Story_BrokenAltar",
   "decor_broken_altar@march": "SM_Prop_March_PenitentsAltar",
   "decor_defend_boneyard_gate": "SM_Prop_March_BoneyardGate",
@@ -89754,6 +90794,7 @@
   "flower@march": "SM_Foliage_March_AshPoppy_B",
   "fx_clue": "SM_FX_ClueMagnifier",
   "fx_coin": "SM_Pickup_GoldCoin",
+  "gargoyle": "SK_Mon_Gargoyle",
   "gather_herb": "SM_Prop_Gather_EmeraldHerb",
   "gather_herb@march": "SM_Prop_Gather_Barrowmoss",
   "gather_moss": "SM_Prop_Gather_Barrowmoss",
@@ -89823,19 +90864,25 @@
   "monster_dead_standard_bearer": "SK_Mon_DeadStandardBearer",
   "monster_deserter": "SK_Mon_Deserter",
   "monster_deserter_drummer": "SK_Mon_DeserterDrummer",
+  "monster_gargoyle": "SK_Mon_Gargoyle",
   "monster_goblin": "SK_Mon_Goblin",
   "monster_goblin_chief": "SK_Mon_GoblinChief",
   "monster_goblin_shaman": "SK_Mon_GoblinShaman",
   "monster_gravegnawer": "SK_Mon_Gravegnawer",
+  "monster_iron_guardian": "SK_Mon_StoneGolem",
   "monster_miniboss_corpseherd": "SK_Mon_Corpseherd",
   "monster_moon_hound": "SK_Mon_MoonHound",
+  "monster_mountain_troll": "SK_Mon_StoneGolem",
   "monster_oath_zealot": "SK_Mon_OathZealot",
   "monster_risen_arbalest": "SK_Mon_RisenArbalest",
   "monster_risen_footman": "SK_Mon_RisenFootman",
   "monster_risen_shieldbearer": "SK_Mon_RisenShieldbearer",
   "monster_slime": "SK_Mon_Slime",
+  "monster_stone_golem": "SK_Mon_StoneGolem",
+  "monster_sub_mine_guardian": "SK_Mon_StoneGolem",
   "monster_sub_pitwarden": "SK_Mon_Pitwarden",
   "monster_valdras": "SK_Mon_Valdras",
+  "mountain_troll": "SK_Mon_StoneGolem",
   "mushroom_red": "SM_Foliage_Plains_RedMushrooms_B",
   "mushroom_red@march": "SM_Foliage_March_AshCap_B",
   "npc_blacksmith": "SK_NPC_Blacksmith",
@@ -89860,6 +90907,7 @@
   "npc_stash@march": "SK_NPC_StashKeeper_March",
   "npc_wandering_merchant": "SK_NPC_WanderingMerchant",
   "npc_wandering_merchant@march": "SK_NPC_WanderingMerchant_March",
+  "outcrop_mountain": "SM_Rock_Mountain_SlateOutcrop",
   "outcrop_plains": "SM_Outcrop_Plains_V5",
   "outcrop_plains@march": "SM_Outcrop_March_V5",
   "outcrop_plains@pit": "SM_Pit_Wall_C",
@@ -89869,6 +90917,7 @@
   "palisade_plains@march": "SM_Palisade_March_Pew_C",
   "pet_sprite": "SK_Pet_Lanternwisp",
   "pickup_gold_coin": "SM_Pickup_GoldCoin",
+  "pine": "SM_Foliage_Mountain_SnowPine",
   "player_mage": "SK_Hero_Mage",
   "player_rogue": "SK_Hero_Rogue",
   "player_warrior": "SK_Hero_Warrior",
@@ -89890,6 +90939,7 @@
   "quest_marker_progress": "SM_UI_QuestMarker_QuestGrey",
   "rock": "SM_Rock_Plains_Cluster_C",
   "rock@march": "SM_Rock_March_BrokenStone_C",
+  "rock_slate": "SM_Rock_Mountain_SlateOutcrop",
   "setpiece_ashwheat_cottage": "SM_Prop_March_AshwheatCottage_B",
   "setpiece_banner_ring": "SM_Prop_March_RingBanner_B",
   "setpiece_bell_frame": "SM_Prop_March_BellFrame",
@@ -89897,6 +90947,7 @@
   "setpiece_breach_dais": "SM_Prop_March_BreachDais",
   "setpiece_burned_bridge": "SM_Prop_March_BurnedBridge",
   "setpiece_burned_bridge_ditch": "SM_Prop_March_BurnedBridge_Ditch",
+  "setpiece_dwarf_forge": "SM_Prop_Mountain_DwarfForge",
   "setpiece_hearth_dressing": "SM_Prop_March_HearthDressing",
   "setpiece_helmet_stake": "SM_Prop_March_HelmetStake_B",
   "setpiece_hollow_mill": "SM_Prop_Hangwood_HollowMill",
@@ -89917,6 +90968,7 @@
   "setpiece_ritual_circle": "SM_Prop_March_RitualCircle",
   "setpiece_ritual_circle_ash": "SM_Prop_March_RitualCircle_Ash",
   "setpiece_sheepfold_wagon": "SM_Prop_March_SheepfoldWagon_B",
+  "stone_golem": "SK_Mon_StoneGolem",
   "treasure_chest": "SK_Prop_TreasureChest",
   "treasure_chest@march": "SK_Prop_March_Strongbox",
   "tree": "SM_Foliage_Plains_Oak_C",
@@ -92762,6 +93814,56 @@
     "size": 2048,
     "surface": "obsidian",
     "tileIndex": 6
+   },
+   "MountainSlate": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSlate_BC.png",
+     "name": "T_AF_TerrainPBR_MountainSlate_BC",
+     "srgb": true
+    },
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSlate_H.png",
+     "name": "T_AF_TerrainPBR_MountainSlate_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSlate_N.png",
+     "name": "T_AF_TerrainPBR_MountainSlate_N",
+     "srgb": false
+    },
+    "note": "Cold fractured alpine slate slabs with frost seams and iron-ore flecks",
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSlate_ORM.png",
+     "name": "T_AF_TerrainPBR_MountainSlate_ORM",
+     "srgb": false
+    },
+    "size": 2048,
+    "tileIndex": 10
+   },
+   "MountainSnow": {
+    "bc": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSnow_BC.png",
+     "name": "T_AF_TerrainPBR_MountainSnow_BC",
+     "srgb": true
+    },
+    "h": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSnow_H.png",
+     "name": "T_AF_TerrainPBR_MountainSnow_H",
+     "srgb": false
+    },
+    "n": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSnow_N.png",
+     "name": "T_AF_TerrainPBR_MountainSnow_N",
+     "srgb": false
+    },
+    "note": "Wind-packed alpine snowdrifts over frozen slate gravel",
+    "orm": {
+     "file": "Textures/TerrainPBR/T_AF_TerrainPBR_MountainSnow_ORM.png",
+     "name": "T_AF_TerrainPBR_MountainSnow_ORM",
+     "srgb": false
+    },
+    "size": 2048,
+    "tileIndex": 11
    },
    "RuttedMudTrench": {
     "bc": {

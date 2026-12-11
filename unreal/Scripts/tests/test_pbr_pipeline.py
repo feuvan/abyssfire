@@ -1103,6 +1103,40 @@ class Wave4AssetForgeTests(unittest.TestCase):
                 self.assertTrue((paths.EXPORT_DIR / pbr[ch]["file"]).is_file(), f"{aid}:{ch}")
             self.assertIn(f"MI_AF_PBR_{aid}", plan.instances, aid)
 
+    def test_phase_b2_mountain_bespoke_assets_and_terrain_pbr(self) -> None:
+        raw = json.loads(paths.MANIFEST_PATH.read_text(encoding="utf-8"))
+        assets = raw.get("assets") or {}
+        tpbr = (raw.get("terrainPBR") or {}).get("surfaces") or {}
+        for surf in ("MountainSlate", "MountainSnow"):
+            self.assertIn(surf, tpbr, surf)
+            for ch in ("bc", "n", "orm", "h"):
+                self.assertTrue((paths.EXPORT_DIR / tpbr[surf][ch]["file"]).is_file(), f"{surf}:{ch}")
+        expected = {
+            "SM_Foliage_Mountain_SnowPine": ("StaticMesh", "pine"),
+            "SM_Rock_Mountain_SlateOutcrop": ("StaticMesh", "outcrop_mountain"),
+            "SM_Prop_Mountain_DwarfForge": ("StaticMesh", "setpiece_dwarf_forge"),
+            "SM_Prop_Mountain_DwarfStatue": ("StaticMesh", "ancient_statue"),
+            "SM_Prop_Mountain_CollapsedPillar": ("StaticMesh", "collapsed_pillar"),
+            "SK_Mon_Gargoyle": ("SkeletalMesh", "monster_gargoyle"),
+            "SK_Mon_StoneGolem": ("SkeletalMesh", "monster_stone_golem"),
+        }
+        plan = manifest.build_plan(paths.MANIFEST_PATH)
+        self.assertIn("MI_AF_Terrain_Mountain", plan.instances)
+        for aid, (kind, gid) in expected.items():
+            entry = assets.get(aid)
+            self.assertIsNotNone(entry, f"Phase B2 asset missing from manifest.json: {aid}")
+            assert entry is not None
+            self.assertEqual(entry.get("kind"), kind, aid)
+            self.assertIn(gid, entry.get("gameIds") or [], aid)
+            self.assertTrue((paths.EXPORT_DIR / entry["fbx"]).is_file(), aid)
+            self.assertTrue((paths.EXPORT_DIR / entry["lods"][0]["fbx"]).is_file(), aid)
+            self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / aid / "preview.png").is_file(), aid)
+            pbr = entry.get("pbrTextures") or {}
+            self.assertEqual(pbr.get("size"), 2048, aid)
+            for ch in ("baseColor", "normal", "orm", "emissive"):
+                self.assertTrue((paths.EXPORT_DIR / pbr[ch]["file"]).is_file(), f"{aid}:{ch}")
+            self.assertIn(f"MI_AF_PBR_{aid}", plan.instances, aid)
+
 
 if __name__ == "__main__":
     unittest.main()

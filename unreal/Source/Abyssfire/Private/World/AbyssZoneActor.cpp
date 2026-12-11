@@ -319,7 +319,6 @@ namespace AbyssZonePrivate
 		else if (Type == TEXT("pine"))
 		{
 			OutIds.Add(FName(TEXT("tree")));
-			OutScaleMul = 1.22f;
 		}
 		else if (Type == TEXT("dead_tree") || Type == TEXT("charred_tree"))
 		{
@@ -1402,9 +1401,11 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 		return Tile == abyss::TileType::Wall || Tile == abyss::TileType::CampWall;
 	};
 	const bool bForestCanopyWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Forest;
+	const bool bMountainAlpineWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Mountain;
 	const bool bRootBarrowCrypt = bInsideSubDungeon && AbyssThemeRules::IsRootBarrowZone(ZoneMapId);
 	const FName ForestWallTreeIds[] = { FName(TEXT("tree_forest")), FName(TEXT("tree_forest_tall")),
 		FName(TEXT("tree")), FName(TEXT("tree_round")) };
+	const FName MountainWallPineIds[] = { FName(TEXT("pine")), FName(TEXT("tree")) };
 	const FName BarrowPillarIds[] = { FName(TEXT("barrow_root_pillar")) };
 
 	for (int32 Row = 0; Row < Grid->Rows(); ++Row)
@@ -1454,6 +1455,16 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 						FName(TEXT("tree")),
 					};
 					PlaceArt(PickedWallTree, Hash >> 2, GroundPoint(Col + Jx, Row + Jy), TreeYaw, TreeScale,
+						/*bOccluder*/ true, WallFadeTarget);
+				}
+				else if (bMountainAlpineWalls && (Hash % 7u == 0u))
+				{
+					// Phase B2: dot alpine slate ridges with wind-bent snow pines for vertical silhouette contrast.
+					const float PineScale = 0.85f + 0.30f * HashUnit(Hash >> 9);
+					const float PineYaw = static_cast<float>((Hash >> 4) % 360u);
+					const double Jx = (HashUnit(Hash >> 12) - 0.5) * 0.25;
+					const double Jy = (HashUnit(Hash >> 16) - 0.5) * 0.25;
+					PlaceArt(MountainWallPineIds, Hash >> 2, GroundPoint(Col + Jx, Row + Jy), PineYaw, PineScale,
 						/*bOccluder*/ true, WallFadeTarget);
 				}
 				else if (bRootBarrowCrypt && (Hash % 6u == 0u))
@@ -1668,6 +1679,45 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 		PlaceArt(FlankOakIds, 1u, GroundPoint(86.2, 87.2), 40.f, 1.15f, true, WallFadeTarget);
 		PlaceArt(FlankOakIds, 2u, GroundPoint(93.8, 87.2), 195.f, 1.15f, true, WallFadeTarget);
 	}
+	else if (ZoneMapId == "anvil_mountains")
+	{
+		// Phase B2: Chapter 3 Anvil Mountains dwarf forge camp & iron-ridge landmarks.
+		const FName ForgeIds[] = { FName(TEXT("setpiece_dwarf_forge")), FName(TEXT("decor_ruins")) };
+		const FName StatueIds[] = { FName(TEXT("ancient_statue")), FName(TEXT("decor_ruins")) };
+		const FName PillarIds[] = { FName(TEXT("collapsed_pillar")), FName(TEXT("decor_ruins")) };
+		const FName HearthDressIds[] = { FName(TEXT("setpiece_hearth_dressing")) };
+		const FName AnvilIds[] = { FName(TEXT("npc_scenery_anvil")) };
+
+		auto FaceToward = [this](double FromCol, double FromRow, double ToCol, double ToRow) -> float
+		{
+			return static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(ToRow - FromRow, ToCol - FromCol))) + MeshYawOffsetDeg;
+		};
+
+		for (int32 CampIdx = 0; CampIdx < static_cast<int32>(Map->camps.size()); ++CampIdx)
+		{
+			const double Cx = static_cast<double>(Map->camps[CampIdx].pos.col);
+			const double Cy = static_cast<double>(Map->camps[CampIdx].pos.row);
+			if (CampIdx == 0)
+			{
+				// Camp 1 (15, 48): Ironhearth Dwarf Outpost — stone hearth forge, King Brun statue, blacksmith anvil.
+				PlaceArt(HearthDressIds, 801u, GroundPoint(Cx, Cy), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
+				const FVector ForgeLoc = GroundPoint(Cx + 3.2, Cy + 4.3);
+				PlaceArt(ForgeIds, 0u, ForgeLoc, FaceToward(Cx + 3.2, Cy + 4.3, Cx, Cy), 1.0f, true, DecorFadeTarget);
+				PlaceArt(StatueIds, 0u, GroundPoint(Cx - 3.0, Cy + 4.0), FaceToward(Cx - 3.0, Cy + 4.0, Cx, Cy), 1.0f, true, DecorFadeTarget);
+				PlaceArt(AnvilIds, 802u, GroundPoint(Cx + 0.5, Cy + 3.1), FaceToward(Cx + 0.5, Cy + 3.1, Cx, Cy), 1.f, false, 0.f);
+				FAbyssZoneEffectSpot ForgeGlow;
+				ForgeGlow.RecipeId = FName(TEXT("camp.torch"));
+				ForgeGlow.Location = ForgeLoc + FVector(0.0, 0.0, 120.0);
+				EffectSpots.Add(MoveTemp(ForgeGlow));
+			}
+			else if (CampIdx == 1)
+			{
+				// Camp 2 (88, 100): High-Pass Merchant Watch — weathered dwarf bridge pillar & camp hearth.
+				PlaceArt(HearthDressIds, 811u, GroundPoint(Cx, Cy), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
+				PlaceArt(PillarIds, 0u, GroundPoint(Cx + 2.8, Cy + 3.8), FaceToward(Cx + 2.8, Cy + 3.8, Cx, Cy), 1.0f, true, DecorFadeTarget);
+			}
+		}
+	}
 }
 
 void AAbyssZoneActor::BuildMarkers(const abyss::Snapshot& Snap, const abyss::DataStore& Data)
@@ -1748,6 +1798,12 @@ void AAbyssZoneActor::BuildMarkers(const abyss::Snapshot& Snap, const abyss::Dat
 				// The First Stump: cut oak stump rather than an upright charred tree.
 				Ids.Add(FName(TEXT("npc_scenery_anvil")));
 				ScaleMul = 1.35f;
+			}
+			else if (DecorId == TEXT("story_am_abandoned_forge"))
+			{
+				// Chapter 3 Anvil Mountains abandoned dwarf forge landmark.
+				Ids.Add(FName(TEXT("setpiece_dwarf_forge")));
+				Ids.Add(FName(TEXT("decor_ruins")));
 			}
 			else
 			{
