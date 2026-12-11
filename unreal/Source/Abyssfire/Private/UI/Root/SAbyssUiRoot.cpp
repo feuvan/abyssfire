@@ -306,6 +306,10 @@ void SAbyssUiRoot::RefreshLayerVisibility()
 	WorldLayer->SetVisibility(bInGame ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	// 6.14: everything in game disappears while a story beat plays and returns unchanged.
 	PanelLayer->SetVisibility(bInGame && bCinematic ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible);
+	if (EmberTowerHost.IsValid())
+	{
+		EmberTowerHost->SetVisibility(bInGame && !bCinematic && bEmberTowerOpen ? EVisibility::Visible : EVisibility::Collapsed);
+	}
 	MenuNotices->SetVisibility(bInGame ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 }
 
@@ -364,6 +368,7 @@ void SAbyssUiRoot::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFrameInfo&
 		bCinematic = Snap.cinematic;
 		if (bCinematic)
 		{
+			SetEmberTowerOpen(false);
 			ClosePopup();
 			HideTooltip(nullptr);
 		}

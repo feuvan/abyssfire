@@ -1445,7 +1445,18 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 		}
 		else if (Prop.type == "torch")
 		{
-			AddEffectSpot(FName(TEXT("camp.torch")), Location);   // march: camp.torch@march, the brazier's smoulder (no light)
+			if (AbyssThemeRules::IsHangingWoodZone(ZoneMapId))
+			{
+				// Hanging Wood camps keep warm lit braziers (do not inherit march's extinguished smoke-only camp.torch@march).
+				FAbyssZoneEffectSpot LitSpot;
+				LitSpot.RecipeId = FName(TEXT("camp.torch"));
+				LitSpot.Location = Location;
+				EffectSpots.Add(MoveTemp(LitSpot));
+			}
+			else
+			{
+				AddEffectSpot(FName(TEXT("camp.torch")), Location);   // march: camp.torch@march, the brazier's smoulder (no light)
+			}
 		}
 	}
 }

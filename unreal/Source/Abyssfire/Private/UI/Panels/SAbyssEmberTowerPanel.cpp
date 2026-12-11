@@ -234,6 +234,7 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildContent(const abyss::Snapshot& S
 						Ctx->Submit(abyss::CmdEnterEmberTower{});
 					}
 					bDirty = true;
+					OnClose.ExecuteIfBound();
 				})
 			];
 

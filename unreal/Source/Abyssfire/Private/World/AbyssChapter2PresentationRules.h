@@ -178,45 +178,45 @@ namespace AbyssChapter2PresentationRules
 		switch (Profile)
 		{
 		case EChapter2MoodProfile::Hangwood:
-			// Cold silver-teal moonlight canopy haze
+			// Cold silver-teal moonlight canopy haze (sRGB-calibrated for crisp linear ambient fill & readable props)
 			Out.MoodKey = "hangwood";
-			Out.KeyLightRgb = 0xA6CED4u;
-			Out.KeyLightIntensityScale = 0.96f;
-			Out.RimLightRgb = 0xC6F0ECu;
-			Out.AmbientFillRgb = 0x627C82u;
-			Out.SkyTintRgb = 0x567B84u;
-			Out.GroundBounceRgb = 0x2A3A3Cu;
-			Out.SkyIntensity = 0.52f;
+			Out.KeyLightRgb = 0xBEDCE2u;
+			Out.KeyLightIntensityScale = 1.04f;
+			Out.RimLightRgb = 0xD2F4F0u;
+			Out.AmbientFillRgb = 0xA4C0C8u;
+			Out.SkyTintRgb = 0x7BA4AEu;
+			Out.GroundBounceRgb = 0x485E62u;
+			Out.SkyIntensity = 0.66f;
 			Out.bEnableSkyAtmosphere = true;
-			Out.FogColorRgb = 0x283E42u;
-			Out.FogDensity = 0.34f;
-			Out.FogMaxOpacity = 0.20f;
-			Out.VolumetricAlbedoRgb = 0x76ACB0u;
-			Out.VolumetricEmissiveRgb[0] = 0.0038f;
-			Out.VolumetricEmissiveRgb[1] = 0.0074f;
-			Out.VolumetricEmissiveRgb[2] = 0.0082f;
+			Out.FogColorRgb = 0x2C464Cu;
+			Out.FogDensity = 0.30f;
+			Out.FogMaxOpacity = 0.18f;
+			Out.VolumetricAlbedoRgb = 0x7EB4B8u;
+			Out.VolumetricEmissiveRgb[0] = 0.0042f;
+			Out.VolumetricEmissiveRgb[1] = 0.0078f;
+			Out.VolumetricEmissiveRgb[2] = 0.0086f;
 			Out.VolumetricScatteringDistribution = 0.42f;
-			Out.VolumetricExtinctionScale = 1.04f;
+			Out.VolumetricExtinctionScale = 1.00f;
 			Out.SunVolumetricScattering = 1.30f;
-			Out.VignetteAlpha = 0.46f;
-			Out.Contrast = 1.10f;
-			Out.Saturation = 0.84f;
+			Out.VignetteAlpha = 0.36f;
+			Out.Contrast = 1.06f;
+			Out.Saturation = 0.90f;
 			Out.TerrainPbrOverride = "HangingWood";
 			break;
 
 		case EChapter2MoodProfile::HangwoodDawn:
 			// Soft silver-gold cleansed moonrise
 			Out.MoodKey = "hangwood_dawn";
-			Out.KeyLightRgb = 0xE6DCBCu;
-			Out.KeyLightIntensityScale = 1.06f;
+			Out.KeyLightRgb = 0xEFE4C8u;
+			Out.KeyLightIntensityScale = 1.12f;
 			Out.RimLightRgb = 0xFFF2CCu;
-			Out.AmbientFillRgb = 0x8C96A4u;
-			Out.SkyTintRgb = 0x90A4BCu;
-			Out.GroundBounceRgb = 0x4C4A42u;
-			Out.SkyIntensity = 0.64f;
+			Out.AmbientFillRgb = 0xC4CCD8u;
+			Out.SkyTintRgb = 0x9CB0C8u;
+			Out.GroundBounceRgb = 0x58564Cu;
+			Out.SkyIntensity = 0.72f;
 			Out.bEnableSkyAtmosphere = true;
 			Out.FogColorRgb = 0x465264u;
-			Out.FogDensity = 0.26f;
+			Out.FogDensity = 0.24f;
 			Out.FogMaxOpacity = 0.14f;
 			Out.VolumetricAlbedoRgb = 0xBCB8A2u;
 			Out.VolumetricEmissiveRgb[0] = 0.0076f;
@@ -225,80 +225,80 @@ namespace AbyssChapter2PresentationRules
 			Out.VolumetricScatteringDistribution = 0.34f;
 			Out.VolumetricExtinctionScale = 0.92f;
 			Out.SunVolumetricScattering = 1.25f;
-			Out.VignetteAlpha = 0.34f;
+			Out.VignetteAlpha = 0.28f;
 			Out.Contrast = 1.04f;
 			Out.Saturation = 0.96f;
 			Out.TerrainPbrOverride = "HangingWood";
 			break;
 
 		case EChapter2MoodProfile::GallowsOak:
-			// Oppressive indigo mist around Volgan's clearing
+			// Oppressive indigo mist around Volgan's clearing (readable ground & combat telegraphs)
 			Out.MoodKey = "gallows_oak";
-			Out.KeyLightRgb = 0x7A74B4u;
-			Out.KeyLightIntensityScale = 0.86f;
-			Out.RimLightRgb = 0xABA0F0u;
-			Out.AmbientFillRgb = 0x48446Cu;
-			Out.SkyTintRgb = 0x3C366Au;
-			Out.GroundBounceRgb = 0x201E36u;
-			Out.SkyIntensity = 0.42f;
+			Out.KeyLightRgb = 0x948ED0u;
+			Out.KeyLightIntensityScale = 0.92f;
+			Out.RimLightRgb = 0xB8AEF6u;
+			Out.AmbientFillRgb = 0x8A88B4u;
+			Out.SkyTintRgb = 0x5A5492u;
+			Out.GroundBounceRgb = 0x363258u;
+			Out.SkyIntensity = 0.54f;
 			Out.bEnableSkyAtmosphere = true;
-			Out.FogColorRgb = 0x1D1A3Cu;
-			Out.FogDensity = 0.40f;
-			Out.FogMaxOpacity = 0.23f;
-			Out.VolumetricAlbedoRgb = 0x5E5696u;
+			Out.FogColorRgb = 0x242048u;
+			Out.FogDensity = 0.36f;
+			Out.FogMaxOpacity = 0.21f;
+			Out.VolumetricAlbedoRgb = 0x6A62A4u;
 			Out.VolumetricEmissiveRgb[0] = 0.0046f;
 			Out.VolumetricEmissiveRgb[1] = 0.0034f;
 			Out.VolumetricEmissiveRgb[2] = 0.0098f;
 			Out.VolumetricScatteringDistribution = 0.50f;
-			Out.VolumetricExtinctionScale = 1.12f;
+			Out.VolumetricExtinctionScale = 1.08f;
 			Out.SunVolumetricScattering = 1.38f;
-			Out.VignetteAlpha = 0.56f;
-			Out.Contrast = 1.14f;
-			Out.Saturation = 0.80f;
+			Out.VignetteAlpha = 0.44f;
+			Out.Contrast = 1.10f;
+			Out.Saturation = 0.86f;
 			Out.TerrainPbrOverride = "HangingWood";
 			break;
 
 		case EChapter2MoodProfile::Barrow:
 			// Subterranean root-crypt mist (enclosed crypt, no sky atmosphere)
 			Out.MoodKey = "barrow";
-			Out.KeyLightRgb = 0x6E8E84u;
-			Out.KeyLightIntensityScale = 0.82f;
-			Out.RimLightRgb = 0x9AD0BEu;
-			Out.AmbientFillRgb = 0x40544Eu;
-			Out.SkyTintRgb = 0x2E423Cu;
-			Out.GroundBounceRgb = 0x1A2622u;
-			Out.SkyIntensity = 0.36f;
+			Out.KeyLightRgb = 0x8CB0A6u;
+			Out.KeyLightIntensityScale = 0.90f;
+			Out.RimLightRgb = 0xA8DCCAu;
+			Out.AmbientFillRgb = 0x829C94u;
+			Out.SkyTintRgb = 0x48625Au;
+			Out.GroundBounceRgb = 0x2C3E38u;
+			Out.SkyIntensity = 0.48f;
 			Out.bEnableSkyAtmosphere = false;
-			Out.FogColorRgb = 0x162420u;
-			Out.FogDensity = 0.42f;
-			Out.FogMaxOpacity = 0.24f;
-			Out.VolumetricAlbedoRgb = 0x4E6E64u;
+			Out.FogColorRgb = 0x1C2E28u;
+			Out.FogDensity = 0.38f;
+			Out.FogMaxOpacity = 0.22f;
+			Out.VolumetricAlbedoRgb = 0x5A7C72u;
 			Out.VolumetricEmissiveRgb[0] = 0.0028f;
 			Out.VolumetricEmissiveRgb[1] = 0.0056f;
 			Out.VolumetricEmissiveRgb[2] = 0.0052f;
 			Out.VolumetricScatteringDistribution = 0.48f;
-			Out.VolumetricExtinctionScale = 1.14f;
+			Out.VolumetricExtinctionScale = 1.10f;
 			Out.SunVolumetricScattering = 1.15f;
-			Out.VignetteAlpha = 0.60f;
-			Out.Contrast = 1.14f;
-			Out.Saturation = 0.82f;
+			Out.VignetteAlpha = 0.44f;
+			Out.Contrast = 1.10f;
+			Out.Saturation = 0.86f;
 			Out.TerrainPbrOverride = "Barrow";
 			break;
 
 		case EChapter2MoodProfile::BarrowCleansed:
 			// Cleansed subterranean root-crypt silver moonlight
 			Out.MoodKey = "barrow_cleansed";
-			Out.KeyLightRgb = 0xC6D8F0u;
-			Out.KeyLightIntensityScale = 1.02f;
+			Out.KeyLightRgb = 0xD4E2F6u;
+			Out.KeyLightIntensityScale = 1.06f;
 			Out.RimLightRgb = 0xE8F4FFu;
-			Out.AmbientFillRgb = 0x7A8CA4u;
-			Out.SkyTintRgb = 0x5E7490u;
-			Out.GroundBounceRgb = 0x344052u;
-			Out.SkyIntensity = 0.54f;
+			Out.AmbientFillRgb = 0xB4C4DAu;
+			Out.SkyTintRgb = 0x768EA8u;
+			Out.GroundBounceRgb = 0x48566Au;
+			Out.SkyIntensity = 0.64f;
 			Out.bEnableSkyAtmosphere = false;
-			Out.FogColorRgb = 0x2E3C4Eu;
-			Out.FogDensity = 0.28f;
-			Out.FogMaxOpacity = 0.16f;
+			Out.FogColorRgb = 0x324256u;
+			Out.FogDensity = 0.26f;
+			Out.FogMaxOpacity = 0.15f;
 			Out.VolumetricAlbedoRgb = 0x90ACC8u;
 			Out.VolumetricEmissiveRgb[0] = 0.0054f;
 			Out.VolumetricEmissiveRgb[1] = 0.0068f;
@@ -306,9 +306,9 @@ namespace AbyssChapter2PresentationRules
 			Out.VolumetricScatteringDistribution = 0.36f;
 			Out.VolumetricExtinctionScale = 0.96f;
 			Out.SunVolumetricScattering = 1.20f;
-			Out.VignetteAlpha = 0.38f;
-			Out.Contrast = 1.06f;
-			Out.Saturation = 0.95f;
+			Out.VignetteAlpha = 0.30f;
+			Out.Contrast = 1.05f;
+			Out.Saturation = 0.96f;
 			Out.TerrainPbrOverride = "Barrow";
 			break;
 
