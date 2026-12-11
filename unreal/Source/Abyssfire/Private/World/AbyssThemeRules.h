@@ -42,15 +42,18 @@ namespace AbyssThemeRules
 	}
 
 	/**
-	 * Whether a camp prop is placed (1C review F3): in a zone with a presentation theme the hub camp (the map's first
-	 * camp: Knellwatch) wears the theme's whole camp kit, while another camp (Crowmarket, the Gleaners' market) keeps the
-	 * theme's generic pieces (well, supply crates, ration sacks, braziers, the hearth as its cookfire) but not the hub's
-	 * identity: camp_banner@march is the fort's own bell standard, so its banners are left out (non-blocking: no
-	 * walkability change). A Gleaners banner / salvage carts are an art-lane handoff (implementation-plan U4 "Not
-	 * placed"). An unthemed zone places every prop, as today.
+	 * Whether a camp prop is placed (1C review F3; chapter2.md §3.1): in a zone with a presentation theme the hub camp
+	 * (the map's first camp: Knellwatch) wears the theme's whole camp kit, while another camp (Crowmarket) keeps the
+	 * generic pieces without the hub's bell banner. Under `hangwood`, the Hollow Mill flies no Knellwatch banner at all,
+	 * and field outposts (Camp 2 Crow Carts, Camp 3 Dark Lantern) also omit the stone well and 4-brazier ring so they
+	 * read as a Gleaner cart / Bran's quiet hermit hut instead of cloned fortified forts.
 	 */
 	inline bool PlacesCampProp(std::string_view Theme, int CampIndex, std::string_view PropType)
 	{
+		if (Theme == "hangwood" && PropType == "banner")
+		{
+			return false;
+		}
 		return Theme.empty() || CampIndex == 0 || PropType != "banner";
 	}
 
