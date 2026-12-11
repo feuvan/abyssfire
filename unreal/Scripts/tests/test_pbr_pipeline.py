@@ -1205,6 +1205,22 @@ class Wave4AssetForgeTests(unittest.TestCase):
                 self.assertTrue((paths.EXPORT_DIR / pbr[ch]["file"]).is_file(), f"{aid}:{ch}")
             self.assertIn(f"MI_AF_PBR_{aid}", plan.instances, aid)
 
+    def test_tiered_pbr_max_texture_size_caps(self) -> None:
+        sys.modules["unreal"] = fake_unreal.MOD
+        from abyss_content.ue import textures as ue_textures
+
+        # Heroes & Terrain BC/N stay full native 2K (0 = uncapped); Terrain ORM/H & non-hero PBR cap at 1024; emissives 512.
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_PBR_SK_Hero_Warrior_T3_BC", "world"), 0)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_PBR_SK_Hero_Warrior_T3_E", "world"), 512)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_TerrainPBR_MountainSlate_BC", "world"), 0)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_TerrainPBR_MountainSlate_N", "normal"), 0)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_TerrainPBR_MountainSlate_ORM", "mask"), 1024)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_TerrainPBR_MountainSlate_H", "mask"), 1024)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_PBR_SM_Prop_Mountain_DwarfForge_BC", "world"), 1024)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_PBR_SK_Mon_DemonLord_N", "normal"), 1024)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_PBR_SK_Mon_DemonLord_E", "world"), 512)
+        self.assertEqual(ue_textures.max_texture_size_for("T_AF_Palette_Heroes_BC", "palette_bc"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
