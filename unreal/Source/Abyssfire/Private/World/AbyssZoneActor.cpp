@@ -193,6 +193,111 @@ namespace AbyssZonePrivate
 	constexpr float AORadiusCm = 80.f;
 	constexpr float AOQuality = 50.f;
 
+	/** Unified Dark-Fantasy Atmosphere Profile for Chapters 3-5 (matching Ch1 March & Ch2 Hangwood dark-remake look). */
+	struct FLateChapterAtmo
+	{
+		bool bValid = false;
+		uint32 KeyLightRgb = 0xFFFFFFu;
+		float KeyLightIntensityScale = 1.f;
+		uint32 AmbientFillRgb = 0x808080u;
+		uint32 RimLightRgb = 0xFFFFFFu;
+		uint32 SkyTintRgb = 0x606060u;
+		uint32 GroundBounceRgb = 0x303030u;
+		float SkyIntensity = 0.45f;
+		uint32 FogColorRgb = 0x202028u;
+		float FogDensity = 0.28f;
+		float FogMaxOpacity = 0.20f;
+		uint32 VolumetricAlbedoRgb = 0x505060u;
+		float VolumetricEmissiveRgb[3] = { 0.002f, 0.002f, 0.003f };
+		float VolumetricScatteringDistribution = 0.36f;
+		float VolumetricExtinctionScale = 0.58f;
+		float SunVolumetricScattering = 0.72f;
+		float VignetteAlpha = 0.52f;
+		float Contrast = 1.14f;
+		float Saturation = 0.72f;
+	};
+
+	FLateChapterAtmo EvaluateLateChapterAtmo(abyss::MapTheme InTheme)
+	{
+		FLateChapterAtmo Out;
+		if (InTheme == abyss::MapTheme::Mountain)
+		{
+			// Ch3 Anvil Mountains: grim iron-storm alpine dusk (cold slate shadows, warm forge fire contrast, dark storm mist)
+			Out.bValid = true;
+			Out.KeyLightRgb = 0x8EA4C0u;
+			Out.KeyLightIntensityScale = 0.88f;
+			Out.AmbientFillRgb = 0x5E7088u;
+			Out.RimLightRgb = 0xAAC8E8u;
+			Out.SkyTintRgb = 0x4E627Cu;
+			Out.GroundBounceRgb = 0x26303Cu;
+			Out.SkyIntensity = 0.44f;
+			Out.FogColorRgb = 0x1A2434u;
+			Out.FogDensity = 0.28f;
+			Out.FogMaxOpacity = 0.20f;
+			Out.VolumetricAlbedoRgb = 0x4A627Cu;
+			Out.VolumetricEmissiveRgb[0] = 0.0022f;
+			Out.VolumetricEmissiveRgb[1] = 0.0032f;
+			Out.VolumetricEmissiveRgb[2] = 0.0046f;
+			Out.VolumetricScatteringDistribution = 0.36f;
+			Out.VolumetricExtinctionScale = 0.58f;
+			Out.SunVolumetricScattering = 0.72f;
+			Out.VignetteAlpha = 0.54f;
+			Out.Contrast = 1.15f;
+			Out.Saturation = 0.70f;
+		}
+		else if (InTheme == abyss::MapTheme::Desert)
+		{
+			// Ch4 Scorching Desert: brooding burnt-copper blood-dusk wasteland (deep terracotta shadows, smouldering dusk air)
+			Out.bValid = true;
+			Out.KeyLightRgb = 0xCC9C6Eu;
+			Out.KeyLightIntensityScale = 0.94f;
+			Out.AmbientFillRgb = 0x6E5442u;
+			Out.RimLightRgb = 0xE8B274u;
+			Out.SkyTintRgb = 0x6E4A32u;
+			Out.GroundBounceRgb = 0x362216u;
+			Out.SkyIntensity = 0.46f;
+			Out.FogColorRgb = 0x321E14u;
+			Out.FogDensity = 0.26f;
+			Out.FogMaxOpacity = 0.18f;
+			Out.VolumetricAlbedoRgb = 0x6E4C34u;
+			Out.VolumetricEmissiveRgb[0] = 0.0036f;
+			Out.VolumetricEmissiveRgb[1] = 0.0018f;
+			Out.VolumetricEmissiveRgb[2] = 0.0009f;
+			Out.VolumetricScatteringDistribution = 0.34f;
+			Out.VolumetricExtinctionScale = 0.52f;
+			Out.SunVolumetricScattering = 0.70f;
+			Out.VignetteAlpha = 0.50f;
+			Out.Contrast = 1.14f;
+			Out.Saturation = 0.76f;
+		}
+		else if (InTheme == abyss::MapTheme::Abyss)
+		{
+			// Ch5 Abyss Rift: oppressive volcanic void eclipse (deep obsidian-violet shadows, ember-crimson mist & rim)
+			Out.bValid = true;
+			Out.KeyLightRgb = 0xAA7894u;
+			Out.KeyLightIntensityScale = 0.86f;
+			Out.AmbientFillRgb = 0x523650u;
+			Out.RimLightRgb = 0xE86C5Cu;
+			Out.SkyTintRgb = 0x522A44u;
+			Out.GroundBounceRgb = 0x2A1216u;
+			Out.SkyIntensity = 0.42f;
+			Out.FogColorRgb = 0x220E1Au;
+			Out.FogDensity = 0.32f;
+			Out.FogMaxOpacity = 0.22f;
+			Out.VolumetricAlbedoRgb = 0x5E2C44u;
+			Out.VolumetricEmissiveRgb[0] = 0.0048f;
+			Out.VolumetricEmissiveRgb[1] = 0.0016f;
+			Out.VolumetricEmissiveRgb[2] = 0.0034f;
+			Out.VolumetricScatteringDistribution = 0.42f;
+			Out.VolumetricExtinctionScale = 0.68f;
+			Out.SunVolumetricScattering = 0.82f;
+			Out.VignetteAlpha = 0.58f;
+			Out.Contrast = 1.17f;
+			Out.Saturation = 0.78f;
+		}
+		return Out;
+	}
+
 	/**
 	 * R1 decor occlusion (trees, boulders, tall camp props, story props; world-map-nav.md 15.6: the camera -> target ray
 	 * against the prop): does the ray from a target point toward the camera enter the occluder's bounds ellipsoid
@@ -2431,18 +2536,7 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 		float SunVolScatter = 0.f;
 		if (bVolumetricSun)
 		{
-			if (Theme == abyss::MapTheme::Mountain || Theme == abyss::MapTheme::Desert)
-			{
-				SunVolScatter = 0.20f;
-			}
-			else if (Theme == abyss::MapTheme::Abyss)
-			{
-				SunVolScatter = 0.40f;
-			}
-			else
-			{
-				SunVolScatter = 0.35f;
-			}
+			SunVolScatter = 0.45f;
 			const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
 				AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
 			if (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
@@ -2453,16 +2547,17 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 					AbyssLabyrinthPresentationRules::EvaluateAtmosphere(Wave2Profile, ModStd, LabyrinthFloorNumber);
 				SunVolScatter = Atmo.SunVolumetricScattering;
 			}
-			else
-			{
-				const AbyssChapter2PresentationRules::EChapter2MoodProfile Ch2Profile =
+			else if (const AbyssChapter2PresentationRules::EChapter2MoodProfile Ch2Profile =
 					static_cast<AbyssChapter2PresentationRules::EChapter2MoodProfile>(ResolveActiveChapter2MoodProfile());
-				if (Ch2Profile != AbyssChapter2PresentationRules::EChapter2MoodProfile::Default)
-				{
-					const AbyssChapter2PresentationRules::FChapter2AtmosphereProfile Ch2Atmo =
-						AbyssChapter2PresentationRules::EvaluateChapter2Atmosphere(Ch2Profile);
-					SunVolScatter = Ch2Atmo.SunVolumetricScattering;
-				}
+				Ch2Profile != AbyssChapter2PresentationRules::EChapter2MoodProfile::Default)
+			{
+				const AbyssChapter2PresentationRules::FChapter2AtmosphereProfile Ch2Atmo =
+					AbyssChapter2PresentationRules::EvaluateChapter2Atmosphere(Ch2Profile);
+				SunVolScatter = Ch2Atmo.SunVolumetricScattering;
+			}
+			else if (const FLateChapterAtmo LateAtmo = EvaluateLateChapterAtmo(Theme); LateAtmo.bValid)
+			{
+				SunVolScatter = LateAtmo.SunVolumetricScattering;
 			}
 		}
 		Sun->SetVolumetricScatteringIntensity(SunVolScatter);
@@ -2534,20 +2629,6 @@ void AAbyssZoneActor::ApplyFog()
 	FLinearColor EffectiveFogColor = Mood.FogColor;
 	float EffectiveFogDensity = Mood.FogDensity;
 	float EffectiveFogMaxOpacity = Mood.FogMaxOpacity;
-	// Keep alpine mountain & arid desert air crisp and legible (avoid bright grey-white analytical haze washing out
-	// the upper half of the overhead camera view).
-	if (Theme == abyss::MapTheme::Mountain)
-	{
-		EffectiveFogColor = FMath::Lerp(EffectiveFogColor, FLinearColor(0.18f, 0.24f, 0.34f, 1.f), 0.55f);
-		EffectiveFogDensity *= 0.38f;
-		EffectiveFogMaxOpacity *= 0.38f;
-	}
-	else if (Theme == abyss::MapTheme::Desert)
-	{
-		EffectiveFogColor = FMath::Lerp(EffectiveFogColor, FLinearColor(0.42f, 0.30f, 0.16f, 1.f), 0.45f);
-		EffectiveFogDensity *= 0.42f;
-		EffectiveFogMaxOpacity *= 0.42f;
-	}
 	const AbyssBreachPresentationRules::FBreachStormBlend BreachStorm =
 		AbyssBreachPresentationRules::EvaluateBreachStormAtmosphere(bBreachStormActive, BreachInstabilityTier, BreachProximity);
 	if (BreachStorm.bActive && BreachStorm.BlendWeight > 0.f)
@@ -2628,25 +2709,18 @@ void AAbyssZoneActor::ApplyFog()
 			ExtinctionScale = FMath::Min(Ch2Atmo.VolumetricExtinctionScale,
 				AbyssChapter2PresentationRules::MaxChapter2ExtinctionScale);
 		}
-		else if (Theme == abyss::MapTheme::Mountain)
+		else if (const FLateChapterAtmo LateAtmo = EvaluateLateChapterAtmo(Theme); LateAtmo.bValid)
 		{
-			// Crisp high-altitude alpine air: clean visibility over Dwarf Forge, slate crags, and snowdrifts.
-			ScatterAlbedo = FLinearColor(0.24f, 0.30f, 0.38f, 1.f);
-			EmissiveLift = FLinearColor(0.0003f, 0.0005f, 0.0008f, 1.f);
-			ScatteringDistribution = 0.22f;
-			ExtinctionScale = 0.08f;
-		}
-		else if (Theme == abyss::MapTheme::Desert)
-		{
-			// Clear dry desert heat air without milky yellow veil.
-			ScatterAlbedo = FLinearColor(0.36f, 0.28f, 0.18f, 1.f);
-			EmissiveLift = FLinearColor(0.0004f, 0.0003f, 0.0001f, 1.f);
-			ScatteringDistribution = 0.22f;
-			ExtinctionScale = 0.07f;
+			// Unified Dark-Fantasy Ch3-Ch5 volumetric mist: moody dark albedo & calibrated extinction (zero milky veil, zero cartoon flatness).
+			ScatterAlbedo = AbyssWorldUtil::ColorFromRgb(LateAtmo.VolumetricAlbedoRgb);
+			EmissiveLift = FLinearColor(LateAtmo.VolumetricEmissiveRgb[0], LateAtmo.VolumetricEmissiveRgb[1],
+				LateAtmo.VolumetricEmissiveRgb[2], 1.f);
+			ScatteringDistribution = LateAtmo.VolumetricScatteringDistribution;
+			ExtinctionScale = LateAtmo.VolumetricExtinctionScale;
 		}
 		else if (bBreachMood)
 		{
-			// Breach Rim / Abyss Rift: crisp dark violet-crimson atmospheric haze without milky washout.
+			// Breach Rim / Void: crisp dark violet-crimson atmospheric haze without milky washout.
 			ScatterAlbedo = FLinearColor(0.32f, 0.16f, 0.28f, 1.f);
 			EmissiveLift = FLinearColor(0.0022f, 0.0007f, 0.0018f, 1.f);
 			ScatteringDistribution = 0.32f;
@@ -2769,6 +2843,13 @@ void AAbyssZoneActor::ApplySkyLight()
 		SkyTint = AbyssWorldUtil::ColorFromRgb(Ch2Atmo.SkyTintRgb).GetClamped(0.14f, 1.0f);
 		GroundBounce = AbyssWorldUtil::ColorFromRgb(Ch2Atmo.GroundBounceRgb).GetClamped(0.06f, 0.55f);
 		BaseIntensity = bNextGenDesktop ? (Ch2Atmo.SkyIntensity * 1.08f) : Ch2Atmo.SkyIntensity;
+	}
+	else if (const AbyssZonePrivate::FLateChapterAtmo LateAtmo = AbyssZonePrivate::EvaluateLateChapterAtmo(Theme);
+		LateAtmo.bValid)
+	{
+		SkyTint = AbyssWorldUtil::ColorFromRgb(LateAtmo.SkyTintRgb).GetClamped(0.12f, 1.0f);
+		GroundBounce = AbyssWorldUtil::ColorFromRgb(LateAtmo.GroundBounceRgb).GetClamped(0.05f, 0.55f);
+		BaseIntensity = bNextGenDesktop ? (LateAtmo.SkyIntensity * 1.06f) : LateAtmo.SkyIntensity;
 	}
 
 	const AbyssChapter2PresentationRules::FEclipseArenaAtmosphere EclipseAtmo =
@@ -3302,6 +3383,40 @@ void AAbyssZoneActor::ApplyWave2Atmosphere(bool bLive)
 	else
 	{
 		ApplyChapter2Atmosphere(/*bLive*/ false);
+		const AbyssChapter2PresentationRules::EChapter2MoodProfile Ch2Profile =
+			static_cast<AbyssChapter2PresentationRules::EChapter2MoodProfile>(ResolveActiveChapter2MoodProfile());
+		if (Ch2Profile == AbyssChapter2PresentationRules::EChapter2MoodProfile::Default)
+		{
+			if (const AbyssZonePrivate::FLateChapterAtmo LateAtmo = AbyssZonePrivate::EvaluateLateChapterAtmo(Theme);
+				LateAtmo.bValid)
+			{
+				FColor KeyBytes = AbyssWorldUtil::ColorFromRgb(LateAtmo.KeyLightRgb).ToFColor(/*bSRGB*/ true);
+				KeyBytes.A = 255;
+				SunColor = FLinearColor(KeyBytes);
+				AmbientFill = AbyssWorldUtil::ColorFromRgb(LateAtmo.AmbientFillRgb);
+				BaseMoodRimColor = AbyssWorldUtil::ColorFromRgb(LateAtmo.RimLightRgb);
+				RimColor = BaseMoodRimColor;
+
+				Mood.FogColor = AbyssWorldUtil::ColorFromRgb(LateAtmo.FogColorRgb);
+				Mood.FogDensity = LateAtmo.FogDensity;
+				Mood.FogMaxOpacity = LateAtmo.FogMaxOpacity;
+				Mood.VignetteAlpha = LateAtmo.VignetteAlpha;
+				Mood.Contrast = LateAtmo.Contrast;
+				Mood.Saturation = LateAtmo.Saturation;
+
+				BaseAtmosphereSunColor = SunColor;
+				BaseAtmosphereAmbientFill = AmbientFill;
+				BaseAtmosphereSunIntensityScale = LateAtmo.KeyLightIntensityScale;
+				BaseAtmosphereVignetteAlpha = Mood.VignetteAlpha;
+				if (Sun != nullptr)
+				{
+					Sun->SetLightFColor(KeyBytes);
+					Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale);
+					const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+					Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? LateAtmo.SunVolumetricScattering : 0.f);
+				}
+			}
+		}
 	}
 
 	ApplyEclipseAtmosphere(/*bLive*/ false);

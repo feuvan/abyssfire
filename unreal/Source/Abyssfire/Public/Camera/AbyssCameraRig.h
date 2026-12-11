@@ -61,7 +61,7 @@ public:
 	void SnapToFocus(const FVector& HeroFocus);
 
 	// ---- zoom & orbit (input agent) ----
-	/** Positive = zoom in. One wheel notch = 1.0 (10 % of the range; 0.60x .. 1.35x with dynamic pitch/FOV curve). */
+	/** Positive = zoom in. One wheel notch = 1.0 (10 % of the range; 0.60x .. 1.65x with dynamic pitch/FOV curve). */
 	void AddZoomInput(float Notches);
 	void SetZoomFactor(float DistanceFactor);
 	float GetZoomFactor() const { return ZoomTarget; }
@@ -152,7 +152,7 @@ private:
 	float DefaultDistance = 2124.9f;
 	float FocusZ = 50.f;
 	float ZoomMin = 0.60f;
-	float ZoomMax = 1.35f;
+	float ZoomMax = 1.65f;
 	float FollowLagSec = 0.12f;
 	float TanHalfFovY = 0.1773f;
 	float CurrentFovH = 35.f;
