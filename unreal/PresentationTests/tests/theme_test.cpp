@@ -326,12 +326,15 @@ TEST_SUITE("theme")
 		CHECK(PlacesCampProp("", 1, "banner"));
 		CHECK(PlacesCampProp("march", 0, "banner"));
 		CHECK_FALSE(PlacesCampProp("march", 1, "banner"));
+		CHECK_FALSE(PlacesCampProp("hangwood", 0, "banner"));
+		CHECK_FALSE(PlacesCampProp("hangwood", 1, "banner"));
 		for (const char* Type : { "campfire", "well", "torch", "crate", "barrel" })
 		{
 			CHECK(PlacesCampProp("march", 1, Type));
+			CHECK(PlacesCampProp("hangwood", 0, Type));
 		}
-		// Shipped maps: emerald_plains' Knellwatch (camp 0) keeps its 4 banners, Crowmarket (camp 1) none; every other
-		// prop of both camps and every prop of an unthemed zone's camps stays.
+		// Shipped maps: emerald_plains' Knellwatch (camp 0) keeps its 4 banners, Crowmarket (camp 1) none;
+		// twilight_forest's Hollow Mill (hangwood) flies no Knellwatch banner at any camp (chapter2.md §3.1).
 		for (const abyss::MapDef& M : Data().World().maps)
 		{
 			CAPTURE(M.id);
@@ -352,7 +355,7 @@ TEST_SUITE("theme")
 			}
 			else if (M.camps.size() > 1)
 			{
-				CHECK(Banners[0] == 4);
+				CHECK(Banners[0] == (Theme == "hangwood" ? 0 : 4));
 				for (size_t Camp = 1; Camp < M.camps.size(); ++Camp)
 				{
 					CHECK(Banners[static_cast<int>(Camp)] == 0);

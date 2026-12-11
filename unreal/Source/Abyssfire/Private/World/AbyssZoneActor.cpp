@@ -268,6 +268,88 @@ namespace AbyssZonePrivate
 		return static_cast<float>(Hash & 0xFFFFu) / 65535.f;
 	}
 
+	/** Builds primary + deterministic fallback game IDs for map decorations & story props across all 5 chapter themes. */
+	void BuildDecorIds(const FString& Type, TArray<FName, TInlineAllocator<8>>& OutIds, float& OutScaleMul)
+	{
+		OutIds.Reset();
+		OutScaleMul = 1.f;
+		if (!Type.IsEmpty())
+		{
+			OutIds.Add(FName(*Type));
+			OutIds.Add(Id(TEXT("decor_%s"), Type));
+		}
+		// Forest (Chapter 2 Hanging Wood)
+		if (Type == TEXT("tree_forest"))
+		{
+			OutIds.Add(FName(TEXT("tree")));
+			OutScaleMul = 1.18f;
+		}
+		else if (Type == TEXT("tree_forest_tall"))
+		{
+			OutIds.Add(FName(TEXT("tree")));
+			OutIds.Add(FName(TEXT("tree_round")));
+			OutScaleMul = 1.38f;
+		}
+		else if (Type == TEXT("fern") || Type == TEXT("dry_shrub") || Type == TEXT("cactus") || Type == TEXT("cactus_barrel"))
+		{
+			OutIds.Add(FName(TEXT("bush")));
+		}
+		else if (Type == TEXT("grass_forest") || Type == TEXT("grass_dry") || Type == TEXT("grass_ash"))
+		{
+			OutIds.Add(FName(TEXT("grass")));
+		}
+		else if (Type == TEXT("mushroom"))
+		{
+			OutIds.Add(FName(TEXT("mushroom_red")));
+		}
+		else if (Type == TEXT("rock_moss") || Type == TEXT("rock_slate") || Type == TEXT("rock_sand")
+			|| Type == TEXT("rock_basalt") || Type == TEXT("bones"))
+		{
+			OutIds.Add(FName(TEXT("rock")));
+			OutIds.Add(FName(TEXT("boulder")));
+		}
+		else if (Type == TEXT("boulder_snow") || Type == TEXT("boulder_sand") || Type == TEXT("boulder_basalt"))
+		{
+			OutIds.Add(FName(TEXT("boulder")));
+			OutIds.Add(FName(TEXT("rock")));
+		}
+		else if (Type == TEXT("crystal_blue") || Type == TEXT("crystal"))
+		{
+			OutIds.Add(FName(TEXT("lore_crystal_shard")));
+			OutIds.Add(FName(TEXT("rock")));
+		}
+		else if (Type == TEXT("pine"))
+		{
+			OutIds.Add(FName(TEXT("tree")));
+			OutScaleMul = 1.22f;
+		}
+		else if (Type == TEXT("dead_tree") || Type == TEXT("charred_tree"))
+		{
+			OutIds.Add(FName(TEXT("tree_round")));
+			OutIds.Add(FName(TEXT("tree")));
+		}
+		// Story landmark sprite types
+		else if (Type == TEXT("skeletal_remains"))
+		{
+			OutIds.Add(FName(TEXT("decor_event_puzzle_rune_pillar")));
+			OutIds.Add(FName(TEXT("rock")));
+		}
+		else if (Type == TEXT("collapsed_pillar") || Type == TEXT("ancient_statue") || Type == TEXT("sand_buried_structure"))
+		{
+			OutIds.Add(FName(TEXT("decor_ruins")));
+		}
+		else if (Type == TEXT("ritual_circle"))
+		{
+			OutIds.Add(FName(TEXT("setpiece_ritual_circle")));
+			OutIds.Add(FName(TEXT("decor_broken_altar")));
+		}
+		else if (Type == TEXT("frozen_corpse"))
+		{
+			OutIds.Add(FName(TEXT("decor_broken_altar")));
+			OutIds.Add(FName(TEXT("boulder")));
+		}
+	}
+
 	/** Weighted pick from a decor pool by a hash. */
 	const std::string* PickWeighted(const std::vector<abyss::WeightedDecor>& Pool, uint32 Hash)
 	{
@@ -797,6 +879,26 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 	{
 		TerrainMaterial = UMaterialInstanceDynamic::Create(TerrainBase, this);
 		TerrainMaterialName = TerrainBase->GetName();
+		// Chapter 2 Hanging Wood: restore all 5 distinct hand-painted ground layers (leafmould forest floor, root-earth
+		// Rope Road paths, wet stone, dark pond water, and Hollow Mill straw yard) over MI_AF_Terrain_HangingWood's 2K
+		// PBR normal/ORM/height splat maps so roads, camp yards, and forest floor read distinctly instead of uniform moss.
+		if (TerrainMaterial != nullptr && Assets != nullptr && AbyssThemeRules::IsHangingWoodZone(ZoneMapId)
+			&& TerrainMaterialName == TEXT("MI_AF_Terrain_HangingWood"))
+		{
+			auto BindLayer = [this, Assets](const TCHAR* ParamName, const TCHAR* TexName)
+			{
+				if (UTexture2D* Tex = Assets->LoadTexture(TexName))
+				{
+					TerrainMaterial->SetTextureParameterValue(FName(ParamName), Tex);
+				}
+			};
+			BindLayer(TEXT("Tile0Layer"), TEXT("T_Terrain_Hangwood_LeafMould_BC"));
+			BindLayer(TEXT("Tile1Layer"), TEXT("T_Terrain_Hangwood_RootEarth_BC"));
+			BindLayer(TEXT("Tile2Layer"), TEXT("T_Terrain_Hangwood_WetStone_BC"));
+			BindLayer(TEXT("Tile3Layer"), TEXT("T_Water_Hangwood_BC"));
+			BindLayer(TEXT("Tile5Layer"), TEXT("T_Terrain_Hangwood_Yard_BC"));
+			BindLayer(TEXT("Details"), TEXT("T_Terrain_Hangwood_Details_BC"));
+		}
 	}
 	if (SubDungeonState.IsValid())
 	{
@@ -1274,23 +1376,34 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 		return false;
 	};
 	const FString ThemeText = ToF(ThemeName);
-	const FName OutcropIds[] = { Id(TEXT("outcrop_%s"), ThemeText), Id(TEXT("wall_%s"), ThemeText), FName(TEXT("outcrop")),
-		FName(TEXT("wall")) };
-	const FName StakeIds[] = { Id(TEXT("palisade_%s"), ThemeText), FName(TEXT("palisade")), FName(TEXT("camp_wall")) };
-	auto IsCampWall = [Grid](int32 Col, int32 Row)
-	{
-		return Grid->InBounds(Col, Row) && Grid->Tile(Col, Row) == abyss::TileType::CampWall;
-	};
 	// U6 (AbyssSubDungeonRules): inside a hand-authored sub-dungeon (CutFromRock) only a wall tile that touches an open
 	// tile carries a block (the rooms are cut out of solid rock; the rest is void terrain), and a block whose art says
 	// placement.yawStepDeg (the crypt blocks abut face to face) turns in those steps. The surface and the generated
 	// caves keep every outcrop and its hashed yaw.
 	const bool bInsideSubDungeon = SubDungeonState.IsValid() && SubDungeonState->bCutFromRock;
+	TArray<FName, TInlineAllocator<6>> OutcropIds;
+	OutcropIds.Add(Id(TEXT("outcrop_%s"), ThemeText));
+	OutcropIds.Add(Id(TEXT("wall_%s"), ThemeText));
+	if (bInsideSubDungeon)
+	{
+		OutcropIds.Add(FName(TEXT("wall_pit")));
+	}
+	OutcropIds.Add(FName(TEXT("outcrop")));
+	OutcropIds.Add(FName(TEXT("wall")));
+	OutcropIds.Add(FName(TEXT("outcrop_plains")));
+	const FName StakeIds[] = { Id(TEXT("palisade_%s"), ThemeText), FName(TEXT("palisade")), FName(TEXT("camp_wall")),
+		FName(TEXT("palisade_plains")) };
+	auto IsCampWall = [Grid](int32 Col, int32 Row)
+	{
+		return Grid->InBounds(Col, Row) && Grid->Tile(Col, Row) == abyss::TileType::CampWall;
+	};
 	auto IsWallTile = [Grid](int32 Col, int32 Row)
 	{
 		const abyss::TileType Tile = Grid->Tile(Col, Row);
 		return Tile == abyss::TileType::Wall || Tile == abyss::TileType::CampWall;
 	};
+	const bool bForestCanopyWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Forest;
+	const FName ForestWallTreeIds[] = { FName(TEXT("tree")), FName(TEXT("tree_round")) };
 
 	for (int32 Row = 0; Row < Grid->Rows(); ++Row)
 	{
@@ -1317,13 +1430,25 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 				const uint32 Hash = AbyssWorldUtil::TileHash(Col, Row, 3);
 				const FAbyssArtAsset* WallArt = ResolveArt(OutcropIds, Hash);
 				const float Yaw = AbyssSubDungeonRules::WallYawDeg(Hash, WallArt != nullptr ? WallArt->YawStepDeg : 0.f);
-				if (PlaceResolvedArt(WallArt, OutcropIds, Hash, GroundPoint(Col, Row), Yaw, 1.f, /*bOccluder*/ true, WallFadeTarget)
+				const FVector WallLoc = GroundPoint(Col, Row);
+				if (PlaceResolvedArt(WallArt, OutcropIds, Hash, WallLoc, Yaw, 1.f, /*bOccluder*/ true, WallFadeTarget)
 					&& SubDungeonState.IsValid())
 				{
 					++SubDungeonState->WallBlocks;
 					// The probe: the block is art of the theme chain (`outcrop_<theme>@pit`), not the plain outcrop's.
 					SubDungeonState->bThemedWall = SubDungeonState->bThemedWall
 						|| (!PresentationTheme.IsNone() && WallArt != nullptr && !WallArt->GameIds.Contains(OutcropIds[0]));
+				}
+				// In Hanging Wood / forest zones, dress forest barrier walls with towering dark oak canopies so the
+				// 17% wall clusters read as dense ancient woods overhanging the paths instead of bare rock ledges.
+				if (bForestCanopyWalls && (Hash % 5u < 3u))
+				{
+					const float TreeScale = 1.15f + 0.35f * HashUnit(Hash >> 9);
+					const float TreeYaw = static_cast<float>((Hash >> 4) % 360u);
+					const double Jx = (HashUnit(Hash >> 12) - 0.5) * 0.25;
+					const double Jy = (HashUnit(Hash >> 16) - 0.5) * 0.25;
+					PlaceArt(ForestWallTreeIds, Hash >> 2, GroundPoint(Col + Jx, Row + Jy), TreeYaw, TreeScale,
+						/*bOccluder*/ true, WallFadeTarget);
 				}
 			}
 			else if (Type == abyss::TileType::CampWall)
@@ -1349,11 +1474,12 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 			}
 			else if (Type == abyss::TileType::Water)
 			{
-				// Lily pads on ~1 in 6 water tiles (art-inventory-ch1.md 6.1), floating on the surface.
+				// Lily pads / marsh reeds on ~1 in 6 water tiles (art-inventory-ch1.md 6.1), floating on the surface.
 				const uint32 Hash = AbyssWorldUtil::TileHash(Col, Row, 13);
 				if (Hash % 6u == 0u)
 				{
-					const FName PadIds[] = { Id(TEXT("lily_pad_%s"), ThemeText), FName(TEXT("decor_lily_pad")), FName(TEXT("lily_pad")) };
+					const FName PadIds[] = { Id(TEXT("lily_pad_%s"), ThemeText), FName(TEXT("decor_lily_pad")),
+						FName(TEXT("lily_pad")), FName(TEXT("lily_pad_plains")) };
 					FVector Location = AbyssUnits::TileToWorld(abyss::Vec2(Col + (HashUnit(Hash >> 4) - 0.5f) * 0.4f,
 						Row + (HashUnit(Hash >> 9) - 0.5f) * 0.4f));
 					Location.Z = Terrain.GetSettings().WaterSurfaceCm + 0.5f;
@@ -1364,7 +1490,8 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 	}
 
 	// Gate posts at the 2-tile gate of every camp (optional asset, art-inventory-ch1.md 6.3).
-	const FName GateIds[] = { Id(TEXT("palisade_gate_%s"), ThemeText), FName(TEXT("palisade_gate")) };
+	const FName GateIds[] = { Id(TEXT("palisade_gate_%s"), ThemeText), FName(TEXT("palisade_gate")),
+		FName(TEXT("palisade_gate_plains")) };
 	if (ResolveArt(GateIds, 0) != nullptr)
 	{
 		for (const abyss::Vec2& Camp : Snap.zone.camps)
@@ -1388,10 +1515,9 @@ void AAbyssZoneActor::BuildDecorations(const abyss::Snapshot& Snap, const abyss:
 	for (const abyss::Decoration& Decor : Grid->Decorations())
 	{
 		const FString Type = ToF(Decor.type);
-		// Same lookup order as the core's W5 footprint bake (MapGen: FindByGameId(type), then "decor_" + type), so the
-		// mesh shown is the asset whose footprintTiles / blocking the core baked; Scripts/abyss_content/manifest.py
-		// rejects variants of one game id that disagree on footprint or blocking (the hash-picked variant is then safe).
-		const FName Ids[] = { FName(*Type), Id(TEXT("decor_%s"), Type) };
+		TArray<FName, TInlineAllocator<8>> Ids;
+		float ScaleMul = 1.f;
+		BuildDecorIds(Type, Ids, ScaleMul);
 		const int32 Col = FMath::RoundToInt32(Decor.col);
 		const int32 Row = FMath::RoundToInt32(Decor.row);
 		// U4: no grass, flowers or bushes through a set piece (a cottage floor, the dais, the bridge's ditch bed); a
@@ -1407,7 +1533,7 @@ void AAbyssZoneActor::BuildDecorations(const abyss::Snapshot& Snap, const abyss:
 			bTall = bTall || Tall == Decor.type;
 		}
 		PlaceArt(Ids, Hash, GroundPoint(Decor.col + Decor.offsetCol, Decor.row + Decor.offsetRow), static_cast<float>(Decor.yawDeg),
-			static_cast<float>(Decor.scale), bTall, DecorFadeTarget);
+			static_cast<float>(Decor.scale) * ScaleMul, bTall, DecorFadeTarget);
 	}
 }
 
@@ -1445,9 +1571,10 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 		}
 		else if (Prop.type == "torch")
 		{
-			if (AbyssThemeRules::IsHangingWoodZone(ZoneMapId))
+			// Hanging Wood: Hollow Mill (camp 0) and Crow Carts (camp 1) burn warm camp firelight; Dark Lantern (camp 2,
+			// Bran the Lampless) stays deliberately unlit (smouldering brazier, matching "灯我不点了").
+			if (AbyssThemeRules::IsHangingWoodZone(ZoneMapId) && Prop.campIndex != 2)
 			{
-				// Hanging Wood camps keep warm lit braziers (do not inherit march's extinguished smoke-only camp.torch@march).
 				FAbyssZoneEffectSpot LitSpot;
 				LitSpot.RecipeId = FName(TEXT("camp.torch"));
 				LitSpot.Location = Location;
@@ -1458,6 +1585,73 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 				AddEffectSpot(FName(TEXT("camp.torch")), Location);   // march: camp.torch@march, the brazier's smoulder (no light)
 			}
 		}
+	}
+
+	// Chapter 2 Hanging Wood (`twilight_forest`) narrative camp architecture & landmarks (chapter2.md §2, §3.1):
+	// Placed on the far (+y) camp perimeter behind NPC slots (never occluding NPCs or blocking walkable lanes).
+	if (AbyssThemeRules::IsHangingWoodZone(ZoneMapId))
+	{
+		const FName CottageIds[] = { FName(TEXT("setpiece_ashwheat_cottage")) };
+		const FName WagonIds[] = { FName(TEXT("setpiece_sheepfold_wagon")) };
+		const FName HearthDressIds[] = { FName(TEXT("setpiece_hearth_dressing")) };
+		const FName AnvilIds[] = { FName(TEXT("npc_scenery_anvil")) };
+		const FName LanternPostIds[] = { FName(TEXT("decor_event_puzzle_rune_pillar")) };
+		const FName AltarIds[] = { FName(TEXT("decor_broken_altar")) };
+		const FName RuinsIds[] = { FName(TEXT("decor_ruins")) };
+		const FName RitualIds[] = { FName(TEXT("setpiece_ritual_circle")) };
+		const FName DaisIds[] = { FName(TEXT("setpiece_breach_dais")) };
+		const FName OakIds[] = { FName(TEXT("tree")), FName(TEXT("tree_round")) };
+
+		auto FaceToward = [this](double FromCol, double FromRow, double ToCol, double ToRow) -> float
+		{
+			return static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(ToRow - FromRow, ToCol - FromCol))) + MeshYawOffsetDeg;
+		};
+
+		for (int32 CampIdx = 0; CampIdx < static_cast<int32>(Map->camps.size()); ++CampIdx)
+		{
+			const double Cx = static_cast<double>(Map->camps[CampIdx].pos.col);
+			const double Cy = static_cast<double>(Map->camps[CampIdx].pos.row);
+			if (CampIdx == 0)
+			{
+				// Camp 1: 空磨坊 / The Hollow Mill (18, 52) — timber mill house, flour granary, threshing hearth stools, Harl's anvil
+				PlaceArt(HearthDressIds, 101u, GroundPoint(Cx, Cy), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
+				PlaceArt(CottageIds, 0u, GroundPoint(Cx + 3.2, Cy + 4.1), FaceToward(Cx + 3.2, Cy + 4.1, Cx, Cy), 1.05f, true, DecorFadeTarget);
+				PlaceArt(CottageIds, 1u, GroundPoint(Cx - 3.2, Cy + 4.1), FaceToward(Cx - 3.2, Cy + 4.1, Cx, Cy), 0.95f, true, DecorFadeTarget);
+				PlaceArt(AnvilIds, 102u, GroundPoint(Cx + 0.6, Cy + 3.1), FaceToward(Cx + 0.6, Cy + 3.1, Cx, Cy), 1.f, false, 0.f);
+			}
+			else if (CampIdx == 1)
+			{
+				// Camp 2: 鸦车 / The Crow Carts (105, 100) — Gleaner salvage wagons framing the cookfire
+				PlaceArt(HearthDressIds, 201u, GroundPoint(Cx, Cy), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
+				PlaceArt(WagonIds, 0u, GroundPoint(Cx + 2.8, Cy + 3.6), FaceToward(Cx + 2.8, Cy + 3.6, Cx, Cy), 1.f, true, DecorFadeTarget);
+				PlaceArt(WagonIds, 1u, GroundPoint(Cx - 2.8, Cy + 3.6), FaceToward(Cx - 2.8, Cy + 3.6, Cx, Cy), 1.f, true, DecorFadeTarget);
+			}
+			else if (CampIdx == 2)
+			{
+				// Camp 3: 熄灯庐 / The Dark Lantern (100, 62) — Bran's timber hut, unlit door lantern post, stone lectern
+				PlaceArt(CottageIds, 0u, GroundPoint(Cx + 2.8, Cy + 3.9), FaceToward(Cx + 2.8, Cy + 3.9, Cx, Cy), 0.92f, true, DecorFadeTarget);
+				PlaceArt(LanternPostIds, 301u, GroundPoint(Cx + 1.0, Cy + 3.2), FaceCameraYaw + MeshYawOffsetDeg, 1.f, true, DecorFadeTarget);
+				PlaceArt(AltarIds, 302u, GroundPoint(Cx - 2.6, Cy + 3.2), FaceToward(Cx - 2.6, Cy + 3.2, Cx, Cy), 0.9f, false, 0.f);
+			}
+		}
+
+		// Key chapter landmarks: Lantern Row (48,28), Chantry of Lamps (55,30), Gallows-Oak Boss Clearing (90,90)
+		for (const double OffsetCol : { -2.2, 2.2 })
+		{
+			const FVector PostLoc = GroundPoint(48.0 + OffsetCol, 28.0);
+			PlaceArt(LanternPostIds, static_cast<uint32>(500 + static_cast<int32>(OffsetCol * 10.0)), PostLoc,
+				FaceCameraYaw + MeshYawOffsetDeg, 1.f, true, DecorFadeTarget);
+			FAbyssZoneEffectSpot LanternGlow;
+			LanternGlow.RecipeId = FName(TEXT("camp.torch"));
+			LanternGlow.Location = PostLoc;
+			EffectSpots.Add(MoveTemp(LanternGlow));
+		}
+		PlaceArt(RuinsIds, 601u, GroundPoint(55.0, 26.2), FaceToward(55.0, 26.2, 55.0, 30.0), 1.15f, true, DecorFadeTarget);
+		PlaceArt(RitualIds, 602u, GroundPoint(55.0, 30.0), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
+		PlaceArt(DaisIds, 701u, GroundPoint(90.0, 90.0), FaceCameraYaw + MeshYawOffsetDeg, 1.1f, false, 0.f);
+		PlaceArt(OakIds, 0u, GroundPoint(90.0, 86.8), FaceCameraYaw + MeshYawOffsetDeg, 2.15f, true, WallFadeTarget);
+		PlaceArt(OakIds, 1u, GroundPoint(86.4, 87.2), 40.f, 1.45f, true, WallFadeTarget);
+		PlaceArt(OakIds, 2u, GroundPoint(93.6, 87.2), 195.f, 1.45f, true, WallFadeTarget);
 	}
 }
 
@@ -1532,9 +1726,28 @@ void AAbyssZoneActor::BuildMarkers(const abyss::Snapshot& Snap, const abyss::Dat
 				}
 			}
 			const FString DecorId = ToF(Marker.key);
-			const FName Ids[] = { Id(TEXT("decor_%s"), SpriteType), FName(*SpriteType), Id(TEXT("story_%s"), DecorId) };
+			TArray<FName, TInlineAllocator<8>> Ids;
+			float ScaleMul = 1.f;
+			if (DecorId == TEXT("story_hw_first_stump"))
+			{
+				// The First Stump: cut oak stump rather than an upright charred tree.
+				Ids.Add(FName(TEXT("npc_scenery_anvil")));
+				ScaleMul = 1.35f;
+			}
+			else
+			{
+				BuildDecorIds(SpriteType, Ids, ScaleMul);
+			}
+			Ids.Add(Id(TEXT("story_%s"), DecorId));
 			const uint32 Hash = AbyssWorldUtil::TileHash(FMath::RoundToInt32(Marker.pos.x), FMath::RoundToInt32(Marker.pos.y), 31);
-			PlaceArt(Ids, Hash, Location, CameraYawDeg + 180.f + MeshYawOffsetDeg, 1.f, true, DecorFadeTarget, FName(*DecorId));
+			PlaceArt(Ids, Hash, Location, CameraYawDeg + 180.f + MeshYawOffsetDeg, ScaleMul, true, DecorFadeTarget, FName(*DecorId));
+			if (DecorId == TEXT("story_hw_lantern_row"))
+			{
+				FAbyssZoneEffectSpot LanternGlow;
+				LanternGlow.RecipeId = FName(TEXT("camp.torch"));
+				LanternGlow.Location = Location;
+				EffectSpots.Add(MoveTemp(LanternGlow));
+			}
 		}
 	}
 }
@@ -1577,11 +1790,13 @@ void AAbyssZoneActor::BuildSkirt(const abyss::DataStore& Data)
 				continue;
 			}
 			const FString TypeText = ToF(*Type);
-			const FName Ids[] = { Id(TEXT("decor_%s"), TypeText), FName(*TypeText) };
+			TArray<FName, TInlineAllocator<8>> Ids;
+			float ScaleMul = 1.f;
+			BuildDecorIds(TypeText, Ids, ScaleMul);
 			const double Jx = (HashUnit(Hash >> 7) - 0.5) * 0.8;
 			const double Jy = (HashUnit(Hash >> 11) - 0.5) * 0.8;
 			PlaceArt(Ids, Hash, GroundPoint(Col + Jx, Row + Jy), static_cast<float>((Hash >> 3) % 360u),
-				0.9f + 0.25f * HashUnit(Hash >> 15), /*bOccluder*/ Outside <= 4, DecorFadeTarget);
+				(0.9f + 0.25f * HashUnit(Hash >> 15)) * ScaleMul, /*bOccluder*/ Outside <= 4, DecorFadeTarget);
 		}
 	}
 }

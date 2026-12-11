@@ -1317,7 +1317,11 @@ def plan_terrain_instances(data: dict[str, Any], textures: list[TextureEntry], p
 
             hw_bound: dict[str, str] = {}
             for tile in paths.TERRAIN_PAINT_TILES:
-                if tile == 3 and hw_water in have:
+                layer = hw_layers.get(str(tile)) if isinstance(hw_layers, dict) else None
+                layer_tex = str(layer.get("texture") or "") if isinstance(layer, dict) else ""
+                if layer_tex and layer_tex in have:
+                    hw_bound[paths.terrain_layer_param(tile)] = layer_tex
+                elif tile == 3 and hw_water in have:
                     hw_bound[paths.terrain_layer_param(tile)] = hw_water
                 else:
                     hw_bound[paths.terrain_layer_param(tile)] = hw_bc
