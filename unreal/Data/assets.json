@@ -4576,6 +4576,156 @@
           "toon": 7318
         }
       },
+      "SK_Mon_DemonLord": {
+        "anims": [],
+        "baseRig": "SK_Mon_Valdras",
+        "bones": 45,
+        "boundsCm": {
+          "max": [156.022, 165.239, 265.882],
+          "min": [-155.818, -112.562, -1.782]
+        },
+        "category": "Monsters",
+        "clipLibrary": "SK_Mon_Valdras",
+        "fbx": "Monsters/SK_Mon_DemonLord.fbx",
+        "gameIds": ["monster_demon_lord", "demon_lord", "monster_dungeon_boss", "dungeon_abyss_lord"],
+        "heightCm": 267.7,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Mon_DemonLord_LOD1",
+            "fbx": "Monsters/SK_Mon_DemonLord_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 5537, "toon": 5537}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_DemonLord",
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "boss",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3.5,
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "notes": "Phase B4 Ch5 & Labyrinth Crowned Obsidian-Magma Demon Lord & Abyss Lord Boss on SKEL_Human boss rig.",
+        "outline": {"class": "boss", "outlinePx1080": 3.5, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_DemonLord_BC.png",
+            "name": "T_AF_PBR_SK_Mon_DemonLord_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_DemonLord_E.png",
+            "name": "T_AF_PBR_SK_Mon_DemonLord_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_DemonLord_N.png",
+            "name": "T_AF_PBR_SK_Mon_DemonLord_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_DemonLord_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_DemonLord_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Mon_DemonLord/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 44.317, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 115.5]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -8.864, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 195.226]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -53.864, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 240.226]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -6.5, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [60.155, 8.478, 106.031]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -6.5, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-60.155, 8.478, 106.031]
+          },
+          {
+            "bone": "head",
+            "name": "visor",
+            "relLocCm": [0, -11.891, 14.754],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 14.754, 198.253]
+          },
+          {
+            "bone": "standard_02",
+            "name": "standard_top",
+            "relLocCm": [0, -44.843, 1.089],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, -40, 254]
+          },
+          {
+            "bone": "flag_02",
+            "name": "banner",
+            "relLocCm": [0, -12.667, 0.4],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, -42.816, 194]
+          },
+          {
+            "bone": "spine_03",
+            "name": "standard_root",
+            "relLocCm": [0, 12.596, -20.4],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, -20.4, 147.221]
+          },
+          {
+            "bone": "head",
+            "name": "fx_elite",
+            "relLocCm": [0, -78.864, 36],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 36, 265.226]
+          }
+        ],
+        "triangles": {"outline": 12328, "toon": 12328}
+      },
       "SK_Mon_DesertScorpion": {
         "anims": [],
         "baseRig": "SK_Mon_MoonHound",
@@ -7061,6 +7211,153 @@
           }
         ],
         "triangles": {"outline": 10954, "toon": 10954}
+      },
+      "SK_Mon_LesserDemon": {
+        "anims": [],
+        "baseRig": "SK_Mon_RisenFootman",
+        "bones": 43,
+        "boundsCm": {
+          "max": [106.909, 81.519, 208.806],
+          "min": [-106.909, -80.359, -1.5]
+        },
+        "category": "Monsters",
+        "clipLibrary": "SK_Mon_RisenFootman",
+        "fbx": "Monsters/SK_Mon_LesserDemon.fbx",
+        "gameIds": [
+          "monster_lesser_demon",
+          "lesser_demon",
+          "monster_imp",
+          "imp",
+          "monster_succubus",
+          "succubus",
+          "monster_dungeon_fiend",
+          "monster_dungeon_shade",
+          "monster_dungeon_mid_boss",
+          "monster_void_herald"
+        ],
+        "heightCm": 210.3,
+        "kind": "SkeletalMesh",
+        "lods": [
+          {
+            "asset": "SK_Mon_LesserDemon_LOD1",
+            "fbx": "Monsters/SK_Mon_LesserDemon_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 3270, "toon": 3270}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_LesserDemon",
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_Hangwood",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.5
+          }
+        ],
+        "notes": "Phase B4 Ch5 & Labyrinth Horned Brimstone Lesser Demon, Imp, Succubus & Fiend on SKEL_Human rig.",
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.5},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_LesserDemon_BC.png",
+            "name": "T_AF_PBR_SK_Mon_LesserDemon_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_LesserDemon_E.png",
+            "name": "T_AF_PBR_SK_Mon_LesserDemon_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_LesserDemon_N.png",
+            "name": "T_AF_PBR_SK_Mon_LesserDemon_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_LesserDemon_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_LesserDemon_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SK_Mon_LesserDemon/preview.png"],
+        "scale": 1,
+        "skeleton": "SKEL_Human",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "spine_03",
+            "name": "fx_chest",
+            "relLocCm": [0, 33.075, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 96.8]
+          },
+          {
+            "bone": "head",
+            "name": "fx_head",
+            "relLocCm": [0, -8.237, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 162.272]
+          },
+          {
+            "bone": "head",
+            "name": "fx_overhead",
+            "relLocCm": [0, -46.964, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 201]
+          },
+          {
+            "bone": "hand_l",
+            "name": "fx_hand_l",
+            "relLocCm": [0, -5.084, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [50.903, 5.739, 87.141]
+          },
+          {
+            "bone": "hand_r",
+            "name": "fx_hand_r",
+            "relLocCm": [0, -5.084, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-50.903, 5.739, 87.141]
+          },
+          {
+            "bone": "eye_l",
+            "name": "fx_eye_l",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [4.178, 8.577, 161.897]
+          },
+          {
+            "bone": "eye_r",
+            "name": "fx_eye_r",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [-4.178, 8.577, 161.897]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0.398, -206.266, 3.337],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0.398, 3.337, 206.266]
+          }
+        ],
+        "triangles": {"outline": 7278, "toon": 7278}
       },
       "SK_Mon_MoonHound": {
         "abilities": {
@@ -22526,6 +22823,73 @@
         "sockets": [],
         "triangles": {"outline": 772, "toon": 2316}
       },
+      "SM_Foliage_Abyss_CharredTree": {
+        "boundsCm": {
+          "max": [161.44, 138.125, 499.167],
+          "min": [-154.44, -130.125, -0.804]
+        },
+        "category": "Foliage",
+        "fbx": "Foliage/SM_Foliage_Abyss_CharredTree.fbx",
+        "gameIds": ["charred_tree", "dead_tree"],
+        "heightCm": 500,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Foliage_Abyss_CharredTree_LOD1",
+            "fbx": "Foliage/SM_Foliage_Abyss_CharredTree_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 206, "toon": 206}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Foliage_Abyss_CharredTree",
+            "palette": "Foliage_Plains",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Foliage_Plains",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B4 Ch5 Abyss Rift gnarled charred volcanic tree with glowing magma fissures.",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Abyss_CharredTree_BC.png",
+            "name": "T_AF_PBR_SM_Foliage_Abyss_CharredTree_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Abyss_CharredTree_E.png",
+            "name": "T_AF_PBR_SM_Foliage_Abyss_CharredTree_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Abyss_CharredTree_N.png",
+            "name": "T_AF_PBR_SM_Foliage_Abyss_CharredTree_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Foliage_Abyss_CharredTree_ORM.png",
+            "name": "T_AF_PBR_SM_Foliage_Abyss_CharredTree_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Foliage_Abyss_CharredTree/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 472, "toon": 472}
+      },
       "SM_Foliage_Desert_Cactus": {
         "boundsCm": {
           "max": [81.792, 69.2, 318.2],
@@ -34682,6 +35046,207 @@
         "triangles": {"outline": 312, "toon": 662},
         "zone": "sub_rf_pit"
       },
+      "SM_Prop_Abyss_CorruptedSeal": {
+        "boundsCm": {
+          "max": [225.063, 225.063, 289.179],
+          "min": [-225.063, -225.063, -1.132]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_Abyss_CorruptedSeal.fbx",
+        "gameIds": ["ritual_circle", "story_ar_corrupted_seal"],
+        "heightCm": 290.3,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Prop_Abyss_CorruptedSeal_LOD1",
+            "fbx": "Props/SM_Prop_Abyss_CorruptedSeal_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 572, "toon": 572}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_Abyss_CorruptedSeal",
+            "palette": "Props_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "interactive",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2,
+            "palette": "Props_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "notes": "Phase B4 Ch5 corrupted obsidian ritual seal ring with shattered void obelisks.",
+        "outline": {"class": "interactive", "outlinePx1080": 2, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_BC.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_E.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_N.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_CorruptedSeal_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_Abyss_CorruptedSeal/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 1300, "toon": 1300}
+      },
+      "SM_Prop_Abyss_OutpostFort": {
+        "boundsCm": {
+          "max": [228.051, 141.051, 482.067],
+          "min": [-228.051, -141.051, -1.051]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_Abyss_OutpostFort.fbx",
+        "gameIds": ["setpiece_abyss_outpost"],
+        "heightCm": 483.1,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Prop_Abyss_OutpostFort_LOD1",
+            "fbx": "Props/SM_Prop_Abyss_OutpostFort_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 384, "toon": 384}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_Abyss_OutpostFort",
+            "palette": "Props_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Props_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B4 Ch5 Abyss Rift iron-spiked obsidian bastion outpost camp architecture.",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_OutpostFort_BC.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_OutpostFort_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_OutpostFort_E.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_OutpostFort_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_OutpostFort_N.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_OutpostFort_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_OutpostFort_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_OutpostFort_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_Abyss_OutpostFort/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 876, "toon": 876}
+      },
+      "SM_Prop_Abyss_VoidCrystal": {
+        "boundsCm": {
+          "max": [77.052, 87.259, 257.843],
+          "min": [-82.866, -87.259, -1.094]
+        },
+        "category": "Props",
+        "fbx": "Props/SM_Prop_Abyss_VoidCrystal.fbx",
+        "gameIds": ["crystal", "crystal_blue"],
+        "heightCm": 258.9,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Prop_Abyss_VoidCrystal_LOD1",
+            "fbx": "Props/SM_Prop_Abyss_VoidCrystal_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 264, "toon": 264}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Prop_Abyss_VoidCrystal",
+            "palette": "Props_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "interactive",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2,
+            "palette": "Props_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "notes": "Phase B4 Ch5 Abyss Rift levitating void-amethyst crystal cluster with iron ward ring.",
+        "outline": {"class": "interactive", "outlinePx1080": 2, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_VoidCrystal_BC.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_VoidCrystal_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_VoidCrystal_E.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_VoidCrystal_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_VoidCrystal_N.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_VoidCrystal_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Prop_Abyss_VoidCrystal_ORM.png",
+            "name": "T_AF_PBR_SM_Prop_Abyss_VoidCrystal_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Prop_Abyss_VoidCrystal/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 600, "toon": 600}
+      },
       "SM_Prop_AbyssalBrazier": {
         "boundsCm": {
           "max": [49.955, 133.3, 49.955],
@@ -40107,6 +40672,73 @@
           "weightRule": "0 on the pole, crossbar, finial and base; cloth (and its trims / emblem) 0 at the bar -> 1 at the tail; phase per cloth panel + along its width",
           "weights": "vertex"
         }
+      },
+      "SM_Rock_Abyss_BasaltSpire": {
+        "boundsCm": {
+          "max": [117.991, 104.209, 305.176],
+          "min": [-131.752, -128.857, -1.158]
+        },
+        "category": "Rocks",
+        "fbx": "Rocks/SM_Rock_Abyss_BasaltSpire.fbx",
+        "gameIds": ["outcrop_abyss", "boulder_basalt", "rock_basalt"],
+        "heightCm": 306.3,
+        "kind": "StaticMesh",
+        "lods": [
+          {
+            "asset": "SM_Rock_Abyss_BasaltSpire_LOD1",
+            "fbx": "Rocks/SM_Rock_Abyss_BasaltSpire_LOD1.fbx",
+            "index": 1,
+            "screenSize": 0.25,
+            "triangles": {"outline": 168, "toon": 168}
+          }
+        ],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_Rock_Abyss_BasaltSpire",
+            "palette": "Props_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "decor",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 1.2,
+            "palette": "Props_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.2
+          }
+        ],
+        "notes": "Phase B4 Ch5 clustered hexagonal volcanic basalt spire outcrop with magma core.",
+        "outline": {"class": "decor", "outlinePx1080": 1.2, "widthCm": 1.2},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_Rock_Abyss_BasaltSpire_BC.png",
+            "name": "T_AF_PBR_SM_Rock_Abyss_BasaltSpire_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_Rock_Abyss_BasaltSpire_E.png",
+            "name": "T_AF_PBR_SM_Rock_Abyss_BasaltSpire_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_Rock_Abyss_BasaltSpire_N.png",
+            "name": "T_AF_PBR_SM_Rock_Abyss_BasaltSpire_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_Rock_Abyss_BasaltSpire_ORM.png",
+            "name": "T_AF_PBR_SM_Rock_Abyss_BasaltSpire_ORM",
+            "srgb": false
+          },
+          "size": 2048
+        },
+        "previews": ["../Previews/SM_Rock_Abyss_BasaltSpire/preview.png"],
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 384, "toon": 384}
       },
       "SM_Rock_Desert_Sandstone": {
         "boundsCm": {
@@ -51424,6 +52056,7 @@
       "bones": "SM_Prop_Desert_RibBones",
       "boulder": "SM_Rock_Plains_MossBoulder_A",
       "boulder@march": "SM_Rock_March_AshBoulder_A",
+      "boulder_basalt": "SM_Rock_Abyss_BasaltSpire",
       "boulder_sand": "SM_Rock_Desert_Sandstone",
       "boulder_snow": "SM_Rock_Mountain_SlateOutcrop",
       "bush": "SM_Foliage_Plains_BerryBush_B",
@@ -51445,8 +52078,12 @@
       "camp_torch@march": "SM_Prop_March_Brazier",
       "camp_well": "SM_Prop_Camp_Well",
       "camp_well@march": "SM_Prop_March_Well",
+      "charred_tree": "SM_Foliage_Abyss_CharredTree",
       "clue_mark": "SM_FX_ClueMagnifier",
       "collapsed_pillar": "SM_Prop_Mountain_CollapsedPillar",
+      "crystal": "SM_Prop_Abyss_VoidCrystal",
+      "crystal_blue": "SM_Prop_Abyss_VoidCrystal",
+      "dead_tree": "SM_Foliage_Abyss_CharredTree",
       "decor_broken_altar": "SM_Prop_Story_BrokenAltar",
       "decor_broken_altar@march": "SM_Prop_March_PenitentsAltar",
       "decor_defend_boneyard_gate": "SM_Prop_March_BoneyardGate",
@@ -51461,7 +52098,9 @@
       "decor_treasure_chest@march": "SK_Prop_March_Strongbox",
       "decor_war_banner": "SM_Prop_Story_GoblinTotem",
       "decor_war_banner@march": "SM_Prop_March_RedBanner",
+      "demon_lord": "SK_Mon_DemonLord",
       "desert_scorpion": "SK_Mon_DesertScorpion",
+      "dungeon_abyss_lord": "SK_Mon_DemonLord",
       "elite_crown": "SM_FX_EliteCrown",
       "elite_crown@march": "SM_FX_EliteCrown_March",
       "elite_sigil": "SM_FX_EliteSigil",
@@ -51500,6 +52139,8 @@
       "hunt_hungerbell": "SK_Mon_Bonegorger",
       "hunt_pendant_thief": "SK_Mon_Goblin",
       "hunt_redcap_gruk": "SK_Mon_Goblin",
+      "imp": "SK_Mon_LesserDemon",
+      "lesser_demon": "SK_Mon_LesserDemon",
       "lily_pad_plains": "SM_Foliage_Plains_LilyPad_B",
       "lily_pad_plains@march": "SM_Foliage_March_Reeds_B",
       "loot_bag": "SM_Loot_Bag",
@@ -51544,16 +52185,23 @@
       "monster_breachclot": "SK_Mon_Breachclot",
       "monster_cinderbloat": "SK_Mon_Cinderbloat",
       "monster_dead_standard_bearer": "SK_Mon_DeadStandardBearer",
+      "monster_demon_lord": "SK_Mon_DemonLord",
       "monster_desert_scorpion": "SK_Mon_DesertScorpion",
       "monster_deserter": "SK_Mon_Deserter",
       "monster_deserter_drummer": "SK_Mon_DeserterDrummer",
+      "monster_dungeon_boss": "SK_Mon_DemonLord",
+      "monster_dungeon_fiend": "SK_Mon_LesserDemon",
+      "monster_dungeon_mid_boss": "SK_Mon_LesserDemon",
+      "monster_dungeon_shade": "SK_Mon_LesserDemon",
       "monster_fire_elemental": "SK_Mon_FireElemental",
       "monster_gargoyle": "SK_Mon_Gargoyle",
       "monster_goblin": "SK_Mon_Goblin",
       "monster_goblin_chief": "SK_Mon_GoblinChief",
       "monster_goblin_shaman": "SK_Mon_GoblinShaman",
       "monster_gravegnawer": "SK_Mon_Gravegnawer",
+      "monster_imp": "SK_Mon_LesserDemon",
       "monster_iron_guardian": "SK_Mon_StoneGolem",
+      "monster_lesser_demon": "SK_Mon_LesserDemon",
       "monster_miniboss_corpseherd": "SK_Mon_Corpseherd",
       "monster_moon_hound": "SK_Mon_MoonHound",
       "monster_mountain_troll": "SK_Mon_StoneGolem",
@@ -51569,7 +52217,9 @@
       "monster_sub_altar_keeper": "SK_Mon_FireElemental",
       "monster_sub_mine_guardian": "SK_Mon_StoneGolem",
       "monster_sub_pitwarden": "SK_Mon_Pitwarden",
+      "monster_succubus": "SK_Mon_LesserDemon",
       "monster_valdras": "SK_Mon_Valdras",
+      "monster_void_herald": "SK_Mon_LesserDemon",
       "mountain_troll": "SK_Mon_StoneGolem",
       "mushroom_red": "SM_Foliage_Plains_RedMushrooms_B",
       "mushroom_red@march": "SM_Foliage_March_AshCap_B",
@@ -51595,6 +52245,7 @@
       "npc_stash@march": "SK_NPC_StashKeeper_March",
       "npc_wandering_merchant": "SK_NPC_WanderingMerchant",
       "npc_wandering_merchant@march": "SK_NPC_WanderingMerchant_March",
+      "outcrop_abyss": "SM_Rock_Abyss_BasaltSpire",
       "outcrop_desert": "SM_Rock_Desert_Sandstone",
       "outcrop_mountain": "SM_Rock_Mountain_SlateOutcrop",
       "outcrop_plains": "SM_Outcrop_Plains_V5",
@@ -51627,12 +52278,15 @@
       "quest_marker_available": "SM_UI_QuestMarker_Excl",
       "quest_marker_complete": "SM_UI_QuestMarker_Quest",
       "quest_marker_progress": "SM_UI_QuestMarker_QuestGrey",
+      "ritual_circle": "SM_Prop_Abyss_CorruptedSeal",
       "rock": "SM_Rock_Plains_Cluster_C",
       "rock@march": "SM_Rock_March_BrokenStone_C",
+      "rock_basalt": "SM_Rock_Abyss_BasaltSpire",
       "rock_sand": "SM_Rock_Desert_Sandstone",
       "rock_slate": "SM_Rock_Mountain_SlateOutcrop",
       "sand_buried_structure": "SM_Prop_Desert_BuriedPalace",
       "sandworm": "SK_Mon_DesertScorpion",
+      "setpiece_abyss_outpost": "SM_Prop_Abyss_OutpostFort",
       "setpiece_ashwheat_cottage": "SM_Prop_March_AshwheatCottage_B",
       "setpiece_banner_ring": "SM_Prop_March_RingBanner_B",
       "setpiece_bell_frame": "SM_Prop_March_BellFrame",
@@ -51663,6 +52317,8 @@
       "setpiece_ritual_circle_ash": "SM_Prop_March_RitualCircle_Ash",
       "setpiece_sheepfold_wagon": "SM_Prop_March_SheepfoldWagon_B",
       "stone_golem": "SK_Mon_StoneGolem",
+      "story_ar_corrupted_seal": "SM_Prop_Abyss_CorruptedSeal",
+      "succubus": "SK_Mon_LesserDemon",
       "treasure_chest": "SK_Prop_TreasureChest",
       "treasure_chest@march": "SK_Prop_March_Strongbox",
       "tree": "SM_Foliage_Plains_Oak_C",
@@ -53667,6 +54323,56 @@
     "terrainPBR": {
       "size": 2048,
       "surfaces": {
+        "AbyssAsh": {
+          "bc": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssAsh_BC.png",
+            "name": "T_AF_TerrainPBR_AbyssAsh_BC",
+            "srgb": true
+          },
+          "h": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssAsh_H.png",
+            "name": "T_AF_TerrainPBR_AbyssAsh_H",
+            "srgb": false
+          },
+          "n": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssAsh_N.png",
+            "name": "T_AF_TerrainPBR_AbyssAsh_N",
+            "srgb": false
+          },
+          "note": "Obsidian cinder crust dusted with dark brimstone ash and scorched cracks",
+          "orm": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssAsh_ORM.png",
+            "name": "T_AF_TerrainPBR_AbyssAsh_ORM",
+            "srgb": false
+          },
+          "size": 2048,
+          "tileIndex": 15
+        },
+        "AbyssBasalt": {
+          "bc": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssBasalt_BC.png",
+            "name": "T_AF_TerrainPBR_AbyssBasalt_BC",
+            "srgb": true
+          },
+          "h": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssBasalt_H.png",
+            "name": "T_AF_TerrainPBR_AbyssBasalt_H",
+            "srgb": false
+          },
+          "n": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssBasalt_N.png",
+            "name": "T_AF_TerrainPBR_AbyssBasalt_N",
+            "srgb": false
+          },
+          "note": "Charred volcanic basalt slabs split by glowing ember-magma fissures",
+          "orm": {
+            "file": "Textures/TerrainPBR/T_AF_TerrainPBR_AbyssBasalt_ORM.png",
+            "name": "T_AF_TerrainPBR_AbyssBasalt_ORM",
+            "srgb": false
+          },
+          "size": 2048,
+          "tileIndex": 14
+        },
         "BloodTarSeep": {
           "bc": {
             "file": "Textures/TerrainPBR/T_AF_TerrainPBR_BloodTarSeep_BC.png",

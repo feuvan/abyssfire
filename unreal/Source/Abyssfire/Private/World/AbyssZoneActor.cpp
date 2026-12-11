@@ -1403,11 +1403,13 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 	const bool bForestCanopyWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Forest;
 	const bool bMountainAlpineWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Mountain;
 	const bool bDesertMesaWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Desert;
+	const bool bAbyssVolcanicWalls = !bInsideSubDungeon && Theme == abyss::MapTheme::Abyss;
 	const bool bRootBarrowCrypt = bInsideSubDungeon && AbyssThemeRules::IsRootBarrowZone(ZoneMapId);
 	const FName ForestWallTreeIds[] = { FName(TEXT("tree_forest")), FName(TEXT("tree_forest_tall")),
 		FName(TEXT("tree")), FName(TEXT("tree_round")) };
 	const FName MountainWallPineIds[] = { FName(TEXT("pine")), FName(TEXT("tree")) };
 	const FName DesertWallCactusIds[] = { FName(TEXT("cactus")), FName(TEXT("bush")) };
+	const FName AbyssWallCharredIds[] = { FName(TEXT("charred_tree")), FName(TEXT("crystal")) };
 	const FName BarrowPillarIds[] = { FName(TEXT("barrow_root_pillar")) };
 
 	for (int32 Row = 0; Row < Grid->Rows(); ++Row)
@@ -1477,6 +1479,20 @@ void AAbyssZoneActor::BuildWalls(const abyss::Snapshot& Snap)
 					const double Jx = (HashUnit(Hash >> 12) - 0.5) * 0.25;
 					const double Jy = (HashUnit(Hash >> 16) - 0.5) * 0.25;
 					PlaceArt(DesertWallCactusIds, Hash >> 2, GroundPoint(Col + Jx, Row + Jy), CacYaw, CacScale,
+						/*bOccluder*/ true, WallFadeTarget);
+				}
+				else if (bAbyssVolcanicWalls && (Hash % 8u == 0u))
+				{
+					// Phase B4: accent volcanic basalt ridges with charred ember trees & levitating void crystal clusters.
+					const float AbScale = 0.88f + 0.28f * HashUnit(Hash >> 9);
+					const float AbYaw = static_cast<float>((Hash >> 4) % 360u);
+					const double Jx = (HashUnit(Hash >> 12) - 0.5) * 0.25;
+					const double Jy = (HashUnit(Hash >> 16) - 0.5) * 0.25;
+					const FName PickedAbyss[] = {
+						(Hash & 1u) != 0u ? FName(TEXT("charred_tree")) : FName(TEXT("crystal")),
+						FName(TEXT("charred_tree")),
+					};
+					PlaceArt(PickedAbyss, Hash >> 2, GroundPoint(Col + Jx, Row + Jy), AbYaw, AbScale,
 						/*bOccluder*/ true, WallFadeTarget);
 				}
 				else if (bRootBarrowCrypt && (Hash % 6u == 0u))
@@ -1768,6 +1784,50 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 		PlaceArt(BonesIds, 921u, GroundPoint(86.2, 51.4), 35.f, 1.15f, false, 0.f);
 		PlaceArt(PalaceIds, 922u, GroundPoint(70.0, 22.8), FaceCameraYaw + MeshYawOffsetDeg, 0.95f, true, DecorFadeTarget);
 	}
+	else if (ZoneMapId == "abyss_rift")
+	{
+		// Phase B4: Chapter 5 Abyss Rift obsidian outpost forts, void-crystal wards & Throne of Chaos approach.
+		const FName FortIds[] = { FName(TEXT("setpiece_abyss_outpost")), FName(TEXT("decor_ruins")) };
+		const FName SealIds[] = { FName(TEXT("story_ar_corrupted_seal")), FName(TEXT("ritual_circle")) };
+		const FName CrystalIds[] = { FName(TEXT("crystal")), FName(TEXT("lore_crystal_shard")) };
+		const FName HearthDressIds[] = { FName(TEXT("setpiece_hearth_dressing")) };
+		const FName AnvilIds[] = { FName(TEXT("npc_scenery_anvil")) };
+
+		auto FaceToward = [this](double FromCol, double FromRow, double ToCol, double ToRow) -> float
+		{
+			return static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(ToRow - FromRow, ToCol - FromCol))) + MeshYawOffsetDeg;
+		};
+
+		for (int32 CampIdx = 0; CampIdx < static_cast<int32>(Map->camps.size()); ++CampIdx)
+		{
+			const double Cx = static_cast<double>(Map->camps[CampIdx].pos.col);
+			const double Cy = static_cast<double>(Map->camps[CampIdx].pos.row);
+			if (CampIdx == 0)
+			{
+				// Camp 1 (15, 22): Rift Vanguard Bastion — obsidian fortified wall, ward crystals, war anvil.
+				PlaceArt(HearthDressIds, 1001u, GroundPoint(Cx, Cy), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
+				const FVector FortLoc = GroundPoint(Cx + 3.0, Cy + 4.3);
+				PlaceArt(FortIds, 0u, FortLoc, FaceToward(Cx + 3.0, Cy + 4.3, Cx, Cy), 1.0f, true, DecorFadeTarget);
+				PlaceArt(CrystalIds, 0u, GroundPoint(Cx - 3.1, Cy + 3.8), FaceToward(Cx - 3.1, Cy + 3.8, Cx, Cy), 1.05f, true, DecorFadeTarget);
+				PlaceArt(AnvilIds, 1002u, GroundPoint(Cx + 0.5, Cy + 3.1), FaceToward(Cx + 0.5, Cy + 3.1, Cx, Cy), 1.f, false, 0.f);
+				FAbyssZoneEffectSpot FortTorch;
+				FortTorch.RecipeId = FName(TEXT("camp.torch"));
+				FortTorch.Location = FortLoc + FVector(0.0, 0.0, 220.0);
+				EffectSpots.Add(MoveTemp(FortTorch));
+			}
+			else if (CampIdx == 1)
+			{
+				// Camp 2 (88, 100): Outer Rift Sanctuary — obsidian bastion & flanking void crystals.
+				PlaceArt(HearthDressIds, 1011u, GroundPoint(Cx, Cy), FaceCameraYaw + MeshYawOffsetDeg, 1.f, false, 0.f);
+				PlaceArt(FortIds, 1u, GroundPoint(Cx + 2.8, Cy + 4.0), FaceToward(Cx + 2.8, Cy + 4.0, Cx, Cy), 0.96f, true, DecorFadeTarget);
+				PlaceArt(CrystalIds, 1u, GroundPoint(Cx - 2.9, Cy + 3.6), FaceToward(Cx - 2.9, Cy + 3.6, Cx, Cy), 0.95f, true, DecorFadeTarget);
+			}
+		}
+		// Throne of Chaos Demon Lord boss arena framing (55, 105)
+		PlaceArt(SealIds, 1021u, GroundPoint(55.0, 105.0), FaceCameraYaw + MeshYawOffsetDeg, 1.25f, false, 0.f);
+		PlaceArt(CrystalIds, 1022u, GroundPoint(51.5, 102.5), 30.f, 1.15f, true, DecorFadeTarget);
+		PlaceArt(CrystalIds, 1023u, GroundPoint(58.5, 102.5), 150.f, 1.15f, true, DecorFadeTarget);
+	}
 }
 
 void AAbyssZoneActor::BuildMarkers(const abyss::Snapshot& Snap, const abyss::DataStore& Data)
@@ -1860,6 +1920,12 @@ void AAbyssZoneActor::BuildMarkers(const abyss::Snapshot& Snap, const abyss::Dat
 				// Chapter 4 Scorching Desert giant ribcage remains at scorpion nest.
 				Ids.Add(FName(TEXT("bones")));
 				Ids.Add(FName(TEXT("rock")));
+			}
+			else if (DecorId == TEXT("story_ar_corrupted_seal"))
+			{
+				// Chapter 5 Abyss Rift shattered corrupted void seal.
+				Ids.Add(FName(TEXT("story_ar_corrupted_seal")));
+				Ids.Add(FName(TEXT("ritual_circle")));
 			}
 			else
 			{
