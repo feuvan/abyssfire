@@ -2509,6 +2509,17 @@ TEST_SUITE("monsters") {
       sim->Context().sys.story->FinishAllBeats();
       sim->Step();
       SimContext& ctx = sim->Context();
+      if (const ChapterDef* ch = ctx.data.FindChapter(ctx.sys.zone->MapId());
+          ch != nullptr && !ch->storyBossNotAfterQuestTurnIn.empty()) {
+        if (const QuestDef* qd = ctx.data.FindQuest(ch->storyBossNotAfterQuestTurnIn)) {
+          QuestProgress qp;
+          qp.questId = qd->id;
+          qp.status = QuestStatus::Active;
+          qp.objectives.resize(qd->objectives.size());
+          ctx.sys.quests->Load({qp});
+          ctx.sys.monsters->SpawnZonePopulation();
+        }
+      }
       TilePos authored{-1, -1};
       for (const MapSpawnDef& s : ctx.sys.zone->Map().spawns) {
         if (s.monsterId == boss) authored = s.pos;

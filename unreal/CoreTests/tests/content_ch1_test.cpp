@@ -398,6 +398,16 @@ TEST_SUITE("monsters") {
   TEST_CASE("zone population 6.1 / 6.3: 55 monsters, jitter <= 3, walkable, outside camps, Valdras = story boss") {
     MonsterRig rig(11);
     REQUIRE(rig.ok);
+    // Activate Valdras's main quest so all 55 zone spawns (including the chapter story boss) populate.
+    {
+      const QuestDef* qd = MD().FindQuest("q_rf_marshal");
+      REQUIRE(qd != nullptr);
+      QuestProgress qp;
+      qp.questId = qd->id;
+      qp.status = QuestStatus::Active;
+      qp.objectives.resize(qd->objectives.size());
+      rig.quests.Load({qp});
+    }
     rig.monsters.SpawnZonePopulation();
     const MapDef& map = rig.zone.Map();
     int32_t total = 0;
@@ -468,6 +478,15 @@ TEST_SUITE("monsters") {
     CHECK(MEvents<EvEntitySpawned>(rig.h.events).size() == all.size());
     // Deterministic for a seed.
     MonsterRig again(11);
+    {
+      const QuestDef* qd = MD().FindQuest("q_rf_marshal");
+      REQUIRE(qd != nullptr);
+      QuestProgress qp;
+      qp.questId = qd->id;
+      qp.status = QuestStatus::Active;
+      qp.objectives.resize(qd->objectives.size());
+      again.quests.Load({qp});
+    }
     again.monsters.SpawnZonePopulation();
     REQUIRE(again.monsters.All().size() == all.size());
     for (size_t i = 0; i < all.size(); ++i) {
@@ -947,7 +966,7 @@ TEST_SUITE("monsters") {
       if (v.alive) ++alive;
       if (v.defId == "miniboss_corpseherd") ++herds;
     }
-    CHECK(alive >= 56);  // 55 zone spawns + the mini-boss (no hunt is due at a new game)
+    CHECK(alive >= 55);  // 54 regular zone spawns + the mini-boss (story boss waits for its main quest)
     CHECK(herds == 1);
     for (int i = 0; i < 20 && sim->WorldFrozen(); ++i) {  // a prologue, if the story plays one
       sim->Submit(CmdStorySkip{});
@@ -2691,6 +2710,17 @@ TEST_SUITE("story") {
     QwSim s;
     std::vector<BossBarMsg> bars;
     s.ctx->bus.Subscribe<BossBarMsg>([&bars](const BossBarMsg& m) { bars.push_back(m); });
+    // Activate Valdras's main quest so the chapter story boss spawns.
+    {
+      const QuestDef* qd = s.ctx->data.FindQuest("q_rf_marshal");
+      REQUIRE(qd != nullptr);
+      QuestProgress qp;
+      qp.questId = qd->id;
+      qp.status = QuestStatus::Active;
+      qp.objectives.resize(qd->objectives.size());
+      s.ctx->sys.quests->Load({qp});
+      s.ctx->sys.monsters->SpawnStoryBossForQuests();
+    }
     EntityId chief = s.FindAlive("valdras");
     REQUIRE(chief != kNoEntity);
     const Vec2 cp = s.Mon().Find(chief)->pos;

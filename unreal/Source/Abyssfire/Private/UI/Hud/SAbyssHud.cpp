@@ -505,6 +505,12 @@ void SAbyssHud::SyncTarget(const abyss::Snapshot& Snap)
 		}
 		AbyssHudRules::BossPhaseTicks(Snap.bossBar.phase, Snap.bossBar.phaseThresholdsPct, S.BossPhaseTicks);
 	}
+	if (AbyssHudRules::ShouldSuppressTargetFrameForBossBar(S.bBossBar, Snap.bossBar.monster, S.Target))
+	{
+		S.Target = abyss::kNoEntity;
+		S.bTargetFound = false;
+		S.TargetName.Reset();
+	}
 }
 
 void SAbyssHud::SyncMinimapMarkers(const abyss::Snapshot& Snap, double Now)

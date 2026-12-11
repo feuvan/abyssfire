@@ -226,4 +226,10 @@ namespace AbyssHudRules
 		}
 		return bIndicatorIsATarget ? Indicator : abyss::kNoEntity;
 	}
+
+	/** True when the special boss bar already represents this target, so the generic top target frame hides to avoid duplication. */
+	inline bool ShouldSuppressTargetFrameForBossBar(bool bBossBarVisible, abyss::EntityId BossMonster, abyss::EntityId TargetEntity)
+	{
+		return bBossBarVisible && TargetEntity != abyss::kNoEntity && TargetEntity == BossMonster;
+	}
 }

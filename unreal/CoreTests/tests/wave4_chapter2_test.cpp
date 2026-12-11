@@ -403,6 +403,18 @@ TEST_SUITE("monsters") {
     SimContext& ctx = sim->Context();
     ctx.session.worldFlags = {"rf_chapter_dawn"};
     W4EnterZone(*sim, "twilight_forest");
+    // Volgan stays absent until his main quest (`q_kill_werewolf_alpha`) is first triggered.
+    CHECK(FindAliveByDef(*ctx.sys.monsters, "volgan") == nullptr);
+    {
+      const QuestDef* qd = ctx.data.FindQuest("q_kill_werewolf_alpha");
+      REQUIRE(qd != nullptr);
+      QuestProgress qp;
+      qp.questId = qd->id;
+      qp.status = QuestStatus::Active;
+      qp.objectives.resize(qd->objectives.size());
+      ctx.sys.quests->Load({qp});
+      ctx.sys.monsters->SpawnStoryBossForQuests();
+    }
 
     MonsterInstance* volgan = FindAliveByDef(*ctx.sys.monsters, "volgan");
     REQUIRE(volgan != nullptr);

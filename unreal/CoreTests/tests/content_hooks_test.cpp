@@ -891,6 +891,11 @@ TEST_SUITE("monsters") {
     REQUIRE(ai.chapters.at(0).storyBossId == kSynthBoss);
     HookMonsterRig rig(d, p.zone, 67, Vec2(60, 60));
     REQUIRE(rig.ok);
+    // Before its main boss quest is first accepted/triggered, the story boss does not spawn.
+    rig.monsters.SpawnZonePopulation();
+    CHECK(rig.AliveOf(kSynthBoss).empty());
+    // Once its main boss quest is active, it spawns as the chapter StoryBoss (once per visit, no respawn).
+    rig.quests.Load({Record(d, ai.chapters.at(0).storyBossNotAfterQuestTurnIn, QuestStatus::Active)});
     rig.monsters.SpawnZonePopulation();
     std::vector<const MonsterInstance*> bosses = rig.AliveOf(kSynthBoss);
     REQUIRE(bosses.size() == 1);
@@ -937,9 +942,10 @@ TEST_SUITE("monsters") {
     REQUIRE(anchors.size() == 1);
     HookMonsterRig rig(d, p.zone, 71, Vec2(60, 60));
     REQUIRE(rig.ok);
+    // Before its main quest is accepted, neither SpawnZonePopulation nor SpawnStoryBossForQuests spawns the boss.
     rig.monsters.SpawnZonePopulation();
-    REQUIRE(rig.AliveOf(kSynthBoss).size() == 1);
-    CHECK(rig.monsters.SpawnStoryBossForQuests().empty());  // alive: nothing to do
+    CHECK(rig.AliveOf(kSynthBoss).empty());
+    CHECK(rig.monsters.SpawnStoryBossForQuests().empty());
     DamageFlags f;
     f.attacker = kHeroEntityId;
     f.source = KillSource::HeroBasic;
@@ -947,9 +953,7 @@ TEST_SUITE("monsters") {
       for (const MonsterInstance* m : rig.AliveOf(kSynthBoss)) rig.monsters.ApplyDamage(m->id, 1e9, f);
       REQUIRE(rig.AliveOf(kSynthBoss).empty());
     };
-    killBoss();
-    CHECK(rig.monsters.SpawnStoryBossForQuests().empty());  // dead, but no quest needs it: once per visit holds
-    // Its quest is accepted (the kill objective open): it comes back once, at its anchor, as the story boss.
+    // Its quest is accepted (the kill objective open): it spawns once, at its anchor, as the story boss.
     rig.quests.Load({Record(d, p.bossQuest, QuestStatus::Active)});
     const std::vector<EntityId> back = rig.monsters.SpawnStoryBossForQuests();
     REQUIRE(back.size() == 1);
@@ -975,16 +979,8 @@ TEST_SUITE("monsters") {
     const DataStore& d = HookData();
     std::unique_ptr<GameSim> sim = StartOn(d, 29);
     SimContext& ctx = sim->Context();
-    EntityId boss = ctx.sys.monsters->NearestAliveOfDef(kSynthBoss, ctx.sys.hero->Position());
-    REQUIRE(boss != kNoEntity);
-    DamageFlags f;
-    f.attacker = kHeroEntityId;
-    f.source = KillSource::HeroBasic;
-    ctx.sys.monsters->ApplyDamage(boss, 1e9, f);
-    sim->Step();
-    ctx.sys.story->FinishAllBeats();
+    // Before its main boss quest is accepted, the story boss is absent.
     CHECK(ctx.sys.monsters->NearestAliveOfDef(kSynthBoss, ctx.sys.hero->Position()) == kNoEntity);
-    // The guarded kill beat did not play: its quest was not open.
     CHECK_FALSE(ctx.sys.story->Progress().Has(p.bossKillCutscene));
     // Every prerequisite turned in, then the quest accepted: QuestAcceptedMsg -> SpawnStoryBossForQuests.
     std::vector<QuestProgress> prereqs;
@@ -994,9 +990,12 @@ TEST_SUITE("monsters") {
     ctx.sys.quests->Load(prereqs);
     REQUIRE(ctx.sys.quests->Accept(p.bossQuest));
     sim->Step();
-    boss = ctx.sys.monsters->NearestAliveOfDef(kSynthBoss, ctx.sys.hero->Position());
+    EntityId boss = ctx.sys.monsters->NearestAliveOfDef(kSynthBoss, ctx.sys.hero->Position());
     REQUIRE(boss != kNoEntity);
     CHECK(ctx.sys.monsters->Find(boss)->role == MonsterRole::StoryBoss);
+    DamageFlags f;
+    f.attacker = kHeroEntityId;
+    f.source = KillSource::HeroBasic;
     // The kill that counts plays the guarded beat and completes the objective.
     ctx.sys.monsters->ApplyDamage(boss, 1e9, f);
     sim->Step();
@@ -1024,6 +1023,16 @@ TEST_SUITE("monsters") {
       for (const MonsterInstance& m : ctx.sys.monsters->All()) n += m.IsAlive() && m.def.id == kSynthBoss ? 1 : 0;
       return n;
     };
+    // Before accepting its main quest, the story boss has not spawned yet.
+    REQUIRE(aliveBosses() == 0);
+    // Accept the main boss quest: spawns the boss (Regular role when oncePerVisit is off).
+    std::vector<QuestProgress> prereqs;
+    for (const std::string& pre : d.FindQuest(p.bossQuest)->prereqQuests) {
+      prereqs.push_back(Record(d, pre, QuestStatus::TurnedIn));
+    }
+    ctx.sys.quests->Load(prereqs);
+    REQUIRE(ctx.sys.quests->Accept(p.bossQuest));
+    sim->Step();
     REQUIRE(aliveBosses() == 1);
     const EntityId boss = ctx.sys.monsters->NearestAliveOfDef(kSynthBoss, ctx.sys.hero->Position());
     REQUIRE(boss != kNoEntity);
@@ -1036,16 +1045,7 @@ TEST_SUITE("monsters") {
     sim->Step();
     ctx.sys.story->FinishAllBeats();
     REQUIRE(aliveBosses() == 0);
-    // Every prerequisite turned in, then the quest accepted (QuestAcceptedMsg -> SpawnStoryBossForQuests): the
-    // pending respawn brings him back, the accept adds none.
-    std::vector<QuestProgress> prereqs;
-    for (const std::string& pre : d.FindQuest(p.bossQuest)->prereqQuests) {
-      prereqs.push_back(Record(d, pre, QuestStatus::TurnedIn));
-    }
-    ctx.sys.quests->Load(prereqs);
-    REQUIRE(ctx.sys.quests->Accept(p.bossQuest));
-    sim->Step();
-    CHECK(aliveBosses() == 0);
+    // With a pending respawn already queued, SpawnStoryBossForQuests must not spawn a second one.
     CHECK(ctx.sys.monsters->SpawnStoryBossForQuests().empty());
     const int steps = static_cast<int>(ai.respawnDelayMs / kSimStepMs) + 120;
     for (int i = 0; i < steps; ++i) {
@@ -1103,9 +1103,12 @@ TEST_SUITE("data") {
 
 TEST_SUITE("story") {
   TEST_CASE("K1 story focus anim: the boss intro's focus step plays Roar on the focused (synthetic) boss") {
+    const Picks& p = P();
     const DataStore& d = HookData();
     std::unique_ptr<GameSim> sim = StartOn(d, 23);
     SimContext& ctx = sim->Context();
+    ctx.sys.quests->Load({Record(d, p.bossQuest, QuestStatus::Active)});
+    ctx.sys.monsters->SpawnStoryBossForQuests();
     const EntityId boss = ctx.sys.monsters->NearestAliveOfDef(kSynthBoss, ctx.sys.hero->Position());
     REQUIRE(boss != kNoEntity);
     const Vec2 bossAt = ctx.sys.monsters->Find(boss)->pos;

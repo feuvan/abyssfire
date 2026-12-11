@@ -464,5 +464,10 @@ TEST_SUITE("hud")
 		CHECK(TargetFrameEntity(7, 42, false) == 7u);
 		CHECK(TargetFrameEntity(7, 42, true) == 7u);
 		CHECK(TargetFrameEntity(abyss::kNoEntity, abyss::kNoEntity, true) == abyss::kNoEntity);
+		// Boss special bar deduplication: hide the generic top target frame when it shows the same boss entity.
+		CHECK(ShouldSuppressTargetFrameForBossBar(/*bBossBarVisible*/ true, 99u, 99u));
+		CHECK_FALSE(ShouldSuppressTargetFrameForBossBar(false, 99u, 99u));
+		CHECK_FALSE(ShouldSuppressTargetFrameForBossBar(true, 99u, 42u));
+		CHECK_FALSE(ShouldSuppressTargetFrameForBossBar(true, abyss::kNoEntity, abyss::kNoEntity));
 	}
 }

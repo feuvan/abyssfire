@@ -487,7 +487,9 @@ class ABYSS_API MonsterSystem {
   // K7: a dormant monster left Idle (the hero inside its wake range, a hit, its pack's alarm): it is awake for good;
   // with dormantRise it plays its Rise clip, rooted while it plays (RiseMsFor; EvPlayAnim{Rise}).
   void WakeDormant(MonsterInstance& m);
-  bool StoryBossBlocked() const;  // M7: the story boss stays away after its quest (until the chapter is done)
+  bool StoryBossBlocked() const;  // M7: the story boss stays away before its quest is triggered or after turn-in (until chapter done)
+  bool IsBossIntroMonster(std::string_view defId) const;
+  bool MainQuestBossLocked(std::string_view defId) const;
   // An Active quest of the current zone has an unfinished Kill objective on `defId`.
   bool OpenQuestNeedsKill(std::string_view defId) const;
   // A fresh instance from a final (scaled) definition at a tile (stats, hp, anchor, role flags); not yet listed.
