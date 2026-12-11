@@ -1735,7 +1735,7 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 				PlaceArt(AnvilIds, 802u, GroundPoint(Cx + 0.5, Cy + 3.1), FaceToward(Cx + 0.5, Cy + 3.1, Cx, Cy), 1.f, false, 0.f);
 				FAbyssZoneEffectSpot ForgeGlow;
 				ForgeGlow.RecipeId = FName(TEXT("camp.torch"));
-				ForgeGlow.Location = ForgeLoc + FVector(0.0, 0.0, 120.0);
+				ForgeGlow.Location = ForgeLoc + FVector(0.0, 0.0, 85.0);
 				EffectSpots.Add(MoveTemp(ForgeGlow));
 			}
 			else if (CampIdx == 1)
@@ -2428,9 +2428,21 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 			Sun->MarkRenderStateDirty();
 		}
 		const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(Quality.Tier, Quality.bMobile);
-		float SunVolScatter = bVolumetricSun ? 1.25f : 0.f;
+		float SunVolScatter = 0.f;
 		if (bVolumetricSun)
 		{
+			if (Theme == abyss::MapTheme::Mountain || Theme == abyss::MapTheme::Desert)
+			{
+				SunVolScatter = 0.20f;
+			}
+			else if (Theme == abyss::MapTheme::Abyss)
+			{
+				SunVolScatter = 0.40f;
+			}
+			else
+			{
+				SunVolScatter = 0.35f;
+			}
 			const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
 				AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
 			if (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
@@ -2522,6 +2534,20 @@ void AAbyssZoneActor::ApplyFog()
 	FLinearColor EffectiveFogColor = Mood.FogColor;
 	float EffectiveFogDensity = Mood.FogDensity;
 	float EffectiveFogMaxOpacity = Mood.FogMaxOpacity;
+	// Keep alpine mountain & arid desert air crisp and legible (avoid bright grey-white analytical haze washing out
+	// the upper half of the overhead camera view).
+	if (Theme == abyss::MapTheme::Mountain)
+	{
+		EffectiveFogColor = FMath::Lerp(EffectiveFogColor, FLinearColor(0.18f, 0.24f, 0.34f, 1.f), 0.55f);
+		EffectiveFogDensity *= 0.38f;
+		EffectiveFogMaxOpacity *= 0.38f;
+	}
+	else if (Theme == abyss::MapTheme::Desert)
+	{
+		EffectiveFogColor = FMath::Lerp(EffectiveFogColor, FLinearColor(0.42f, 0.30f, 0.16f, 1.f), 0.45f);
+		EffectiveFogDensity *= 0.42f;
+		EffectiveFogMaxOpacity *= 0.42f;
+	}
 	const AbyssBreachPresentationRules::FBreachStormBlend BreachStorm =
 		AbyssBreachPresentationRules::EvaluateBreachStormAtmosphere(bBreachStormActive, BreachInstabilityTier, BreachProximity);
 	if (BreachStorm.bActive && BreachStorm.BlendWeight > 0.f)
@@ -2565,11 +2591,13 @@ void AAbyssZoneActor::ApplyFog()
 		const bool bBreachMood = bMoodRegionDominant || Theme == abyss::MapTheme::Abyss || Theme == abyss::MapTheme::BreachRim;
 		const AbyssLabyrinthPresentationRules::EZoneMoodProfile Wave2Profile =
 			AbyssLabyrinthPresentationRules::ResolveZoneMoodProfile(ZoneMapId, bLabyrinthActive, bLabyrinthCursed);
-		// Lift mood fog color slightly into an albedo suited for dynamic light shafts through ash / mist.
-		FLinearColor ScatterAlbedo = FMath::Lerp(EffectiveFogColor, FLinearColor(0.72f, 0.70f, 0.68f, 1.f), 0.45f);
-		FLinearColor EmissiveLift = EffectiveFogColor * 0.008f;
-		float ScatteringDistribution = 0.35f;
-		float ExtinctionScale = 1.25f;
+		// Calibrated overhead volumetric fog: because UE5 volumetric fog ignores analytical StartDistance and integrates
+		// across the full ~22 m camera-to-ground column, keep default albedo/emissive/extinction crisp and low so bright
+		// themes (Mountain, Desert, Plains) stay sharp without milky haze or blown-out campfire fog halos.
+		FLinearColor ScatterAlbedo = FMath::Lerp(EffectiveFogColor, FLinearColor(0.28f, 0.28f, 0.30f, 1.f), 0.55f);
+		FLinearColor EmissiveLift = EffectiveFogColor * 0.0012f;
+		float ScatteringDistribution = 0.25f;
+		float ExtinctionScale = 0.16f;
 		if (Wave2Profile != AbyssLabyrinthPresentationRules::EZoneMoodProfile::Default)
 		{
 			const std::string ModStd = LabyrinthCursedModifier.IsNone()
@@ -2600,21 +2628,37 @@ void AAbyssZoneActor::ApplyFog()
 			ExtinctionScale = FMath::Min(Ch2Atmo.VolumetricExtinctionScale,
 				AbyssChapter2PresentationRules::MaxChapter2ExtinctionScale);
 		}
+		else if (Theme == abyss::MapTheme::Mountain)
+		{
+			// Crisp high-altitude alpine air: clean visibility over Dwarf Forge, slate crags, and snowdrifts.
+			ScatterAlbedo = FLinearColor(0.24f, 0.30f, 0.38f, 1.f);
+			EmissiveLift = FLinearColor(0.0003f, 0.0005f, 0.0008f, 1.f);
+			ScatteringDistribution = 0.22f;
+			ExtinctionScale = 0.08f;
+		}
+		else if (Theme == abyss::MapTheme::Desert)
+		{
+			// Clear dry desert heat air without milky yellow veil.
+			ScatterAlbedo = FLinearColor(0.36f, 0.28f, 0.18f, 1.f);
+			EmissiveLift = FLinearColor(0.0004f, 0.0003f, 0.0001f, 1.f);
+			ScatteringDistribution = 0.22f;
+			ExtinctionScale = 0.07f;
+		}
 		else if (bBreachMood)
 		{
-			// Breach Rim / Void: cool violet uplight scattering through drifting ash.
-			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.68f, 0.48f, 0.86f, 1.f), 0.45f);
-			EmissiveLift = FLinearColor(0.018f, 0.006f, 0.028f, 1.f);
-			ScatteringDistribution = 0.45f;
-			ExtinctionScale = 1.55f;
+			// Breach Rim / Abyss Rift: crisp dark violet-crimson atmospheric haze without milky washout.
+			ScatterAlbedo = FLinearColor(0.32f, 0.16f, 0.28f, 1.f);
+			EmissiveLift = FLinearColor(0.0022f, 0.0007f, 0.0018f, 1.f);
+			ScatteringDistribution = 0.32f;
+			ExtinctionScale = 0.22f;
 		}
 		else if (bSubDungeon)
 		{
-			// Pit of the Faithful: thicker catacomb haze catching lamp & spell shafts.
-			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.62f, 0.64f, 0.70f, 1.f), 0.35f);
-			EmissiveLift = FLinearColor(0.004f, 0.005f, 0.007f, 1.f);
-			ScatteringDistribution = 0.42f;
-			ExtinctionScale = 1.75f;
+			// Pit of the Faithful: dark catacomb mist catching lamp & spell shafts.
+			ScatterAlbedo = FMath::Lerp(ScatterAlbedo, FLinearColor(0.38f, 0.40f, 0.46f, 1.f), 0.35f);
+			EmissiveLift = FLinearColor(0.0015f, 0.0018f, 0.0025f, 1.f);
+			ScatteringDistribution = 0.34f;
+			ExtinctionScale = 0.42f;
 		}
 		// Wave 3: non-destructive Breach storm volumetric haze blend (calibrated so ground visibility stays crisp).
 		if (BreachStorm.bActive && BreachStorm.BlendWeight > 0.f)

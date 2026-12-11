@@ -14,7 +14,7 @@ namespace AbyssCombatSpectacleRules
 	/** Rank hysteresis: an active shadow-casting light keeps shadows until rank > 8 or hold >= 250 ms. */
 	inline constexpr int ShadowHysteresisRank = 8;
 	inline constexpr float ShadowMinHoldSec = 0.25f;
-	inline constexpr float VolumetricScatteringIntensity = 2.5f;
+	inline constexpr float VolumetricScatteringIntensity = 0.55f;
 
 	inline constexpr int DebrisMaxChunks = 48;
 	inline constexpr float DebrisLifetimeSec = 2.5f;
