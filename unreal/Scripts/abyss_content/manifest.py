@@ -1376,6 +1376,96 @@ def plan_terrain_instances(data: dict[str, Any], textures: list[TextureEntry], p
                 ),
                 "terrain root barrow",
             ))
+
+    # Phase B2/B3/B4: Chapters 3-5 bespoke 2K seamless PBR biome terrain instances
+    # (`MI_AF_Terrain_Mountain`, `MI_AF_Terrain_Desert`, `MI_AF_Terrain_Abyss`), auto-loaded by AAbyssZoneActor::BuildTerrain
+    # as soon as each biome's pair of 2K PBR surfaces exists in `manifest.json`.
+    def _tpbr_tex(surf_id: str, ch: str) -> str:
+        surf = tpbr.get(surf_id) if isinstance(tpbr, dict) else None
+        if not isinstance(surf, dict):
+            return ""
+        name = str((surf.get(ch) or {}).get("name") or "")
+        return name if name in have else ""
+
+    def _terrain_section_tex(sec_key: str, kind: str) -> str:
+        sec = (data.get("terrain") or {}).get(sec_key)
+        if not isinstance(sec, dict):
+            return ""
+        if kind == "details":
+            name = str((sec.get("details") or {}).get("texture") or "")
+        else:
+            layers = sec.get("layers") if isinstance(sec.get("layers"), dict) else {}
+            name = str(((layers.get(kind) or {}).get("texture")) or "")
+        return name if name in have else ""
+
+    biome_specs = (
+        (
+            "MI_AF_Terrain_Mountain",
+            "terrain mountain",
+            "MountainSlate",
+            "MountainSnow",
+            {
+                0: _tpbr_tex("MountainSnow", "bc"),
+                1: _tpbr_tex("MountainSnow", "bc"),
+                2: _tpbr_tex("MountainSlate", "bc"),
+                3: _terrain_section_tex("hangwood", "3") or _terrain_section_tex("plains", "3"),
+                5: _tpbr_tex("CathedralFlagstone", "bc") or _tpbr_tex("MountainSlate", "bc"),
+            },
+            _terrain_section_tex("march", "details") or _terrain_section_tex("plains", "details"),
+            {"PrimaryTileId": 2.0, "TerrainNormalStrength": 1.18},
+        ),
+        (
+            "MI_AF_Terrain_Desert",
+            "terrain desert",
+            "DesertDune",
+            "DesertCracked",
+            {
+                0: _tpbr_tex("DesertCracked", "bc"),
+                1: _tpbr_tex("DesertDune", "bc"),
+                2: _tpbr_tex("DesertCracked", "bc"),
+                3: _terrain_section_tex("plains", "3") or _terrain_section_tex("hangwood", "3"),
+                5: _tpbr_tex("DesertCracked", "bc"),
+            },
+            _terrain_section_tex("march", "details") or _terrain_section_tex("plains", "details"),
+            {"PrimaryTileId": 1.0, "TerrainNormalStrength": 1.14},
+        ),
+        (
+            "MI_AF_Terrain_Abyss",
+            "terrain abyss",
+            "AbyssBasalt",
+            "AbyssAsh",
+            {
+                0: _tpbr_tex("AbyssAsh", "bc"),
+                1: _tpbr_tex("AbyssAsh", "bc"),
+                2: _tpbr_tex("AbyssBasalt", "bc"),
+                3: _tpbr_tex("BloodTarSeep", "bc") or _terrain_section_tex("pit", "3"),
+                5: _tpbr_tex("LabyrinthObsidian", "bc") or _tpbr_tex("AbyssBasalt", "bc"),
+            },
+            _terrain_section_tex("pit", "details") or _terrain_section_tex("march", "details"),
+            {"PrimaryTileId": 2.0, "TerrainNormalStrength": 1.22},
+        ),
+    )
+    for mi_name, subject, p0_id, p1_id, tile_layers, details_tex, scalars in biome_specs:
+        p0_bc, p0_n, p0_orm, p0_h = (_tpbr_tex(p0_id, c) for c in ("bc", "n", "orm", "h"))
+        p1_bc, p1_n, p1_orm, p1_h = (_tpbr_tex(p1_id, c) for c in ("bc", "n", "orm", "h"))
+        if not (p0_bc and p0_n and p0_orm and p0_h and p1_bc and p1_n and p1_orm and p1_h):
+            continue
+        biome_bound: dict[str, str] = {}
+        for tile in paths.TERRAIN_PAINT_TILES:
+            tex = tile_layers.get(tile) or p0_bc
+            biome_bound[paths.terrain_layer_param(tile)] = tex
+        if details_tex:
+            biome_bound[paths.TERRAIN_DETAILS_PARAM] = details_tex
+        biome_bound["TerrainPBR0_N"] = p0_n
+        biome_bound["TerrainPBR0_ORM"] = p0_orm
+        biome_bound["TerrainPBR0_H"] = p0_h
+        biome_bound["TerrainPBR1_N"] = p1_n
+        biome_bound["TerrainPBR1_ORM"] = p1_orm
+        biome_bound["TerrainPBR1_H"] = p1_h
+        out.append((
+            InstancePlan(mi_name, paths.M_TERRAIN_PAINTED, scalars=scalars, textures=biome_bound),
+            subject,
+        ))
     return out
 
 
