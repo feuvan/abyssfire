@@ -124,10 +124,22 @@ namespace AbyssPlatform
 			return EAbyssQualityTier::Low;
 		}
 #if PLATFORM_MAC
-		// UE 5.8 Mac targets Apple Silicon exclusively: default Auto to Epic desktop tier.
-		if (MemoryGB >= 8)
+		// UE 5.8 Mac targets Apple Silicon exclusively (M1-M5).
+		// Base Apple M1 (7-8 core GPU) or 8 GB unified memory Macs default Auto to High (Tier 2: crisp 4K CSM shadows,
+		// SSAO, TSR, bloom & dark-fantasy grading without Lumen/VSM memory pressure); M1 Pro/Max/Ultra and M2+ with
+		// >= 16 GB default to Epic (Tier 3). Users can still select any tier manually in Settings.
+		const FString CpuBrand = FPlatformMisc::GetCPUBrand();
+		const bool bIsBaseM1 = CpuBrand.Contains(TEXT("Apple M1"))
+			&& !CpuBrand.Contains(TEXT("Pro"))
+			&& !CpuBrand.Contains(TEXT("Max"))
+			&& !CpuBrand.Contains(TEXT("Ultra"));
+		if (MemoryGB >= 16 && !bIsBaseM1)
 		{
 			return EAbyssQualityTier::Epic;
+		}
+		if (MemoryGB >= 8)
+		{
+			return EAbyssQualityTier::High;
 		}
 #else
 		if (Cores >= 8 && MemoryGB >= 16)
