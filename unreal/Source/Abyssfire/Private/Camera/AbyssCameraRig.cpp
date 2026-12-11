@@ -32,9 +32,9 @@ namespace AbyssCameraRigPrivate
 	constexpr float BossFramingZoom = 1.08f;
 	constexpr float BossFramingSmoothingSec = 0.45f;
 	constexpr float ExpandedZoomMin = 0.60f;
-	constexpr float ExpandedZoomMax = 1.35f;
+	constexpr float ExpandedZoomMax = 1.65f;
 	constexpr float CloseZoomPitchDeg = -32.f;
-	constexpr float FarZoomPitchDeg = -52.f;
+	constexpr float FarZoomPitchDeg = -54.f;
 	constexpr float CloseZoomFovHDeg = 42.f;
 	constexpr float SoftFollowSec = 0.6f;       // after a story focus the camera glides back
 	constexpr float SoftFollowLagSec = 0.35f;
@@ -73,7 +73,7 @@ void AAbyssCameraRig::Configure(const FAbyssArtShading& Shading, const abyss::Wo
 	ZoomMax = AbyssCameraRigPrivate::ExpandedZoomMax;
 	if (Constants != nullptr)
 	{
-		// Expanded 3A action camera range: allow at least 0.60x..1.35x so dynamic pitch-on-zoom & tactical overview both shine.
+		// Expanded 3A action camera range: allow at least 0.60x..1.65x so dynamic pitch-on-zoom & wide tactical overview both shine.
 		ZoomMin = FMath::Min(static_cast<float>(Constants->cameraZoomMin), AbyssCameraRigPrivate::ExpandedZoomMin);
 		ZoomMax = FMath::Max(static_cast<float>(Constants->cameraZoomMax), AbyssCameraRigPrivate::ExpandedZoomMax);
 		FollowLagSec = FMath::Min(static_cast<float>(Constants->cameraFollowLagSec), AbyssCameraRigPrivate::ResponsiveFollowLagCapSec);
@@ -469,7 +469,7 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 	}
 	// Dynamic pitch & FOV curve:
 	//   Zoom in  (1.0 -> 0.60): pitch tilts up from BasePitchDeg (-50) to -32 deg, FOV widens 35 -> 42 deg.
-	//   Zoom out (1.0 -> 1.35): pitch tilts down from BasePitchDeg (-50) to -52 deg, FOV stays at BaseFovHDeg.
+	//   Zoom out (1.0 -> 1.65): pitch tilts down from BasePitchDeg (-50) to -54 deg, FOV stays at BaseFovHDeg.
 	if (ZoomCurrent <= 1.f)
 	{
 		const float CloseSpan = FMath::Max(0.05f, 1.f - ZoomMin);
