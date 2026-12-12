@@ -149,8 +149,9 @@ void SimImpl::SetQuestFlags(const QuestTurnedInMsg& m) {
   }
 }
 
-// combat-feel.md 14: killing the unlock boss in the unlock zone (not in a labyrinth) completes the difficulty.
+// combat-feel.md 14: killing the real unlock boss in the unlock zone (never a wave/event/labyrinth spawn) completes the difficulty.
 void SimImpl::OnMonsterKilledDifficulty(const MonsterKilledMsg& m) {
+  if (m.role != MonsterRole::Regular && m.role != MonsterRole::StoryBoss) return;
   const DifficultyTable& t = data.Combat().difficulty;
   if (m.defId != t.unlockBossId || session.currentMap != t.unlockZoneId) return;
   for (Difficulty d : session.completedDifficulties) {

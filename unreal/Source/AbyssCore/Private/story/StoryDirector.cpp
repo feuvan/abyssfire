@@ -101,12 +101,28 @@ void StoryDirector::OnQuestTurnedIn(const QuestTurnedInMsg& m) { Fire(StoryTrigg
 
 void StoryDirector::OnQuestAccepted(const QuestAcceptedMsg& m) { Fire(StoryTriggerOn::QuestAccepted, m.questId); }
 
+namespace {
+
+// Event / wave / summoned monsters must never fire campaign boss triggers, boss intros, or the endgame epilogue.
+bool IsStoryEligibleRole(MonsterRole role) {
+  return role == MonsterRole::Regular || role == MonsterRole::StoryBoss ||
+         role == MonsterRole::ZoneMiniBoss || role == MonsterRole::SubDungeonMiniBoss ||
+         role == MonsterRole::LabyrinthFloor;
+}
+
+bool IsCampaignFinalBossRole(MonsterRole role) {
+  return role == MonsterRole::Regular || role == MonsterRole::StoryBoss;
+}
+
+}  // namespace
+
 // onMonsterKilled(defId): monster_killed triggers (0 ms), the boss bar of that boss clears, the final boss queues the
-// epilogue (epilogue sequence then credits).
+// epilogue (epilogue sequence then credits). Non-campaign event/wave spawns are ignored.
 void StoryDirector::OnMonsterKilled(const MonsterKilledMsg& m) {
+  if (!IsStoryEligibleRole(m.role)) return;
   Fire(StoryTriggerOn::MonsterKilled, m.defId);
   if (!bossBarFor_.empty() && m.defId == bossBarFor_) SetBossBar(nullptr, kNoEntity, /*killed=*/true);
-  if (m.defId == ctx_.data.Story().timing.finalBoss && !progress_.Has("epilogue")) {
+  if (IsCampaignFinalBossRole(m.role) && m.defId == ctx_.data.Story().timing.finalBoss && !progress_.Has("epilogue")) {
     StoryBeat b;
     b.id = "epilogue";
     b.kind = StoryBeatKind::Sequence;
@@ -602,7 +618,7 @@ void StoryDirector::Tick(double dtMs) {
   for (const BossIntroDef& intro : script.bossIntros) {
     const EntityId id = monsters->NearestAliveOfDef(intro.monsterId, hp);
     const MonsterInstance* m = id != kNoEntity ? monsters->Find(id) : nullptr;
-    if (m == nullptr) continue;
+    if (m == nullptr || !IsStoryEligibleRole(m->role)) continue;
     const double d = JsHypot(m->pos.x - hp.x, m->pos.y - hp.y);
     if (nearIntro == nullptr || d < nearD) {
       nearIntro = &intro;

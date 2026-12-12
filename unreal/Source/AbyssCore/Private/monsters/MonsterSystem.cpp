@@ -201,6 +201,16 @@ bool MonsterSystem::IsBossIntroMonster(std::string_view defId) const {
   return false;
 }
 
+bool MonsterSystem::IsZoneBossMonster(std::string_view defId) const {
+  if (defId.empty()) return false;
+  if (IsBossIntroMonster(defId)) return true;
+  if (defId == ctx_.data.Story().timing.finalBoss) return true;
+  const ChapterDef* ch = ZoneChapter();
+  if (ch != nullptr && !ch->storyBossId.empty() && defId == ch->storyBossId) return true;
+  const MonsterDef* def = ctx_.data.Monsters().Find(defId);
+  return def != nullptr && (def->isMiniBoss || def->isSubDungeonMiniBoss);
+}
+
 bool MonsterSystem::MainQuestBossLocked(std::string_view defId) const {
   const QuestSystem* quests = ctx_.sys.quests;
   const ZoneRuntime* zone = ctx_.sys.zone;
@@ -782,7 +792,13 @@ std::vector<EntityId> MonsterSystem::SpawnAmbush(std::span<const std::string> mo
     if (!monsterIds.empty()) {
       id = monsterIds[rng.Index(monsterIds.size())];  // floor(rand * len)
     } else if (zoneList != nullptr && !zoneList->monsterIds.empty()) {
-      id = zoneList->monsterIds.front();  // web fallback: the zone's first monster
+      id = zoneList->monsterIds.front();  // fallback: first non-boss monster in the zone list
+      for (const std::string& candidate : zoneList->monsterIds) {
+        if (!IsZoneBossMonster(candidate)) {
+          id = candidate;
+          break;
+        }
+      }
     } else {
       continue;
     }
@@ -881,6 +897,18 @@ std::vector<EntityId> MonsterSystem::SpawnDefendWave(Vec2 target, int32_t waveIn
   for (const DefendWaveEntry& e : spec.composition) {
     for (int32_t c = 0; c < e.count; ++c) composedIds.emplace_back(e.monsterId);
   }
+  // Random defend-wave pool (when `spec.composition` is empty): exclude zone/story/final/mini bosses so a defend wave
+  // can never spawn a chapter boss or trigger endgame/story boss sequences.
+  std::vector<std::string_view> randomPool;
+  if (!composed) {
+    randomPool.reserve(zoneList->monsterIds.size());
+    for (const std::string& id : zoneList->monsterIds) {
+      if (!IsZoneBossMonster(id)) randomPool.emplace_back(id);
+    }
+    if (randomPool.empty()) {
+      for (const std::string& id : zoneList->monsterIds) randomPool.emplace_back(id);
+    }
+  }
   Rng& rng = ctx_.Rand(RngStream::Ai);
   const int32_t n = composed ? static_cast<int32_t>(composedIds.size()) : ai.defendWaveBaseCount + waveIndex;
   const int32_t lo = ai.defendWaveEdgeMargin;
@@ -894,8 +922,8 @@ std::vector<EntityId> MonsterSystem::SpawnDefendWave(Vec2 target, int32_t waveIn
     if (composed) {
       base = tables.FindForZone(zoneId, composedIds[static_cast<size_t>(i)]);
     } else {
-      const int32_t len = static_cast<int32_t>(zoneList->monsterIds.size());
-      base = tables.Find(zoneList->monsterIds[static_cast<size_t>(rng.RandomInt(0, len - 1))]);
+      const int32_t len = static_cast<int32_t>(randomPool.size());
+      base = tables.Find(randomPool[static_cast<size_t>(rng.RandomInt(0, len - 1))]);
     }
     if (base == nullptr) continue;
     const MonsterDef def = ScaleDefendWave(

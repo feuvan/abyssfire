@@ -460,7 +460,9 @@ TEST_SUITE("data") {
       CAPTURE(q.id);
       CHECK(q.progressKey.empty());
       CHECK(q.rewards.choiceLabels.empty());
-      CHECK(q.defendTarget.waves.empty());
+      if (q.id != "q_defend_seal_abyss") {
+        CHECK(q.defendTarget.waves.empty());
+      }
       CHECK_FALSE(q.defendTarget.hasApproach);
     }
     for (const MapDef& m : d.World().maps) {

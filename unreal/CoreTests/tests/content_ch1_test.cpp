@@ -990,27 +990,27 @@ TEST_SUITE("monsters") {
   TEST_CASE("defend waves (quests 3.10 / monsters 6.4): 3 + w on a radius-8 circle, scaled, chasing, never respawn") {
     MonsterRig rig(53, Vec2(100, 100));
     rig.OpenWorld();
-    // Without a wave composition (K1 `waves`), the web rule: RandomInt(0, 12) picks from the emerald_plains list
+    // Without a wave composition (K1 `waves`), RandomInt(0, 11) picks from the emerald_plains non-boss pool
     // [breachclot, risen_footman, gravegnawer, cinderbloat, risen_arbalest, oath_zealot, deserter, deserter_drummer,
-    //  risen_shieldbearer, dead_standard_bearer, bonegorger, valdras, rollcall_standard_bearer] (2F appended Valdras's
-    //  phase-2 summon; 0.9 -> 11 = valdras).
+    //  risen_shieldbearer, dead_standard_bearer, bonegorger, rollcall_standard_bearer] (valdras excluded so defend
+    //  waves never spawn chapter bosses; 0.0 -> 0 = breachclot, 0.5 -> 6 = deserter, 0.9 -> 10 = bonegorger).
     rig.h.rng.Get(RngStream::Ai).Script({0.0, 0.5, 0.9});
     const std::vector<EntityId> w0 = rig.monsters.SpawnDefendWave(Vec2(60, 60), 0);
     REQUIRE(w0.size() == 3);
     CHECK(rig.M(w0[0]).def.id == "breachclot");
     CHECK(rig.M(w0[1]).def.id == "deserter");
-    CHECK(rig.M(w0[2]).def.id == "valdras");  // bosses included (quests Q8, later)
+    CHECK(rig.M(w0[2]).def.id == "bonegorger");  // zone/story boss excluded from random defend waves
     CHECK(rig.M(w0[0]).pos == Vec2(68, 60));
     CHECK(rig.M(w0[1]).pos == Vec2(56, 67));  // 60 + 8 cos 120 = 56, 60 + 8 sin 120 = 66.93
     CHECK(rig.M(w0[2]).pos == Vec2(56, 53));
     for (EntityId id : w0) {
       const MonsterInstance& m = rig.M(id);
+      CHECK(m.def.id != "valdras");
       CHECK(m.state == MonsterState::Chase);
       CHECK(m.role == MonsterRole::DefendWave);
       CHECK(m.noRespawn);
-      CHECK(m.affixes.empty());  // even the elite boss
+      CHECK(m.affixes.empty());
     }
-    CHECK(rig.M(w0[2]).maxHp == 10400);
     CHECK(rig.aggros.size() == 3);
     // Wave 2 on nightmare: n = 5, difficulty then wave scaling.
     rig.h.session.difficulty = Difficulty::Nightmare;

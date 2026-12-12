@@ -248,8 +248,8 @@
     {
       "file": "quests.json",
       "counts": {"quests": 59, "emeraldPlains": 12, "hunts": 16},
-      "bytes": 94096,
-      "sha256": "8951a7cffa256d34be11d9b17bf053f25b11f51d00f954397dd8ad683bd96686"
+      "bytes": 94910,
+      "sha256": "936f670fd5a63e2623cc6a6198f1d108e45e41919612a40a9e85d11952b76a7f"
     },
     {
       "file": "random_events.json",

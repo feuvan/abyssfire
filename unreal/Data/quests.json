@@ -2512,7 +2512,37 @@
       "prereqQuests": ["q_collect_demon_essence"],
       "level": 46,
       "questArea": {"col": 38, "row": 58, "radius": 10},
-      "defendTarget": {"name": "封印石", "spriteKey": "decor_defend_abyss_seal", "col": 38, "row": 58, "totalWaves": 5},
+      "defendTarget": {
+        "name": "封印石",
+        "spriteKey": "decor_defend_abyss_seal",
+        "col": 38,
+        "row": 58,
+        "totalWaves": 5,
+        "waves": [
+          [
+            {"monsterId": "imp", "count": 4},
+            {"monsterId": "lesser_demon", "count": 1}
+          ],
+          [
+            {"monsterId": "imp", "count": 3},
+            {"monsterId": "lesser_demon", "count": 2},
+            {"monsterId": "succubus", "count": 1}
+          ],
+          [
+            {"monsterId": "lesser_demon", "count": 4},
+            {"monsterId": "succubus", "count": 2}
+          ],
+          [
+            {"monsterId": "imp", "count": 3},
+            {"monsterId": "lesser_demon", "count": 3},
+            {"monsterId": "succubus", "count": 3}
+          ],
+          [
+            {"monsterId": "lesser_demon", "count": 5},
+            {"monsterId": "succubus", "count": 4}
+          ]
+        ]
+      },
       "reacceptable": true,
       "derived": {
         "giverNpcId": "quest_warden",

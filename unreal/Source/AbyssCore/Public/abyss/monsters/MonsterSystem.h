@@ -168,9 +168,9 @@ class ABYSS_API MonsterSystem {
                                           double minDist, double distRange, MonsterRole role);
   // Defend wave `waveIndex` (0-based; quests 3.10, monsters 6.4) around `target`: n = defendWaveBaseCount + w monsters
   // at angles 2 pi k / n on a circle of defendWaveRadius, JsRound, clamped to [edgeMargin, size - 1 - edgeMargin], NO
-  // walkability check (web, quests Q8 later); each a uniformly random def of the zone's monster list
-  // (RandomInt(0, len - 1), RngStream::Ai, bosses included), difficulty then ScaleDefendWave, chasing, no affixes,
-  // MonsterRole::DefendWave (never respawns). Returns the ids in spawn order (empty without a zone list).
+  // walkability check (web, quests Q8 later); each a uniformly random def of the zone's non-boss monster pool
+  // (RandomInt(0, len - 1), RngStream::Ai, zone/story/final/mini bosses excluded), difficulty then ScaleDefendWave,
+  // chasing, no affixes, MonsterRole::DefendWave (never respawns). Returns the ids in spawn order (empty without a zone list).
   // K1 (`spec`): a composition spawns exactly its entries in list order (each entry `count` times; n = the sum; no RNG
   // draw; an unknown id keeps its ring slot but is skipped) instead of the random picks - the zone list is then not
   // needed. With an approach the k-th of n monsters stands at approachDeg + 180 * ((k + 0.5) / n - 0.5) degrees (evenly
@@ -489,6 +489,7 @@ class ABYSS_API MonsterSystem {
   void WakeDormant(MonsterInstance& m);
   bool StoryBossBlocked() const;  // M7: the story boss stays away before its quest is triggered or after turn-in (until chapter done)
   bool IsBossIntroMonster(std::string_view defId) const;
+  bool IsZoneBossMonster(std::string_view defId) const;
   bool MainQuestBossLocked(std::string_view defId) const;
   // An Active quest of the current zone has an unfinished Kill objective on `defId`.
   bool OpenQuestNeedsKill(std::string_view defId) const;

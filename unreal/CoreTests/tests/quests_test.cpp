@@ -658,6 +658,67 @@ TEST_SUITE("story") {
     CHECK_FALSE(s.Story().IsBusy());
   }
 
+  TEST_CASE("defend seal abyss never spawns demon_lord and non-campaign wave kills never trigger epilogue or difficulty") {
+    const DataStore& data = test::RealData();
+    const QuestDef* seal = data.FindQuest("q_defend_seal_abyss");
+    REQUIRE(seal != nullptr);
+    REQUIRE(seal->hasDefendTarget);
+    REQUIRE(seal->defendTarget.waves.size() == static_cast<size_t>(seal->defendTarget.totalWaves));
+    for (const auto& wave : seal->defendTarget.waves) {
+      CHECK_FALSE(wave.empty());
+      for (const auto& entry : wave) {
+        CHECK(entry.monsterId != "demon_lord");
+      }
+    }
+
+    // Even with an empty DefendWaveSpec (random zone pool), abyss_rift defend waves must never spawn demon_lord.
+    QwSim s;
+    s.ctx->sys.zone->RequestZoneChange("abyss_rift", {38, 58});
+    for (int i = 0; i < 60 && s.ctx->session.currentMap != "abyss_rift"; ++i) {
+      s.sim->AdvanceRealTime(50);
+      s.sim->Step();
+    }
+    REQUIRE(s.ctx->session.currentMap == "abyss_rift");
+    s.Story().FinishAllBeats();
+    for (int32_t w = 0; w < 5; ++w) {
+      const std::vector<EntityId> ids = s.Mon().SpawnDefendWave(Vec2(38, 58), w);
+      REQUIRE_FALSE(ids.empty());
+      for (EntityId id : ids) {
+        const MonsterInstance* inst = s.Mon().Find(id);
+        REQUIRE(inst != nullptr);
+        CHECK(inst->def.id != "demon_lord");
+        CHECK(inst->role == MonsterRole::DefendWave);
+      }
+    }
+
+    // Defense-in-depth: a non-campaign role kill (DefendWave / AmbushSpawn / BreachWave) of demon_lord must never
+    // fire cs_ar_fall, epilogue, or DifficultyCompletedMsg.
+    int difficultyDone = 0;
+    s.ctx->bus.Subscribe<DifficultyCompletedMsg>([&difficultyDone](const DifficultyCompletedMsg&) { ++difficultyDone; });
+    for (MonsterRole r : {MonsterRole::DefendWave, MonsterRole::AmbushSpawn, MonsterRole::BreachWave, MonsterRole::Raised}) {
+      MonsterKilledMsg fake;
+      fake.defId = "demon_lord";
+      fake.role = r;
+      s.ctx->bus.Publish(fake);
+    }
+    CHECK_FALSE(s.Story().IsBusy());
+    CHECK_FALSE(s.Story().Progress().Has("cs_ar_fall"));
+    CHECK_FALSE(s.Story().Progress().Has("epilogue"));
+    CHECK(difficultyDone == 0);
+
+    // Real campaign boss kill (MonsterRole::Regular) in abyss_rift DOES trigger cs_ar_fall, epilogue, and difficulty completion.
+    MonsterKilledMsg realKill;
+    realKill.defId = "demon_lord";
+    realKill.role = MonsterRole::Regular;
+    s.ctx->bus.Publish(realKill);
+    CHECK(s.Story().IsCinematic());
+    CHECK(s.Story().Playback().beat.id == "cs_ar_fall");
+    s.Story().FinishAllBeats();
+    CHECK(s.Story().Progress().Has("cs_ar_fall"));
+    CHECK(s.Story().Progress().Has("epilogue"));
+    CHECK(difficultyDone == 1);
+  }
+
   TEST_CASE("a beat queued by a StoryBeatFinishedMsg handler starts after the finished beat, never inside it") {
     // The pump is iterative: FinishBeat only clears the current beat, so a handler that queues beats (here the final
     // boss's cutscene + epilogue) cannot start one re-entrantly and have it overwritten by the finishing beat.
