@@ -134,6 +134,24 @@ class RustForgeToolchainTest(unittest.TestCase):
                 self.assertTrue(cp.is_file())
                 self.assertEqual(cp.read_bytes()[:4], b"glTF")
 
+            # Verify pure-Python inverted-hull outline post-processor produces a valid 2-slot GLB (Slot 0 + M_AF_Outline)
+            outline_info = rust_forge.add_outline_hull_to_glb(
+                altar,
+                width_cm=1.3,
+                base_mat_name="MI_AF_PBR_SM_Prop_ScultaSealAltar",
+                outline_mat_name="M_AF_Outline",
+            )
+            self.assertGreater(outline_info["toon_tris"], 100)
+            self.assertEqual(outline_info["toon_tris"], outline_info["outline_tris"])
+            self.assertGreater(outline_info["height_cm"], 200.0)
+            # Parse written GLB JSON chunk and assert 2 material slots & 2 primitives
+            raw = altar.read_bytes()
+            self.assertEqual(raw[:4], b"glTF")
+            jlen = int.from_bytes(raw[12:16], "little")
+            gltf = json.loads(raw[20:20 + jlen].decode("utf-8"))
+            self.assertEqual([m["name"] for m in gltf["materials"]], ["MI_AF_PBR_SM_Prop_ScultaSealAltar", "M_AF_Outline"])
+            self.assertEqual(len(gltf["meshes"][0]["primitives"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

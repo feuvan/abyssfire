@@ -2,9 +2,10 @@
 # Abyssfire 3A Asset Forge toolchain bootstrap & health check (macOS Apple Silicon / M5).
 #
 # Usage:
-#   unreal/Scripts/setup_3a_forge.sh              # install/verify Rust Forge (sculta/hullyeah/bonedry), Blender, venvs
-#   unreal/Scripts/setup_3a_forge.sh --rust-only  # install/verify Pure-Rust 3D Forge only (zero Blender required)
-#   unreal/Scripts/setup_3a_forge.sh --check      # verify toolchain only (no installs, exits non-zero if missing)
+#   unreal/Scripts/setup_3a_forge.sh                 # install/verify Pure-Rust 3D Forge (sculta/hullyeah/bonedry) + venvs (NO Blender)
+#   unreal/Scripts/setup_3a_forge.sh --rust-only     # install/verify Pure-Rust 3D Forge binaries only
+#   unreal/Scripts/setup_3a_forge.sh --legacy-blender # also verify/install deprecated Blender 5.x for legacy scripts
+#   unreal/Scripts/setup_3a_forge.sh --check         # verify toolchain only (no installs, exits non-zero if missing)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,14 +21,16 @@ CACHE_DIR="$UNREAL_DIR/Art/pipeline/cache"
 CHECK_ONLY=0
 INSTALL_TORCH=0
 RUST_ONLY=0
+LEGACY_BLENDER=0
 RUST_BIN_DIR="$HOME/.local/bin"
 for arg in "$@"; do
   case "$arg" in
     --check) CHECK_ONLY=1 ;;
     --with-torch) INSTALL_TORCH=1 ;;
     --rust-only|--skip-blender) RUST_ONLY=1 ;;
+    --legacy-blender) LEGACY_BLENDER=1 ;;
     -h|--help)
-      sed -n '2,9p' "$0"
+      sed -n '2,10p' "$0"
       exit 0
       ;;
     *)
@@ -222,7 +225,11 @@ if (( RUST_ONLY )); then
   exit 0
 fi
 
-check_blender
+if (( LEGACY_BLENDER )); then
+  check_blender
+else
+  log "Blender skipped (deprecated; Pure-Rust 3D Forge is active — pass --legacy-blender only if editing legacy scripts)"
+fi
 check_cli_tools
 
 bootstrap_venv "$VENV_3D" "3D Forge" "pillow>=10.0" "numpy>=2.0" "scipy>=1.13" "trimesh>=4.0"
@@ -244,7 +251,7 @@ check_ue_plugins
 if [[ -n "${TRIPO_API_KEY:-}" || -n "${MESHY_API_KEY:-}" ]]; then
   log "Cloud 3D API key detected (optional cloud adapter enabled)"
 else
-  log "Local-first 3D Forge mode active (M5 MPS / Blender 5.x Metal Cycles sculpt & bake)"
+  log "Local-first Pure-Rust 3D Forge mode active (sculta + hullyeah + bonedry, zero Blender dependency)"
 fi
 
 log "All 3A Asset Forge checks passed."

@@ -1,4 +1,15 @@
-# Abyssfire Blender art kit (`unreal/Art/blender/`)
+# [DEPRECATED / LEGACY ARCHIVE] Abyssfire Blender art kit (`unreal/Art/blender/`)
+
+> **DEPRECATED (M3 Rust Forge Transition)**: Blender (`bpy`) has been decommissioned from Abyssfire's active
+> 3D asset toolchain and CI (`art:blender-smoke` replaced by `art:rust-forge-smoke`).
+>
+> All new static meshes, PBR conditioning, inverted-hull outlines, skeletal rigs, and animations use the
+> **Pure-Rust 3D Asset Forge** (`sculta` + `hullyeah` + `bonedry`) via:
+> - Scripts & models: [`unreal/Art/sculta/`](../sculta/)
+> - Orchestrator & pure-Python outline hull: [`unreal/Art/pipeline/rust_forge.py`](../pipeline/rust_forge.py)
+> - Toolchain bootstrap: `unreal/Scripts/setup_3a_forge.sh` (zero Blender required)
+>
+> This folder is kept read-only as a legacy archive for historical Chapter 1–2 source scripts and palette JSONs.
 
 Python package `kit/` (Blender 5.0 as a Python module, `bpy`) shared by every Chapter-1 generator script, plus
 `tests/smoke_test.py`. It turns the binding art contract — ARCHITECTURE.md §5, DECISIONS P5/P7/R*/W1,

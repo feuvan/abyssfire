@@ -1,0 +1,27 @@
+# Abyssfire Ch5 Abyss Rift — Levitating Void Crystal Cluster (Pure-Rust Sculta-Pipe)
+# Dark basalt ward ring anchoring a cluster of five asymmetric void-amethyst crystal spires.
+# Canonical Z-up meters (height ~2.55m, footprint ~1.6m x 1.6m).
+
+# Cracked basalt ritual base & forged iron ward ring
+base_stone = cyl(0.76, 0.24, segs=8) | bevel("top_rim", 0.04, segs=1) | align_z0(0.0)
+ward_ring = torus(0.70, 0.055, segs=24, rings=10) | move(0, 0, 0.26)
+base = (base_stone | add(ward_ring)) | mat("AbyssBasalt", color=(0.10, 0.09, 0.13), metallic=0.22, roughness=0.76)
+
+# Primary central levitating crystal spire (hexagonal faceted double-point)
+_core_top = cone(0.28, 0.006, 1.48, segs=6) | align_z0(1.06)
+_core_bot = cone(0.006, 0.28, 0.68, segs=6) | align_z0(0.38)
+core_crystal = _core_top | add(_core_bot)
+
+# Four flanking tilted secondary crystal shards
+_s1 = (cone(0.18, 0.005, 1.08, segs=6) | align_z0(0.0)) | rot(16, -12, 18) | move(0.34, 0.18, 0.16)
+_s2 = (cone(0.16, 0.005, 0.96, segs=6) | align_z0(0.0)) | rot(-18, -14, 75) | move(-0.30, 0.24, 0.16)
+_s3 = (cone(0.15, 0.005, 0.88, segs=6) | align_z0(0.0)) | rot(14, 18, 145) | move(-0.26, -0.30, 0.16)
+_s4 = (cone(0.17, 0.005, 1.02, segs=6) | align_z0(0.0)) | rot(-15, 16, 220) | move(0.28, -0.26, 0.16)
+
+# Floating miniature crystal splinters orbiting the core
+_orb_a = (cone(0.06, 0.003, 0.26, segs=5) | align_z0(1.86)) | move(0.46, 0.06, 0.0)
+_orb_b = (cone(0.055, 0.003, 0.24, segs=5) | align_z0(1.62)) | move(-0.44, -0.10, 0.0)
+
+crystals = (
+    core_crystal | add(_s1) | add(_s2) | add(_s3) | add(_s4) | add(_orb_a) | add(_orb_b)
+) | mat("VoidAmethyst", color=(0.56, 0.22, 0.92), metallic=0.14, roughness=0.18, emissive=(1.6, 0.45, 2.8))

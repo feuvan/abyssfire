@@ -4,7 +4,7 @@
 #
 #   verify      version, ci:lint, ci:selftest(-pwsh) (CI script self-tests, on CI changes), core:* (GCC / Clang /
 #               ASan+UBSan / shared-lib export check), data:check, web:vitest (optional)
-#   assets      art:blender-smoke (on unreal/Art/blender changes, else manual), installer-assets (icons, DMG / NSIS art)
+#   assets      art:rust-forge-smoke (on unreal/Art/sculta or pipeline changes, else manual), installer-assets (icons, DMG / NSIS art)
 #   content     ue:content          build_content.py on the Mac runner -> unreal/Content (reused by every package job)
 #   package     package:mac, package:win64, package:android (+ package:android-win), package:ios (manual), package-all
 #   installers  installer:mac-dmg (sign, notarise, staple, styled DMG), installer:windows (NSIS .exe + .msi on Linux),
@@ -65,7 +65,6 @@ variables:
   AF_IMAGE_UBUNTU: "ubuntu:24.04"
   AF_IMAGE_NODE: "node:22-bookworm"
   AF_IMAGE_PYTHON: "python:3.12-slim-bookworm"
-  AF_IMAGE_BLENDER: "python:3.11-slim-bookworm"   # bpy 5.0 wheels exist for CPython 3.11 only
   AF_IMAGE_JDK: "eclipse-temurin:21-jdk-noble"
   AF_IMAGE_RELEASE: "registry.gitlab.com/gitlab-org/cli:v1.118.0"   # glab (release-cli is deprecated since 18.0)
   AF_IMAGE_BASH: "bash:5.2"
@@ -310,36 +309,27 @@ web:vitest:
   timeout: 30m
 
 # =================================================================================================== assets
-art:blender-smoke:
+art:rust-forge-smoke:
   stage: assets
-  extends: .apt
-  image: $AF_IMAGE_BLENDER
+  image: $AF_IMAGE_PYTHON
   needs: []
   rules:
     - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
       when: never
-    # merge requests compare against the target branch, so a reviewed Blender change is smoke-tested before merging
+    # merge requests compare against the target branch, so Pure-Rust 3D Forge changes are smoke-tested before merging
     - changes:
-        - unreal/Art/blender/**/*
+        - unreal/Art/sculta/**/*
+        - unreal/Art/pipeline/rust_forge.py
     - when: manual
       allow_failure: true
-  variables:
-    AF_APT_PACKAGES: libx11-6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libxext6 libxxf86vm1 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri
-    AF_BLENDER_PYTHON: python3
-    PIP_CACHE_DIR: $CI_PROJECT_DIR/.pip
-  cache:
-    key: pip-bpy-5.0
-    paths:
-      - .pip/
   script:
-    - pip install --quiet "bpy==5.0.*"
-    - bash unreal/CI/scripts/blender-smoke.sh
+    - bash unreal/CI/scripts/rust-forge-smoke.sh
   artifacts:
     when: always
     paths:
-      - unreal/CI/out/blender-previews/
+      - unreal/CI/out/rust-forge-previews/
     expire_in: 2 weeks
-  timeout: 30m
+  timeout: 15m
 
 installer-assets:
   stage: assets

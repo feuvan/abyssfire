@@ -35048,23 +35048,16 @@
       },
       "SM_Prop_Abyss_CorruptedSeal": {
         "boundsCm": {
-          "max": [225.063, 225.063, 289.179],
-          "min": [-225.063, -225.063, -1.132]
+          "max": [113.208, 113.208, 234.966],
+          "min": [-113.208, -113.208, -0.819]
         },
         "category": "Props",
-        "fbx": "Props/SM_Prop_Abyss_CorruptedSeal.fbx",
+        "forge": "rust:sculta+hullyeah",
         "gameIds": ["ritual_circle", "story_ar_corrupted_seal"],
-        "heightCm": 290.3,
+        "glb": "Props/SM_Prop_Abyss_CorruptedSeal.glb",
+        "heightCm": 235.8,
         "kind": "StaticMesh",
-        "lods": [
-          {
-            "asset": "SM_Prop_Abyss_CorruptedSeal_LOD1",
-            "fbx": "Props/SM_Prop_Abyss_CorruptedSeal_LOD1.fbx",
-            "index": 1,
-            "screenSize": 0.25,
-            "triangles": {"outline": 572, "toon": 572}
-          }
-        ],
+        "lods": [],
         "materialSlots": [
           {
             "index": 0,
@@ -35111,7 +35104,7 @@
         "previews": ["../Previews/SM_Prop_Abyss_CorruptedSeal/preview.png"],
         "scale": 1,
         "sockets": [],
-        "triangles": {"outline": 1300, "toon": 1300}
+        "triangles": {"outline": 924, "toon": 924}
       },
       "SM_Prop_Abyss_OutpostFort": {
         "boundsCm": {
@@ -35182,23 +35175,16 @@
       },
       "SM_Prop_Abyss_VoidCrystal": {
         "boundsCm": {
-          "max": [77.052, 87.259, 257.843],
-          "min": [-82.866, -87.259, -1.094]
+          "max": [77.208, 77.208, 254.881],
+          "min": [-77.208, -77.208, -0.819]
         },
         "category": "Props",
-        "fbx": "Props/SM_Prop_Abyss_VoidCrystal.fbx",
+        "forge": "rust:sculta+hullyeah",
         "gameIds": ["crystal", "crystal_blue"],
-        "heightCm": 258.9,
+        "glb": "Props/SM_Prop_Abyss_VoidCrystal.glb",
+        "heightCm": 255.7,
         "kind": "StaticMesh",
-        "lods": [
-          {
-            "asset": "SM_Prop_Abyss_VoidCrystal_LOD1",
-            "fbx": "Props/SM_Prop_Abyss_VoidCrystal_LOD1.fbx",
-            "index": 1,
-            "screenSize": 0.25,
-            "triangles": {"outline": 264, "toon": 264}
-          }
-        ],
+        "lods": [],
         "materialSlots": [
           {
             "index": 0,
@@ -35245,7 +35231,7 @@
         "previews": ["../Previews/SM_Prop_Abyss_VoidCrystal/preview.png"],
         "scale": 1,
         "sockets": [],
-        "triangles": {"outline": 600, "toon": 600}
+        "triangles": {"outline": 1192, "toon": 1192}
       },
       "SM_Prop_AbyssalBrazier": {
         "boundsCm": {

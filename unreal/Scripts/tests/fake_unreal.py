@@ -303,6 +303,23 @@ class StaticMeshSocket(Object):
     _defaults = {"socket_name": "None", "relative_location": Vector(), "relative_rotation": Rotator()}
 
 
+def glb_material_names(path: Path) -> list[str]:
+    """Reads `materials[].name` from a binary glTF 2.0 (.glb) JSON chunk (empty when unreadable)."""
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return []
+    if len(raw) < 20 or raw[:4] != b"glTF":
+        return []
+    jlen = int.from_bytes(raw[12:16], "little")
+    try:
+        import json as _json
+        doc = _json.loads(raw[20:20 + jlen].decode("utf-8"))
+        return [str(m.get("name") or "") for m in (doc.get("materials") or []) if m.get("name")]
+    except Exception:
+        return []
+
+
 def fbx_node_names(path: Path, node_class: str) -> list[str]:
     """Names of the FBX binary nodes of one class ("Model" = bones and meshes, "Material"), in file order.
 
@@ -804,7 +821,10 @@ class AssetTools:
                 created.append(register(REGISTRY.get(f"{dest}/{stem}") or Texture2D(), f"{dest}/{stem}"))
             elif src.suffix.lower() == ".ogg":
                 created.append(register(REGISTRY.get(f"{dest}/{stem}") or SoundWave(), f"{dest}/{stem}"))
-            elif src.suffix.lower() == ".fbx":
+            elif src.suffix.lower() in (".fbx", ".glb", ".gltf"):
+                if src.name.lower().endswith(".ue.glb"):
+                    stem = src.name[:-len(".ue.glb")]
+                is_glb = src.suffix.lower() in (".glb", ".gltf")
                 STATE.setdefault("pipelines", {})[stem] = pipeline
                 common = pipeline.get_editor_property("common_skeletal_meshes_and_animations_properties")
                 mesh_p = pipeline.get_editor_property("mesh_pipeline")
@@ -830,8 +850,10 @@ class AssetTools:
                         skeleton = register(Skeleton(), f"{dest}/{stem}_Skeleton")
                         created.append(skeleton)
                     mesh._props["skeleton"] = skeleton
-                    # Interchange names each slot after the FBX material, in file order.
-                    slot_names = fbx_node_names(src, "Material") or ["MI_AF_Toon_Heroes", "M_AF_Outline"]
+                    # Interchange names each slot after the source material, in file order.
+                    slot_names = (glb_material_names(src) if is_glb else fbx_node_names(src, "Material")) or [
+                        "MI_AF_Toon_Heroes", "M_AF_Outline"
+                    ]
                     mesh._props["materials"] = []
                     for slot_name in slot_names:
                         slot = SkeletalMaterial()
@@ -843,7 +865,7 @@ class AssetTools:
                 elif mesh_p.get_editor_property("import_static_meshes"):
                     mesh = REGISTRY.get(f"{dest}/{stem}") or StaticMesh()
                     register(mesh, f"{dest}/{stem}")
-                    slot_names = fbx_node_names(src, "Material")
+                    slot_names = glb_material_names(src) if is_glb else fbx_node_names(src, "Material")
                     if slot_names:
                         mesh._slot_names = slot_names
                         mesh._materials = [None] * len(slot_names)

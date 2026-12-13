@@ -14,12 +14,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -286,6 +289,412 @@ def forge_skeletal_clips(
     return results
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Zero-dependency Pure-Python GLB Inverted-Hull Outline Post-Processor (replaces legacy Blender `kit/outline.py`)
+# ---------------------------------------------------------------------------------------------------------------------
+_GLTF_COMP_FMT = {
+    5120: ("b", 1),  # BYTE
+    5121: ("B", 1),  # UNSIGNED_BYTE
+    5122: ("h", 2),  # SHORT
+    5123: ("H", 2),  # UNSIGNED_SHORT
+    5125: ("I", 4),  # UNSIGNED_INT
+    5126: ("f", 4),  # FLOAT
+}
+_GLTF_TYPE_COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+
+def _read_accessor(gltf: dict[str, Any], bin_data: bytes, acc_idx: int) -> list[tuple[float, ...]]:
+    acc = gltf["accessors"][acc_idx]
+    bv = gltf["bufferViews"][acc["bufferView"]]
+    fmt_char, comp_sz = _GLTF_COMP_FMT[acc["componentType"]]
+    ncomp = _GLTF_TYPE_COUNT[acc["type"]]
+    count = int(acc["count"])
+    stride = int(bv.get("byteStride") or (comp_sz * ncomp))
+    base = int(bv.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))
+    st = struct.Struct("<" + fmt_char * ncomp)
+    out: list[tuple[float, ...]] = []
+    for i in range(count):
+        out.append(st.unpack_from(bin_data, base + i * stride))
+    return out
+
+
+def _mat4_mul(a: list[float], b: list[float]) -> list[float]:
+    # Column-major 4x4 (glTF convention)
+    out = [0.0] * 16
+    for c in range(4):
+        for r in range(4):
+            out[c * 4 + r] = sum(a[k * 4 + r] * b[c * 4 + k] for k in range(4))
+    return out
+
+
+def _node_local_mat4(node: dict[str, Any]) -> list[float]:
+    if "matrix" in node:
+        return [float(x) for x in node["matrix"]]
+    tx, ty, tz = [float(x) for x in node.get("translation", (0.0, 0.0, 0.0))]
+    qx, qy, qz, qw = [float(x) for x in node.get("rotation", (0.0, 0.0, 0.0, 1.0))]
+    sx, sy, sz = [float(x) for x in node.get("scale", (1.0, 1.0, 1.0))]
+    xx, yy, zz = qx * qx, qy * qy, qz * qz
+    xy, xz, yz = qx * qy, qx * qz, qy * qz
+    wx, wy, wz = qw * qx, qw * qy, qw * qz
+    return [
+        (1.0 - 2.0 * (yy + zz)) * sx, (2.0 * (xy + wz)) * sx, (2.0 * (xz - wy)) * sx, 0.0,
+        (2.0 * (xy - wz)) * sy, (1.0 - 2.0 * (xx + zz)) * sy, (2.0 * (yz + wx)) * sy, 0.0,
+        (2.0 * (xz + wy)) * sz, (2.0 * (yz - wx)) * sz, (1.0 - 2.0 * (xx + yy)) * sz, 0.0,
+        tx, ty, tz, 1.0,
+    ]
+
+
+def _xform_pt(m: list[float], p: tuple[float, float, float]) -> tuple[float, float, float]:
+    x, y, z = p
+    return (
+        m[0] * x + m[4] * y + m[8] * z + m[12],
+        m[1] * x + m[5] * y + m[9] * z + m[13],
+        m[2] * x + m[6] * y + m[10] * z + m[14],
+    )
+
+
+def _xform_dir(m: list[float], n: tuple[float, float, float]) -> tuple[float, float, float]:
+    x, y, z = n
+    rx = m[0] * x + m[4] * y + m[8] * z
+    ry = m[1] * x + m[5] * y + m[9] * z
+    rz = m[2] * x + m[6] * y + m[10] * z
+    ln = math.sqrt(rx * rx + ry * ry + rz * rz)
+    return (rx / ln, ry / ln, rz / ln) if ln > 1e-12 else (0.0, 1.0, 0.0)
+
+
+def add_outline_hull_to_glb(
+    glb_path: Path,
+    *,
+    width_cm: float = 1.3,
+    base_mat_name: str = "MI_AF_StylizedPBR",
+    outline_mat_name: str = "M_AF_Outline",
+    mesh_name: str | None = None,
+) -> dict[str, Any]:
+    """Post-process a static `.glb` in pure Python to match Abyssfire's 2-slot outline contract:
+      * Slot 0 (`base_mat_name`): flattened visual mesh (skipping `UCX_*` collision nodes), original UVs & normals.
+      * Slot 1 (`outline_mat_name`): inverted-winding hull pushed outward by `width_cm` along welded
+        angle-weighted smooth outward normals (exact match to legacy `kit/outline.py` & UE `M_AF_Outline` WPO).
+    Returns telemetry dict `{toon_tris, outline_tris, bounds_cm}` (UE Z-up cm).
+    """
+    raw = glb_path.read_bytes()
+    if len(raw) < 20 or raw[:4] != b"glTF":
+        raise ForgeError(f"{glb_path} is not a valid binary glTF 2.0 (.glb)")
+    jlen, jtype = struct.unpack_from("<II", raw, 12)
+    if jtype != 0x4E4F534A:
+        raise ForgeError(f"{glb_path}: missing JSON chunk")
+    gltf = json.loads(raw[20:20 + jlen].decode("utf-8"))
+    bin_off = 20 + jlen
+    blen, btype = struct.unpack_from("<II", raw, bin_off)
+    if btype != 0x004E4942:
+        raise ForgeError(f"{glb_path}: missing BIN chunk")
+    bin_data = raw[bin_off + 8:bin_off + 8 + blen]
+
+    nodes = gltf.get("nodes") or []
+    meshes = gltf.get("meshes") or []
+    ident = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+
+    # Collect world transforms for all scene nodes
+    child_set: set[int] = set()
+    for nd in nodes:
+        for ch in nd.get("children") or []:
+            child_set.add(int(ch))
+    roots = [i for i in range(len(nodes)) if i not in child_set]
+
+    visual_instances: list[tuple[int, list[float]]] = []
+
+    def walk(idx: int, parent_m: list[float]) -> None:
+        nd = nodes[idx]
+        nm = str(nd.get("name") or "")
+        if nm.startswith("UCX_") or "_LOD" in nm:
+            return
+        wm = _mat4_mul(parent_m, _node_local_mat4(nd))
+        if "mesh" in nd:
+            visual_instances.append((int(nd["mesh"]), wm))
+        for ch in nd.get("children") or []:
+            walk(int(ch), wm)
+
+    for r in roots:
+        walk(r, ident)
+    if not visual_instances:
+        for mi in range(len(meshes)):
+            visual_instances.append((mi, ident))
+
+    # Flatten all visual geometry into Slot 0 buffers
+    pos0: list[tuple[float, float, float]] = []
+    nrm0: list[tuple[float, float, float]] = []
+    uv0: list[tuple[float, float]] = []
+    idx0: list[int] = []
+
+    for mesh_idx, wm in visual_instances:
+        for prim in meshes[mesh_idx].get("primitives") or []:
+            attrs = prim.get("attributes") or {}
+            if "POSITION" not in attrs:
+                continue
+            p_raw = _read_accessor(gltf, bin_data, int(attrs["POSITION"]))
+            n_raw = _read_accessor(gltf, bin_data, int(attrs["NORMAL"])) if "NORMAL" in attrs else None
+            u_raw = _read_accessor(gltf, bin_data, int(attrs["TEXCOORD_0"])) if "TEXCOORD_0" in attrs else None
+            base_v = len(pos0)
+            for i, p in enumerate(p_raw):
+                pos0.append(_xform_pt(wm, (float(p[0]), float(p[1]), float(p[2]))))
+                if n_raw is not None:
+                    n = n_raw[i]
+                    nrm0.append(_xform_dir(wm, (float(n[0]), float(n[1]), float(n[2]))))
+                else:
+                    nrm0.append((0.0, 1.0, 0.0))
+                if u_raw is not None:
+                    u = u_raw[i]
+                    uv0.append((float(u[0]), float(u[1])))
+                else:
+                    uv0.append((0.0, 0.0))
+            if "indices" in prim:
+                raw_i = _read_accessor(gltf, bin_data, int(prim["indices"]))
+                for t in raw_i:
+                    idx0.append(base_v + int(t[0]))
+            else:
+                for i in range(len(p_raw)):
+                    idx0.append(base_v + i)
+
+    if len(idx0) < 3:
+        raise ForgeError(f"{glb_path}: no visual triangles found for outline hull")
+
+    # Compute angle-weighted welded smooth outward normals per unique 3D vertex coordinate
+    acc_n: dict[tuple[int, int, int], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
+
+    def _vkey(p: tuple[float, float, float]) -> tuple[int, int, int]:
+        return (round(p[0] * 10000.0), round(p[1] * 10000.0), round(p[2] * 10000.0))
+
+    for t in range(0, len(idx0) - 2, 3):
+        i0, i1, i2 = idx0[t], idx0[t + 1], idx0[t + 2]
+        p0, p1, p2 = pos0[i0], pos0[i1], pos0[i2]
+        e01 = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
+        e02 = (p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2])
+        cx = e01[1] * e02[2] - e01[2] * e02[1]
+        cy = e01[2] * e02[0] - e01[0] * e02[2]
+        cz = e01[0] * e02[1] - e01[1] * e02[0]
+        fn_len = math.sqrt(cx * cx + cy * cy + cz * cz)
+        if fn_len <= 1e-12:
+            continue
+        fn = (cx / fn_len, cy / fn_len, cz / fn_len)
+        tri_pts = (p0, p1, p2)
+        for c_idx in range(3):
+            pa = tri_pts[c_idx]
+            pb = tri_pts[(c_idx + 1) % 3]
+            pc = tri_pts[(c_idx + 2) % 3]
+            va = (pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2])
+            vb = (pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2])
+            la = math.sqrt(va[0] * va[0] + va[1] * va[1] + va[2] * va[2])
+            lb = math.sqrt(vb[0] * vb[0] + vb[1] * vb[1] + vb[2] * vb[2])
+            if la <= 1e-12 or lb <= 1e-12:
+                continue
+            cos_a = max(-1.0, min(1.0, (va[0] * vb[0] + va[1] * vb[1] + va[2] * vb[2]) / (la * lb)))
+            ang = math.acos(cos_a)
+            k = _vkey(pa)
+            acc = acc_n[k]
+            acc[0] += fn[0] * ang
+            acc[1] += fn[1] * ang
+            acc[2] += fn[2] * ang
+
+    smooth_n: dict[tuple[int, int, int], tuple[float, float, float]] = {}
+    for k, v in acc_n.items():
+        ln = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        smooth_n[k] = (v[0] / ln, v[1] / ln, v[2] / ln) if ln > 1e-12 else (0.0, 1.0, 0.0)
+
+    # Build Slot 1 (inverted hull): push outward by width_m along smooth outward normal, flip winding
+    width_m = max(0.0, float(width_cm)) * 0.01
+    pos1: list[tuple[float, float, float]] = []
+    nrm1: list[tuple[float, float, float]] = []
+    uv1: list[tuple[float, float]] = []
+    for i, p in enumerate(pos0):
+        sn = smooth_n.get(_vkey(p), nrm0[i])
+        pos1.append((p[0] + sn[0] * width_m, p[1] + sn[1] * width_m, p[2] + sn[2] * width_m))
+        nrm1.append(sn)  # custom outward smooth normal for UE M_AF_Outline WPO
+        uv1.append(uv0[i])
+    idx1: list[int] = []
+    for t in range(0, len(idx0) - 2, 3):
+        idx1.extend((idx0[t], idx0[t + 2], idx0[t + 1]))  # inverted winding
+
+    # Pack binary buffer (4-byte aligned chunks)
+    buf = bytearray()
+    bvs: list[dict[str, Any]] = []
+    accs: list[dict[str, Any]] = []
+
+    def _add_vec3(data: list[tuple[float, float, float]], with_minmax: bool = False) -> int:
+        while len(buf) % 4:
+            buf.append(0)
+        off = len(buf)
+        mn = [float("inf")] * 3
+        mx = [float("-inf")] * 3
+        for x, y, z in data:
+            buf.extend(struct.pack("<fff", x, y, z))
+            if with_minmax:
+                if x < mn[0]: mn[0] = x
+                if y < mn[1]: mn[1] = y
+                if z < mn[2]: mn[2] = z
+                if x > mx[0]: mx[0] = x
+                if y > mx[1]: mx[1] = y
+                if z > mx[2]: mx[2] = z
+        bv_i = len(bvs)
+        bvs.append({"buffer": 0, "byteOffset": off, "byteLength": len(buf) - off, "target": 34962})
+        a: dict[str, Any] = {"bufferView": bv_i, "componentType": 5126, "count": len(data), "type": "VEC3"}
+        if with_minmax:
+            a["min"] = mn
+            a["max"] = mx
+        accs.append(a)
+        return len(accs) - 1
+
+    def _add_vec2(data: list[tuple[float, float]]) -> int:
+        while len(buf) % 4:
+            buf.append(0)
+        off = len(buf)
+        for u, v in data:
+            buf.extend(struct.pack("<ff", u, v))
+        bv_i = len(bvs)
+        bvs.append({"buffer": 0, "byteOffset": off, "byteLength": len(buf) - off, "target": 34962})
+        accs.append({"bufferView": bv_i, "componentType": 5126, "count": len(data), "type": "VEC2"})
+        return len(accs) - 1
+
+    def _add_idx(data: list[int]) -> int:
+        while len(buf) % 4:
+            buf.append(0)
+        off = len(buf)
+        for v in data:
+            buf.extend(struct.pack("<I", v))
+        bv_i = len(bvs)
+        bvs.append({"buffer": 0, "byteOffset": off, "byteLength": len(buf) - off, "target": 34963})
+        accs.append({"bufferView": bv_i, "componentType": 5125, "count": len(data), "type": "SCALAR",
+                     "min": [0], "max": [max(data)]})
+        return len(accs) - 1
+
+    p0_acc = _add_vec3(pos0, with_minmax=True)
+    n0_acc = _add_vec3(nrm0)
+    u0_acc = _add_vec2(uv0)
+    i0_acc = _add_idx(idx0)
+
+    p1_acc = _add_vec3(pos1, with_minmax=True)
+    n1_acc = _add_vec3(nrm1)
+    u1_acc = _add_vec2(uv1)
+    i1_acc = _add_idx(idx1)
+
+    while len(buf) % 4:
+        buf.append(0)
+
+    mname = mesh_name or glb_path.stem
+    out_gltf = {
+        "asset": {"version": "2.0", "generator": "Abyssfire RustForge (sculta+hullyeah+outline)"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": mname, "mesh": 0}],
+        "materials": [
+            {"name": base_mat_name, "pbrMetallicRoughness": {"metallicFactor": 0.2, "roughnessFactor": 0.7}},
+            {"name": outline_mat_name, "pbrMetallicRoughness": {"baseColorFactor": [0.06, 0.05, 0.08, 1.0],
+                                                                 "metallicFactor": 0.0, "roughnessFactor": 1.0}},
+        ],
+        "meshes": [
+            {
+                "name": mname,
+                "primitives": [
+                    {"attributes": {"POSITION": p0_acc, "NORMAL": n0_acc, "TEXCOORD_0": u0_acc},
+                     "indices": i0_acc, "material": 0},
+                    {"attributes": {"POSITION": p1_acc, "NORMAL": n1_acc, "TEXCOORD_0": u1_acc},
+                     "indices": i1_acc, "material": 1},
+                ],
+            }
+        ],
+        "accessors": accs,
+        "bufferViews": bvs,
+        "buffers": [{"byteLength": len(buf)}],
+    }
+
+    jbytes = json.dumps(out_gltf, separators=(",", ":")).encode("utf-8")
+    while len(jbytes) % 4:
+        jbytes += b" "
+    total_len = 12 + 8 + len(jbytes) + 8 + len(buf)
+    header = struct.pack("<III", 0x46546C67, 2, total_len)
+    jchunk = struct.pack("<II", len(jbytes), 0x4E4F534A) + jbytes
+    bchunk = struct.pack("<II", len(buf), 0x004E4942) + bytes(buf)
+    glb_path.write_bytes(header + jchunk + bchunk)
+
+    # Convert glTF Y-up meters -> UE Z-up centimeters for manifest boundsCm: (x, -z, y) * 100
+    all_pts = pos0 + pos1
+    xs = [p[0] * 100.0 for p in all_pts]
+    ys = [-p[2] * 100.0 for p in all_pts]
+    zs = [p[1] * 100.0 for p in all_pts]
+    toon_tris = len(idx0) // 3
+    return {
+        "toon_tris": toon_tris,
+        "outline_tris": toon_tris,
+        "bounds_cm": {
+            "min": [round(min(xs), 3), round(min(ys), 3), round(min(zs), 3)],
+            "max": [round(max(xs), 3), round(max(ys), 3), round(max(zs), 3)],
+        },
+        "height_cm": round(max(zs) - min(zs), 1),
+    }
+
+
+def ship_static_asset(
+    asset_name: str,
+    script: Path,
+    category: str = "Props",
+    *,
+    width_cm: float = 1.3,
+    target_tris: int | None = None,
+    manifest_path: Path | None = None,
+    export_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Forge a production static asset via Sculta -> Hullyeah -> Pure-Python Outline Hull and register `.glb` in manifest.json."""
+    export_dir = export_dir or EXPORT_DIR
+    manifest_path = manifest_path or (export_dir / "manifest.json")
+    rel_glb = f"{category}/{asset_name}.glb"
+    out_glb = export_dir / rel_glb
+    preview_png = ART_DIR / "Previews" / asset_name / "preview.png"
+
+    res = forge_static(
+        script,
+        out_glb,
+        preview_png=preview_png,
+        target_tris=target_tris,
+        max_hulls=0,  # static props in Abyssfire have no physics hulls (meshes.py removes collisions)
+        condition=True,
+    )
+    outline_info = add_outline_hull_to_glb(
+        out_glb,
+        width_cm=width_cm,
+        base_mat_name=f"MI_AF_PBR_{asset_name}",
+        outline_mat_name="M_AF_Outline",
+        mesh_name=asset_name,
+    )
+
+    if manifest_path.is_file():
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        entry = data.get("assets", {}).get(asset_name)
+        if isinstance(entry, dict):
+            old_fbx = entry.pop("fbx", None)
+            entry["glb"] = rel_glb
+            entry["boundsCm"] = outline_info["bounds_cm"]
+            entry["heightCm"] = outline_info["height_cm"]
+            entry["triangles"] = {"toon": outline_info["toon_tris"], "outline": outline_info["outline_tris"]}
+            entry["lods"] = []  # UE Interchange / engine reduction handles static LODs cleanly
+            entry["forge"] = "rust:sculta+hullyeah"
+            manifest_path.write_text(json.dumps(data, indent=1, sort_keys=True, ensure_ascii=True) + "\n", encoding="utf-8")
+            # Remove superseded legacy Blender FBX files for this asset
+            if old_fbx:
+                old_path = export_dir / old_fbx
+                if old_path.is_file():
+                    old_path.unlink()
+                old_lod1 = export_dir / old_fbx.replace(".fbx", "_LOD1.fbx")
+                if old_lod1.is_file():
+                    old_lod1.unlink()
+
+    return {
+        "asset": asset_name,
+        "glb": rel_glb,
+        "bytes": out_glb.stat().st_size,
+        "sculta_ms": round(res.sculta_ms, 1),
+        "hullyeah_ms": round(res.hullyeah_ms, 1),
+        **outline_info,
+    }
+
+
 def run_demo(out_root: Path) -> dict[str, Any]:
     """Run the dual E2E static + skeletal Rust Forge demonstration."""
     out_root.mkdir(parents=True, exist_ok=True)
@@ -361,6 +770,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Abyssfire Pure-Rust 3D Asset Forge (sculta + hullyeah + bonedry)")
     parser.add_argument("--check", action="store_true", help="Verify toolchain installation and print JSON status")
     parser.add_argument("--demo", action="store_true", help="Build E2E static + skeletal demo assets")
+    parser.add_argument("--ship-ch5-props", action="store_true", help="Forge and register Ch5 Abyss props (.glb) into manifest.json")
     parser.add_argument(
         "--out-dir",
         type=Path,
@@ -373,6 +783,24 @@ def main(argv: list[str] | None = None) -> int:
         status = check_toolchain()
         print(json.dumps(status, indent=2))
         return 0 if all(v.get("available") for v in status.values()) else 1
+
+    if args.ship_ch5_props:
+        shipped = [
+            ship_static_asset(
+                "SM_Prop_Abyss_CorruptedSeal",
+                SCULTA_DIR / "props" / "abyssal_seal_altar.sculta",
+                category="Props",
+                width_cm=1.3,
+            ),
+            ship_static_asset(
+                "SM_Prop_Abyss_VoidCrystal",
+                SCULTA_DIR / "props" / "abyss_void_crystal.sculta",
+                category="Props",
+                width_cm=1.3,
+            ),
+        ]
+        print(json.dumps(shipped, indent=2))
+        return 0
 
     if args.demo:
         summary = run_demo(args.out_dir)

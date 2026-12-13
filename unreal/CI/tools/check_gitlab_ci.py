@@ -545,9 +545,9 @@ def main() -> int:
                  "installer:mac-dmg", "installer:windows", "installer:android"}
     unprotected = [c for c, v in contexts.items() if v.get("CI_COMMIT_REF_PROTECTED") != "true"]
     expectations = [
-        ("merge_request", auto("merge_request") <= verify_jobs | {"art:blender-smoke"},
-         "runs only verify-stage jobs (and the Blender smoke test) automatically"),
-        ("merge_request", "art:blender-smoke" in auto("merge_request"), "smoke-tests Blender changes before merging"),
+        ("merge_request", auto("merge_request") <= verify_jobs | {"art:rust-forge-smoke"},
+         "runs only verify-stage jobs (and the Pure-Rust 3D Forge smoke test) automatically"),
+        ("merge_request", "art:rust-forge-smoke" in auto("merge_request"), "smoke-tests Pure-Rust 3D Forge changes before merging"),
         ("branch", "package-all" not in results["branch"], "offers no package-all on an unprotected branch"),
         ("branch_protected", not (auto("branch_protected") & ue_jobs), "starts no Unreal job automatically"),
         ("branch_protected", "package-all" in manual("branch_protected"), "offers the manual package-all trigger"),

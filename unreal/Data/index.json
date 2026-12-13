@@ -30,8 +30,8 @@
     {
       "file": "assets.json",
       "counts": {"entries": 12},
-      "bytes": 2370103,
-      "sha256": "6262a76ce98aa3b60747d2367b42d59b2682d6bb040a410f4c15cf45b5bafe85"
+      "bytes": 2369657,
+      "sha256": "4383a9429a9343703ea7482e65528b4d0ca0c66bd257f25d7f23b5ef36f44ebd"
     },
     {
       "file": "audio_cues.json",

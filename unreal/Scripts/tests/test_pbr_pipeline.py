@@ -1094,8 +1094,11 @@ class Wave4AssetForgeTests(unittest.TestCase):
             assert entry is not None
             self.assertEqual(entry.get("kind"), "StaticMesh")
             self.assertIn(gid, entry.get("gameIds") or [], aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["fbx"]).is_file(), aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["lods"][0]["fbx"]).is_file(), aid)
+            src_rel = entry.get("glb") or entry.get("fbx")
+            self.assertTrue(src_rel and (paths.EXPORT_DIR / src_rel).is_file(), aid)
+            if entry.get("lods"):
+                lod_rel = entry["lods"][0].get("glb") or entry["lods"][0].get("fbx")
+                self.assertTrue(lod_rel and (paths.EXPORT_DIR / lod_rel).is_file(), aid)
             self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / aid / "preview.png").is_file(), aid)
             pbr = entry.get("pbrTextures") or {}
             self.assertEqual(pbr.get("size"), 2048, aid)
@@ -1128,8 +1131,11 @@ class Wave4AssetForgeTests(unittest.TestCase):
             assert entry is not None
             self.assertEqual(entry.get("kind"), kind, aid)
             self.assertIn(gid, entry.get("gameIds") or [], aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["fbx"]).is_file(), aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["lods"][0]["fbx"]).is_file(), aid)
+            src_rel = entry.get("glb") or entry.get("fbx")
+            self.assertTrue(src_rel and (paths.EXPORT_DIR / src_rel).is_file(), aid)
+            if entry.get("lods"):
+                lod_rel = entry["lods"][0].get("glb") or entry["lods"][0].get("fbx")
+                self.assertTrue(lod_rel and (paths.EXPORT_DIR / lod_rel).is_file(), aid)
             self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / aid / "preview.png").is_file(), aid)
             pbr = entry.get("pbrTextures") or {}
             self.assertEqual(pbr.get("size"), 2048, aid)
@@ -1162,8 +1168,11 @@ class Wave4AssetForgeTests(unittest.TestCase):
             assert entry is not None
             self.assertEqual(entry.get("kind"), kind, aid)
             self.assertIn(gid, entry.get("gameIds") or [], aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["fbx"]).is_file(), aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["lods"][0]["fbx"]).is_file(), aid)
+            src_rel = entry.get("glb") or entry.get("fbx")
+            self.assertTrue(src_rel and (paths.EXPORT_DIR / src_rel).is_file(), aid)
+            if entry.get("lods"):
+                lod_rel = entry["lods"][0].get("glb") or entry["lods"][0].get("fbx")
+                self.assertTrue(lod_rel and (paths.EXPORT_DIR / lod_rel).is_file(), aid)
             self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / aid / "preview.png").is_file(), aid)
             pbr = entry.get("pbrTextures") or {}
             self.assertEqual(pbr.get("size"), 2048, aid)
@@ -1196,8 +1205,11 @@ class Wave4AssetForgeTests(unittest.TestCase):
             assert entry is not None
             self.assertEqual(entry.get("kind"), kind, aid)
             self.assertIn(gid, entry.get("gameIds") or [], aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["fbx"]).is_file(), aid)
-            self.assertTrue((paths.EXPORT_DIR / entry["lods"][0]["fbx"]).is_file(), aid)
+            src_rel = entry.get("glb") or entry.get("fbx")
+            self.assertTrue(src_rel and (paths.EXPORT_DIR / src_rel).is_file(), aid)
+            if entry.get("lods"):
+                lod_rel = entry["lods"][0].get("glb") or entry["lods"][0].get("fbx")
+                self.assertTrue(lod_rel and (paths.EXPORT_DIR / lod_rel).is_file(), aid)
             self.assertTrue((paths.EXPORT_DIR.parent / "Previews" / aid / "preview.png").is_file(), aid)
             pbr = entry.get("pbrTextures") or {}
             self.assertEqual(pbr.get("size"), 2048, aid)
