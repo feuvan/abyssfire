@@ -719,6 +719,113 @@ TEST_SUITE("story") {
     CHECK(difficultyDone == 1);
   }
 
+  TEST_CASE("all 5 chapters: no boss appears in defend/breach/ambush/hunt/labyrinth pools, and bosses stay locked before main quest") {
+    const DataStore& data = test::RealData();
+    std::set<std::string> bosses;
+    for (const BossIntroDef& bi : data.Story().bossIntros) bosses.insert(bi.monsterId);
+    bosses.insert(data.Story().timing.finalBoss);
+    for (const ChapterDef& ch : data.Monsters().ai.chapters) {
+      if (!ch.storyBossId.empty()) bosses.insert(ch.storyBossId);
+    }
+    for (const MiniBossEntry& mb : data.Monsters().miniBosses) bosses.insert(mb.monsterId);
+
+    // 1. Breach Incursion pools & champions across all 5 zones must never include any zone/chapter/mini boss.
+    for (const BreachZoneDef& bz : data.BreachIncursions().zones) {
+      CAPTURE(bz.zoneId);
+      CHECK(bosses.count(bz.championId) == 0);
+      for (const std::string& id : bz.wave1Pool) CHECK(bosses.count(id) == 0);
+      for (const std::string& id : bz.wave2Pool) CHECK(bosses.count(id) == 0);
+      for (const std::string& id : bz.wave3EscortPool) CHECK(bosses.count(id) == 0);
+    }
+
+    // 2. Quest defend waves & hunts across all quests must never use a boss as a mob/hunt base.
+    for (const QuestDef& q : data.Quests().quests) {
+      CAPTURE(q.id);
+      for (const auto& wave : q.defendTarget.waves) {
+        for (const auto& e : wave) CHECK(bosses.count(e.monsterId) == 0);
+      }
+    }
+    for (const HuntDef& h : data.Monsters().hunts) {
+      CAPTURE(h.huntId);
+      CHECK(bosses.count(h.monsterId) == 0);
+      if (h.hasMinions) CHECK(bosses.count(h.minionMonsterId) == 0);
+    }
+
+    // 3. Random events (ambush, rescue, variants, champion packs) across all zones must never list any boss.
+    for (const ZoneEventDataDef& zd : data.World().randomEvents.zones) {
+      CAPTURE(zd.zoneId);
+      for (const std::string& id : zd.ambushMonsters) CHECK(bosses.count(id) == 0);
+      for (const std::string& id : zd.rescueMonsters) CHECK(bosses.count(id) == 0);
+      for (const auto& v : zd.ambushVariants) {
+        for (const std::string& id : v.monsters) CHECK(bosses.count(id) == 0);
+      }
+      for (const MapSpawnMixDef& m : zd.ambushChampion.mix) CHECK(bosses.count(m.monsterId) == 0);
+    }
+
+    // 4. Labyrinth regular monster packs must never include any chapter/mini boss.
+    for (const std::string& id : data.Labyrinth2().earlyPackPool) CHECK(bosses.count(id) == 0);
+    for (const std::string& id : data.Labyrinth2().midPackPool) CHECK(bosses.count(id) == 0);
+    for (const std::string& id : data.Labyrinth2().deepPackPool) CHECK(bosses.count(id) == 0);
+
+    // 5. Runtime across all 5 zones: entering fresh without main quests never spawns chapter boss,
+    //    and hostile DefendWave / Ambush / ChampionPack calls naming the chapter boss never spawn it.
+    const std::vector<std::pair<std::string, std::string>> chapterBosses = {
+        {std::string(ch1::kZone), std::string(ch1::kStoryBoss)},
+        {"twilight_forest", "volgan"},
+        {"anvil_mountains", "mountain_troll"},
+        {"scorching_desert", "phoenix"},
+        {"abyss_rift", "demon_lord"},
+    };
+    QwSim s;
+    for (const auto& [zoneId, bossId] : chapterBosses) {
+      CAPTURE(zoneId);
+      CAPTURE(bossId);
+      if (s.ctx->session.currentMap != zoneId) {
+        s.ctx->sys.zone->RequestZoneChange(zoneId, {30, 30});
+        for (int i = 0; i < 60 && s.ctx->session.currentMap != zoneId; ++i) {
+          s.sim->AdvanceRealTime(50);
+          s.sim->Step();
+        }
+      }
+      REQUIRE(s.ctx->session.currentMap == zoneId);
+      s.Story().FinishAllBeats();
+
+      // Chapter boss must not be spawned on the map prior to accepting its main quest.
+      CHECK(s.FindAlive(bossId) == kNoEntity);
+
+      // Hostile composed DefendWave naming the chapter boss must filter it out.
+      const std::vector<DefendWaveEntry> hostileComp = {DefendWaveEntry{bossId, 2}};
+      DefendWaveSpec hostileWave;
+      hostileWave.composition = hostileComp;
+      CHECK(s.Mon().SpawnDefendWave(Vec2(30, 30), 0, hostileWave).empty());
+
+      // Hostile SpawnAmbush naming only the chapter boss must substitute a non-boss (never spawn the boss).
+      const std::vector<std::string> hostileAmbush = {bossId};
+      for (EntityId id : s.Mon().SpawnAmbush(hostileAmbush, 3, Vec2(30, 30), 2.0, 2.0, MonsterRole::AmbushSpawn)) {
+        const MonsterInstance* inst = s.Mon().Find(id);
+        REQUIRE(inst != nullptr);
+        CHECK(inst->def.id != bossId);
+      }
+
+      // Hostile SpawnChampionPack naming the chapter boss must filter it out.
+      ZoneEventDataDef::AmbushChampionDef hostileChamp;
+      hostileChamp.present = true;
+      hostileChamp.leader = bossId;
+      hostileChamp.mix.push_back(MapSpawnMixDef{bossId, 1});
+      CHECK(s.Mon().SpawnChampionPack(hostileChamp, Vec2(30, 30), 2.0, 2.0, MonsterRole::AmbushSpawn).empty());
+    }
+
+    // 6. Defense-in-depth: non-campaign wave/breach kills of a boss defId must never advance boss kill quests or
+    //    unlock boss-specific kill achievements.
+    s.Qs().Load({QuestProgress{"q_kill_abyss_lord", QuestStatus::Active, {0}}});
+    MonsterKilledMsg breachBoss;
+    breachBoss.defId = "demon_lord";
+    breachBoss.role = MonsterRole::BreachWave;
+    s.ctx->bus.Publish(breachBoss);
+    CHECK(s.Cur("q_kill_abyss_lord", 0) == 0);
+    CHECK_FALSE(s.ctx->sys.achievements->State().IsUnlocked("ach_kill_demon_lord"));
+  }
+
   TEST_CASE("a beat queued by a StoryBeatFinishedMsg handler starts after the finished beat, never inside it") {
     // The pump is iterative: FinishBeat only clears the current beat, so a handler that queues beats (here the final
     // boss's cutscene + epilogue) cannot start one re-entrantly and have it overwritten by the finishing beat.

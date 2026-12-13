@@ -10,6 +10,7 @@
 #include "abyss/base/I18n.h"
 #include "abyss/data/DataStore.h"
 #include "abyss/hero/Hero.h"
+#include "abyss/monsters/MonsterSystem.h"
 #include "abyss/save/SaveData.h"
 #include "abyss/sim/SimContext.h"
 #include "abyss/sim/Snapshot.h"
@@ -146,11 +147,17 @@ AchievementSystem::AchievementSystem(SimContext& ctx) : ctx_(ctx), state_(ctx.da
 // Kill hook step 3 (monsters-ai 11): Q2 FIX - one update('kill', defId) counts the generic 'kill' key once and the
 // 'kill:<defId>' key once (the web called update twice and counted 'kill' double); then checkLevel.
 void AchievementSystem::OnMonsterKilled(const MonsterKilledMsg& m) {
+  const bool isBossRole = m.role == MonsterRole::Regular || m.role == MonsterRole::StoryBoss ||
+                          m.role == MonsterRole::ZoneMiniBoss || m.role == MonsterRole::SubDungeonMiniBoss;
+  const std::string_view achTarget =
+      (!isBossRole && ctx_.sys.monsters != nullptr && ctx_.sys.monsters->IsZoneBossMonster(m.defId))
+          ? std::string_view()
+          : std::string_view(m.defId);
   if (ctx_.data.Quests().achievementsCountKillOnce) {
-    Announce(state_.Update(AchievementType::Kill, m.defId, 1));
+    Announce(state_.Update(AchievementType::Kill, achTarget, 1));
   } else {
     Announce(state_.Update(AchievementType::Kill, std::string_view(), 1));
-    Announce(state_.Update(AchievementType::Kill, m.defId, 1));
+    if (!achTarget.empty()) Announce(state_.Update(AchievementType::Kill, achTarget, 1));
   }
   if (ctx_.sys.hero != nullptr) Announce(state_.CheckLevel(ctx_.sys.hero->Level()));
 }

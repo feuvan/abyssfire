@@ -48,8 +48,8 @@
     {
       "file": "breach_incursions.json",
       "counts": {"zones": 5, "fissures": 15},
-      "bytes": 3365,
-      "sha256": "ae288ccedafdea667ea6ae9cf3346f546a33be4f03459f70a66e24f11fbf424f"
+      "bytes": 3357,
+      "sha256": "ec6f10b912b1957b857f9885b828d9b1d0a75ea6e1313d5d777f7e8d91d939ae"
     },
     {
       "file": "buff_caps.json",
@@ -248,8 +248,8 @@
     {
       "file": "quests.json",
       "counts": {"quests": 59, "emeraldPlains": 12, "hunts": 16},
-      "bytes": 94910,
-      "sha256": "936f670fd5a63e2623cc6a6198f1d108e45e41919612a40a9e85d11952b76a7f"
+      "bytes": 94892,
+      "sha256": "f544938b833d4e85df0acd1936898f3c2704ed3ef76bf11237c7b0b545022a86"
     },
     {
       "file": "random_events.json",

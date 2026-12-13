@@ -1037,7 +1037,7 @@
           "current": 0,
           "source": {
             "kind": "drop",
-            "monsters": ["mountain_troll", "stone_golem"],
+            "monsters": ["stone_golem"],
             "chance": 0.3
           },
           "itemKind": "mithril"

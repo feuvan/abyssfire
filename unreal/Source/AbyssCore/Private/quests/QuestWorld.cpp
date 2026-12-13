@@ -419,8 +419,15 @@ void QuestWorld::AdvanceCraftFromNpc(std::string_view npcId) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 // Kill hook step 4: updateProgress('kill', defId) - not zone-filtered; hunt leaders carry the hunt id.
+// Event/wave/breach/summon spawns must never satisfy a chapter/story/mini boss kill objective.
 void QuestWorld::OnMonsterKilled(const MonsterKilledMsg& m) {
-  if (ctx_.sys.quests != nullptr) ctx_.sys.quests->UpdateProgress(ObjectiveType::Kill, m.defId);
+  if (ctx_.sys.quests == nullptr) return;
+  const bool isBossRole = m.role == MonsterRole::Regular || m.role == MonsterRole::StoryBoss ||
+                          m.role == MonsterRole::ZoneMiniBoss || m.role == MonsterRole::SubDungeonMiniBoss;
+  if (!isBossRole && ctx_.sys.monsters != nullptr && ctx_.sys.monsters->IsZoneBossMonster(m.defId)) {
+    return;
+  }
+  ctx_.sys.quests->UpdateProgress(ObjectiveType::Kill, m.defId);
 }
 
 // rollQuestDrops (3.3): active quests of this zone, unfinished collect objectives; gather sources never drop;

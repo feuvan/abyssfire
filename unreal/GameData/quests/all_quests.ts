@@ -505,7 +505,7 @@ export const AllQuests: QuestDefinition[] = [
     type: 'collect',
     category: 'main',
     objectives: [
-      { type: 'collect', targetId: 'mat_mithril_core', targetName: '秘银核心', required: 3, current: 0, source: { kind: 'drop', monsters: ['mountain_troll', 'stone_golem'], chance: 0.3 }, itemKind: 'mithril' },
+      { type: 'collect', targetId: 'mat_mithril_core', targetName: '秘银核心', required: 3, current: 0, source: { kind: 'drop', monsters: ['stone_golem'], chance: 0.3 }, itemKind: 'mithril' },
     ],
     rewards: { exp: 2800, gold: 250 },
     prereqQuests: ['q_collect_dwarf_relics'],

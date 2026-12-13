@@ -205,8 +205,9 @@ bool MonsterSystem::IsZoneBossMonster(std::string_view defId) const {
   if (defId.empty()) return false;
   if (IsBossIntroMonster(defId)) return true;
   if (defId == ctx_.data.Story().timing.finalBoss) return true;
-  const ChapterDef* ch = ZoneChapter();
-  if (ch != nullptr && !ch->storyBossId.empty() && defId == ch->storyBossId) return true;
+  for (const ChapterDef& ch : ctx_.data.Monsters().ai.chapters) {
+    if (!ch.storyBossId.empty() && defId == ch.storyBossId) return true;
+  }
   const MonsterDef* def = ctx_.data.Monsters().Find(defId);
   return def != nullptr && (def->isMiniBoss || def->isSubDungeonMiniBoss);
 }
@@ -791,6 +792,18 @@ std::vector<EntityId> MonsterSystem::SpawnAmbush(std::span<const std::string> mo
     std::string id;
     if (!monsterIds.empty()) {
       id = monsterIds[rng.Index(monsterIds.size())];  // floor(rand * len)
+      if (IsZoneBossMonster(id)) {
+        id.clear();
+        if (zoneList != nullptr) {
+          for (const std::string& candidate : zoneList->monsterIds) {
+            if (!IsZoneBossMonster(candidate)) {
+              id = candidate;
+              break;
+            }
+          }
+        }
+        if (id.empty()) continue;
+      }
     } else if (zoneList != nullptr && !zoneList->monsterIds.empty()) {
       id = zoneList->monsterIds.front();  // fallback: first non-boss monster in the zone list
       for (const std::string& candidate : zoneList->monsterIds) {
@@ -850,7 +863,7 @@ std::vector<EntityId> MonsterSystem::SpawnChampionPack(const ZoneEventDataDef::A
   const uint32_t pack = NewPackId();
   bool led = false;
   for (const MapSpawnMixDef& e : champion.mix) {
-    const MonsterDef* base = tables.FindForZone(zoneId, e.monsterId);
+    const MonsterDef* base = IsZoneBossMonster(e.monsterId) ? nullptr : tables.FindForZone(zoneId, e.monsterId);
     for (int32_t i = 0; i < e.count; ++i) {
       if (base == nullptr) continue;  // before the placement draws (as SpawnAmbush)
       const double angle = rng.Float01() * kTwoPi;
@@ -920,7 +933,8 @@ std::vector<EntityId> MonsterSystem::SpawnDefendWave(Vec2 target, int32_t waveIn
     const int32_t row = JsRoundInt(target.y + DetSin(angle) * ai.defendWaveRadius);
     const MonsterDef* base = nullptr;
     if (composed) {
-      base = tables.FindForZone(zoneId, composedIds[static_cast<size_t>(i)]);
+      const std::string_view cid = composedIds[static_cast<size_t>(i)];
+      base = IsZoneBossMonster(cid) ? nullptr : tables.FindForZone(zoneId, cid);
     } else {
       const int32_t len = static_cast<int32_t>(randomPool.size());
       base = tables.Find(randomPool[static_cast<size_t>(rng.RandomInt(0, len - 1))]);

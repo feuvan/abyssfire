@@ -415,11 +415,40 @@ void BreachIncursionSystem::StartNextWave() {
                             ctx_.clock.Steps();
   SplitMix64 sm(waveSeed);
 
+  auto pickNonBossFallback = [&]() -> const MonsterDef* {
+    for (const std::vector<std::string>* p : {&zdef->wave2Pool, &zdef->wave1Pool, &zdef->wave3EscortPool}) {
+      for (const std::string& id : *p) {
+        if (!ctx_.sys.monsters->IsZoneBossMonster(id)) {
+          if (const MonsterDef* d = ctx_.data.FindMonster(id)) return d;
+        }
+      }
+    }
+    if (const ZoneMonsterList* zl = ctx_.data.Monsters().ZoneList(map.id)) {
+      for (const std::string& id : zl->monsterIds) {
+        if (!ctx_.sys.monsters->IsZoneBossMonster(id)) {
+          if (const MonsterDef* d = ctx_.data.FindMonster(id)) return d;
+        }
+      }
+    }
+    return nullptr;
+  };
+
   auto spawnFromPool = [&](const std::vector<std::string>& pool, int32_t count, double hpMul, double dmgMul,
                            int32_t eliteCount, double minR, double maxR) {
     if (pool.empty() || count <= 0) return;
+    // Never spawn a chapter/story/final/mini boss as a Breach Incursion wave mob.
+    std::vector<std::string_view> safePool;
+    safePool.reserve(pool.size());
+    for (const std::string& id : pool) {
+      if (!ctx_.sys.monsters->IsZoneBossMonster(id)) safePool.emplace_back(id);
+    }
+    if (safePool.empty()) {
+      if (const MonsterDef* fb = pickNonBossFallback()) safePool.emplace_back(fb->id);
+    }
+    if (safePool.empty()) return;
     for (int32_t i = 0; i < count; ++i) {
-      const std::string& mid = pool[static_cast<size_t>(SmIntRange(sm, 0, static_cast<int32_t>(pool.size()) - 1))];
+      const std::string_view mid =
+          safePool[static_cast<size_t>(SmIntRange(sm, 0, static_cast<int32_t>(safePool.size()) - 1))];
       const MonsterDef* base = ctx_.data.FindMonster(mid);
       if (base == nullptr) continue;
       MonsterDef scaled = *base;
@@ -457,8 +486,10 @@ void BreachIncursionSystem::StartNextWave() {
     if (instabilityTier_ < 2) UpdateInstability(0);  // ensure Wave 2 escalation syncs cleanly
   } else {
     // Wave 3: Breach Herald Champion (scaled elite champion with high Poise + boss-style telegraphed abilities)
-    // + vanguard escorts.
-    if (const MonsterDef* champBase = ctx_.data.FindMonster(zdef->championId)) {
+    // + vanguard escorts. Never spawn a chapter/story/final/mini boss as the Breach Champion.
+    const MonsterDef* champBase =
+        ctx_.sys.monsters->IsZoneBossMonster(zdef->championId) ? pickNonBossFallback() : ctx_.data.FindMonster(zdef->championId);
+    if (champBase != nullptr) {
       MonsterDef champ = *champBase;
       champ.level = (std::max)(champBase->level + 1, baseLv + 2);
       champ.elite = true;

@@ -176,6 +176,8 @@ class ABYSS_API MonsterSystem {
   // needed. With an approach the k-th of n monsters stands at approachDeg + 180 * ((k + 0.5) / n - 0.5) degrees (evenly
   // inside the half ring facing the approach) instead of 2 pi k / n. Scaling, role, chase and clamping are unchanged.
   std::vector<EntityId> SpawnDefendWave(Vec2 target, int32_t waveIndex, const DefendWaveSpec& spec = {});
+  // True if `defId` is any chapter/story/boss-intro/final/mini boss that must never spawn as a wave/event mob.
+  bool IsZoneBossMonster(std::string_view defId) const;
 
   // ---- abstract chip damage for quest actors (monsters 4.4; quests 3.9 / 3.10): no animation, RNG or defense ----
   // `apply(monster, damage)` receives each hit in order and returns false to stop the loop (the actor died: the web
@@ -489,7 +491,6 @@ class ABYSS_API MonsterSystem {
   void WakeDormant(MonsterInstance& m);
   bool StoryBossBlocked() const;  // M7: the story boss stays away before its quest is triggered or after turn-in (until chapter done)
   bool IsBossIntroMonster(std::string_view defId) const;
-  bool IsZoneBossMonster(std::string_view defId) const;
   bool MainQuestBossLocked(std::string_view defId) const;
   // An Active quest of the current zone has an unfinished Kill objective on `defId`.
   bool OpenQuestNeedsKill(std::string_view defId) const;
