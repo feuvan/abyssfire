@@ -2,8 +2,9 @@
 # Abyssfire 3A Asset Forge toolchain bootstrap & health check (macOS Apple Silicon / M5).
 #
 # Usage:
-#   unreal/Scripts/setup_3a_forge.sh          # install/verify Blender 5.x, .venv-3d, .venv-audio
-#   unreal/Scripts/setup_3a_forge.sh --check  # verify toolchain only (no installs, exits non-zero if missing)
+#   unreal/Scripts/setup_3a_forge.sh              # install/verify Rust Forge (sculta/hullyeah/bonedry), Blender, venvs
+#   unreal/Scripts/setup_3a_forge.sh --rust-only  # install/verify Pure-Rust 3D Forge only (zero Blender required)
+#   unreal/Scripts/setup_3a_forge.sh --check      # verify toolchain only (no installs, exits non-zero if missing)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,12 +19,15 @@ CACHE_DIR="$UNREAL_DIR/Art/pipeline/cache"
 
 CHECK_ONLY=0
 INSTALL_TORCH=0
+RUST_ONLY=0
+RUST_BIN_DIR="$HOME/.local/bin"
 for arg in "$@"; do
   case "$arg" in
     --check) CHECK_ONLY=1 ;;
     --with-torch) INSTALL_TORCH=1 ;;
+    --rust-only|--skip-blender) RUST_ONLY=1 ;;
     -h|--help)
-      sed -n '2,8p' "$0"
+      sed -n '2,9p' "$0"
       exit 0
       ;;
     *)
@@ -62,6 +66,50 @@ pick_python() {
     fi
   done
   return 1
+}
+
+check_rust_forge() {
+  mkdir -p "$RUST_BIN_DIR"
+  export PATH="$RUST_BIN_DIR:$HOME/.cargo/bin:$PATH"
+
+  local tmp_dir="/tmp/abyss_rust_forge_bootstrap"
+
+  if ! command -v hullyeah >/dev/null 2>&1; then
+    (( CHECK_ONLY )) && fail "hullyeah not found (run unreal/Scripts/setup_3a_forge.sh --rust-only)"
+    log "Installing hullyeah v0.4.0 (darwin-arm64-metal) into $RUST_BIN_DIR..."
+    rm -rf "$tmp_dir/hullyeah" && mkdir -p "$tmp_dir/hullyeah"
+    curl -fsSL -o "$tmp_dir/hullyeah.tar.gz" \
+      "https://github.com/wrong-nebula/hullyeah/releases/download/v0.4.0/hullyeah-v0.4.0-darwin-arm64-metal.tar.gz"
+    tar -xzf "$tmp_dir/hullyeah.tar.gz" -C "$tmp_dir/hullyeah"
+    find "$tmp_dir/hullyeah" -type f -name 'hullyeah' -exec cp {} "$RUST_BIN_DIR/hullyeah" \;
+    chmod +x "$RUST_BIN_DIR/hullyeah"
+    xattr -dr com.apple.quarantine "$RUST_BIN_DIR/hullyeah" 2>/dev/null || true
+  fi
+
+  if ! command -v bonedry >/dev/null 2>&1; then
+    (( CHECK_ONLY )) && fail "bonedry not found (run unreal/Scripts/setup_3a_forge.sh --rust-only)"
+    log "Installing bonedry v0.2.0 (macos-arm64) into $RUST_BIN_DIR..."
+    rm -rf "$tmp_dir/bonedry" && mkdir -p "$tmp_dir/bonedry"
+    curl -fsSL -o "$tmp_dir/bonedry.tar.gz" \
+      "https://github.com/wrong-nebula/bonedry/releases/download/v0.2.0/bonedry-macos-arm64.tar.gz"
+    tar -xzf "$tmp_dir/bonedry.tar.gz" -C "$tmp_dir/bonedry"
+    find "$tmp_dir/bonedry" -type f -name 'bonedry' -exec cp {} "$RUST_BIN_DIR/bonedry" \;
+    chmod +x "$RUST_BIN_DIR/bonedry"
+    xattr -dr com.apple.quarantine "$RUST_BIN_DIR/bonedry" 2>/dev/null || true
+  fi
+
+  if ! command -v sculta >/dev/null 2>&1; then
+    (( CHECK_ONLY )) && fail "sculta not found (run unreal/Scripts/setup_3a_forge.sh --rust-only)"
+    command -v cargo >/dev/null 2>&1 || fail "cargo not found; install Rust to build sculta from wrong-nebula/sculta"
+    log "Building native arm64 sculta from wrong-nebula/sculta..."
+    rm -rf "$tmp_dir/sculta"
+    git clone --depth 1 https://github.com/wrong-nebula/sculta.git "$tmp_dir/sculta"
+    (cd "$tmp_dir/sculta" && cargo build --release --bin sculta)
+    cp "$tmp_dir/sculta/target/release/sculta" "$RUST_BIN_DIR/sculta"
+    chmod +x "$RUST_BIN_DIR/sculta"
+  fi
+
+  log "Rust 3D Forge OK: $(sculta --version) | $(hullyeah --version) | $(bonedry --version)"
 }
 
 check_blender() {
@@ -167,6 +215,12 @@ check_ue_plugins() {
 }
 
 mkdir -p "$CACHE_DIR"
+
+check_rust_forge
+if (( RUST_ONLY )); then
+  log "Pure-Rust 3D Forge check passed (--rust-only, zero Blender dependency)."
+  exit 0
+fi
 
 check_blender
 check_cli_tools

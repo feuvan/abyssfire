@@ -398,6 +398,14 @@ class Clip:
     def content_path(self) -> str:
         return f"{paths.CONTENT_ROOT}/{self.folder}/{self.asset}"
 
+    @property
+    def source(self) -> Path:
+        return self.fbx
+
+    @property
+    def is_gltf(self) -> bool:
+        return self.fbx.suffix.lower() in (".glb", ".gltf")
+
 
 @dataclass
 class Socket:
@@ -413,6 +421,14 @@ class Lod:
     asset: str
     fbx: Path
     screen_size: float
+
+    @property
+    def source(self) -> Path:
+        return self.fbx
+
+    @property
+    def is_gltf(self) -> bool:
+        return self.fbx.suffix.lower() in (".glb", ".gltf")
 
 
 @dataclass
@@ -438,6 +454,14 @@ class Asset:
     @property
     def content_path(self) -> str:
         return f"{paths.CONTENT_ROOT}/{self.folder}/{self.name}"
+
+    @property
+    def source(self) -> Path:
+        return self.fbx
+
+    @property
+    def is_gltf(self) -> bool:
+        return self.fbx.suffix.lower() in (".glb", ".gltf")
 
     @property
     def toon_parent(self) -> str:
@@ -589,6 +613,25 @@ def _folder_of(fbx: str, category: str) -> str:
     if "/" in rel:
         return rel.rsplit("/", 1)[0]
     return category or "Misc"
+
+
+def _source_rel(raw: dict[str, Any]) -> str:
+    """Mesh source path relative to Export/: supports `glb` (Sculta/Hullyeah/BoneDry), `source`, or legacy `fbx`."""
+    for key in ("glb", "source", "fbx"):
+        val = str(raw.get(key) or "").strip()
+        if val:
+            return val
+    return ""
+
+
+def _source_stem(rel: str) -> str:
+    """Asset stem stripped of compound suffixes like `.ue.glb`, `.glb`, `.gltf`, or `.fbx`."""
+    name = Path(rel).name
+    lower = name.lower()
+    for ext in (".ue.glb", ".ue.usda", ".glb", ".gltf", ".fbx"):
+        if lower.endswith(ext):
+            return name[:-len(ext)]
+    return Path(rel).stem
 
 
 def _pascal(token: str) -> str:
@@ -761,9 +804,9 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
             problems.append(Problem("error", subject, "not a valid UE asset name"))
             skipped.append(name)
             continue
-        fbx_rel = str(raw.get("fbx") or "")
+        fbx_rel = _source_rel(raw)
         if not fbx_rel:
-            problems.append(Problem("error", subject, "no `fbx` field"))
+            problems.append(Problem("error", subject, "no `fbx` or `glb` field"))
             skipped.append(name)
             continue
         category = str(raw.get("category") or "")
@@ -772,8 +815,8 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
         expected_prefix = "SK_" if kind == "SkeletalMesh" else "SM_"
         if not name.startswith(expected_prefix):
             problems.append(Problem("warning", subject, f"{kind} names should start with {expected_prefix}"))
-        if Path(fbx_rel).stem != name:
-            problems.append(Problem("warning", subject, f"fbx file name {Path(fbx_rel).name} differs from the asset name "
+        if _source_stem(fbx_rel) != name:
+            problems.append(Problem("warning", subject, f"source file name {Path(fbx_rel).name} differs from the asset name "
                                     "(Interchange names the asset after the source; the build renames it)"))
         asset = Asset(name=name, kind=kind, category=category, folder=folder, fbx=fbx,
                       skeleton=str(raw.get("skeleton") or ""), height_cm=float(raw.get("heightCm") or 0.0))
@@ -787,7 +830,8 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
                     if tpath.is_file():
                         asset.pbr_textures[param] = str(tinfo["name"])
         if not fbx.is_file():
-            problems.append(Problem("error", subject, f"FBX missing: {fbx}"))
+            src_kind = "GLB" if fbx.suffix.lower() in (".glb", ".gltf") else "FBX"
+            problems.append(Problem("error", subject, f"{src_kind} missing: {fbx}"))
             skipped.append(name)
             continue
         if asset.skeletal and not asset.skeleton:
@@ -836,7 +880,7 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
             clip_names: set[str] = set()
             for clip_raw in raw.get("anims") or []:
                 cname = str(clip_raw.get("asset") or "")
-                cfbx_rel = str(clip_raw.get("fbx") or "")
+                cfbx_rel = _source_rel(clip_raw)
                 if not cname or not cfbx_rel:
                     problems.append(Problem("error", subject, f"clip without asset / fbx: {clip_raw.get('name')}"))
                     continue
@@ -846,7 +890,8 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
                 clip_names.add(cname)
                 cfbx = export_dir / cfbx_rel
                 if not cfbx.is_file():
-                    problems.append(Problem("error", subject, f"clip FBX missing: {cfbx}"))
+                    c_kind = "GLB" if cfbx.suffix.lower() in (".glb", ".gltf") else "FBX"
+                    problems.append(Problem("error", subject, f"clip {c_kind} missing: {cfbx}"))
                     continue
                 clip = Clip(
                     name=str(clip_raw.get("name") or cname),
@@ -880,10 +925,11 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
                     clip.additive_base_frame = int(base.get("frame") or 0)
                 asset.clips.append(clip)
             for lod_raw in raw.get("lods") or []:
-                lfbx_rel = str(lod_raw.get("fbx") or "")
+                lfbx_rel = _source_rel(lod_raw)
                 lfbx = export_dir / lfbx_rel
                 if not lfbx_rel or not lfbx.is_file():
-                    problems.append(Problem("warning", subject, f"LOD FBX missing: {lfbx} (LOD skipped)"))
+                    l_kind = "GLB" if lfbx.suffix.lower() in (".glb", ".gltf") else "FBX"
+                    problems.append(Problem("warning", subject, f"LOD {l_kind} missing: {lfbx} (LOD skipped)"))
                     continue
                 asset.lods.append(Lod(index=int(lod_raw.get("index") or 1), asset=str(lod_raw.get("asset") or ""),
                                       fbx=lfbx, screen_size=float(lod_raw.get("screenSize") or 0.3)))

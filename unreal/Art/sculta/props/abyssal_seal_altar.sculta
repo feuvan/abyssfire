@@ -1,0 +1,23 @@
+# Abyssfire Ch5 Abyss Rift — Abyssal Seal Altar (Pure-Rust Sculta-Pipe)
+# Dark-fantasy basalt ritual dais with four rune obelisks and a suspended glowing ember crystal.
+# Canonical Z-up meters (height ~2.4m, footprint ~2.2m x 2.2m).
+
+# Two-tier octagonal basalt plinth with recessed ash basin
+plinth_low = cyl(1.12, 0.24, segs=8) | bevel("top_rim", 0.04, segs=1) | align_z0(0.0)
+plinth_mid = cyl(0.86, 0.28, segs=8) | bevel("top_rim", 0.03, segs=1) | align_z0(0.22)
+pedestal = cyl(0.42, 0.72, segs=8) | bevel("top_rim", 0.03, segs=1) | align_z0(0.48)
+basin_cut = cyl(0.30, 0.16, segs=8) | align_z0(1.08)
+
+altar_stone = (plinth_low | add(plinth_mid) | add(pedestal) | cut(basin_cut)) | mat("BasaltStone", color=(0.11, 0.10, 0.12), metallic=0.08, roughness=0.84)
+
+# Four angled perimeter obelisk pylons guarding the seal
+_pylon = cone(0.15, 0.06, 1.35, segs=6) | bevel("top_rim", 0.015, segs=1) | align_z0(0.22)
+pylons = _pylon | radial(4, r=0.82, axis="z") | mat("ObsidianPylon", color=(0.08, 0.08, 0.10), metallic=0.18, roughness=0.72)
+
+# Forged dark-iron binding ring around the upper pedestal
+iron_ring = torus(0.45, 0.045, segs=24, rings=10) | move(0, 0, 1.12) | mat("DarkIron", color=(0.18, 0.16, 0.15), metallic=0.88, roughness=0.38)
+
+# Suspended faceted abyssal ember seal crystal
+_shard_top = cone(0.22, 0.005, 0.56, segs=6) | align_z0(1.78)
+_shard_bot = cone(0.005, 0.22, 0.42, segs=6) | align_z0(1.36)
+seal_crystal = (_shard_top | add(_shard_bot)) | mat("AbyssEmberCrystal", color=(0.95, 0.28, 0.08), metallic=0.10, roughness=0.22, emissive=(2.8, 0.65, 0.14))

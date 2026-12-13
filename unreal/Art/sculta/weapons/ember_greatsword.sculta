@@ -1,0 +1,22 @@
+# Abyssfire Dark-Fantasy Weapon — Ember Greatsword (Pure-Rust Sculta-Pipe)
+# Total length ~1.42m along +Z with grip centered at origin for right-hand weapon socket mounting.
+
+# Wrapped leather grip & beveled pommel
+pommel = sphere(0.055, segs=12, rings=8) | scale(1.0, 0.8, 1.15) | move(0, 0, -0.24)
+grip = cyl(0.024, 0.28, segs=12) | move(0, 0, -0.08)
+
+# Flared dark-iron crossguard with upturned quillons
+guard_core = box(0.32, 0.055, 0.055) | bevel("all", 0.01, segs=1) | move(0, 0, 0.08)
+quillon_l = cone(0.032, 0.012, 0.12, segs=6) | rot(0, -68, 0) | move(-0.18, 0, 0.11)
+quillon_r = cone(0.032, 0.012, 0.12, segs=6) | rot(0, 68, 0) | move(0.18, 0, 0.11)
+hilt = (pommel | add(grip) | add(guard_core) | add(quillon_l) | add(quillon_r)) | mat("DarkIronHilt", color=(0.16, 0.14, 0.14), metallic=0.86, roughness=0.40)
+
+# Broad double-edged fuller blade tapering to a needle point
+blade_body = loft([
+    (0.11, [(-0.068, 0.0), (0.0, 0.022), (0.068, 0.0), (0.0, -0.022)]),
+    (0.92, [(-0.052, 0.0), (0.0, 0.018), (0.052, 0.0), (0.0, -0.018)]),
+    (1.18, [(-0.004, 0.0), (0.0, 0.004), (0.004, 0.0), (0.0, -0.004)]),
+]) | mat("AshenSteel", color=(0.44, 0.42, 0.45), metallic=0.92, roughness=0.28)
+
+# Glowing ember rune core embedded at the ricasso
+rune_gem = sphere(0.032, segs=10, rings=8) | scale(1.0, 0.6, 1.35) | move(0, 0, 0.085) | mat("EmberRune", color=(1.0, 0.34, 0.08), metallic=0.05, roughness=0.20, emissive=(3.0, 0.72, 0.15))

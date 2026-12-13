@@ -207,13 +207,19 @@ def _package(obj: Any) -> str:
     return obj.get_path_name().split(".", 1)[0]
 
 
-def _take(objects: list[Any], cls: type, expected_name: str) -> Any:
+def _take(objects: list[Any], cls: type, expected_name: str, alt_name: str = "") -> Any:
     found = [o for o in objects if isinstance(o, cls)]
     if not found:
         return None
     for o in found:
         if o.get_name() == expected_name:
             return o
+    if alt_name:
+        want = alt_name.lower()
+        for o in found:
+            g = o.get_name().lower()
+            if g == want or g.endswith("_" + want):
+                return o
     return found[0]
 
 
@@ -429,7 +435,7 @@ def import_clip(ed: Editor, asset: Asset, clip: Clip, skeleton: Any, report: Bui
                                  make_pipeline("anim", skeleton, clip.fps, notes=notes, frames=clip.frames))
         for n in notes:
             report.compat_note(f"Interchange {n}", clip.asset)
-        seq = _take(objects, unreal.AnimSequence, clip.asset)
+        seq = _take(objects, unreal.AnimSequence, clip.asset, alt_name=clip.name)
         if seq is None:
             raise BuildError(f"{clip.fbx.name} did not produce an animation (got {[type(o).__name__ for o in objects]})")
         seq = _move_to(ed, seq, target, report)
@@ -510,7 +516,7 @@ def import_static(ed: Editor, asset: Asset, report: BuildReport, force: bool) ->
         raise BuildError(f"{asset.fbx.name} did not produce a static mesh (got {[type(o).__name__ for o in objects]})")
     extra_meshes = [o for o in objects if isinstance(o, unreal.StaticMesh) and o != mesh]
     if extra_meshes:
-        report.warning(f"{asset.name}: the FBX produced {len(extra_meshes) + 1} static meshes; keeping {mesh.get_name()}")
+        report.warning(f"{asset.name}: {asset.fbx.name} produced {len(extra_meshes) + 1} static meshes; keeping {mesh.get_name()}")
     mesh = _move_to(ed, mesh, target, report)
     _discard_extras(ed, objects, [mesh], report)
     if ed.smes is not None:

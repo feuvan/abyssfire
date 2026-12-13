@@ -1,0 +1,29 @@
+// Abyssfire Pure-Rust Skeletal + Animation Demo (BoneDry-Pipe -> UE 5 .ue.glb)
+// Geodesic Voxel + CoR skinned dark warden with runtime weapon socket (`weapon_R`) & XPBD cloak.
+// Note: Weapons are forged separately via Sculta and mounted onto `weapon_R` in UE5 at runtime,
+// keeping the character SkeletalMesh to a single clean Skeleton + Mesh.
+
+rig = biped_rig("abyss_warden", res=24, stiffness=0.55, cor=true, mode="cor")
+  | socket("weapon_R", parent="forearm_R", at=(0.0, 0.0, -0.22), rot=(0, 75, 0))
+  | cloth_cape("cloak", attach="chest", width_top=0.38, width_bottom=0.68, length=0.95, cols=6, rows=8, color=(0.34, 0.08, 0.10))
+
+idle = rig
+  | animate(name="Idle", duration=1.20, fps=30, loop=true)
+  | idle_breathe(amp=0.9)
+  | cloth_sim(wind=(-0.35, 0.0, 0.0), gust=0.2, substeps=6, iterations=5)
+
+run = rig
+  | animate(name="Run", duration=0.80, fps=30, loop=true)
+  | run_cycle(speed=3.0, stride=1.20)
+  | cloth_sim(wind=(-1.4, 0.1, 0.0), gust=0.45, substeps=6, iterations=5)
+
+slash = rig
+  | animate(name="Attack01", duration=0.80, fps=30, loop=false)
+  | swing_attack(arm="right", damage=45, radius=0.26)
+  | two_hand_grip(arm="left")
+  | foot_lock(thresh=0.06)
+  | event("vfx_slash", at=0.32, value="impact")
+  | cloth_sim(wind=(-1.6, 0.15, 0.0), gust=0.55, substeps=6, iterations=5)
+
+pack = pack_clips([idle, run, slash])
+  | lint(swept_collision=false)
