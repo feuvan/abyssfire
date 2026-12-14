@@ -134,6 +134,7 @@ namespace
 		EAbyssInputAction::PanelSettings,
 		EAbyssInputAction::PanelPets,
 		EAbyssInputAction::PanelEmberTower,
+		EAbyssInputAction::ToggleDebugHud,
 	};
 }
 
@@ -670,6 +671,16 @@ void AAbyssPlayerController::HandleAbyssActionStarted(EAbyssInputAction Action)
 		if (UiRoot == nullptr || !UiRoot->HandleBack())
 		{
 			UE_LOG(LogAbyssInput, Verbose, TEXT("Back not consumed (no UI root or nothing to close)"));
+		}
+		return;
+	}
+	if (Action == EAbyssInputAction::ToggleDebugHud)
+	{
+		if (AbyssGame != nullptr)
+		{
+			FAbyssUserSettings Updated = AbyssGame->GetUserSettings();
+			Updated.bShowDebugHud = !Updated.bShowDebugHud;
+			AbyssGame->ApplyUserSettings(Updated);
 		}
 		return;
 	}

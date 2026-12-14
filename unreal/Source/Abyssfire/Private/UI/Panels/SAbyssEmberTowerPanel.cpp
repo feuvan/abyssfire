@@ -146,13 +146,55 @@ void SAbyssEmberTowerPanel::Construct(const FArguments& InArgs, const TSharedRef
 	}
 }
 
+static uint64 AbyssEmberTower_StateHash(const abyss::Snapshot& Snap, bool bDying)
+{
+	uint64 H = 14695981039346656037ull;
+	auto Mix = [&H](uint64 V)
+	{
+		H ^= V;
+		H *= 1099511628211ull;
+	};
+	const abyss::HomesteadSnapshot& Home = Snap.homesteadView;
+	Mix(bDying ? 1ull : 0ull);
+	Mix(Home.towerUnlocked ? 1ull : 0ull);
+	Mix(Home.inTower ? 1ull : 0ull);
+	Mix(static_cast<uint64>(Home.embers));
+	Mix(static_cast<uint64>(Snap.hero.gold));
+	Mix(static_cast<uint64>(Home.wings.size()));
+	for (const abyss::HomesteadWingView& W : Home.wings)
+	{
+		Mix(W.unlocked ? 1ull : 0ull);
+		Mix(static_cast<uint64>(W.level));
+		Mix(W.canUpgrade ? 1ull : 0ull);
+	}
+	Mix(static_cast<uint64>(Home.gardenStock));
+	Mix(Home.expeditionComplete ? 1ull : 0ull);
+	Mix(Home.expeditionActive ? 1ull : 0ull);
+	Mix(static_cast<uint64>(FMath::CeilToInt(Home.expeditionRemainingMs / 1000.0)));
+	Mix(Home.blessingActive ? 1ull : 0ull);
+	Mix(static_cast<uint64>(FMath::CeilToInt(Home.blessingRemainingMs / 1000.0)));
+	Mix(static_cast<uint64>(Snap.labyrinth.deepestFloor));
+	Mix(static_cast<uint64>(Snap.labyrinth.bestStreak));
+	Mix(static_cast<uint64>(Snap.labyrinth.totalRuns));
+	Mix(Snap.labyrinth.active ? 1ull : 0ull);
+	return H;
+}
+
 bool SAbyssEmberTowerPanel::MaybeRefresh(const abyss::Snapshot& Snap, double Now)
 {
 	if (!bDirty && LastRefreshTime >= 0.0 && (Now - LastRefreshTime) < 0.35)
 	{
 		return false;
 	}
+	const uint64 Hash = AbyssEmberTower_StateHash(Snap, Ctx->IsHeroDying());
+	if (!bDirty && bHasStateHash && Hash == LastStateHash)
+	{
+		LastRefreshTime = Now;
+		return false;
+	}
 	Refresh(Snap);
+	LastStateHash = Hash;
+	bHasStateHash = true;
 	LastRefreshTime = Now;
 	bDirty = false;
 	return true;
@@ -163,6 +205,8 @@ void SAbyssEmberTowerPanel::Refresh(const abyss::Snapshot& Snap)
 	if (ContentHost.IsValid())
 	{
 		ContentHost->SetContent(BuildContent(Snap));
+		LastStateHash = AbyssEmberTower_StateHash(Snap, Ctx->IsHeroDying());
+		bHasStateHash = true;
 	}
 }
 

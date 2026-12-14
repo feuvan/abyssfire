@@ -18,6 +18,7 @@
 #include "UI/Hud/AbyssHudState.h"
 
 class SBox;
+class STextBlock;
 class SVerticalBox;
 
 /** 6.10 combat log: last 8 lines; desktop framed + expanded, touch collapsed (3 newest < 12 s) unless toggled. */
@@ -57,9 +58,11 @@ private:
 
 	TSharedPtr<FAbyssUiContext> Ctx;
 	TSharedPtr<SVerticalBox> Lines;
+	TSharedPtr<STextBlock> PooledSlots[8];
 	TArray<FLine> Buffer;
 	bool bExpanded = true;
 	bool bTouch = false;
+	bool bStructureDirty = true;
 	double NextCollapsedRefresh = 0.0;
 	/** Lines or mode changed since the last Rebuild: Tick rebuilds once per frame (audit F3). */
 	bool bDirty = false;

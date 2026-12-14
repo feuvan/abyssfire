@@ -27,6 +27,7 @@
 #include "UI/Hud/SAbyssHudBottom.h"
 #include "UI/Hud/SAbyssHudWidgets.h"
 #include "UI/Hud/SAbyssBreachHudOverlay.h"
+#include "UI/Hud/SAbyssDebugOverlay.h"
 #include "UI/Hud/SAbyssLabyrinthHudOverlay.h"
 #include "UI/Hud/SAbyssMinimap.h"
 #include "UI/Hud/SAbyssNotices.h"
@@ -53,6 +54,7 @@ void SAbyssHud::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiCon
 	SAssignNew(PetMedallion, SAbyssPetMedallion, InContext, StateRef);
 	SAssignNew(LabyrinthOverlay, SAbyssLabyrinthHudOverlay, InContext);
 	SAssignNew(BreachOverlay, SAbyssBreachHudOverlay, InContext);
+	SAssignNew(DebugOverlay, SAbyssDebugOverlay, InContext);
 	SAssignNew(Notices, SAbyssNotices, InContext);
 
 	SAssignNew(EmberTowerButtonBox, SBox)
@@ -143,6 +145,7 @@ void SAbyssHud::RebuildLayout()
 		Place(DodgePlate.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 12.0), FVector2D(0.0, 0.0));
 		Place(EmberTowerButtonBox.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(142.0, 12.0), FVector2D(0.0, 0.0));
 		Place(Buffs.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 44.0), FVector2D(0.0, 0.0));
+		Place(DebugOverlay.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 84.0), FVector2D(0.0, 0.0));
 		Place(TargetFrame.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 10.0), FVector2D(0.5, 0.0));
 		Place(BossBar.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 48.0), FVector2D(0.5, 0.0));
 		Place(InfoPlate.ToSharedRef(), FAnchors(1.f, 0.f), FVector2D(-222.0, 12.0), FVector2D(0.0, 0.0));
@@ -158,6 +161,7 @@ void SAbyssHud::RebuildLayout()
 		Place(CombatLog.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(16.0, CombatLog->IsExpanded() ? 130.0 : 458.0 - LogSize.Y), FVector2D(0.0, 0.0));
 		Place(Buffs.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(16.0, 92.0), FVector2D(0.0, 0.0));
 		Place(EmberTowerButtonBox.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(16.0, 130.0), FVector2D(0.0, 0.0));
+		Place(DebugOverlay.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(16.0, 166.0), FVector2D(0.0, 0.0));
 		Place(TargetFrame.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(-96.0 + TargetFrameX, 10.0), FVector2D(0.5, 0.0));
 		Place(BossBar.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 48.0), FVector2D(0.5, 0.0));
 		Place(InfoPlate.ToSharedRef(), FAnchors(1.f, 0.f), FVector2D(-222.0, 130.0), FVector2D(0.0, 0.0));
@@ -181,6 +185,10 @@ void SAbyssHud::OnSessionStarted()
 	State->bTouch = Ctx->IsTouch();
 	CombatLog->Clear();
 	Notices->Clear();
+	if (DebugOverlay.IsValid())
+	{
+		DebugOverlay->Reset();
+	}
 	bTrackerDirty = true;
 	if (bLayoutTouch != Ctx->IsTouch())
 	{
@@ -225,6 +233,10 @@ void SAbyssHud::Sync(const abyss::Snapshot& Snap, const FAbyssFrameInfo& Frame)
 	if (BreachOverlay.IsValid())
 	{
 		BreachOverlay->Sync(Snap);
+	}
+	if (DebugOverlay.IsValid())
+	{
+		DebugOverlay->Sync(Snap, Frame);
 	}
 	if (EmberTowerButtonBox.IsValid())
 	{

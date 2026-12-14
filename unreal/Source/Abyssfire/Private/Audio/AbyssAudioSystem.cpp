@@ -376,6 +376,11 @@ void UAbyssAudioSystem::Deinitialize()
 		Hero->OnCharacterNotify.Remove(HeroNotifyHandle);
 	}
 	BoundHero.Reset();
+	if (AudioPreloadHandle.IsValid())
+	{
+		AudioPreloadHandle->CancelHandle();
+		AudioPreloadHandle.Reset();
+	}
 	StopAllSfx();
 	StopAllMusic();
 	StopRemakeAmbience(0.f);
@@ -440,27 +445,78 @@ void UAbyssAudioSystem::PreloadSounds()
 	}
 	bPreloaded = true;
 	const double Start = FPlatformTime::Seconds();
-	int32 Loaded = 0;
+
+	// Collect all sound paths and stream them asynchronously on IO worker threads instead of blocking the GameThread
+	// with 200+ synchronous TryLoad() calls on the first MainMenu frame.
+	TArray<FSoftObjectPath> Paths;
+	TArray<FName> AssetNames;
+	TSet<FName> Seen;
+	const auto Enqueue = [&](FName AssetName)
+	{
+		if (AssetName.IsNone() || Seen.Contains(AssetName) || Sounds.Contains(AssetName) || MissingSounds.Contains(AssetName))
+		{
+			return;
+		}
+		const FAbyssAudioAssetDef Def = Manifest.ResolveAsset(AssetName, AbyssAudioSystemPrivate::SfxFolder);
+		if (!Def.Path.IsNull())
+		{
+			Seen.Add(AssetName);
+			AssetNames.Add(AssetName);
+			Paths.Add(Def.Path);
+		}
+	};
+
 	for (const TPair<FName, FAbyssAudioAssetDef>& Pair : Manifest.GetAssets())
 	{
-		if (GetSound(Pair.Key, AbyssAudioSystemPrivate::SfxFolder) != nullptr)
-		{
-			++Loaded;
-		}
+		Enqueue(Pair.Key);
 	}
 	if (!Manifest.IsFromFile())
 	{
-		// Without a manifest the core's cue table lists the SFX.
 		for (const TPair<FName, FAbyssAudioCueDef>& Pair : Manifest.GetCues())
 		{
 			for (const FName Asset : Pair.Value.Assets)
 			{
-				Loaded += GetSound(Asset, AbyssAudioSystemPrivate::SfxFolder) != nullptr ? 1 : 0;
+				Enqueue(Asset);
 			}
 		}
 	}
-	UE_LOG(LogAbyss, Log, TEXT("Audio: %d sounds loaded (%d missing) in %.0f ms"), Loaded, MissingSounds.Num(),
-		(FPlatformTime::Seconds() - Start) * 1000.0);
+	if (Paths.IsEmpty())
+	{
+		return;
+	}
+
+	TWeakObjectPtr<UAbyssAudioSystem> WeakThis(this);
+	AudioPreloadHandle = AudioStreamable.RequestAsyncLoad(
+		MoveTemp(Paths),
+		FStreamableDelegate::CreateLambda([WeakThis, AssetNames = MoveTemp(AssetNames), Start]()
+		{
+			UAbyssAudioSystem* Self = WeakThis.Get();
+			if (Self == nullptr)
+			{
+				return;
+			}
+			int32 Loaded = 0;
+			for (const FName AssetName : AssetNames)
+			{
+				if (Self->Sounds.Contains(AssetName) || Self->MissingSounds.Contains(AssetName))
+				{
+					continue;
+				}
+				const FAbyssAudioAssetDef Def = Self->Manifest.ResolveAsset(AssetName, AbyssAudioSystemPrivate::SfxFolder);
+				if (USoundBase* Sound = Cast<USoundBase>(Def.Path.ResolveObject()))
+				{
+					Self->Sounds.Add(AssetName, Sound);
+					++Loaded;
+				}
+			}
+			Self->AudioPreloadHandle.Reset();
+			UE_LOG(LogAbyss, Log, TEXT("Audio: %d sounds async-preloaded in %.0f ms"), Loaded,
+				(FPlatformTime::Seconds() - Start) * 1000.0);
+		}),
+		FStreamableManager::DefaultAsyncLoadPriority,
+		/*bManageActiveHandle*/ false,
+		/*bStartStalled*/ false,
+		TEXT("AbyssAudioPreload"));
 }
 
 USoundBase* UAbyssAudioSystem::GetSound(FName AssetName, const TCHAR* FallbackFolder)

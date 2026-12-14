@@ -125,15 +125,18 @@ namespace AbyssPlatform
 		}
 #if PLATFORM_MAC
 		// UE 5.8 Mac targets Apple Silicon exclusively (M1-M5).
-		// Base Apple M1 (7-8 core GPU) or 8 GB unified memory Macs default Auto to High (Tier 2: crisp 4K CSM shadows,
-		// SSAO, TSR, bloom & dark-fantasy grading without Lumen/VSM memory pressure); M1 Pro/Max/Ultra and M2+ with
-		// >= 16 GB default to Epic (Tier 3). Users can still select any tier manually in Settings.
+		// Base 7-10 core M1/M2/M3 Macs (non Pro/Max/Ultra) or 8 GB Macs default Auto to High (crisp 4K CSM shadows,
+		// SSAO, sharpened TSR, 16x Anisotropy & dark-fantasy grading at 60-120 FPS); Pro/Max/Ultra and M4/M5+ with
+		// >= 16 GB default to Epic (Lumen + VSM + TSR 1440p->Retina). Users can still switch any tier in Settings.
 		const FString CpuBrand = FPlatformMisc::GetCPUBrand();
-		const bool bIsBaseM1 = CpuBrand.Contains(TEXT("Apple M1"))
-			&& !CpuBrand.Contains(TEXT("Pro"))
-			&& !CpuBrand.Contains(TEXT("Max"))
-			&& !CpuBrand.Contains(TEXT("Ultra"));
-		if (MemoryGB >= 16 && !bIsBaseM1)
+		const bool bIsProMaxUltra = CpuBrand.Contains(TEXT("Pro"))
+			|| CpuBrand.Contains(TEXT("Max"))
+			|| CpuBrand.Contains(TEXT("Ultra"));
+		const bool bIsBaseEarlySilicon = !bIsProMaxUltra && (
+			CpuBrand.Contains(TEXT("Apple M1"))
+			|| CpuBrand.Contains(TEXT("Apple M2"))
+			|| CpuBrand.Contains(TEXT("Apple M3")));
+		if (MemoryGB >= 16 && !bIsBaseEarlySilicon)
 		{
 			return EAbyssQualityTier::Epic;
 		}

@@ -41,6 +41,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/StreamableManager.h"
 #include "Math/RandomStream.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
@@ -484,4 +485,6 @@ private:
 	int32 LastFootstepVariant = INDEX_NONE;
 	double LastPreviewSec = -1000.0;
 	bool bInSession = false;
+	FStreamableManager AudioStreamable;
+	TSharedPtr<FStreamableHandle> AudioPreloadHandle;
 };

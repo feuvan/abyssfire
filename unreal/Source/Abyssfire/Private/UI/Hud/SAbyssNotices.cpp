@@ -271,6 +271,7 @@ void SAbyssNotices::PaintLoot(FAbyssPainter& P, const FVector2D& Size, double No
 		const double Squeeze = LabelSize.X > MaxW ? MaxW / LabelSize.X : 1.0;
 		Faded.TextCentered(Pos + FVector2D(SlotSize + 10.0 * Scale + FMath::Min(LabelSize.X, MaxW) * 0.5, CardSize.Y * 0.5), Notice.Label, Font,
 			Notice.Color, static_cast<float>(Squeeze));
+		P.Layer = Faded.Layer;
 	}
 }
 
@@ -413,6 +414,7 @@ void SAbyssNotices::PaintToasts(FAbyssPainter& P, const FVector2D& Size, double 
 		Faded.Tint = P.Tint * FLinearColor(1.f, 1.f, 1.f, Alpha);
 		Faded.Frame(Pos, BoxSize, 2, Toast.Color, 0.f, 0.92f);
 		Faded.TextCentered(Pos + BoxSize * 0.5, Toast.Text, Font, Toast.Color);
+		P.Layer = Faded.Layer;
 		Y += 36.0;
 	}
 }
@@ -454,4 +456,5 @@ void SAbyssNotices::PaintAchievement(FAbyssPainter& P, const FVector2D& Size, do
 	Faded.Star(Medal, 12.f, 5.f, C.GoldBright);
 	Faded.Text(Pos + FVector2D(60.0, 10.0), Toast.Title, Ctx->Style().Body(14.f, true, 2), C.GoldBright);
 	Faded.Text(Pos + FVector2D(60.0, 34.0), Toast.Detail, Ctx->Style().Body(11.f, false, 1), C.TextSoft);
+	P.Layer = Faded.Layer;
 }

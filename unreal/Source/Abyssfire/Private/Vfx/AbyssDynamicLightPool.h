@@ -64,6 +64,12 @@ private:
 		uint64 SourceKey = 0;
 		bool bCastShadow = false;
 		float ShadowHoldSec = 0.f;
+		bool bApplied = false;
+		FVector LastLocation = FVector::ZeroVector;
+		FLinearColor LastColor = FLinearColor::Black;
+		float LastIntensity = -1.f;
+		float LastRadiusCm = -1.f;
+		float LastVolumetricScattering = -1.f;
 	};
 
 	uint64 NextBurstId = 1;

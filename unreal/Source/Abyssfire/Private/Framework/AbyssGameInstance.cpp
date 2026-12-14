@@ -2,6 +2,8 @@
 
 #include "Abyssfire.h"
 #include "Async/Async.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -261,6 +263,12 @@ void UAbyssGameInstance::SetAppState(EAbyssAppState NewState)
 	}
 	UE_LOG(LogAbyss, Log, TEXT("App state %s -> %s"), LexToString(AppState), LexToString(NewState));
 	AppState = NewState;
+	if (GEngine != nullptr && GEngine->GameViewport != nullptr)
+	{
+		// MainMenu / Boot / DataError are 100% opaque Slate UI: disable 3D world rendering so the menu never pays
+		// Lumen/VSM/VolumetricFog/Metal-PSO compilation stalls behind the title screen.
+		GEngine->GameViewport->bDisableWorldRendering = (NewState != EAbyssAppState::InGame);
+	}
 	AbyssPlatform::SetScreenSaverAllowed(NewState != EAbyssAppState::InGame);
 	OnAppStateChanged.Broadcast(NewState);
 	if (IAbyssUiRoot* Root = GetUiRoot())
@@ -275,6 +283,10 @@ void UAbyssGameInstance::NotifyGameWorldReady(UWorld* World)
 	if (AppState == EAbyssAppState::Boot)
 	{
 		SetAppState(IsDataReady() ? EAbyssAppState::MainMenu : EAbyssAppState::DataError);
+	}
+	else if (GEngine != nullptr && GEngine->GameViewport != nullptr)
+	{
+		GEngine->GameViewport->bDisableWorldRendering = (AppState != EAbyssAppState::InGame);
 	}
 	if (AppState == EAbyssAppState::DataError)
 	{

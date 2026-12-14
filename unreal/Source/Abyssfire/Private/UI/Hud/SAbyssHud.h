@@ -20,6 +20,7 @@ class SAbyssBossBar;
 class SAbyssBreachHudOverlay;
 class SAbyssBuffRow;
 class SAbyssCombatLog;
+class SAbyssDebugOverlay;
 class SAbyssDodgePlate;
 class SAbyssHudBottom;
 class SAbyssInfoPlate;
@@ -79,6 +80,7 @@ private:
 	TSharedPtr<SAbyssPetMedallion> PetMedallion;
 	TSharedPtr<SAbyssLabyrinthHudOverlay> LabyrinthOverlay;
 	TSharedPtr<SAbyssBreachHudOverlay> BreachOverlay;
+	TSharedPtr<SAbyssDebugOverlay> DebugOverlay;
 	TSharedPtr<SBox> EmberTowerButtonBox;
 	TSharedPtr<SAbyssNotices> Notices;
 	TWeakPtr<SAbyssTouchControls> TouchControls;

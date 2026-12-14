@@ -74,6 +74,7 @@
     "ui.settings.damageNumbers": "U9",
     "ui.settings.classicClickToMove": "3A",
     "ui.settings.autoCombatChase": "3A",
+    "ui.settings.showDebugHud": "3A",
     "ui.hud.rmbEmptyTip": "3A",
     "ui.hud.slotEmptyTip": "3A",
     "ui.hud.pickRmbSkill": "3A",
@@ -142,7 +143,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 3164,
+  "keyCount": 3165,
   "strings": {
     "boot.title": "Abyssfire",
     "boot.subtitle": "A B Y S S F I R E",
@@ -2574,6 +2575,7 @@
     "ui.settings.damageNumbers": "Damage numbers",
     "ui.settings.classicClickToMove": "Classic Click-to-Move",
     "ui.settings.autoCombatChase": "Auto-Combat Chase",
+    "ui.settings.showDebugHud": "Perf & Debug (`)",
     "ui.hud.rmbEmptyTip": "Right-Click Core Skill Slot\nRight-click to choose a skill, or drag from Skill Tree (K).\nEmpty slot falls back to Parry / Heavy Attack.",
     "ui.hud.slotEmptyTip": "Empty Skill Slot\nRight-click to choose a skill, or drag from Skill Tree (K).",
     "ui.hud.pickRmbSkill": "Assign Right-Click Skill",

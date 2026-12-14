@@ -27,9 +27,10 @@ TEST_SUITE("combat3a_present")
 
 		CHECK_FALSE(ShouldCastDynamicLightShadows(0, false));
 		CHECK_FALSE(ShouldCastDynamicLightShadows(1, false));
-		CHECK(ShouldCastDynamicLightShadows(2, false));
+		CHECK_FALSE(ShouldCastDynamicLightShadows(2, false));
 		CHECK(ShouldCastDynamicLightShadows(3, false));
 		CHECK_FALSE(ShouldCastDynamicLightShadows(3, true));
+		CHECK(ShadowCastingLightCount == 2);
 
 		FLightEnvelope Env{ 0.04f, 0.06f, 0.30f };
 		CHECK(Env.TotalSec() == doctest::Approx(0.40f));
@@ -114,8 +115,10 @@ TEST_SUITE("combat3a_present")
 		CHECK_FALSE(UsesNextGenDesktop(3, true));
 		CHECK(EpicMaxDynamicLights == 64);
 
-		// Desktop Epic runs uncapped at 100% even on 4K (2160p) unless user overrides scale
-		CHECK(ScreenPercentageForTier(2160, 2.f, 3, false, false) == doctest::Approx(100.f));
+		// Desktop Epic targets 1440p internal TSR resolution (66.7% on 4K, 60% floor on 5K, 100% on <=1440p)
+		CHECK(ScreenPercentageForTier(1440, 2.f, 3, false, false) == doctest::Approx(100.f));
+		CHECK(ScreenPercentageForTier(2160, 2.f, 3, false, false) == doctest::Approx(66.6667f).epsilon(0.01));
+		CHECK(ScreenPercentageForTier(2880, 2.f, 3, false, false) == doctest::Approx(60.f));
 		// Explicit scale override falls back to ScreenPercentage formula
 		CHECK(ScreenPercentageForTier(2160, 1.5f, 3, false, true) == doctest::Approx(50.f));
 		// High tier (2) and Mobile still apply the 720 * scale cap

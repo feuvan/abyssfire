@@ -2099,12 +2099,15 @@ EntityId MonsterSystem::NearestAlive(Vec2 from, double maxRange) const {
   });
 }
 
-EntityId MonsterSystem::NearestAggro(Vec2 from) const {
-  int32_t extent = (std::max)(world_.cols, world_.rows);
-  if (extent <= 0 && ctx_.sys.zone != nullptr && ctx_.sys.zone->HasZone()) {
-    extent = (std::max)(ctx_.sys.zone->Map().cols, ctx_.sys.zone->Map().rows);
+EntityId MonsterSystem::NearestAggro(Vec2 from, double maxRange) const {
+  double range = maxRange;
+  if (!(range > 0.0)) {
+    int32_t extent = (std::max)(world_.cols, world_.rows);
+    if (extent <= 0 && ctx_.sys.zone != nullptr && ctx_.sys.zone->HasZone()) {
+      extent = (std::max)(ctx_.sys.zone->Map().cols, ctx_.sys.zone->Map().rows);
+    }
+    range = extent > 0 ? static_cast<double>(extent) : 1e9;
   }
-  const double range = extent > 0 ? static_cast<double>(extent) : 1e9;
   return grid_.FindNearestIf(from.x, from.y, range, [this](EntityId id) {
     const MonsterInstance* m = Find(id);
     return m != nullptr && m->IsAlive() && m->IsAggro();

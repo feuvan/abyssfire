@@ -188,6 +188,11 @@ def _surface(blend: str, shading_model: str = "MSM_UNLIT", two_sided: bool = Fal
 # M_AF_StylizedPBR / M_AF_Toon / M_AF_Toon_Foliage: DefaultLit Stylized PBR with true 3D tangent-space normal maps
 # perturbing real VertexNormalWS, ORM Metallic/Roughness/AO, Specular 0.5, and 25% stylized ramp Emissive floor +
 # 75% physically lit BaseColor for UE 5.8 Lumen GI, Virtual Shadow Maps, and dynamic spell lights.
+# Primary variants use BLEND_OPAQUE to restore Apple Silicon TBDR Early-Z / HSR and depth-only shadow passes;
+# occlusion fades swap onto translucent FadeGhost twins (M_AF_Toon_Fade), while M_AF_Toon_Ash keeps BLEND_MASKED.
+TOON_OPAQUE_SETTINGS = _surface("BLEND_OPAQUE", shading_model="MSM_DEFAULT_LIT",
+                                used_with_skeletal_mesh=True, used_with_instanced_static_meshes=True,
+                                tangent_space_normal=True)
 TOON_SETTINGS = _surface("BLEND_MASKED", shading_model="MSM_DEFAULT_LIT", opacity_mask_clip_value=0.5,
                          used_with_skeletal_mesh=True, used_with_instanced_static_meshes=True,
                          tangent_space_normal=True)
@@ -207,14 +212,16 @@ TELEGRAPH_SETTINGS = _surface("BLEND_TRANSLUCENT", two_sided=True)
 # these twins of M_AF_Toon / M_AF_Toon_Foliage: the same toon colour and wind, alpha 1 - PerInstanceCustomData[0],
 # back faces culled, no depth write (sort priority 0 on the component, like the slime shell). Instanced dressing only.
 FADE_SETTINGS = _surface("BLEND_TRANSLUCENT", used_with_instanced_static_meshes=True)
+OUTLINE_OPAQUE_SETTINGS = _surface("BLEND_OPAQUE", used_with_skeletal_mesh=True,
+                                   used_with_instanced_static_meshes=True)
 OUTLINE_SETTINGS = _surface("BLEND_MASKED", opacity_mask_clip_value=0.5, used_with_skeletal_mesh=True,
                             used_with_instanced_static_meshes=True)
 # The selection rim (DECISIONS R16): a hull-only follower of a skeletal body (leader pose) and its weapons (static
 # meshes need no usage flag); unlit, masked, back faces culled like the ink hull.
 SELECT_RIM_SETTINGS = _surface("BLEND_MASKED", opacity_mask_clip_value=0.5, used_with_skeletal_mesh=True)
-TERRAIN_SETTINGS = _surface("BLEND_OPAQUE", shading_model="MSM_DEFAULT_LIT",
-                            float_precision_mode=E("MaterialFloatPrecisionMode", "MFPM_FULL"))
-WATER_SETTINGS = _surface("BLEND_TRANSLUCENT", float_precision_mode=E("MaterialFloatPrecisionMode", "MFPM_FULL"))
+# Default float precision unlocks 2x FP16 ALU throughput on Apple Silicon TBDR GPUs (tile-ID integer math stays exact).
+TERRAIN_SETTINGS = _surface("BLEND_OPAQUE", shading_model="MSM_DEFAULT_LIT")
+WATER_SETTINGS = _surface("BLEND_TRANSLUCENT")
 FX_ADD_SETTINGS = _surface("BLEND_ADDITIVE", two_sided=True, used_with_instanced_static_meshes=True)
 FX_TRANS_SETTINGS = _surface("BLEND_TRANSLUCENT", two_sided=True, used_with_instanced_static_meshes=True)
 FX_MESH_SETTINGS = _surface("BLEND_MASKED", opacity_mask_clip_value=0.5, used_with_instanced_static_meshes=True)
@@ -319,7 +326,7 @@ def _ashnumb_band(g: Graph, ctx: Ctx, toon: Any, wires: dict[str, Any]) -> Any:
     })
 
 
-def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool = False) -> None:
+def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool = False, opaque: bool = False) -> None:
     """variant: toon | foliage (masked, dithered fade; shadow-catcher lit, DECISIONS P11 revised) | slime | fade |
     fade_foliage (translucent, blended fade; unlit AF_Toon). ash (variant toon only): M_AF_Toon_Ash, the same graph with
     the ash dissolve after the split (_ash_mask, hlsl.ash_grey_node); band (variant toon only): M_AF_Toon_Ashnumb, the
@@ -399,13 +406,16 @@ def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool =
         "LP": _pre_skinned_position_ps(g),
         "ORM": porm["RGBA"],
         "UseUnwrappedPBR": use_unwrapped,
-        "DetailStrength": g.scalar("DetailNormalStrength", 0.28, group="Stylized PBR"),
+        "DetailStrength": g.scalar("DetailNormalStrength", 0.34, group="Stylized PBR"),
     })
-    body = g.scalar("BodyOpacity", 1.0, group="Look")
-    mask = g.custom(hlsl.dither_node(), {"Fade": fb["Fade"], "Inst": inst, "BodyOpacity": body})
     emit: Any = toon
     lit_out: Any = toon["Lit"]
     keep: Any = None
+    body: Any = None
+    mask: Any = None
+    if not opaque or ash:
+        body = g.scalar("BodyOpacity", 1.0, group="Look")
+        mask = g.custom(hlsl.dither_node(), {"Fade": fb["Fade"], "Inst": inst, "BodyOpacity": body})
     if ash:
         keep = _ash_mask(g, ctx)
         grey = g.custom(hlsl.ash_grey_node(), {
@@ -428,15 +438,15 @@ def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool =
     g.output(toon["Metallic"], "MP_METALLIC")
     g.output(toon["Roughness"], "MP_ROUGHNESS")
     g.output(toon["AO"], "MP_AMBIENT_OCCLUSION")
-    # Shadow pass (ShadowPassSwitch): the death / prop fade and BodyOpacity only. The occlusion fade of instanced
-    # dressing keeps its full sun shadow, also while the instance is hidden behind its translucent ghost (R1).
-    shadow = g.custom(hlsl.dither_shadow_node(), {"Fade": fb["Fade"], "BodyOpacity": body})
-    if keep is not None:
-        shadow = g.mul(shadow, keep)   # a dropped plate casts no shadow either
-    switch = g.node("MaterialExpressionShadowReplace")
-    g.connect(mask, switch, "Default")
-    g.connect(shadow, switch, "Shadow")
-    g.output(switch, "MP_OPACITY_MASK")
+    if not opaque or ash:
+        # Shadow pass (ShadowPassSwitch): only needed for masked ash dissolve variants; opaque variants use hardware Early-Z.
+        shadow = g.custom(hlsl.dither_shadow_node(), {"Fade": fb["Fade"], "BodyOpacity": body})
+        if keep is not None:
+            shadow = g.mul(shadow, keep)   # a dropped plate casts no shadow either
+        switch = g.node("MaterialExpressionShadowReplace")
+        g.connect(mask, switch, "Default")
+        g.connect(shadow, switch, "Shadow")
+        g.output(switch, "MP_OPACITY_MASK")
     if foliage:
         g.output(_wind(g, ctx), "MP_WORLD_POSITION_OFFSET")
 
@@ -457,25 +467,20 @@ def _view_inputs(g: Graph) -> tuple[Any, Any, Any]:
     return pos, forward, tan
 
 
-def build_outline(g: Graph, ctx: Ctx, foliage: bool, ash: bool = False) -> None:
+def build_outline(g: Graph, ctx: Ctx, foliage: bool, ash: bool = False, opaque: bool = False) -> None:
     """M_AF_Outline / M_AF_Outline_Foliage; ash: M_AF_Outline_Ash, the hull dropping the same plates as the body
-    (_ash_mask: no ink floats over a dissolved part); without it the graph is exactly M_AF_Outline's."""
+    (_ash_mask: no ink floats over a dissolved part); without it the graph is opaque for Apple Silicon Early-Z."""
     sh = ctx.shading
     bc = g.texture("PaletteBC", ctx.tex_white, "SAMPLERTYPE_COLOR")
     pp = g.texture("PaletteP", ctx.tex_palette_p, "SAMPLERTYPE_LINEAR_COLOR")
     grp = "Feedback (custom primitive data)"
     hit = g.scalar("HitFlash", 0.0, cpd=0, group=grp)
-    fade = g.scalar("Fade", 0.0, cpd=13, group=grp)
     highlight = g.scalar("Highlight", 0.0, cpd=15, group=grp)
     inst = _instance_fade_highlight(g)
     ink = g.custom(hlsl.ink_node(sh), {
         "Base": bc["RGB"], "P": pp["RGBA"], "Highlight": highlight, "Inst": inst, "HitFlash": hit,
         "HighlightColor": g.vector("HighlightColor", (*ctx.highlight, 1.0), group="Look"),
     })
-    mask = g.custom(hlsl.dither_node(), {"Fade": fade, "Inst": inst,
-                                         "BodyOpacity": g.scalar("BodyOpacity", 1.0, group="Look")})
-    if ash:
-        mask = g.mul(mask, _ash_mask(g, ctx))
     pos, forward, tan = _view_inputs(g)
     wpo = g.custom(hlsl.outline_wpo_node(sh), {
         "Pos": pos, "N": g.node("MaterialExpressionVertexNormalWS"), "F": forward, "T": tan,
@@ -487,7 +492,13 @@ def build_outline(g: Graph, ctx: Ctx, foliage: bool, ash: bool = False) -> None:
     })
     total = g.plus(wpo, _wind(g, ctx)) if foliage else wpo
     g.output(ink, "MP_EMISSIVE_COLOR")
-    g.output(mask, "MP_OPACITY_MASK")
+    if not opaque or ash:
+        fade = g.scalar("Fade", 0.0, cpd=13, group=grp)
+        mask = g.custom(hlsl.dither_node(), {"Fade": fade, "Inst": inst,
+                                             "BodyOpacity": g.scalar("BodyOpacity", 1.0, group="Look")})
+        if ash:
+            mask = g.mul(mask, _ash_mask(g, ctx))
+        g.output(mask, "MP_OPACITY_MASK")
     # Every quality tier (DECISIONS R3 revised: the mobile-low baked-only fallback is gone); OutlineScreenSpace 0 is
     # the kill switch back to the baked hull.
     g.output(total, "MP_WORLD_POSITION_OFFSET")
@@ -585,8 +596,8 @@ def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any,
         "MapCols": map_cols,
         "MapRows": map_rows,
         "PrimaryTileId": g.scalar("PrimaryTileId", 0.0, group="Terrain PBR"),
-        "HeightContrast": g.scalar("HeightBlendContrast", 0.15, group="Terrain PBR"),
-        "NormalStrength": g.scalar("TerrainNormalStrength", 1.0, group="Terrain PBR"),
+        "HeightContrast": g.scalar("HeightBlendContrast", 0.12, group="Terrain PBR"),
+        "NormalStrength": g.scalar("TerrainNormalStrength", 1.28, group="Terrain PBR"),
     })
     ambient = g.custom(hlsl.terrain_emissive_node(), {"Albedo": albedo, "Amb": g.mpc(ctx.mpc, "Ambient")})
     g.output(g.mul(albedo, g.mpc(ctx.mpc, "SunScale")), "MP_BASE_COLOR")
@@ -786,21 +797,21 @@ class Master:
 
 
 MASTERS: tuple[Master, ...] = (
-    Master(paths.M_TOON, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "toon")),
-    Master(paths.M_STYLIZED_PBR, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "toon")),
-    Master(paths.M_TOON_FOLIAGE, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "foliage")),
+    Master(paths.M_TOON, paths.MATERIALS_DIR, TOON_OPAQUE_SETTINGS, lambda g, c: build_toon(g, c, "toon", opaque=True)),
+    Master(paths.M_STYLIZED_PBR, paths.MATERIALS_DIR, TOON_OPAQUE_SETTINGS, lambda g, c: build_toon(g, c, "toon", opaque=True)),
+    Master(paths.M_TOON_FOLIAGE, paths.MATERIALS_DIR, TOON_OPAQUE_SETTINGS, lambda g, c: build_toon(g, c, "foliage", opaque=True)),
     Master(paths.M_TOON_SLIME, paths.MATERIALS_DIR, SLIME_SETTINGS, lambda g, c: build_toon(g, c, "slime")),
     Master(paths.M_TOON_FADE, paths.MATERIALS_DIR, FADE_SETTINGS, lambda g, c: build_toon(g, c, "fade")),
     Master(paths.M_TOON_FOLIAGE_FADE, paths.MATERIALS_DIR, FADE_SETTINGS,
            lambda g, c: build_toon(g, c, "fade_foliage")),
-    Master(paths.M_OUTLINE, paths.MATERIALS_DIR, OUTLINE_SETTINGS, lambda g, c: build_outline(g, c, False)),
-    # dark remake U3 (2G stage C): the ash husk's twins (runtime-only; same settings as their originals)
+    Master(paths.M_OUTLINE, paths.MATERIALS_DIR, OUTLINE_OPAQUE_SETTINGS, lambda g, c: build_outline(g, c, False, opaque=True)),
+    # dark remake U3 (2G stage C): the ash husk's twins (runtime-only; masked for ash plate dissolve)
     Master(paths.M_TOON_ASH, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "toon", ash=True)),
     Master(paths.M_OUTLINE_ASH, paths.MATERIALS_DIR, OUTLINE_SETTINGS,
            lambda g, c: build_outline(g, c, False, ash=True)),
-    # dark remake K6 (2G stage H): the hero's Ashnumb band twin (runtime-only; M_AF_Toon's settings)
-    Master(paths.M_TOON_ASHNUMB, paths.MATERIALS_DIR, TOON_SETTINGS, lambda g, c: build_toon(g, c, "toon", band=True)),
-    Master(paths.M_OUTLINE_FOLIAGE, paths.MATERIALS_DIR, OUTLINE_SETTINGS, lambda g, c: build_outline(g, c, True)),
+    # dark remake K6 (2G stage H): the hero's Ashnumb band twin (runtime-only; opaque for Early-Z)
+    Master(paths.M_TOON_ASHNUMB, paths.MATERIALS_DIR, TOON_OPAQUE_SETTINGS, lambda g, c: build_toon(g, c, "toon", band=True, opaque=True)),
+    Master(paths.M_OUTLINE_FOLIAGE, paths.MATERIALS_DIR, OUTLINE_OPAQUE_SETTINGS, lambda g, c: build_outline(g, c, True, opaque=True)),
     Master(paths.M_SELECT_RIM, paths.MATERIALS_DIR, SELECT_RIM_SETTINGS, build_select_rim),
     Master(paths.M_TERRAIN, paths.MATERIALS_DIR, TERRAIN_SETTINGS, build_terrain),
     Master(paths.M_TERRAIN_PAINTED, paths.MATERIALS_DIR, TERRAIN_SETTINGS, build_terrain_painted),

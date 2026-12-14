@@ -120,7 +120,8 @@ class FlowTest(unittest.TestCase):
             self.assertTrue(mat._outputs, m.name)
         toon = reg[f"{paths.MATERIALS_DIR}/{paths.M_TOON}"]
         self.assertIn("MaterialProperty.MP_EMISSIVE_COLOR", toon._outputs)
-        self.assertIn("MaterialProperty.MP_OPACITY_MASK", toon._outputs)
+        self.assertEqual(toon.get_editor_property("blend_mode"), "BlendMode.BLEND_OPAQUE")
+        self.assertNotIn("MaterialProperty.MP_OPACITY_MASK", toon._outputs)
         mpc = reg[f"{paths.MATERIALS_DIR}/{paths.MPC_NAME}"]
         names = {str(p.get_editor_property("parameter_name")) for p in mpc.get_editor_property("vector_parameters")}
         slots = {f"Light{i}{k}" for i in range(8) for k in ("PosR", "Col")}   # toon light slots (UAbyssVfxSystem)
@@ -189,17 +190,19 @@ class FlowTest(unittest.TestCase):
         ash_ink = reg[f"{paths.MATERIALS_DIR}/{paths.M_OUTLINE_ASH}"]
         outline = reg[f"{paths.MATERIALS_DIR}/{paths.M_OUTLINE}"]
         for twin, original in ((ash_toon, toon), (ash_ink, outline)):
-            for prop in ("blend_mode", "shading_model", "two_sided", "used_with_skeletal_mesh"):
+            for prop in ("shading_model", "two_sided", "used_with_skeletal_mesh"):
                 self.assertEqual(twin.get_editor_property(prop), original.get_editor_property(prop), prop)
-            self.assertEqual(set(twin._outputs), set(original._outputs))
+            self.assertEqual(twin.get_editor_property("blend_mode"), "BlendMode.BLEND_MASKED")
+            self.assertEqual(original.get_editor_property("blend_mode"), "BlendMode.BLEND_OPAQUE")
+            self.assertEqual(set(twin._outputs), set(original._outputs) | {"MaterialProperty.MP_OPACITY_MASK"})
         self.assertEqual(ash_toon.get_editor_property("blend_mode"), "BlendMode.BLEND_MASKED")
 
         def described(mat):
             return sorted(str(e.get_editor_property("description")) for e in mat._expressions
                           if type(e).__name__ == "MaterialExpressionCustom")
 
-        self.assertEqual(described(ash_toon), sorted(described(toon) + ["AF_AshMask", "AF_AshGrey"]))
-        self.assertEqual(described(ash_ink), sorted(described(outline) + ["AF_AshMask"]))
+        self.assertEqual(described(ash_toon), sorted(described(toon) + ["AF_Dither", "AF_DitherShadow", "AF_AshMask", "AF_AshGrey"]))
+        self.assertEqual(described(ash_ink), sorted(described(outline) + ["AF_Dither", "AF_AshMask"]))
         self.assertEqual(ash_toon._outputs["MaterialProperty.MP_EMISSIVE_COLOR"].get_editor_property("description"),
                          "AF_AshGrey")
         self.assertEqual(ash_toon._output_pins["MaterialProperty.MP_BASE_COLOR"], "AshLit")

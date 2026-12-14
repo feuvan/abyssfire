@@ -108,6 +108,7 @@ struct SimImpl {
   std::vector<Command> commandBatch;
   Snapshot snapshot;
   bool hasSession = false;
+  bool snapshotBuilt = false;
   bool wasFrozen = false;
   uint32_t coreModalMask = 0;           // bit (1 << PanelId) per open core-owned modal at the last SyncFreeze
   std::array<std::string, EnumCount<PanelId>()> coreModalNpc{};  // npcId per panel when it opened (EvPanelRequest)

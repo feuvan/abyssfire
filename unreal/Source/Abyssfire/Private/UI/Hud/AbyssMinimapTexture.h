@@ -37,7 +37,7 @@ public:
 private:
 	/** Picks the zone's palette (AbyssMinimapRules::PaletteFor) when a zone's texture is built. */
 	void ResolvePalette(const std::string& InMapId);
-	void Upload(bool bCreate);
+	void Upload(bool bCreate, int32 DirtyMinX = 0, int32 DirtyMinY = 0, int32 DirtyMaxX = -1, int32 DirtyMaxY = -1);
 
 	TWeakObjectPtr<UAbyssUiSubsystem> Owner;
 	TWeakObjectPtr<UTexture2D> Texture;

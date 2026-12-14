@@ -100,6 +100,10 @@ void UAbyssInputConfig::Build()
 	MapPlainKey(GlobalContext, EAbyssInputAction::Back, EKeys::Escape);
 	MapPlainKey(GlobalContext, EAbyssInputAction::Back, EKeys::Android_Back);
 	MapPlainKey(GlobalContext, EAbyssInputAction::Back, EKeys::Gamepad_Special_Right);
+	// Performance & debug HUD toggle: ` (Tilde/Backtick) is ergonomic on macOS laptops where F3 triggers Mission Control;
+	// F3 stays bound as a secondary shortcut for Windows / external keyboards.
+	MapPlainKey(GlobalContext, EAbyssInputAction::ToggleDebugHud, EKeys::Tilde);
+	MapPlainKey(GlobalContext, EAbyssInputAction::ToggleDebugHud, EKeys::F3);
 
 	// ---- main menu on a pad: B = back (in game B is dodge). ----
 	MenuPadContext = NewObject<UInputMappingContext>(this, TEXT("IMC_MenuPad"), RF_Transient);
@@ -242,6 +246,7 @@ FString UAbyssInputConfig::ShortKeyLabel(const FKey& Key)
 		{ &EKeys::One, TEXT("1") }, { &EKeys::Two, TEXT("2") }, { &EKeys::Three, TEXT("3") },
 		{ &EKeys::Four, TEXT("4") }, { &EKeys::Five, TEXT("5") }, { &EKeys::Six, TEXT("6") },
 		{ &EKeys::SpaceBar, TEXT("Space") }, { &EKeys::Escape, TEXT("Esc") }, { &EKeys::Tab, TEXT("Tab") },
+		{ &EKeys::Tilde, TEXT("`") },
 		{ &EKeys::Enter, TEXT("Enter") }, { &EKeys::LeftMouseButton, TEXT("LMB") },
 		{ &EKeys::RightMouseButton, TEXT("RMB") }, { &EKeys::MiddleMouseButton, TEXT("MMB") },
 		{ &EKeys::MouseWheelAxis, TEXT("Wheel") }, { &EKeys::Home, TEXT("Home") },

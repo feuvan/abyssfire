@@ -151,9 +151,14 @@ void UAbyssSimDriver::Tick(float DeltaTime)
 		FrameInfo.bCinematic = Snap.cinematic;
 		FrameInfo.VisualTimeDilation = SlowMotionScale;
 		++FrameInfo.FrameNumber;
-		SnapshotIndex.Rebuild(Snap);
+		// Only rebuild the snapshot lookup index when a sim step or event actually updated snapshot entities.
+		if (Steps > 0 || !Sim->Events().empty() || SnapshotIndex.GetSnapshot() != &Snap)
+		{
+			SnapshotIndex.Rebuild(Snap);
+		}
 	}
 
+	const bool bHadEvents = !Sim->Events().empty();
 	// 3-4. this frame's events, then the requested autosave and deferred flow calls.
 	DispatchEvents(*GameInstance);
 	if (!GameInstance->HasSession())
@@ -162,6 +167,13 @@ void UAbyssSimDriver::Tick(float DeltaTime)
 	}
 
 	// 5. per-frame presentation sync.
+	if (bHadEvents)
+	{
+		if (const abyss::Snapshot* PostSnap = GameInstance->GetSnapshot())
+		{
+			SnapshotIndex.Rebuild(*PostSnap);
+		}
+	}
 	SyncFrame(*GameInstance, RealDeltaMs, Steps);
 }
 
@@ -386,7 +398,10 @@ void UAbyssSimDriver::SyncFrame(UAbyssGameInstance& GameInstance, double RealDel
 	FrameInfo.RealDeltaMs = RealDeltaMs;
 	FrameInfo.StepsThisFrame = Steps;
 	FrameInfo.VisualTimeDilation = SlowMotionScale;
-	SnapshotIndex.Rebuild(*Snap);
+	if (SnapshotIndex.GetSnapshot() != Snap)
+	{
+		SnapshotIndex.Rebuild(*Snap);
+	}
 
 	if (IAbyssWorldView* View = WorldView.Get())
 	{

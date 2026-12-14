@@ -385,7 +385,7 @@ class ABYSS_API MonsterSystem {
   // Alive monsters within radius of a point, grid order (12).
   void QueryAlive(Vec2 centre, double radius, std::vector<EntityId>& out) const;
   EntityId NearestAlive(Vec2 from, double maxRange) const;
-  EntityId NearestAggro(Vec2 from) const;          // state chase/attack, whole map
+  EntityId NearestAggro(Vec2 from, double maxRange = 0.0) const;   // state chase/attack (maxRange <= 0: whole map)
   EntityId MonsterAtTile(Vec2 tile) const;         // findMonsterAt: |dcol| < 1.5 && |drow| < 1.5, first alive
   EntityId NearestAliveOfDef(std::string_view defId, Vec2 from) const;  // quest guide / boss scan
   bool AnyAttacking() const;                        // combat state (9.6)

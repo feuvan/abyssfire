@@ -2957,7 +2957,12 @@ void AAbyssCharacterActor::UpdateUpperBodyAndFootIk(const FAbyssCharacterFrame& 
 	Anim->SetTorsoAimYawOffset(DesiredTorsoYawDeg);
 
 	// ---- game-thread terrain sampling for two-bone foot IK on 3D slopes ----
-	const bool bEligibleForIk = !bFlying && !bDying && !bDormantPose && !bAmbushDropping && Frame.bAlive
+	// Restrict 6-sample terrain foot IK to Hero, Bosses/MiniBosses, and NPCs — skipping 30-60+ ordinary/off-screen
+	// trash mobs saves hundreds of terrain height queries & bone transforms every frame.
+	const bool bImportantActorForIk = (EntityKind == abyss::EntityKind::Hero)
+		|| (EntityKind == abyss::EntityKind::Npc)
+		|| Frame.bElite;
+	const bool bEligibleForIk = bImportantActorForIk && !bFlying && !bDying && !bDormantPose && !bAmbushDropping && Frame.bAlive
 		&& ActionState.Action != EAbyssCharacterAction::Dodge
 		&& Body->GetBoneIndex(FName(TEXT("foot_l"))) != INDEX_NONE
 		&& Body->GetBoneIndex(FName(TEXT("foot_r"))) != INDEX_NONE;

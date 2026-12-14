@@ -57,6 +57,8 @@ struct ABYSSFIRE_API FAbyssUserSettings
 	bool bClassicClickToMove = true;
 	/** Optional Auto-Combat chase: when false (default), AUTO attacks/casts only enemies already in reach and never pulls the hero away from manual positioning. */
 	bool bAutoCombatChase = false;
+	/** Show runtime FPS, frame-time, thread/GPU, memory, and world debug overlay (also toggled via F3). */
+	bool bShowDebugHud = false;
 	/** Preferred camera zoom multiplier (0.65..2.35; default 1.30 gives a wider ARPG tactical view). */
 	float CameraZoom = 1.30f;
 	/**

@@ -124,26 +124,23 @@ void FAbyssPainter::VerticalGradient(const FVector2D& Pos, const FVector2D& Size
 	{
 		return;
 	}
-	Steps = FMath::Clamp(Steps, 1, 64);
-	const double StripH = Size.Y / Steps;
-	for (int32 Index = 0; Index < Steps; ++Index)
-	{
-		const float T = Steps == 1 ? 0.f : static_cast<float>(Index) / static_cast<float>(Steps - 1);
-		const double Y = Pos.Y + StripH * Index;
-		// +0.5 overlap hides seams between strips at fractional DPI scales.
-		Box(FVector2D(Pos.X, Y), FVector2D(Size.X, StripH + 0.5), FMath::Lerp(Top, Bottom, T));
-	}
+	// Single 4-vertex linear-interpolated quad replaces up to 64 stacked Box strips (98% fewer Slate draw elements).
+	(void)Steps;
+	ColoredQuad(Pos, Size, Top, Top, Bottom, Bottom);
 }
 
 void FAbyssPainter::VerticalGradient3(const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Top, const FLinearColor& Mid,
 	float MidAt, const FLinearColor& Bottom, int32 Steps) const
 {
+	if (Size.Y <= 0.0 || Size.X <= 0.0)
+	{
+		return;
+	}
+	(void)Steps;
 	MidAt = FMath::Clamp(MidAt, 0.05f, 0.95f);
-	const int32 TopSteps = FMath::Max(1, FMath::RoundToInt(Steps * MidAt));
-	const int32 BottomSteps = FMath::Max(1, Steps - TopSteps);
 	const double SplitY = Size.Y * MidAt;
-	VerticalGradient(Pos, FVector2D(Size.X, SplitY), Top, Mid, TopSteps);
-	VerticalGradient(FVector2D(Pos.X, Pos.Y + SplitY), FVector2D(Size.X, Size.Y - SplitY), Mid, Bottom, BottomSteps);
+	ColoredQuad(Pos, FVector2D(Size.X, SplitY + 0.5), Top, Top, Mid, Mid);
+	ColoredQuad(FVector2D(Pos.X, Pos.Y + SplitY), FVector2D(Size.X, Size.Y - SplitY), Mid, Mid, Bottom, Bottom);
 }
 
 void FAbyssPainter::Glow(const FVector2D& Center, float Radius, const FLinearColor& Inner, int32 Rings) const

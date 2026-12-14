@@ -235,7 +235,7 @@ class StaleEditorTests(EditorTestCase):
         self.assertIn("Build.sh\" AbyssfireEditor", warning)
         self.assertIn("Abyssfire.uproject", warning)
         (note, subjects), = self.compat(report, "LOD screen sizes left at the engine defaults")
-        self.assertEqual(sorted(subjects), sorted(a.name for a in self.plan.assets if a.lods))
+        self.assertEqual(sorted(subjects), sorted(a.name for a in self.plan.assets if a.skeletal and a.lods))
         notes = [n for s in report.steps for n in s.notes]
         self.assertFalse([n for n in notes if "unavailable" in n and "warning" in n], notes)
         self.assertEqual(1, sum("STALE EDITOR BINARY" in m for kind, m in fake_unreal.LOG if kind == "warning"))

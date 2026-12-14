@@ -280,7 +280,24 @@ def import_skeletal(ed: Editor, asset: Asset, report: BuildReport, force: bool) 
     existing = ed.load(target)
     if (existing is not None and not force and ed.get_tag(existing, paths.TAG_SOURCE_SHA) == fp
             and skeleton is not None and existing.get_editor_property("skeleton") == skeleton):
-        report.asset(target, "SkeletalMesh", "unchanged", skeleton=asset.skeleton)
+        # Refresh calibrated LOD screen sizes in-place without reimporting FBXs.
+        lod_changed = False
+        if asset.lods and ed.skm is not None:
+            get_size = ed.helper("get_skeletal_mesh_lod_screen_size")
+            set_size = ed.helper("set_skeletal_mesh_lod_screen_size")
+            if get_size is not None and set_size is not None:
+                count = int(ed.skm.get_lod_count(existing))
+                for lod in asset.lods:
+                    if lod.index < count:
+                        want = 0.22 if (lod.index == 1 and lod.screen_size < 0.10) else lod.screen_size
+                        if abs(float(get_size(existing, lod.index)) - want) > 1e-4:
+                            if set_size(existing, lod.index, want):
+                                lod_changed = True
+        if lod_changed:
+            ed.save(existing, force=True)
+            report.asset(target, "SkeletalMesh", "updated", skeleton=asset.skeleton)
+        else:
+            report.asset(target, "SkeletalMesh", "unchanged", skeleton=asset.skeleton)
         return existing
 
     notes: list[str] = []
@@ -339,7 +356,13 @@ def import_lods(ed: Editor, asset: Asset, mesh: Any, report: BuildReport) -> Non
             report.warning(f"{asset.name}: LOD{lod.index} import returned {got} (LOD left to the engine reduction)")
     count = int(ed.skm.get_lod_count(mesh))
     sizes = {0: 1.0}
-    sizes.update({lod.index: lod.screen_size for lod in asset.lods})
+    # Calibrate tiny manifest screenSize (e.g. 0.05 on 45 monsters) up to >= 0.22 for LOD1 so zoomed-out ARPG views
+    # actually switch to LOD1 and save 50%+ skinned vertices without visible pop.
+    for lod in asset.lods:
+        sz = lod.screen_size
+        if lod.index == 1 and sz < 0.10:
+            sz = 0.22
+        sizes[lod.index] = sz
     # UE 5.8 no longer exposes SkeletalMesh.lod_info to Python: screen sizes go through the C++ helper. A stale editor
     # binary without it is one warning at the start of the build (core.stale_editor_warning), not one per mesh.
     get_size = ed.helper("get_skeletal_mesh_lod_screen_size")
@@ -500,9 +523,37 @@ def verify_clip(clip: Clip, seq: Any, report: BuildReport) -> None:
 # ---------------------------------------------------------------------------------------------------------------------
 # Static meshes
 # ---------------------------------------------------------------------------------------------------------------------
+def import_static_lods(ed: Editor, asset: Asset, mesh: Any, report: BuildReport) -> None:
+    if not asset.lods or ed.smes is None:
+        return
+    imported_any = False
+    for lod in asset.lods:
+        try:
+            got = int(ed.smes.import_lod(mesh, lod.index, str(lod.fbx)))
+            ed.wait_for_interchange()
+            if got == lod.index:
+                imported_any = True
+            else:
+                report.warning(f"{asset.name}: static LOD{lod.index} import returned {got}")
+        except Exception as e:  # noqa: BLE001
+            report.warning(f"{asset.name}: static LOD{lod.index} import failed ({e})")
+    if imported_any:
+        count = int(ed.smes.get_lod_count(mesh))
+        sizes = [1.0]
+        by_idx = {lod.index: max(lod.screen_size, 0.24 if lod.index == 1 else 0.12) for lod in asset.lods}
+        for idx in range(1, count):
+            sizes.append(by_idx.get(idx, max(0.05, 0.24 / idx)))
+        try:
+            mesh.set_editor_property("auto_compute_lod_screen_size", False)
+            ed.smes.set_lod_screen_sizes(mesh, sizes)
+        except Exception as e:  # noqa: BLE001
+            report.note(f"{asset.name}: static LOD screen sizes left at default ({e})")
+        report.verification.append(f"{asset.name}: {count} static LOD(s) (manifest: {1 + len(asset.lods)})")
+
+
 def import_static(ed: Editor, asset: Asset, report: BuildReport, force: bool) -> Any:
     target = asset.content_path
-    fp = fingerprint([asset.fbx], salt="static")
+    fp = fingerprint([asset.fbx] + [lod.fbx for lod in asset.lods], salt="static:lods")
     existing = ed.load(target)
     if existing is not None and not force and ed.get_tag(existing, paths.TAG_SOURCE_SHA) == fp:
         report.asset(target, "StaticMesh", "unchanged")
@@ -519,6 +570,7 @@ def import_static(ed: Editor, asset: Asset, report: BuildReport, force: bool) ->
         report.warning(f"{asset.name}: {asset.fbx.name} produced {len(extra_meshes) + 1} static meshes; keeping {mesh.get_name()}")
     mesh = _move_to(ed, mesh, target, report)
     _discard_extras(ed, objects, [mesh], report)
+    import_static_lods(ed, asset, mesh, report)
     if ed.smes is not None:
         try:
             if int(ed.smes.get_simple_collision_count(mesh)) > 0:

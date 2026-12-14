@@ -347,19 +347,40 @@ const FAbyssButtonColors& FAbyssUiStyle::ButtonColors(EAbyssButtonKind Kind) con
 
 const FSlateBrush* FAbyssUiStyle::Rounded(const FLinearColor& Fill, float Radius, const FLinearColor& Outline, float OutlineWidth) const
 {
+	// Quantize animated outline colours & half-px radii so pulsing/fading rings and panel fades stay bounded in
+	// BrushCache instead of leaking thousands of unique FSlateBrush allocations over a play session, while preserving
+	// permanent brush pointer stability for Slate's render thread.
+	auto Quant8 = [](uint8 V) -> uint8 { return (V == 0 || V == 255) ? V : static_cast<uint8>(V & 0xF8); };
+	FColor QOutline = Outline.ToFColor(false);
+	if (OutlineWidth > 0.f)
+	{
+		QOutline.R = Quant8(QOutline.R);
+		QOutline.G = Quant8(QOutline.G);
+		QOutline.B = Quant8(QOutline.B);
+		QOutline.A = Quant8(QOutline.A);
+	}
+	else
+	{
+		QOutline = FColor(0, 0, 0, 0);
+	}
+	const float QRadius = FMath::RoundToFloat(Radius * 2.f) * 0.5f;
+	const float QWidth = OutlineWidth > 0.f ? FMath::Max(0.5f, FMath::RoundToFloat(OutlineWidth * 2.f) * 0.5f) : 0.f;
+
 	FBrushKey Key;
 	Key.Fill = Fill.ToFColor(false);
-	Key.Outline = Outline.ToFColor(false);
-	Key.RadiusTenths = FMath::RoundToInt(Radius * 10.f);
-	Key.WidthTenths = FMath::RoundToInt(OutlineWidth * 10.f);
+	Key.Outline = QOutline;
+	Key.RadiusTenths = FMath::RoundToInt(QRadius * 10.f);
+	Key.WidthTenths = FMath::RoundToInt(QWidth * 10.f);
 	Key.bRounded = true;
 	if (const TUniquePtr<FSlateBrush>* Found = BrushCache.Find(Key))
 	{
 		return Found->Get();
 	}
-	TUniquePtr<FSlateBrush> Brush = OutlineWidth > 0.f
-		? MakeUnique<FSlateBrush>(FSlateRoundedBoxBrush(Fill, Radius, Outline, OutlineWidth))
-		: MakeUnique<FSlateBrush>(FSlateRoundedBoxBrush(Fill, Radius));
+	const FLinearColor QuantOutlineLin = FLinearColor(
+		QOutline.R / 255.f, QOutline.G / 255.f, QOutline.B / 255.f, QOutline.A / 255.f);
+	TUniquePtr<FSlateBrush> Brush = QWidth > 0.f
+		? MakeUnique<FSlateBrush>(FSlateRoundedBoxBrush(Fill, QRadius, QuantOutlineLin, QWidth))
+		: MakeUnique<FSlateBrush>(FSlateRoundedBoxBrush(Fill, QRadius));
 	const FSlateBrush* Result = Brush.Get();
 	BrushCache.Add(Key, MoveTemp(Brush));
 	return Result;

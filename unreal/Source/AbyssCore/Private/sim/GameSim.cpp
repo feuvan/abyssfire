@@ -107,6 +107,7 @@ void SimImpl::ResetSession() {
   coreModalMask = 0;
   coreModalNpc = {};
   hasSession = false;
+  snapshotBuilt = false;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -441,17 +442,20 @@ void GameSim::Step() {
   impl_->events.Clear();
   if (impl_->hasSession) impl_->StepOnce();
   impl_->BuildSnapshot();
+  impl_->snapshotBuilt = true;
 }
 
 int32_t GameSim::Frame(double realDtMs) {
   SimImpl& s = *impl_;
   s.events.Clear();
   int32_t steps = 0;
+  bool frozenStepped = false;
   if (s.hasSession) {
     s.SyncFreeze();
     s.clock.AccumulateRealTime(realDtMs);
     if (s.WorldFrozen()) {
       s.StepOnce();  // applies UI commands only
+      frozenStepped = true;
     } else {
       while (s.clock.ConsumeStep()) {
         s.StepOnce();
@@ -462,7 +466,17 @@ int32_t GameSim::Frame(double realDtMs) {
     s.clock.EndFrame();
   }
   AdvanceRealTime(realDtMs);
-  s.BuildSnapshot();
+  // Skip full Snapshot rebuild on 0-step interpolated frames (e.g. 50% of frames on 120 Hz displays) when no sim step,
+  // event, frozen UI command, or cinematic beat needs a fresh copy — update interpolationAlpha and clock fields only.
+  const bool needFullSnapshot = !s.snapshotBuilt || steps > 0 || frozenStepped || !s.events.Items().empty()
+                                || !s.hasSession || (s.story != nullptr && s.story->IsCinematic());
+  if (needFullSnapshot) {
+    s.BuildSnapshot();
+    s.snapshotBuilt = true;
+  } else {
+    s.snapshot.interpolationAlpha = s.clock.Accumulator() / kSimStepMs;
+    s.snapshot.simNowMs = s.clock.NowMs();
+  }
   return steps;
 }
 

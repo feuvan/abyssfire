@@ -924,16 +924,16 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
                     clip.additive_base_anim = str(base.get("anim") or "")
                     clip.additive_base_frame = int(base.get("frame") or 0)
                 asset.clips.append(clip)
-            for lod_raw in raw.get("lods") or []:
-                lfbx_rel = _source_rel(lod_raw)
-                lfbx = export_dir / lfbx_rel
-                if not lfbx_rel or not lfbx.is_file():
-                    l_kind = "GLB" if lfbx.suffix.lower() in (".glb", ".gltf") else "FBX"
-                    problems.append(Problem("warning", subject, f"LOD {l_kind} missing: {lfbx} (LOD skipped)"))
-                    continue
-                asset.lods.append(Lod(index=int(lod_raw.get("index") or 1), asset=str(lod_raw.get("asset") or ""),
-                                      fbx=lfbx, screen_size=float(lod_raw.get("screenSize") or 0.3)))
-            asset.lods.sort(key=lambda lod: lod.index)
+        for lod_raw in raw.get("lods") or []:
+            lfbx_rel = _source_rel(lod_raw)
+            lfbx = export_dir / lfbx_rel
+            if not lfbx_rel or not lfbx.is_file():
+                l_kind = "GLB" if lfbx.suffix.lower() in (".glb", ".gltf") else "FBX"
+                problems.append(Problem("warning", subject, f"LOD {l_kind} missing: {lfbx} (LOD skipped)"))
+                continue
+            asset.lods.append(Lod(index=int(lod_raw.get("index") or 1), asset=str(lod_raw.get("asset") or ""),
+                                  fbx=lfbx, screen_size=float(lod_raw.get("screenSize") or 0.3)))
+        asset.lods.sort(key=lambda lod: lod.index)
 
         if name in seen:
             problems.append(Problem("error", subject, f"duplicate asset name (also in {seen[name]})"))

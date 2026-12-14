@@ -309,26 +309,56 @@ void FAbyssDynamicLightPool::Update(float DeltaSec, const FVector& CameraFocus,
 
 		const FAbyssDynamicLightRequest& Pick = RankedScratch[Rank].Request;
 		const bool bCastShadow = WantShadow[Slot];
-		if (bCastShadow && !SlotStates[Slot].bCastShadow)
+		FSlotState& State = SlotStates[Slot];
+		if (bCastShadow && !State.bCastShadow)
 		{
-			SlotStates[Slot].ShadowHoldSec = 0.f;
+			State.ShadowHoldSec = 0.f;
 		}
-		SlotStates[Slot].bCastShadow = bCastShadow;
-		SlotStates[Slot].SourceKey = Pick.SourceKey;
+		State.bCastShadow = bCastShadow;
+		State.SourceKey = Pick.SourceKey;
 
-		Light->SetWorldLocation(Pick.Location);
-		Light->SetLightColor(Pick.Color, /*bSRGB*/ true);
-		Light->SetIntensity(Pick.Intensity);
-		Light->SetAttenuationRadius(Pick.AttenuationRadiusCm);
-		Light->SetVolumetricScatteringIntensity(bVolumetric ? AbyssCombatSpectacleRules::VolumetricScatteringIntensity : 0.f);
+		// Dirty-check every light property so stationary/slow spell lights do not invalidate VSM pages every frame.
+		const bool bFirstWrite = !State.bApplied;
+		if (bFirstWrite || FVector::DistSquared(State.LastLocation, Pick.Location) > 4.0)   // > 2 cm
+		{
+			Light->SetWorldLocation(Pick.Location);
+			State.LastLocation = Pick.Location;
+		}
+		if (bFirstWrite
+			|| FMath::Abs(State.LastColor.R - Pick.Color.R) > 0.005f
+			|| FMath::Abs(State.LastColor.G - Pick.Color.G) > 0.005f
+			|| FMath::Abs(State.LastColor.B - Pick.Color.B) > 0.005f)
+		{
+			Light->SetLightColor(Pick.Color, /*bSRGB*/ true);
+			State.LastColor = Pick.Color;
+		}
+		const float IntensityEps = FMath::Max(0.25f, FMath::Abs(State.LastIntensity) * 0.01f);
+		if (bFirstWrite || FMath::Abs(State.LastIntensity - Pick.Intensity) > IntensityEps)
+		{
+			Light->SetIntensity(Pick.Intensity);
+			State.LastIntensity = Pick.Intensity;
+		}
+		if (bFirstWrite || FMath::Abs(State.LastRadiusCm - Pick.AttenuationRadiusCm) > 5.f)
+		{
+			Light->SetAttenuationRadius(Pick.AttenuationRadiusCm);
+			State.LastRadiusCm = Pick.AttenuationRadiusCm;
+		}
+		const float WantVolumetric = bVolumetric ? AbyssCombatSpectacleRules::VolumetricScatteringIntensity : 0.f;
+		if (bFirstWrite || FMath::Abs(State.LastVolumetricScattering - WantVolumetric) > 0.01f)
+		{
+			Light->SetVolumetricScatteringIntensity(WantVolumetric);
+			State.LastVolumetricScattering = WantVolumetric;
+		}
+		State.bApplied = true;
+
 		if (Light->CastShadows != static_cast<uint32>(bCastShadow ? 1 : 0))
 		{
 			Light->SetCastShadows(bCastShadow);
 		}
-		const bool bCastVol = bVolumetric && bCastShadow;
-		if (Light->bCastVolumetricShadow != static_cast<uint32>(bCastVol ? 1 : 0))
+		// Keep volumetric fog scattering glow on point lights, but disable expensive per-light volumetric shadow maps.
+		if (Light->bCastVolumetricShadow != 0)
 		{
-			Light->SetCastVolumetricShadow(bCastVol);
+			Light->SetCastVolumetricShadow(false);
 		}
 		if (!Light->IsVisible())
 		{

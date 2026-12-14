@@ -129,6 +129,8 @@ std::string FAbyssUserSettings::ToJson() const
 	Writer.Bool(bClassicClickToMove);
 	Writer.Key("autoCombatChase");
 	Writer.Bool(bAutoCombatChase);
+	Writer.Key("showDebugHud");
+	Writer.Bool(bShowDebugHud);
 	Writer.Key("cameraZoom");
 	Writer.Double(AbyssSettings_Rounded(CameraZoom));
 	Writer.EndObject();
@@ -185,6 +187,7 @@ bool FAbyssUserSettings::FromJson(std::string_view Json, FAbyssUserSettings& Out
 	AbyssSettings_ReadBool(Root, "damageNumbers", Out.bDamageNumbers);
 	AbyssSettings_ReadBool(Root, "classicClickToMove", Out.bClassicClickToMove);
 	AbyssSettings_ReadBool(Root, "autoCombatChase", Out.bAutoCombatChase);
+	AbyssSettings_ReadBool(Root, "showDebugHud", Out.bShowDebugHud);
 	AbyssSettings_ReadUnit(Root, "cameraZoom", Out.CameraZoom);
 	Out.Sanitize();
 	return true;

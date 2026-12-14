@@ -76,6 +76,7 @@
     "ui.settings.damageNumbers": "U9",
     "ui.settings.classicClickToMove": "3A",
     "ui.settings.autoCombatChase": "3A",
+    "ui.settings.showDebugHud": "3A",
     "ui.hud.rmbEmptyTip": "3A",
     "ui.hud.slotEmptyTip": "3A",
     "ui.hud.pickRmbSkill": "3A",
@@ -144,7 +145,7 @@
     "ui.permanentReward.skillPoints": "DR16",
     "ui.permanentReward.respecTokens": "DR16"
   },
-  "keyCount": 3163,
+  "keyCount": 3164,
   "strings": {
     "boot.title": "淵  火",
     "boot.subtitle": "A B Y S S F I R E",
@@ -2575,6 +2576,7 @@
     "ui.settings.damageNumbers": "傷害數字",
     "ui.settings.classicClickToMove": "經典點擊移動",
     "ui.settings.autoCombatChase": "自動追怪 (Auto-Chase)",
+    "ui.settings.showDebugHud": "性能調试 (`)",
     "ui.hud.rmbEmptyTip": "右鍵核心技能槽\n右鍵點擊選擇技能，或從技能樹 (K) 拖入。\n留空時右鍵自動回退為格擋 / 重擊。",
     "ui.hud.slotEmptyTip": "空閒技能槽\n右鍵點擊選擇技能，或從技能樹 (K) 拖入。",
     "ui.hud.pickRmbSkill": "裝配右鍵核心技能",

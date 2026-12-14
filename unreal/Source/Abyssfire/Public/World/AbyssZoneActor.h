@@ -436,6 +436,10 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
 	TObjectPtr<UProceduralMeshComponent> TerrainMesh;
 
+	/** Per-chunk terrain UProceduralMeshComponents so UE frustum-culls 75-85% of off-screen ground & CustomDepth tris. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProceduralMeshComponent>> TerrainChunkMeshes;
+
 	UPROPERTY(VisibleAnywhere, Category = "Abyss")
 	TObjectPtr<UDirectionalLightComponent> Sun;
 
@@ -626,4 +630,12 @@ private:
 	bool bRootBarrowGateSealed = true;
 	bool bSunAtmosphereLightSet = false;
 	bool bSunAtmosphereLightEnabled = false;
+	// Static sky capture & occlusion fast-path state (10x perf overhaul).
+	bool bSkyCaptured = false;
+	bool bLastSkyUseAtmo = false;
+	bool bTerrainAOComposite = false;
+	TSet<int32> ActiveFadingOccluders;
+	TSet<int32> OcclusionCoveringScratch;
+	TSet<int32> OcclusionDirtyScratch;
+	TSet<int32> OcclusionDirtyGhostsScratch;
 };

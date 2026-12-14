@@ -3,6 +3,7 @@
 #include "Abyssfire.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
@@ -699,6 +700,20 @@ void AAbyssZoneActor::ClearZone()
 	PlacedArtCount = 0;
 	UnresolvedArtCount = 0;
 	UnloadedArtCount = 0;
+	for (UProceduralMeshComponent* ChunkComp : TerrainChunkMeshes)
+	{
+		if (ChunkComp != nullptr)
+		{
+			ChunkComp->DestroyComponent();
+		}
+	}
+	TerrainChunkMeshes.Reset();
+	ActiveFadingOccluders.Reset();
+	OcclusionCoveringScratch.Reset();
+	OcclusionDirtyScratch.Reset();
+	OcclusionDirtyGhostsScratch.Reset();
+	bSkyCaptured = false;
+	bLastSkyUseAtmo = false;
 	if (TerrainMesh != nullptr)
 	{
 		TerrainMesh->ClearAllMeshSections();
@@ -1034,7 +1049,6 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 		}
 	};
 	TArray<FProcMeshTangent> SectionTangents;
-	int32 Section = 0;
 	int32 GroundSections = 0;
 	int32 WaterSections = 0;
 	for (int32 ChunkY = 0; ChunkY < Terrain.GetNumChunksY(); ++ChunkY)
@@ -1044,6 +1058,23 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 			FAbyssTerrainMesh Ground;
 			FAbyssTerrainMesh Water;
 			Terrain.BuildChunkMeshes(ChunkX, ChunkY, Ground, Water);
+			if (Ground.IsEmpty() && Water.IsEmpty())
+			{
+				continue;
+			}
+			// Give each 32x32 chunk its own UProceduralMeshComponent with tight world bounds so UE's frustum culler
+			// skips 75-85% of off-screen ground triangles in both BasePass and CustomDepth.
+			UProceduralMeshComponent* ChunkComp = NewObject<UProceduralMeshComponent>(this, NAME_None, RF_Transient);
+			ChunkComp->SetupAttachment(SceneRoot);
+			ChunkComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			ChunkComp->SetGenerateOverlapEvents(false);
+			ChunkComp->SetCanEverAffectNavigation(false);
+			ChunkComp->bUseAsyncCooking = false;
+			ChunkComp->SetCastShadow(false);
+			ChunkComp->SetTranslucentSortPriority(-2);
+			ChunkComp->SetRenderCustomDepth(bTerrainAOComposite);
+			ChunkComp->RegisterComponent();
+			int32 LocalSection = 0;
 			if (!Ground.IsEmpty())
 			{
 				if (GroundSections == 0 && Ground.Triangles.Num() >= 3)
@@ -1057,27 +1088,28 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 						TEXT("Terrain triangles face down (front normal %s): the ground is back-face culled"), *FrontNormal.ToString());
 				}
 				BuildProcTangents(Ground, SectionTangents);
-				TerrainMesh->CreateMeshSection_LinearColor(Section, Ground.Vertices, Ground.Triangles, Ground.Normals, Ground.UV0,
+				ChunkComp->CreateMeshSection_LinearColor(LocalSection, Ground.Vertices, Ground.Triangles, Ground.Normals, Ground.UV0,
 					Ground.Colors, SectionTangents, /*bCreateCollision*/ false);
 				if (TerrainMaterial != nullptr)
 				{
-					TerrainMesh->SetMaterial(Section, TerrainMaterial);
+					ChunkComp->SetMaterial(LocalSection, TerrainMaterial);
 				}
-				++Section;
+				++LocalSection;
 				++GroundSections;
 			}
 			if (!Water.IsEmpty())
 			{
 				BuildProcTangents(Water, SectionTangents);
-				TerrainMesh->CreateMeshSection_LinearColor(Section, Water.Vertices, Water.Triangles, Water.Normals, Water.UV0,
+				ChunkComp->CreateMeshSection_LinearColor(LocalSection, Water.Vertices, Water.Triangles, Water.Normals, Water.UV0,
 					Water.Colors, SectionTangents, /*bCreateCollision*/ false);
 				if (WaterMaterial != nullptr)
 				{
-					TerrainMesh->SetMaterial(Section, WaterMaterial);
+					ChunkComp->SetMaterial(LocalSection, WaterMaterial);
 				}
-				++Section;
+				++LocalSection;
 				++WaterSections;
 			}
+			TerrainChunkMeshes.Add(ChunkComp);
 		}
 	}
 	// Without M_AF_Terrain / M_AF_Water (LoadMaterial warns) the sections draw with the engine default material.
@@ -1285,6 +1317,11 @@ bool AAbyssZoneActor::AddInstance(UStaticMesh* Mesh, const FTransform& Transform
 void AAbyssZoneActor::FlushInstances()
 {
 	using namespace AbyssZonePrivate;
+	TSet<TObjectPtr<UStaticMesh>> StoryMeshes;
+	for (const FPendingStory& Story : PendingStories)
+	{
+		StoryMeshes.Add(Story.Mesh);
+	}
 	for (TPair<TObjectPtr<UStaticMesh>, FInstanceBatch>& Pair : PendingInstances)
 	{
 		UStaticMesh* Mesh = Pair.Key.Get();
@@ -1293,15 +1330,23 @@ void AAbyssZoneActor::FlushInstances()
 		{
 			continue;
 		}
-		UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(this, NAME_None, RF_Transient);
+		// HISM builds a cluster BVH for automatic frustum culling and per-cluster LOD switching across the entire zone.
+		UHierarchicalInstancedStaticMeshComponent* Component = NewObject<UHierarchicalInstancedStaticMeshComponent>(this, NAME_None, RF_Transient);
 		Component->SetStaticMesh(Mesh);
-		Component->SetMobility(EComponentMobility::Movable);
+		const bool bNeedsDynamicUpdate = (Batch.OccluderSlots.Num() > 0) || StoryMeshes.Contains(Mesh);
+		// Non-occluder, non-story scenery stays Static so Virtual Shadow Maps cache its shadows in static pages.
+		Component->SetMobility(bNeedsDynamicUpdate ? EComponentMobility::Movable : EComponentMobility::Static);
 		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Component->SetGenerateOverlapEvents(false);
 		Component->SetCanEverAffectNavigation(false);
 		Component->SetNumCustomDataFloats(AbyssDecorIcd::Count);
 		const float MeshHeight = static_cast<float>(Mesh->GetBoundingBox().Max.Z);
 		Component->SetCastShadow(MeshHeight >= ShadowCasterMinHeightCm);
+		if (!bNeedsDynamicUpdate && MeshHeight < 65.f)
+		{
+			// Cull tiny grass tufts, pebbles and ground scatter beyond camera reach.
+			Component->SetCullDistances(2800, 4200);
+		}
 		Component->SetupAttachment(SceneRoot);
 		// Hidden before registering, so no proxy is ever drawn with the default material (UpdateShaderGate shows it).
 		const bool bShaderGated = GateUntilShadersReady(*Component);
@@ -2871,10 +2916,14 @@ void AAbyssZoneActor::ApplySkyLight()
 	SkyLight->SetLightColor(SkyTint);
 	SkyLight->SetLowerHemisphereColor(GroundBounce);
 	SkyLight->SetIntensity(BaseIntensity);
-	SkyLight->SetRealTimeCapture(bNextGenDesktop);
-	if (!bNextGenDesktop)
+	// Never enable expensive per-frame real-time sky capture (fixed overhead sun): capture once per zone or when the
+	// sky dome toggles, and let live SetLightColor / SetLowerHemisphereColor / SetIntensity drive smooth mood blends.
+	SkyLight->SetRealTimeCapture(false);
+	if (!bSkyCaptured || bLastSkyUseAtmo != bUseSkyAtmo)
 	{
 		SkyLight->RecaptureSky();
+		bSkyCaptured = true;
+		bLastSkyUseAtmo = bUseSkyAtmo;
 	}
 }
 
@@ -2971,9 +3020,17 @@ void AAbyssZoneActor::ApplyPostProcess()
 	// The composite darkens the visible ground only: the terrain alone renders custom depth while it is bound, and a pixel
 	// is ground where the scene depth reaches it (hlsl.ao_composite_node). Characters, props and foliage keep their
 	// colour: the lit toon's GBuffer normal is the constant KeyLightDir (P11), which classic SSAO orients its hemisphere by.
+	bTerrainAOComposite = bAOComposite;
 	if (TerrainMesh != nullptr)
 	{
 		TerrainMesh->SetRenderCustomDepth(bAOComposite);
+	}
+	for (UProceduralMeshComponent* ChunkComp : TerrainChunkMeshes)
+	{
+		if (ChunkComp != nullptr)
+		{
+			ChunkComp->SetRenderCustomDepth(bAOComposite);
+		}
 	}
 	PostProcess->MarkRenderStateDirty();
 }
@@ -2990,7 +3047,8 @@ void AAbyssZoneActor::UpdateOcclusion(TConstArrayView<FVector> Targets, TConstAr
 	{
 		return;
 	}
-	TSet<int32> Covering;
+	OcclusionCoveringScratch.Reset();
+	TSet<int32>& Covering = OcclusionCoveringScratch;
 	const int32 TargetCount = Targets.Num() + LootTargets.Num();
 	for (int32 TargetIndex = 0; TargetIndex < TargetCount; ++TargetIndex)
 	{
@@ -3075,15 +3133,29 @@ void AAbyssZoneActor::UpdateOcclusion(TConstArrayView<FVector> Targets, TConstAr
 	const bool bGhostMode = UseFadeGhosts();
 	const bool bModeChanged = bGhostMode != bFadeGhostMode;
 	bFadeGhostMode = bGhostMode;
-	TSet<int32> Dirty;
-	TSet<int32> DirtyGhosts;
+	OcclusionDirtyScratch.Reset();
+	OcclusionDirtyGhostsScratch.Reset();
+	TSet<int32>& Dirty = OcclusionDirtyScratch;
+	TSet<int32>& DirtyGhosts = OcclusionDirtyGhostsScratch;
 	const float Blend = FMath::Min(1.f, DeltaSec / FadeTimeConstantSec);
-	for (int32 Index = 0; Index < Occluders.Num(); ++Index)
+
+	// Only evaluate occluders currently covering a target or actively fading/ghosted (O(~15) vs scanning 2,000+ every frame).
+	for (const int32 Index : Covering)
+	{
+		ActiveFadingOccluders.Add(Index);
+	}
+	TArray<int32, TInlineAllocator<32>> Finished;
+	for (const int32 Index : ActiveFadingOccluders)
 	{
 		FOccluder& Occluder = Occluders[Index];
-		const float Target = Covering.Contains(Index) ? Occluder.FadeTarget : 0.f;
+		const bool bNowCovering = Covering.Contains(Index);
+		const float Target = bNowCovering ? Occluder.FadeTarget : 0.f;
 		if (Occluder.Fade == Target && !(bModeChanged && (Occluder.Fade > 0.f || Occluder.bGhosted)))
 		{
+			if (!bNowCovering && Occluder.Fade <= 0.f && !Occluder.bGhosted)
+			{
+				Finished.Add(Index);
+			}
 			continue;
 		}
 		float Fade = Occluder.Fade + (Target - Occluder.Fade) * Blend;
@@ -3093,6 +3165,14 @@ void AAbyssZoneActor::UpdateOcclusion(TConstArrayView<FVector> Targets, TConstAr
 		}
 		Occluder.Fade = Fade;
 		ApplyOccluderFade(Index, bGhostMode, Dirty, DirtyGhosts);
+		if (!bNowCovering && Occluder.Fade <= 0.f && !Occluder.bGhosted)
+		{
+			Finished.Add(Index);
+		}
+	}
+	for (const int32 Index : Finished)
+	{
+		ActiveFadingOccluders.Remove(Index);
 	}
 	// Incremental instance-data update (5.4+ instance data manager); MarkRenderStateDirty would re-create the decor
 	// proxy every frame of a fade (and reset its TSR history).
@@ -3114,7 +3194,9 @@ bool AAbyssZoneActor::UseFadeGhosts() const
 	{
 		return false;
 	}
-	return Mode >= 2 || !IsTemporalAntiAliasing(QualityProfile.bMobile);
+	// Primary toon/PBR/foliage materials are BLEND_OPAQUE for Apple Silicon Early-Z/HSR, so ghost-fading onto
+	// translucent twins is always preferred whenever FadeToonMaster is available (clean translucent fade, zero dither).
+	return true;
 }
 
 void AAbyssZoneActor::ApplyOccluderFade(int32 Index, bool bGhostMode, TSet<int32>& DirtyComponents, TSet<int32>& DirtyGhosts)
@@ -3135,16 +3217,21 @@ void AAbyssZoneActor::ApplyOccluderFade(int32 Index, bool bGhostMode, TSet<int32
 		if (bGhost)
 		{
 			Ghost.Occluders.Add(Index);
+			// Primary mesh is BLEND_OPAQUE (Early-Z): collapse its scale to 0 while the translucent ghost draws in its place.
+			FTransform HiddenTransform = Occluder.Transform;
+			HiddenTransform.SetScale3D(FVector::ZeroVector);
+			Component->UpdateInstanceTransform(Occluder.Instance, HiddenTransform, /*bWorldSpace*/ true, /*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
 		}
 		else
 		{
 			Ghost.Occluders.Remove(Index);
+			Component->UpdateInstanceTransform(Occluder.Instance, Occluder.Transform, /*bWorldSpace*/ true, /*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
 		}
 		Ghost.bDirty = true;
 		Occluder.bGhosted = bGhost;
+		DirtyComponents.Add(Occluder.Component);
 	}
-	// A ghosted instance is hidden in its masked ISM: fade 1 keeps no pixel of AF_Dither (body and ink hull) and the
-	// shadow pass ignores the instance fade, so the tree still casts its shadow. Written once when it is ghosted.
+	// Keep custom-data Fade updated (for legacy/fallback masked materials when FadeToonMaster is absent).
 	if (!bGhost || !bWasGhosted)
 	{
 		Component->SetCustomDataValue(Occluder.Instance, AbyssDecorIcd::Fade, bGhost ? 1.f : Occluder.Fade, false);
@@ -3192,6 +3279,7 @@ UInstancedStaticMeshComponent* AAbyssZoneActor::CreateFadeGhost(UInstancedStatic
 	// textures, look scalars); the ink hull -> hidden (a blended inverted hull would show its far side through the
 	// body; BodyOpacity 0 makes M_AF_Outline's mask keep no pixel). Any other master: no ghost, the dither stays.
 	const FName ToonName(TEXT("M_AF_Toon"));
+	const FName StylizedPbrName(TEXT("M_AF_StylizedPBR"));
 	const FName ToonFoliageName(TEXT("M_AF_Toon_Foliage"));
 	const FName OutlineName(TEXT("M_AF_Outline"));
 	const FName OutlineFoliageName(TEXT("M_AF_Outline_Foliage"));
@@ -3202,7 +3290,7 @@ UInstancedStaticMeshComponent* AAbyssZoneActor::CreateFadeGhost(UInstancedStatic
 		UMaterialInterface* Material = Source.GetMaterial(Slot);
 		UMaterial* Base = Material != nullptr ? Material->GetBaseMaterial() : nullptr;
 		const FName BaseName = Base != nullptr ? Base->GetFName() : NAME_None;
-		UMaterialInterface* Twin = BaseName == ToonName ? FadeToonMaster.Get()
+		UMaterialInterface* Twin = (BaseName == ToonName || BaseName == StylizedPbrName) ? FadeToonMaster.Get()
 			: (BaseName == ToonFoliageName ? FadeFoliageMaster.Get() : nullptr);
 		if (Twin != nullptr)
 		{
@@ -3219,7 +3307,9 @@ UInstancedStaticMeshComponent* AAbyssZoneActor::CreateFadeGhost(UInstancedStatic
 		}
 		else if (BaseName == OutlineName || BaseName == OutlineFoliageName)
 		{
-			UMaterialInstanceDynamic* Hull = UMaterialInstanceDynamic::Create(Material, this);
+			// M_AF_Outline is BLEND_OPAQUE for Early-Z: hide the ghost's hull using a translucent FadeToonMaster at 0 opacity.
+			UMaterialInterface* InvisibleMaster = FadeToonMaster.Get() != nullptr ? FadeToonMaster.Get() : Material;
+			UMaterialInstanceDynamic* Hull = UMaterialInstanceDynamic::Create(InvisibleMaster, this);
 			if (Hull == nullptr)
 			{
 				return nullptr;

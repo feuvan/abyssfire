@@ -111,6 +111,7 @@ void SAbyssCombatLog::SetExpanded(bool bInExpanded)
 	if (bExpanded != bInExpanded)
 	{
 		bExpanded = bInExpanded;
+		bStructureDirty = true;
 		bDirty = true;
 	}
 }
@@ -121,6 +122,7 @@ void SAbyssCombatLog::SetTouch(bool bInTouch)
 	{
 		bTouch = bInTouch;
 		bExpanded = !bTouch;
+		bStructureDirty = true;
 		bDirty = true;
 	}
 }
@@ -170,8 +172,91 @@ void SAbyssCombatLog::Rebuild()
 	const float LayoutScale = GetPrepassLayoutScaleMultiplier();
 	const bool bCanMeasure = FSlateApplication::IsInitialized();
 
-	TArray<TSharedRef<STextBlock>, TInlineAllocator<8>> Shown;  // newest first
-	double Used = 0.0;  // from the bottom to the top of the last line taken, with a 1 px gap above each line
+	// Build the outer frame + 8 pooled STextBlock slots only when layout/mode changes (not on every combat log line!).
+	if (bStructureDirty || !PooledSlots[0].IsValid())
+	{
+		bStructureDirty = false;
+		SAssignNew(Lines, SVerticalBox);
+		for (int32 SlotIdx = 0; SlotIdx < 8; ++SlotIdx)
+		{
+			SAssignNew(PooledSlots[SlotIdx], STextBlock)
+				.Font(LineFont)
+				.AutoWrapText(false)
+				.WrapTextAt(static_cast<float>(WrapWidth))
+				.Visibility(EVisibility::Collapsed);
+			Lines->AddSlot()
+				.AutoHeight()
+				.Padding(FMargin(0.f, 1.f, 0.f, 0.f))
+				[
+					PooledSlots[SlotIdx].ToSharedRef()
+				];
+		}
+
+		const FText Header = Ctx->LocOr("ui.hud.combatLog", TEXT("Combat log"));
+		const float HeaderPx = bTouch ? 16.f : 12.f;
+		const double HeaderH = FMath::Max(18.0, HeaderPx + 6.0);   // AbyssUi::SectionHeader's height
+		const TSharedRef<FAbyssUiContext> Context = Ctx.ToSharedRef();
+		const TSharedRef<SWidget> Root =
+			SNew(SBox)
+			.WidthOverride(static_cast<float>(Size.X))
+			.HeightOverride(static_cast<float>(Size.Y))
+			.Clipping(EWidgetClipping::ClipToBounds)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					SNew(SAbyssCanvas, Context, [bFramed](FAbyssPainter& P, const FVector2D& LocalSize)
+					{
+						if (bFramed)
+						{
+							P.Frame(FVector2D::ZeroVector, LocalSize, 2, P.Style.Colors().Gold, 0.f, 0.9f);
+						}
+					})
+				]
+				+ SOverlay::Slot()
+				.VAlign(VAlign_Top)
+				.HAlign(HAlign_Left)
+				.Padding(FMargin(10.f, static_cast<float>(12.0 - HeaderH * 0.5), 10.f, 0.f))
+				[
+					SNew(SBox)
+					.Visibility(bFramed ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
+					[
+						AbyssUi::SectionHeader(Context, Header, static_cast<float>(Size.X - 20.0), HeaderPx)
+					]
+				]
+				+ SOverlay::Slot()
+				.Padding(FMargin(0.f, static_cast<float>(TopInset), 0.f, 0.f))
+				[
+					SNew(SBox)
+					.Clipping(EWidgetClipping::ClipToBounds)
+					[
+						SNew(SConstraintCanvas)
+						+ SConstraintCanvas::Slot()
+						.Anchors(FAnchors(0.f, 1.f, 1.f, 1.f))
+						.Alignment(FVector2D(0.0, 1.0))
+						.Offset(FMargin(10.f, -static_cast<float>(BottomInset), 10.f, 0.f))
+						.AutoSize(true)
+						[
+							Lines.ToSharedRef()
+						]
+					]
+				]
+			];
+		ChildSlot
+		[
+			Root
+		];
+	}
+
+	// Update pooled text blocks in-place (zero widget allocations per combat hit/kill).
+	struct FShownEntry
+	{
+		FString Text;
+		FLinearColor Color;
+		float Alpha = 1.f;
+	};
+	TArray<FShownEntry, TInlineAllocator<8>> Shown;
+	double Used = 0.0;
 	const int32 Count = Buffer.Num();
 	for (int32 FromNewest = 0; FromNewest < Count; ++FromNewest)
 	{
@@ -182,107 +267,40 @@ void SAbyssCombatLog::Rebuild()
 			continue;
 		}
 		const FString Text = Line.Resolved.IsEmpty() ? Ctx->LocStr(Line.Loc) : Line.Resolved;
-		// The web sets the alpha of the whole Text, stroke included: RenderOpacity reaches the outline (FSlateTextRun
-		// multiplies it by the widget tint), a ColorAndOpacity alpha would fade only the fill.
-		const TSharedRef<STextBlock> Block = SNew(STextBlock)
-			.Text(FText::AsCultureInvariant(Text))
-			.Font(LineFont)
-			.ColorAndOpacity(FSlateColor(TypeColor(Line.Type)))
-			.RenderOpacity(LineAlpha(FromNewest, Age))
-			.AutoWrapText(false)
-			.WrapTextAt(static_cast<float>(WrapWidth));
-		double Height = 0.0;
-		if (bCanMeasure)
-		{
-			Block->SlatePrepass(LayoutScale);
-			Height = Block->GetDesiredSize().Y;
-		}
+		const double Height = FMath::Max(FontPx + 3.0, static_cast<double>(FMath::CeilToInt(static_cast<float>(FAbyssPainter::Measure(Text, LineFont).X / WrapWidth))) * (FontPx + 3.0));
 		if (Shown.Num() > 0 && Used + Height > Room + 0.01)
 		{
-			break;  // web: y < top -> hidden, and every older line with it
+			break;
 		}
 		Used += Height + 1.0;
-		Shown.Add(Block);
+		Shown.Add(FShownEntry{ Text, TypeColor(Line.Type), LineAlpha(FromNewest, Age) });
 	}
-
-	SAssignNew(Lines, SVerticalBox);
-	for (int32 Index = Shown.Num() - 1; Index >= 0; --Index)
+	const int32 ShownCount = Shown.Num();
+	for (int32 SlotIdx = 0; SlotIdx < 8; ++SlotIdx)
 	{
-		Lines->AddSlot()
-			.AutoHeight()
-			.Padding(FMargin(0.f, 1.f, 0.f, 0.f))
-			[
-				Shown[Index]
-			];
+		STextBlock* Block = PooledSlots[SlotIdx].Get();
+		if (Block == nullptr)
+		{
+			continue;
+		}
+		if (SlotIdx < ShownCount)
+		{
+			const FShownEntry& Entry = Shown[ShownCount - 1 - SlotIdx];
+			Block->SetText(FText::AsCultureInvariant(Entry.Text));
+			Block->SetFont(LineFont);
+			Block->SetColorAndOpacity(FSlateColor(Entry.Color));
+			Block->SetRenderOpacity(Entry.Alpha);
+			Block->SetVisibility(EVisibility::HitTestInvisible);
+		}
+		else
+		{
+			Block->SetVisibility(EVisibility::Collapsed);
+		}
 	}
-
-	const FText Header = Ctx->LocOr("ui.hud.combatLog", TEXT("Combat log"));
-	const float HeaderPx = bTouch ? 16.f : 12.f;
-	const double HeaderH = FMath::Max(18.0, HeaderPx + 6.0);   // AbyssUi::SectionHeader's height
-	const TSharedRef<FAbyssUiContext> Context = Ctx.ToSharedRef();
-	const TSharedRef<SWidget> Root =
-		SNew(SBox)
-		.WidthOverride(static_cast<float>(Size.X))
-		.HeightOverride(static_cast<float>(Size.Y))
-		.Clipping(EWidgetClipping::ClipToBounds)
-		[
-			SNew(SOverlay)
-			+ SOverlay::Slot()
-			[
-				SNew(SAbyssCanvas, Context, [bFramed](FAbyssPainter& P, const FVector2D& LocalSize)
-				{
-					if (bFramed)
-					{
-						P.Frame(FVector2D::ZeroVector, LocalSize, 2, P.Style.Colors().Gold, 0.f, 0.9f);
-					}
-				})
-			]
-			+ SOverlay::Slot()
-			.VAlign(VAlign_Top)
-			.HAlign(HAlign_Left)
-			.Padding(FMargin(10.f, static_cast<float>(12.0 - HeaderH * 0.5), 10.f, 0.f))
-			[
-				// web: addSectionHeader(x + 10, y + 12, w - 20, 'ui.hud.combatLog'): the label plus the fading gold rule
-				SNew(SBox)
-				.Visibility(bFramed ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
-				[
-					AbyssUi::SectionHeader(Context, Header, static_cast<float>(Size.X - 20.0), HeaderPx)
-				]
-			]
-			+ SOverlay::Slot()
-			.Padding(FMargin(0.f, static_cast<float>(TopInset), 0.f, 0.f))
-			[
-				// Lines area (below the header): the column keeps its desired height and hangs from the bottom edge
-				// (a VAlign_Bottom slot would clamp an overflowing column to the slot and lay it out top-down, which
-				// clipped the newest line).
-				SNew(SBox)
-				.Clipping(EWidgetClipping::ClipToBounds)
-				[
-					SNew(SConstraintCanvas)
-					+ SConstraintCanvas::Slot()
-					.Anchors(FAnchors(0.f, 1.f, 1.f, 1.f))
-					.Alignment(FVector2D(0.0, 1.0))
-					.Offset(FMargin(10.f, -static_cast<float>(BottomInset), 10.f, 0.f))
-					.AutoSize(true)
-					[
-						Lines.ToSharedRef()
-					]
-				]
-			]
-		];
-	// The rebuild runs in Tick, which Slate calls while painting, after this frame's layout prepass: a tree that is
-	// not prepassed here would be arranged once with desired size 0 (the header in a 0 x 0 slot, the auto-sized line
-	// column with no height below the clip), so the log would blank for one frame per logged line. Prepassing the new
-	// tree is right whichever way the engine orders tick and prepass. The outer box has the same fixed size as the
-	// one it replaces, so this widget's own desired size does not change.
-	if (bCanMeasure)
+	if (bCanMeasure && Lines.IsValid())
 	{
-		Root->SlatePrepass(LayoutScale);
+		Lines->SlatePrepass(LayoutScale);
 	}
-	ChildSlot
-	[
-		Root
-	];
 }
 
 // =====================================================================================================================

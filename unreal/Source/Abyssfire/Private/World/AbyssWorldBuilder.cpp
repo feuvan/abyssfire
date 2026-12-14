@@ -579,12 +579,15 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 		{
 			// FXAA on low, TSR otherwise (desktop deferred; mobile keeps MSAA from the config).
 			AbyssConsoleVars::Apply(TEXT("r.AntiAliasingMethod"), Quality.Tier == 0 ? 1 : 4);
-			// DECISIONS P10 (revised, art pass): sun CSM resolution per tier, every caster (characters included) in the
-			// shadow. The 5 % fade at the shadow distance is the sun component's ShadowDistanceFadeoutFraction
-			// (AAbyssZoneActor::ApplyQuality): there is no console variable for it. Mobile keeps the device profile's
-			// r.Shadow.MaxCSMResolution 2048 (high tier) and its defaults.
+			// Crisp oblique ARPG clarity: 16x anisotropic filtering, TSR post-tonemap sharpen, and slight negative mip
+			// bias when TSR upsamples so ground stone/moss/armor textures stay razor-sharp on 4K/5K Retina displays.
+			AbyssConsoleVars::Apply(TEXT("r.MaxAnisotropy"), Quality.Tier == 0 ? 8 : 16);
+			AbyssConsoleVars::Apply(TEXT("r.Tonemapper.Sharpen"), Quality.Tier == 0 ? 0.35f : 0.65f);
+			const float MipBias = (Percentage > 0.f && Percentage < 95.f && Quality.Tier >= 1) ? -0.35f : 0.f;
+			AbyssConsoleVars::Apply(TEXT("r.MipMapLODBias"), MipBias);
+			// DECISIONS P10 (revised, art pass): sun CSM resolution per tier; cull tiny pebble/clutter shadows.
 			AbyssConsoleVars::Apply(TEXT("r.Shadow.MaxCSMResolution"), Quality.Tier == 0 ? 2048 : 4096);
-			AbyssConsoleVars::Apply(TEXT("r.Shadow.RadiusThreshold"), 0.f);
+			AbyssConsoleVars::Apply(TEXT("r.Shadow.RadiusThreshold"), 0.025f);
 			// DECISIONS P14: SSAO on balanced (1 level) / high & epic (2 levels); the zone post-process sets intensity.
 			AbyssConsoleVars::Apply(TEXT("r.AmbientOcclusionLevels"), Quality.Tier == 0 ? 0 : (Quality.Tier == 1 ? 1 : 2));
 			// UE 5.8 Desktop Epic (Tier 3): Lumen GI & Reflections, Virtual Shadow Maps, Volumetric Fog.
@@ -593,6 +596,10 @@ void UAbyssWorldBuilder::RefreshQuality(bool bForce)
 			AbyssConsoleVars::Apply(TEXT("r.ReflectionMethod"), bNextGen ? 1 : 0);
 			AbyssConsoleVars::Apply(TEXT("r.Shadow.Virtual.Enable"), bNextGen ? 1 : 0);
 			AbyssConsoleVars::Apply(TEXT("r.VolumetricFog"), bNextGen ? 1 : 0);
+#if PLATFORM_MAC
+			const uint32 TotalMemGb = FPlatformMemory::GetConstants().TotalPhysicalGB;
+			AbyssConsoleVars::Apply(TEXT("r.Streaming.PoolSize"), TotalMemGb <= 8 ? 450 : 600);
+#endif
 		}
 	}
 	if (!Plan.bProfile)

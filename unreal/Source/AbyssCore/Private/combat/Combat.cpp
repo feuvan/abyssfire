@@ -3456,7 +3456,8 @@ void CombatSystem::TickCombat() {
       const MonsterInstance* m = ms->Find(hero.attackTarget);
       if (m != nullptr && m->IsAlive()) target = hero.attackTarget;
     } else {
-      target = ms->NearestAggro(hero.Position());
+      const double searchRange = ctx_.config.autoCombatNeverChase ? (hero.Derived().attackRange + 2.5) : 18.0;
+      target = ms->NearestAggro(hero.Position(), searchRange);
     }
     const MonsterInstance* tm = target != kNoEntity ? ms->Find(target) : nullptr;
     const HeroDerived& d = hero.Derived();

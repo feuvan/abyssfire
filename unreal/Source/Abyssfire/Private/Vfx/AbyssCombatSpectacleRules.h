@@ -10,9 +10,9 @@
 namespace AbyssCombatSpectacleRules
 {
 	inline constexpr int PoolLightCount = 12;
-	inline constexpr int ShadowCastingLightCount = 6;
-	/** Rank hysteresis: an active shadow-casting light keeps shadows until rank > 8 or hold >= 250 ms. */
-	inline constexpr int ShadowHysteresisRank = 8;
+	inline constexpr int ShadowCastingLightCount = 2;
+	/** Rank hysteresis: an active shadow-casting light keeps shadows until rank > 4 or hold >= 250 ms. */
+	inline constexpr int ShadowHysteresisRank = 4;
 	inline constexpr float ShadowMinHoldSec = 0.25f;
 	inline constexpr float VolumetricScatteringIntensity = 1.10f;
 
@@ -22,10 +22,10 @@ namespace AbyssCombatSpectacleRules
 	inline constexpr float DebrisRestitution = 0.42f;
 	inline constexpr float DebrisBounceFriction = 0.68f;
 
-	/** Desktop High (Tier 2) and Epic (Tier 3) enable real-time whole-scene shadows on the top dynamic spell lights. */
+	/** Desktop Epic (Tier 3) enables real-time whole-scene shadows on the top 2 dynamic spell lights (High keeps all 12 colorful lights shadow-free to avoid 36 cubemap shadow faces/frame). */
 	inline constexpr bool ShouldCastDynamicLightShadows(int Tier, bool bMobile)
 	{
-		return !bMobile && Tier >= 2;
+		return !bMobile && Tier >= 3;
 	}
 
 	/** Number of active dynamic point-light slots by platform & tier (up to 12 on High/Epic desktop). */

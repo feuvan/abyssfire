@@ -125,21 +125,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 3164},
-      "bytes": 264626,
-      "sha256": "f481257ea1a2389d10448ebb7fc7ea3f9f5e5f7dcb1fad0771d5be882bec7ebf"
+      "counts": {"keys": 3165},
+      "bytes": 264716,
+      "sha256": "d5f8c6e194e0b9b33a97d35d2b5734d25b3eeda4dbdf5ecb53497188bccad200"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 3163},
-      "bytes": 255017,
-      "sha256": "6e7d1c168dd66f252ff809ea4b33f081b160ce2b33739dec3406fb05b30d3dd6"
+      "counts": {"keys": 3164},
+      "bytes": 255107,
+      "sha256": "d3f3c2db03b9b74dec896178d0c721afca495a76eb71f841bd932c160053c832"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 3163},
-      "bytes": 255184,
-      "sha256": "193f3c3670380127ba6b410bbfb13b616704d63392a5a469db8a032f30efdf8c"
+      "counts": {"keys": 3164},
+      "bytes": 255274,
+      "sha256": "bdb56ab55dcb39bbabae41810fa401a2549bb3ed7e866d4e9ed8ab226762f8f8"
     },
     {
       "file": "item_bases.json",

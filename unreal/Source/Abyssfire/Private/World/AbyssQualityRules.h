@@ -65,8 +65,13 @@ namespace AbyssQualityRules
 	/** Dynamic light slot cap for desktop Epic (Tier 3). */
 	inline constexpr int EpicMaxDynamicLights = 64;
 
-	/** Tier-aware r.ScreenPercentage: desktop Epic (Tier 3) runs at native 100 % uncapped (Retina/4K) unless an explicit
-	 *  abyss.RenderScale override is active; Tier 0..2 and Mobile keep the 720 x scale height cap. */
+	/** Desktop Epic internal 3D height target for TSR upscaling (1440p -> crisp 4K/5K Retina at 2.5x-3x less pixel load). */
+	inline constexpr float EpicTargetHeightRows = 1440.f;
+	inline constexpr float EpicMinScreenPercentage = 60.f;
+
+	/** Tier-aware r.ScreenPercentage: desktop Epic (Tier 3) targets 1440p internal resolution (clamped to [60%, 100%])
+	 *  for TSR upscaling on 4K/5K Retina screens (native 100% on <=1440p displays) unless an explicit abyss.RenderScale
+	 *  override is active; Tier 0..2 and Mobile keep the 720 x scale height cap. */
 	inline float ScreenPercentageForTier(int ViewportRows, float ResolutionScale, int Tier, bool bMobile, bool bHasScaleOverride)
 	{
 		if (ViewportRows <= 0)
@@ -75,7 +80,8 @@ namespace AbyssQualityRules
 		}
 		if (UsesNextGenDesktop(Tier, bMobile) && !bHasScaleOverride)
 		{
-			return MaxScreenPercentage;
+			const float Raw = 100.f * EpicTargetHeightRows / static_cast<float>(ViewportRows);
+			return Raw < EpicMinScreenPercentage ? EpicMinScreenPercentage : (Raw > MaxScreenPercentage ? MaxScreenPercentage : Raw);
 		}
 		return ScreenPercentage(ViewportRows, ResolutionScale);
 	}

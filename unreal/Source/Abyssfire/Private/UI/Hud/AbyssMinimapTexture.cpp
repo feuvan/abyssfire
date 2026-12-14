@@ -118,44 +118,83 @@ void FAbyssMinimapTexture::Update(const abyss::Snapshot& Snap, double Now)
 	}
 
 	// W2: explored fog of this visit (ExplorationGrid, radius 10 around the hero).
+	// Track dirty bounding rect so incremental exploration uploads only ~21x21 px instead of the whole 120x120 map.
 	int32 Count = 0;
+	int32 DirtyMinX = Cols;
+	int32 DirtyMinY = Rows;
+	int32 DirtyMaxX = -1;
+	int32 DirtyMaxY = -1;
 	if (const abyss::ExplorationGrid* Exploration = Snap.exploration)
 	{
 		if (Exploration->Cols() == Cols && Exploration->Rows() == Rows)
 		{
 			const std::vector<uint8_t>& Bits = Exploration->Bits();
-			for (int32 Index = 0; Index < Cols * Rows; ++Index)
+			const int32 Total = Cols * Rows;
+			for (int32 Index = 0; Index < Total; ++Index)
 			{
 				const uint8 Value = static_cast<size_t>(Index) < Bits.size() && Bits[static_cast<size_t>(Index)] != 0 ? 1 : 0;
-				Explored[Index] = Value;
+				if (Explored[Index] != Value)
+				{
+					Explored[Index] = Value;
+					const int32 X = Index % Cols;
+					const int32 Y = Index / Cols;
+					DirtyMinX = FMath::Min(DirtyMinX, X);
+					DirtyMinY = FMath::Min(DirtyMinY, Y);
+					DirtyMaxX = FMath::Max(DirtyMaxX, X);
+					DirtyMaxY = FMath::Max(DirtyMaxY, Y);
+				}
 				Count += Value;
 			}
 		}
 	}
-	if (!bNewZone && Count == ExploredCount)
+	if (!bNewZone && (Count == ExploredCount || DirtyMaxX < DirtyMinX))
 	{
 		return;
 	}
 	ExploredCount = Count;
 
 	const FColor Fog(7, 6, 10, 235);
-	for (int32 Index = 0; Index < Cols * Rows; ++Index)
+	if (bNewZone)
 	{
-		if (Explored[Index] != 0)
+		for (int32 Index = 0; Index < Cols * Rows; ++Index)
 		{
-			FColor Color = TileColor(Tiles[Index]);
-			Color.A = 230;
-			Pixels[Index] = Color;
+			if (Explored[Index] != 0)
+			{
+				FColor Color = TileColor(Tiles[Index]);
+				Color.A = 230;
+				Pixels[Index] = Color;
+			}
+			else
+			{
+				Pixels[Index] = Fog;
+			}
 		}
-		else
-		{
-			Pixels[Index] = Fog;
-		}
+		Upload(/*bCreate*/ true);
 	}
-	Upload(bNewZone);
+	else
+	{
+		for (int32 Y = DirtyMinY; Y <= DirtyMaxY; ++Y)
+		{
+			for (int32 X = DirtyMinX; X <= DirtyMaxX; ++X)
+			{
+				const int32 Index = Y * Cols + X;
+				if (Explored[Index] != 0)
+				{
+					FColor Color = TileColor(Tiles[Index]);
+					Color.A = 230;
+					Pixels[Index] = Color;
+				}
+				else
+				{
+					Pixels[Index] = Fog;
+				}
+			}
+		}
+		Upload(/*bCreate*/ false, DirtyMinX, DirtyMinY, DirtyMaxX, DirtyMaxY);
+	}
 }
 
-void FAbyssMinimapTexture::Upload(bool bCreate)
+void FAbyssMinimapTexture::Upload(bool bCreate, int32 DirtyMinX, int32 DirtyMinY, int32 DirtyMaxX, int32 DirtyMaxY)
 {
 	if (Cols <= 0 || Rows <= 0)
 	{
@@ -188,12 +227,23 @@ void FAbyssMinimapTexture::Upload(bool bCreate)
 		++Revision;
 		return;
 	}
-	// Fog update: copy the pixels for the render thread; the cleanup frees them once uploaded.
-	const SIZE_T Bytes = static_cast<SIZE_T>(Pixels.Num()) * sizeof(FColor);
-	uint8* Buffer = static_cast<uint8*>(FMemory::Malloc(Bytes));
-	FMemory::Memcpy(Buffer, Pixels.GetData(), Bytes);
-	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, static_cast<uint32>(Cols), static_cast<uint32>(Rows));
-	Target->UpdateTextureRegions(0, 1, Region, static_cast<uint32>(Cols * sizeof(FColor)), static_cast<uint32>(sizeof(FColor)), Buffer,
+	// Sub-rectangle fog update: copy only the dirty rectangle for the render thread.
+	const int32 MinX = FMath::Clamp(DirtyMinX, 0, Cols - 1);
+	const int32 MinY = FMath::Clamp(DirtyMinY, 0, Rows - 1);
+	const int32 MaxX = DirtyMaxX >= MinX ? FMath::Clamp(DirtyMaxX, MinX, Cols - 1) : (Cols - 1);
+	const int32 MaxY = DirtyMaxY >= MinY ? FMath::Clamp(DirtyMaxY, MinY, Rows - 1) : (Rows - 1);
+	const uint32 Width = static_cast<uint32>(MaxX - MinX + 1);
+	const uint32 Height = static_cast<uint32>(MaxY - MinY + 1);
+	const uint32 RowBytes = Width * sizeof(FColor);
+	uint8* Buffer = static_cast<uint8*>(FMemory::Malloc(static_cast<SIZE_T>(RowBytes) * Height));
+	for (uint32 Row = 0; Row < Height; ++Row)
+	{
+		const FColor* SrcRow = Pixels.GetData() + static_cast<SIZE_T>(MinY + static_cast<int32>(Row)) * Cols + MinX;
+		FMemory::Memcpy(Buffer + static_cast<SIZE_T>(Row) * RowBytes, SrcRow, RowBytes);
+	}
+	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(
+		static_cast<uint32>(MinX), static_cast<uint32>(MinY), 0, 0, Width, Height);
+	Target->UpdateTextureRegions(0, 1, Region, RowBytes, static_cast<uint32>(sizeof(FColor)), Buffer,
 		[](uint8* SrcData, const FUpdateTextureRegion2D* Regions)
 		{
 			FMemory::Free(SrcData);

@@ -47,4 +47,6 @@ private:
 	FSimpleDelegate OnClose;
 	bool bDirty = true;
 	double LastRefreshTime = -1.0;
+	uint64 LastStateHash = 0;
+	bool bHasStateHash = false;
 };

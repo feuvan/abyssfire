@@ -902,7 +902,15 @@ class StaticMeshEditorSubsystem:
         return len(mesh._materials)
 
     def get_lod_count(self, mesh: StaticMesh) -> int:
-        return 1
+        return max(1, getattr(mesh, "_lod_count", 1))
+
+    def import_lod(self, mesh: StaticMesh, index: int, filename: str) -> int:
+        mesh._lod_count = max(getattr(mesh, "_lod_count", 1), index + 1)
+        return index
+
+    def set_lod_screen_sizes(self, mesh: StaticMesh, sizes: list[float]) -> bool:
+        mesh._lod_sizes = list(sizes)
+        return True
 
     def get_lod_material_slot(self, mesh: StaticMesh, lod: int, section: int) -> int:
         return section

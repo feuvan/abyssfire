@@ -102,6 +102,7 @@ const PORT_STRINGS: Record<string, { 'zh-CN': string; en: string; decision: stri
   'ui.settings.damageNumbers': { 'zh-CN': '伤害数字', en: 'Damage numbers', decision: 'U9' },
   'ui.settings.classicClickToMove': { 'zh-CN': '经典点击移动', en: 'Classic Click-to-Move', decision: '3A' },
   'ui.settings.autoCombatChase': { 'zh-CN': '自动追怪 (Auto-Chase)', en: 'Auto-Combat Chase', decision: '3A' },
+  'ui.settings.showDebugHud': { 'zh-CN': '性能调试 (`)', en: 'Perf & Debug (`)', decision: '3A' },
   'ui.hud.rmbEmptyTip': {
     'zh-CN': '右键核心技能槽\n右键点击选择技能，或从技能树 (K) 拖入。\n留空时右键自动回退为格挡 / 重击。',
     en: 'Right-Click Core Skill Slot\nRight-click to choose a skill, or drag from Skill Tree (K).\nEmpty slot falls back to Parry / Heavy Attack.',
