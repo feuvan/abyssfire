@@ -651,6 +651,10 @@ void UAbyssWorldBuilder::EnsureCameraRig()
 		Shading = Assets->GetManifest().GetShading();
 	}
 	CameraRig->Configure(Shading, Data != nullptr ? &Data->World().constants : nullptr);
+	if (const UAbyssGameInstance* GameInstance = GetAbyssGameInstance())
+	{
+		CameraRig->SnapZoomFactor(GameInstance->GetUserSettings().CameraZoom);
+	}
 	CameraRig->SetShakeEnabled(bCameraShakeEnabled);
 	if (Data != nullptr)
 	{
@@ -2720,7 +2724,8 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 		TArray<FVector, TInlineAllocator<AbyssWorldBuilderPrivate::MaxLootOcclusionTargets>> LootTargets;
 		if (const AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId))
 		{
-			const float LootRange = AbyssWorldBuilderPrivate::NearLootOcclusionTiles * static_cast<float>(AbyssUnits::TileUU);
+			const float ZoomOccScale = FMath::Max(1.f, CameraRig->GetZoomFactor());
+			const float LootRange = AbyssWorldBuilderPrivate::NearLootOcclusionTiles * ZoomOccScale * static_cast<float>(AbyssUnits::TileUU);
 			for (const TPair<uint32, TObjectPtr<AAbyssPropActor>>& Pair : Props)
 			{
 				const AAbyssPropActor* Prop = Pair.Value.Get();
@@ -2739,7 +2744,7 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 			Targets.Add(Hero->GetAnchorLocation(EAbyssAnchor::Chest));
 			Targets.Add(Hero->GetAnchorLocation(EAbyssAnchor::Head));
 			const FVector HeroLocation = Hero->GetActorLocation();
-			const float Range = AbyssWorldBuilderPrivate::NearMonsterOcclusionTiles * static_cast<float>(AbyssUnits::TileUU);
+			const float Range = AbyssWorldBuilderPrivate::NearMonsterOcclusionTiles * ZoomOccScale * static_cast<float>(AbyssUnits::TileUU);
 			for (const TPair<uint32, TObjectPtr<AAbyssCharacterActor>>& Pair : Characters)
 			{
 				// Living monsters only (world-map-nav.md 15.6): a dying one sinks and fades out by itself, and a prop

@@ -211,6 +211,23 @@ int32_t SkillBook::HotbarSlotOf(int32_t skillIndex) const {
   return -1;
 }
 
+bool SkillBook::SetRmbSkill(int32_t skillIndex) {
+  if (skillIndex == -1) {
+    rmbSkill_ = -1;
+    return true;
+  }
+  if (skillIndex < 0 || static_cast<size_t>(skillIndex) >= levels_.size()) return false;
+  if (Skill(skillIndex).passive || Level(skillIndex) <= 0) return false;
+  if (rmbSkill_ == skillIndex) return true;
+  const int32_t previous = HotbarSlotOf(skillIndex);
+  const int32_t displaced = rmbSkill_;
+  rmbSkill_ = skillIndex;
+  if (previous >= 0 && displaced != skillIndex) {
+    hotbar_[static_cast<size_t>(previous)] = displaced;
+  }
+  return true;
+}
+
 bool SkillBook::SetHotbar(int32_t slot, int32_t skillIndex) {
   if (slot < 0 || slot >= HotbarCapacity()) return false;
   if (skillIndex == -1) {
@@ -223,14 +240,36 @@ bool SkillBook::SetHotbar(int32_t slot, int32_t skillIndex) {
   if (previous == slot) return true;
   const int32_t displaced = hotbar_[static_cast<size_t>(slot)];
   hotbar_[static_cast<size_t>(slot)] = skillIndex;
-  if (previous >= 0) hotbar_[static_cast<size_t>(previous)] = displaced;
+  if (previous >= 0) {
+    hotbar_[static_cast<size_t>(previous)] = displaced;
+  } else if (rmbSkill_ == skillIndex && displaced != skillIndex) {
+    rmbSkill_ = displaced;
+  }
   return true;
+}
+
+void SkillBook::FillRmbDefault() {
+  rmbSkill_ = -1;
+  // Pick the class's signature active offensive skill for right-click casting (Diablo / PoE paradigm).
+  static constexpr std::string_view kPreferred[] = {
+      "whirlwind", "slash", "fireball", "ice_arrow", "multishot", "backstab",
+  };
+  for (std::string_view id : kPreferred) {
+    const int32_t idx = IndexOf(id);
+    if (idx >= 0 && !Skill(idx).passive && Level(idx) > 0) {
+      rmbSkill_ = idx;
+      return;
+    }
+  }
+  const std::vector<int32_t> learned = LearnedLoadout(1);
+  if (!learned.empty()) rmbSkill_ = learned.front();
 }
 
 void SkillBook::FillHotbarDefault() {
   hotbar_.fill(-1);
   const std::vector<int32_t> loadout = LearnedLoadout(HotbarCapacity());
   for (size_t i = 0; i < loadout.size(); ++i) hotbar_[i] = loadout[i];
+  FillRmbDefault();
 }
 
 void SkillBook::AutoFillHotbar(int32_t index) {
@@ -346,6 +385,19 @@ void SkillBook::LoadHotbar(const std::array<std::string, kHotbarSlots>& ids) {
     if (index < 0 || Skill(index).passive || Level(index) <= 0 || HotbarSlotOf(index) >= 0) continue;
     hotbar_[static_cast<size_t>(slot)] = index;
   }
+}
+
+std::string SkillBook::RmbSkillForSave() const {
+  if (rmbSkill_ < 0 || static_cast<size_t>(rmbSkill_) >= levels_.size()) return std::string();
+  return Skill(rmbSkill_).id;
+}
+
+void SkillBook::LoadRmbSkill(std::string_view id) {
+  rmbSkill_ = -1;
+  if (id.empty()) return;
+  const int32_t index = IndexOf(id);
+  if (index < 0 || Skill(index).passive || Level(index) <= 0) return;
+  rmbSkill_ = index;
 }
 
 }  // namespace abyss

@@ -83,6 +83,7 @@ void FAbyssUserSettings::Sanitize()
 	SfxVolume = FMath::Clamp(SfxVolume, 0.0f, 1.0f);
 	TouchControlScale = FMath::Clamp(TouchControlScale, 0.75f, 1.5f);
 	TouchControlOpacity = FMath::Clamp(TouchControlOpacity, 0.3f, 1.0f);
+	CameraZoom = FMath::Clamp(CameraZoom, 0.65f, 2.35f);
 	Brightness = AbyssThemeRules::ClampBrightness(Brightness);
 	if (static_cast<size_t>(Locale) >= abyss::EnumCount<abyss::LocaleId>())
 	{
@@ -126,6 +127,10 @@ std::string FAbyssUserSettings::ToJson() const
 	Writer.Bool(bDamageNumbers);
 	Writer.Key("classicClickToMove");
 	Writer.Bool(bClassicClickToMove);
+	Writer.Key("autoCombatChase");
+	Writer.Bool(bAutoCombatChase);
+	Writer.Key("cameraZoom");
+	Writer.Double(AbyssSettings_Rounded(CameraZoom));
 	Writer.EndObject();
 	return Writer.Take();
 }
@@ -179,6 +184,8 @@ bool FAbyssUserSettings::FromJson(std::string_view Json, FAbyssUserSettings& Out
 	AbyssSettings_ReadBool(Root, "cameraShake", Out.bCameraShake);
 	AbyssSettings_ReadBool(Root, "damageNumbers", Out.bDamageNumbers);
 	AbyssSettings_ReadBool(Root, "classicClickToMove", Out.bClassicClickToMove);
+	AbyssSettings_ReadBool(Root, "autoCombatChase", Out.bAutoCombatChase);
+	AbyssSettings_ReadUnit(Root, "cameraZoom", Out.CameraZoom);
 	Out.Sanitize();
 	return true;
 }

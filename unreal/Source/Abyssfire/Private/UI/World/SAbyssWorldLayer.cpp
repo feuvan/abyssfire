@@ -1000,7 +1000,7 @@ int32 SAbyssWorldLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		FVector2D TileTo;
 		if (Project(HeroGround, TileFrom, LocalSize) && Project(HeroGround + FVector(AbyssUnits::TileUU, -AbyssUnits::TileUU, 0.0), TileTo, LocalSize))
 		{
-			WebPx = FMath::Clamp(FVector2D::Distance(TileFrom, TileTo) / 64.0, 1.0, 3.0);
+			WebPx = FMath::Clamp(FVector2D::Distance(TileFrom, TileTo) / 64.0, 0.78, 3.0);
 		}
 	}
 	if (!LocalSize.Equals(LoggedLocalSize, 0.5) || !ViewportSize.Equals(LoggedViewportSize, 0.5) || FMath::Abs(WebPx - LoggedWebPx) > 0.25)

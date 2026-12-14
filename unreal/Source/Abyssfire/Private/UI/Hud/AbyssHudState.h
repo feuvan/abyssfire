@@ -19,6 +19,7 @@
 struct FAbyssHudSkillSlot
 {
 	bool bBound = false;
+	int32 SkillIndex = -1;
 	std::string SkillId;
 	FString Name;
 	int32 Level = 0;
@@ -115,6 +116,7 @@ struct FAbyssHudState
 	abyss::EntityId ExecutableTarget = abyss::kNoEntity;
 
 	FAbyssHudSkillSlot Slots[6];
+	FAbyssHudSkillSlot RmbSlot;
 	double DodgeRemainingMs = 0.0, DodgeTotalMs = 0.0;
 	bool bAutoCombat = false;
 	abyss::AutoLootMode AutoLoot = abyss::AutoLootMode::Off;

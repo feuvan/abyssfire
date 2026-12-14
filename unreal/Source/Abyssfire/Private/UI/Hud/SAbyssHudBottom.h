@@ -46,6 +46,7 @@ private:
 		FVector2D SpiritLabel;
 		FVector2D ExpPos, ExpSize;
 		float SkillSize = 44.f;
+		FVector2D RmbPos;
 		FVector2D SkillStart;
 		float SkillGap = 6.f;
 		FVector2D UtilityStart;
@@ -79,15 +80,19 @@ private:
 
 	TSharedRef<SWidget> MakeHitArea(TFunction<void()> OnPress, TFunction<void()> OnRightPress, TSharedPtr<SWidget>& OutWidget);
 	void ShowPotionPopup(int32 Slot);
+	void ShowSkillPickerPopup(int32 Slot);
+	void SetDragHoverSlot(int32 Slot) const { DragHoverSlot = Slot; }
 
 	TSharedPtr<FAbyssUiContext> Ctx;
 	TSharedPtr<FAbyssHudState> State;
 	TSharedPtr<SCanvas> HitCanvas;
 	TSharedPtr<SWidget> SkillButtons[6];
+	TSharedPtr<SWidget> RmbButton;
 	TSharedPtr<SWidget> UtilityButtons[3];
 	TSharedPtr<SWidget> PotionButtons[2];
 	TSharedPtr<SWidget> WeaponSwapButton;
 	TSharedPtr<SWidget> AwakenButton;
 	TSharedPtr<SWidget> BlockAreas[3];
 	FLayout Layout;
+	mutable int32 DragHoverSlot = INDEX_NONE;
 };

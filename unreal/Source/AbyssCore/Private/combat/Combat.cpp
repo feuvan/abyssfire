@@ -2036,6 +2036,7 @@ void CombatSystem::SetAttackTarget(EntityId monster, bool approach) {
   const MonsterInstance* m = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(monster) : nullptr;
   if (m == nullptr || !m->IsAlive()) return;
   SetTargetInternal(monster, true);  // a click / tap: the player's own lock (C8 teleport may blink to it)
+  reachLockExplicit_ = approach;
   if (!approach || ctx_.sys.locomotion == nullptr) return;
   // 9.1: a monster click always replaces the walk order (the web paths to the monster's tile); C7 only makes that walk
   // stop at attack range. Approach ends at once - path cleared, hero stopped - when the target is already in range, so a
@@ -2044,6 +2045,8 @@ void CombatSystem::SetAttackTarget(EntityId monster, bool approach) {
 }
 
 void CombatSystem::ClearAttackTarget() {
+  reachLock_ = kNoEntity;
+  reachLockExplicit_ = false;
   Hero& hero = *ctx_.sys.hero;
   if (hero.attackTarget == kNoEntity) return;
   hero.attackTarget = kNoEntity;
@@ -2099,8 +2102,23 @@ EntityId CombatSystem::ResolveCastTarget(const SkillDef& s, const SkillAim& aim,
     return m != nullptr && m->IsAlive() ? m : nullptr;
   };
   const Hero& hero = *ctx_.sys.hero;
-  if (aliveMonster(aim.target) != nullptr) return aim.target;                   // (a) a touch tap
-  if (aliveMonster(hero.attackTarget) != nullptr) return hero.attackTarget;     // (a) the lock
+  if (aliveMonster(aim.target) != nullptr) return aim.target;  // (a) a touch tap
+  if (ctx_.config.cursorPriorityCasting && useHover) {
+    // ARPG desktop cursor priority: monster under cursor always beats stale lock; empty-ground cursor free-aims
+    // directional / AoE / projectile skills straight where the mouse points.
+    if (aliveMonster(aim.hoverTarget) != nullptr) return aim.hoverTarget;
+    const CastShape shape = SkillCastShape(s);
+    if (aim.hasPoint && !CastShapeNeedsTarget(shape)) {
+      if (shape == CastShape::Chain) {
+        const EntityId nearCursor = ms->NearestAlive(aim.point, 3.5);
+        if (nearCursor != kNoEntity) return nearCursor;
+      } else if (shape == CastShape::Projectile || shape == CastShape::Cone || shape == CastShape::Line ||
+                 shape == CastShape::Ground || shape == CastShape::Trap) {
+        return kNoEntity;
+      }
+    }
+  }
+  if (aliveMonster(hero.attackTarget) != nullptr) return hero.attackTarget;          // (a) the lock
   if (useHover && aliveMonster(aim.hoverTarget) != nullptr) return aim.hoverTarget;  // (b) under the cursor
   if (cache != nullptr && cache->valid && cache->radius == radius) return cache->id;
   const EntityId pick = AutoPickTarget(radius);  // (c); with no lock the ring previews this same pick (9.5)
@@ -2155,8 +2173,8 @@ void CombatSystem::UpdateIndicator() {
 // =====================================================================================================================
 
 SkillRequestResult CombatSystem::RequestSkillSlot(int32_t slot, const SkillAim& aim) {
-  if (slot < 0 || slot >= SkillBook::kHotbarSlots) return SkillRequestResult::Locked;
-  const int32_t idx = ctx_.sys.hero->Skills().HotbarSkill(slot);
+  const SkillBook& book = ctx_.sys.hero->Skills();
+  const int32_t idx = slot == SkillBook::kRmbSlot ? book.RmbSkill() : book.HotbarSkill(slot);
   if (idx < 0) return SkillRequestResult::Locked;
   return RequestSkill(idx, aim);
 }
@@ -3250,7 +3268,9 @@ bool CombatSystem::AllocateStat(PrimaryStat stat, int32_t points) {
 
 bool CombatSystem::SetHotbar(int32_t slot, int32_t skillIndex) {
   Hero& hero = *ctx_.sys.hero;
-  if (!hero.Skills().SetHotbar(slot, skillIndex)) return false;
+  const bool ok = slot == SkillBook::kRmbSlot ? hero.Skills().SetRmbSkill(skillIndex)
+                                              : hero.Skills().SetHotbar(slot, skillIndex);
+  if (!ok) return false;
   ctx_.events.Emit(EvHotbarChanged{});
   return true;
 }
@@ -3425,10 +3445,12 @@ void CombatSystem::TickCombat() {
   }
 
   // Hero basic attack (4.1): no auto-attack while hold-moving, dashing/rolling (C4/3A) or immobilized (C5).
+  // When autoCombatNeverChase is active, also never interrupt active manual movement with an involuntary auto-lunge.
   HeroLocomotion* loco = ctx_.sys.locomotion;
   const bool holding = loco != nullptr && loco->IsHoldMoving();
+  const bool movingNow = ctx_.config.autoCombatNeverChase && loco != nullptr && loco->IsMoving();
   const bool dashing = loco != nullptr && (loco->IsDashing() || loco->IsRolling());
-  if (!holding && !dashing && !HeroImmobilized()) {
+  if (!holding && !movingNow && !dashing && !HeroImmobilized()) {
     EntityId target = kNoEntity;
     if (hero.attackTarget != kNoEntity) {
       const MonsterInstance* m = ms->Find(hero.attackTarget);
@@ -3442,13 +3464,15 @@ void CombatSystem::TickCombat() {
     // approach) when the lock left its reach by itself - the hero reached it and has had no movement order since (the
     // locomotion's MoveGeneration is unchanged: a click-move, keyboard walk, dodge or hold-move ends this) - and the
     // hero stands idle; never past targetCycleRangeTiles. The web pathed once to the monster's tile per click.
+    const bool allowReachReapproach =
+        !ctx_.config.autoCombatNeverChase || (reachLockExplicit_ && playerLock_ == target);
     if (tm != nullptr && tm->IsAlive() && hero.attackTarget == target && loco != nullptr) {
       const double d2 = DistSq(hero.Position(), tm->pos);
       if (d2 <= d.attackRange * d.attackRange) {
         reachLock_ = target;
         reachLockGeneration_ = loco->MoveGeneration();
-      } else if (reachLock_ == target && reachLockGeneration_ == loco->MoveGeneration() && !loco->IsMoving() &&
-                 !loco->IsApproaching()) {
+      } else if (allowReachReapproach && reachLock_ == target && reachLockGeneration_ == loco->MoveGeneration() &&
+                 !loco->IsMoving() && !loco->IsApproaching()) {
         const double far = in.targetCycleRangeTiles;
         if (d2 <= far * far && loco->Approach(target, d.attackRange)) reachLockGeneration_ = loco->MoveGeneration();
       }
@@ -3553,8 +3577,9 @@ bool CombatSystem::AutoSkillFits(int32_t skillIndex, EntityId lock) const {
       return DistSq(heroPos, m->pos) <= radius * radius;
     case CastShape::Blink:
       return false;
-    case CastShape::Melee:
     case CastShape::Dash:
+      return !ctx_.config.autoCombatNeverChase;
+    case CastShape::Melee:
     case CastShape::Projectile:
     case CastShape::Instant:
     case CastShape::Ground:
@@ -3578,6 +3603,49 @@ void CombatSystem::TickAutoCombat() {
   if (!hero.autoCombat || !HeroAlive()) return;
   MonsterSystem* ms = ctx_.sys.monsters;
   if (ms == nullptr) return;
+  if (ctx_.config.autoCombatNeverChase) {
+    // Non-intrusive ARPG auto-combat: player always owns movement. Never call Approach() or hijack movement.
+    if (ctx_.sys.locomotion != nullptr &&
+        (ctx_.sys.locomotion->IsMoving() || ctx_.sys.locomotion->IsHoldMoving() ||
+         ctx_.sys.locomotion->IsDashing() || ctx_.sys.locomotion->IsRolling())) {
+      return;
+    }
+    const double acquireRadius = ctx_.data.Classes().skillRules.castAcquireMinTiles;
+    const double atkRange = hero.Derived().attackRange;
+    const SkillBook& book = hero.Skills();
+    auto monsterInReach = [&](EntityId cand, const MonsterInstance* m) -> bool {
+      if (m == nullptr || !m->IsAlive()) return false;
+      if (DistSq(hero.Position(), m->pos) <= atkRange * atkRange) return true;
+      for (size_t i = 0; i < book.SkillCount(); ++i) {
+        const int32_t idx = static_cast<int32_t>(i);
+        if (!book.Skill(idx).passive && EvaluateCast(idx, cand, false) == CastGate::Ok && AutoSkillFits(idx, cand)) {
+          return true;
+        }
+      }
+      return false;
+    };
+    EntityId lock = hero.attackTarget;
+    const MonsterInstance* lm = lock != kNoEntity ? ms->Find(lock) : nullptr;
+    if (!monsterInReach(lock, lm)) {
+      const EntityId pick = AutoPickTarget(acquireRadius);
+      const MonsterInstance* pm = pick != kNoEntity ? ms->Find(pick) : nullptr;
+      if (!monsterInReach(pick, pm)) {
+        return;  // nothing in reach: stand ground, never chase
+      }
+      SetTargetInternal(pick, false);
+      lock = pick;
+      lm = pm;
+    }
+    for (size_t i = 0; i < book.SkillCount(); ++i) {
+      const int32_t idx = static_cast<int32_t>(i);
+      if (book.Skill(idx).passive || EvaluateCast(idx, lock, false) != CastGate::Ok || !AutoSkillFits(idx, lock)) {
+        continue;
+      }
+      RequestSkill(idx, SkillAim{});
+      break;
+    }
+    return;
+  }
   if (hero.attackTarget == kNoEntity) {
     if (ctx_.sys.locomotion != nullptr && ctx_.sys.locomotion->IsMoving()) return;  // never override a click path
     const EntityId pick = AutoPickTarget(ctx_.data.Classes().skillRules.castAcquireMinTiles);
@@ -3855,17 +3923,19 @@ void CombatSystem::FillSnapshot(Snapshot& out) const {
   const SkillBook& book = hero.Skills();
   const SkillRules& rules = ctx_.data.Classes().skillRules;
   AcquireCache acquire;  // nothing changes between the slots: one auto-pick per cast reach for the whole hotbar
-  for (SkillSlotView& v : out.hero.hotbar) {
-    if (v.skillIndex < 0 || static_cast<size_t>(v.skillIndex) >= book.SkillCount()) continue;
+  auto fillSlotExtras = [&](SkillSlotView& v) {
+    if (v.skillIndex < 0 || static_cast<size_t>(v.skillIndex) >= book.SkillCount()) return;
     const SkillDef& s = book.Skill(v.skillIndex);
     const int32_t level = book.Level(v.skillIndex);
-    if (level <= 0) continue;
+    if (level <= 0) return;
     v.manaCost = CastManaCost(v.skillIndex);
     v.cooldownTotalMs = CmbEffectiveCooldownMs(ctx_, book, v.skillIndex, level);
     v.affordable = hero.Mana() >= v.manaCost;
     v.usable = EvaluateCast(v.skillIndex, ResolveCastTarget(s, SkillAim{}, false, SkillCastReach(rules, s), &acquire),
                             false) == CastGate::Ok;
-  }
+  };
+  for (SkillSlotView& v : out.hero.hotbar) fillSlotExtras(v);
+  fillSlotExtras(out.hero.rmbSkill);
   for (MonsterView& m : out.monsters) m.windingUp = IsWindingUp(m.id);
   // K2: abilities winding up with a ground shape, then the live hazards.
   if (const MonsterSystem* ms = ctx_.sys.monsters) {

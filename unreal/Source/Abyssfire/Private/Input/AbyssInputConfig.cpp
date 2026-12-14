@@ -121,6 +121,8 @@ void UAbyssInputConfig::Build()
 
 		MapPlainKey(Kbm, EAbyssInputAction::Click, EKeys::LeftMouseButton);
 		MapPlainKey(Kbm, EAbyssInputAction::AltClick, EKeys::RightMouseButton);
+		MapPlainKey(Kbm, EAbyssInputAction::ParryHeavy, EKeys::G);
+		MapPlainKey(Kbm, EAbyssInputAction::ParryHeavy, EKeys::ThumbMouseButton);
 		MapPlainKey(Kbm, EAbyssInputAction::Zoom, EKeys::MouseWheelAxis);
 
 		MapPlainKey(Kbm, EAbyssInputAction::Skill1, EKeys::One);

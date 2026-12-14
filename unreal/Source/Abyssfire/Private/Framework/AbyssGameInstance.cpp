@@ -206,6 +206,10 @@ void UAbyssGameInstance::ApplySettingsSideEffects(const FAbyssUserSettings& Prev
 	{
 		Submit(abyss::CmdSetTouchMode{bTouchMode});   // U7: HUD panels pause the sim on touch
 	}
+	if (Sim)
+	{
+		Sim->SetArpgFeelConfig(!UserSettings.bAutoCombatChase, !bTouchMode);
+	}
 }
 
 bool UAbyssGameInstance::IsDataReady() const
@@ -348,6 +352,8 @@ abyss::SimConfig UAbyssGameInstance::MakeSimConfig() const
 	Config.touchMode = bTouchMode;
 	Config.milestone1 = false;  // Wave 2: Ember Tower Meta-Hub & Abyss Labyrinth 2.0 live by default
 	Config.responsiveDirectMove = true;  // Crisp 3A WASD feel: 18 ms micro-ramp, 0 ms instant stop, corner-nudge wall slide
+	Config.autoCombatNeverChase = !UserSettings.bAutoCombatChase;  // AUTO never hijacks movement unless opted in
+	Config.cursorPriorityCasting = !bTouchMode;  // Desktop skills aim straight at cursor/hover instead of stale lock
 #if UE_BUILD_SHIPPING
 	Config.enableDebugCommands = false;
 #else

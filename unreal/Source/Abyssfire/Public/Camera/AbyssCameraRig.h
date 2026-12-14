@@ -61,9 +61,10 @@ public:
 	void SnapToFocus(const FVector& HeroFocus);
 
 	// ---- zoom & orbit (input agent) ----
-	/** Positive = zoom in. One wheel notch = 1.0 (10 % of the range; 0.60x .. 1.65x with dynamic pitch/FOV curve). */
+	/** Positive = zoom in. Multiplicative step per notch across 0.65x .. 2.35x with dynamic elevation & FOV curve. */
 	void AddZoomInput(float Notches);
 	void SetZoomFactor(float DistanceFactor);
+	void SnapZoomFactor(float DistanceFactor);
 	float GetZoomFactor() const { return ZoomTarget; }
 	/** Level-up zoom pulse (combat-feel.md 11.8): distance x Scale over InSec, back over OutSec. */
 	void PulseZoom(float Scale, float InSec, float OutSec);

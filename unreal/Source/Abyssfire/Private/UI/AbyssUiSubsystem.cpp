@@ -311,6 +311,11 @@ bool UAbyssUiSubsystem::HandleBack()
 	return RootWidget.IsValid() && RootWidget->HandleBack();
 }
 
+bool UAbyssUiSubsystem::TryHandleSkillHotbarKey(int32 Slot)
+{
+	return RootWidget.IsValid() && RootWidget->TryHandleSkillHotbarKey(Slot);
+}
+
 void UAbyssUiSubsystem::OnLocaleChanged()
 {
 	RefreshStyleLocale();

@@ -45,6 +45,7 @@ struct InvestState {
 class ABYSS_API SkillBook {
  public:
   static constexpr int32_t kHotbarSlots = 6;
+  static constexpr int32_t kRmbSlot = 6;  // Dedicated ARPG Right-Click core skill slot (independent of 1..6)
 
   // An unknown class (unfinalized data) reports an assert and leaves an empty book: Class() is an empty ClassDef,
   // SkillCount() 0, IndexOf -1, Skill() only valid for 0 <= index < SkillCount().
@@ -80,14 +81,16 @@ class ABYSS_API SkillBook {
   // ---- hotbar (C3) ----
   // Usable slots: min(kHotbarSlots, skill_rules loadoutSize).
   int32_t HotbarCapacity() const;
-  int32_t HotbarSkill(int32_t slot) const;  // skill index or -1
-  int32_t HotbarSlotOf(int32_t skillIndex) const;  // slot or -1
-  // Binds a learned, non-passive skill (or clears the slot with -1). A skill already bound elsewhere moves to this slot
-  // and the skill it displaces (if any) takes the vacated slot (swap). False (unchanged) for an invalid slot, an
-  // unknown, unlearned or passive skill.
+  int32_t HotbarSkill(int32_t slot) const;  // 0..5 skill index or -1
+  int32_t HotbarSlotOf(int32_t skillIndex) const;  // 0..5 slot or -1
+  int32_t RmbSkill() const { return rmbSkill_; }   // skill index bound to RMB or -1
+  // Binds a learned, non-passive skill to 0..5 (or clears with -1). Swaps if already bound elsewhere.
   bool SetHotbar(int32_t slot, int32_t skillIndex);
-  // Clears the hotbar and fills it with LearnedLoadout(HotbarCapacity()) (new game, saves without a `hotbar`).
+  // Binds a learned, non-passive skill to the dedicated RMB core slot (or clears with -1). Swaps with 0..5 if bound there.
+  bool SetRmbSkill(int32_t skillIndex);
+  // Clears the hotbar and fills it with LearnedLoadout(HotbarCapacity()) and picks the class default RMB skill.
   void FillHotbarDefault();
+  void FillRmbDefault();
   const std::array<int32_t, kHotbarSlots>& Hotbar() const { return hotbar_; }
 
   // ---- cooldowns (absolute SimClock ready times; reset on zone change, Q23; not saved) ----
@@ -118,6 +121,8 @@ class ABYSS_API SkillBook {
   // Restores explicit slot bindings (C3). Call after LoadLevels. Empty, unknown, unlearned, passive and repeated ids
   // leave their slot empty; no auto-fill (the player may have cleared slots on purpose).
   void LoadHotbar(const std::array<std::string, kHotbarSlots>& ids);
+  std::string RmbSkillForSave() const;
+  void LoadRmbSkill(std::string_view id);
 
  private:
   // C3: puts a learned, non-passive skill that is not on the hotbar into the first empty usable slot.
@@ -129,6 +134,7 @@ class ABYSS_API SkillBook {
   std::vector<double> readyAt_;
   std::vector<uint8_t> morphs_;
   std::array<int32_t, kHotbarSlots> hotbar_{};
+  int32_t rmbSkill_ = -1;
 };
 
 }  // namespace abyss

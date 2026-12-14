@@ -224,6 +224,20 @@ public:
 	/** Brush around a runtime texture (minimap); the caller keeps the texture alive. */
 	const FSlateBrush* RuntimeTextureBrush(class UTexture2D* Texture, FName Key) const;
 
+	// ---- live skill-assignment bridge (Skill Tree <-> Bottom HUD, zero-rebuild) ----
+	mutable int32 HoveredTreeSkill = -1;
+	mutable int32 SelectedAssignSkill = -1;
+	mutable int32 DraggingSkill = -1;
+	mutable int32 DraggingSourceSlot = INDEX_NONE;
+	void SetHoveredTreeSkill(int32 SkillIndex) const { HoveredTreeSkill = SkillIndex; }
+	void ClearHoveredTreeSkill(int32 SkillIndex) const { if (HoveredTreeSkill == SkillIndex) HoveredTreeSkill = -1; }
+	void SetSelectedAssignSkill(int32 SkillIndex) const { SelectedAssignSkill = SkillIndex; }
+	void ClearSelectedAssignSkill() const { SelectedAssignSkill = -1; }
+	void BeginSkillDrag(int32 SkillIndex, int32 SourceSlot) const { DraggingSkill = SkillIndex; DraggingSourceSlot = SourceSlot; }
+	void ClearSkillDrag() const { DraggingSkill = -1; DraggingSourceSlot = INDEX_NONE; }
+	bool IsAssigningSkill() const { return DraggingSkill >= 0 || SelectedAssignSkill >= 0; }
+	int32 ActiveAssignSkill() const { return DraggingSkill >= 0 ? DraggingSkill : SelectedAssignSkill; }
+
 private:
 	TWeakObjectPtr<UAbyssUiSubsystem> Owner;
 	TSharedRef<FAbyssUiStyle> StylePtr;

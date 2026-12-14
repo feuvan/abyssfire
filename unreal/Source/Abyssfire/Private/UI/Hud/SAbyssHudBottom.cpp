@@ -6,15 +6,19 @@
 #include "Widgets/SCanvas.h"
 #include "Widgets/SNullWidget.h"
 #include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
 
 #include <string>
 
 #include "abyss/data/DataStore.h"
+#include "abyss/hero/Skills.h"
 #include "abyss/items/Inventory.h"
 
 #include "Framework/AbyssText.h"
 #include "UI/AbyssUiStyle.h"
 #include "UI/Core/AbyssUiDraw.h"
+#include "UI/Panels/SAbyssSkillTreePanel.h"
+#include "UI/Widgets/AbyssSkillDragDrop.h"
 #include "UI/Widgets/AbyssUiWidgets.h"
 
 namespace
@@ -36,6 +40,190 @@ namespace
 		}
 		return FAbyssUiStyle::Rgb(0xb0a8b4);
 	}
+
+	/**
+	 * Interactive HUD skill slot (supports 0..5 and kRmbSlot=6):
+	 * - Left-click: completes Skill Tree click-to-assign if active, else casts the slot's skill.
+	 * - Left-drag: drags the bound skill to another slot (swap) or off the bar (clear).
+	 * - Drop: accepts FAbyssSkillDragDropOp from Skill Tree or another HUD slot.
+	 * - Right-click: opens the quick learned-skill picker popup right above the slot.
+	 * - Hover: displays full skill tooltip (or empty-slot bind hint).
+	 */
+	class SAbyssHudSkillSlotHit : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SAbyssHudSkillSlotHit) {}
+			SLATE_ARGUMENT(int32, SlotIndex)
+			SLATE_ARGUMENT(EAbyssInputAction, Action)
+			SLATE_EVENT(FSimpleDelegate, OnOpenPicker)
+			SLATE_EVENT(FOnAbyssIndexSelected, OnDragHoverChanged)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiContext>& InCtx, const TSharedRef<FAbyssHudState>& InState)
+		{
+			Ctx = InCtx;
+			State = InState;
+			SlotIndex = InArgs._SlotIndex;
+			Action = InArgs._Action;
+			OnOpenPicker = InArgs._OnOpenPicker;
+			OnDragHoverChanged = InArgs._OnDragHoverChanged;
+			ChildSlot[SNullWidget::NullWidget];
+		}
+
+		virtual ~SAbyssHudSkillSlotHit() override
+		{
+			if (Ctx.IsValid())
+			{
+				Ctx->HideTooltip(this);
+			}
+		}
+
+		const FAbyssHudSkillSlot& SlotInfo() const
+		{
+			return SlotIndex == abyss::SkillBook::kRmbSlot ? State->RmbSlot : State->Slots[SlotIndex];
+		}
+
+		virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+		{
+			Ctx->HideTooltip(this);
+			if (MouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+			{
+				OnOpenPicker.ExecuteIfBound();
+				return FReply::Handled();
+			}
+			if (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+			{
+				if (Ctx->SelectedAssignSkill >= 0 && !Ctx->IsHeroDying())
+				{
+					Ctx->Submit(abyss::CmdSetHotbar{ SlotIndex, Ctx->SelectedAssignSkill });
+					Ctx->ClearSelectedAssignSkill();
+					Ctx->PlaySound(abyss::SfxId::Click);
+					return FReply::Handled();
+				}
+				const FAbyssHudSkillSlot& Info = SlotInfo();
+				if (Info.bBound && Info.SkillIndex >= 0 && !Ctx->IsHeroDying())
+				{
+					bPendingClickCast = true;
+					return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
+				}
+				// Clicking an empty slot opens the quick-picker so players can bind a skill immediately!
+				OnOpenPicker.ExecuteIfBound();
+				return FReply::Handled();
+			}
+			return FReply::Handled();
+		}
+
+		virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+		{
+			if (bPendingClickCast && MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+			{
+				bPendingClickCast = false;
+				if (MyGeometry.IsUnderLocation(MouseEvent.GetScreenSpacePosition()))
+				{
+					Ctx->PressAction(Action);
+				}
+			}
+			return FReply::Handled();
+		}
+
+		virtual FReply OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+		{
+			bPendingClickCast = false;
+			const FAbyssHudSkillSlot& Info = SlotInfo();
+			if (!Info.bBound || Info.SkillIndex < 0 || Ctx->IsHeroDying())
+			{
+				return FReply::Unhandled();
+			}
+			Ctx->HideTooltip(this);
+			Ctx->ClosePopup();
+			return FReply::Handled().BeginDragDrop(
+				FAbyssSkillDragDropOp::New(Ctx.ToSharedRef(), Info.SkillIndex, SlotIndex, Info.SkillId, Info.Name));
+		}
+
+		virtual void OnDragEnter(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent) override
+		{
+			if (DragDropEvent.GetOperationAs<FAbyssSkillDragDropOp>().IsValid())
+			{
+				OnDragHoverChanged.ExecuteIfBound(SlotIndex);
+			}
+		}
+
+		virtual void OnDragLeave(const FDragDropEvent& DragDropEvent) override
+		{
+			if (DragDropEvent.GetOperationAs<FAbyssSkillDragDropOp>().IsValid())
+			{
+				OnDragHoverChanged.ExecuteIfBound(INDEX_NONE);
+			}
+		}
+
+		virtual FReply OnDragOver(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent) override
+		{
+			return DragDropEvent.GetOperationAs<FAbyssSkillDragDropOp>().IsValid() ? FReply::Handled() : FReply::Unhandled();
+		}
+
+		virtual FReply OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent) override
+		{
+			OnDragHoverChanged.ExecuteIfBound(INDEX_NONE);
+			if (const TSharedPtr<FAbyssSkillDragDropOp> Op = DragDropEvent.GetOperationAs<FAbyssSkillDragDropOp>())
+			{
+				Op->bDroppedOnSlot = true;
+				if (!Ctx->IsHeroDying() && Op->SkillIndex >= 0)
+				{
+					Ctx->Submit(abyss::CmdSetHotbar{ SlotIndex, Op->SkillIndex });
+					Ctx->ClearSelectedAssignSkill();
+					Ctx->PlaySound(abyss::SfxId::Click);
+				}
+				return FReply::Handled();
+			}
+			return FReply::Unhandled();
+		}
+
+		virtual void OnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+		{
+			SCompoundWidget::OnMouseEnter(MyGeometry, MouseEvent);
+			if (MouseEvent.IsTouchEvent() || Ctx->IsTouch() || Ctx->DraggingSkill >= 0)
+			{
+				return;
+			}
+			const FAbyssHudSkillSlot& Info = SlotInfo();
+			const abyss::Snapshot* Snap = Ctx->GetSnapshot();
+			if (Snap != nullptr && Info.bBound && Info.SkillIndex >= 0)
+			{
+				Ctx->ShowTooltip(SAbyssSkillTreePanel::MakeSkillTooltip(Ctx.ToSharedRef(), *Snap, Info.SkillIndex),
+					FVector2D(MouseEvent.GetScreenSpacePosition()), this);
+			}
+			else
+			{
+				const TSharedRef<FAbyssUiContext> Context = Ctx.ToSharedRef();
+				const FAbyssUiPalette& C = Context->Style().Colors();
+				const FText Label = SlotIndex == abyss::SkillBook::kRmbSlot
+					? Context->LocOr("ui.hud.rmbEmptyTip", TEXT("Right-Click Core Skill Slot\nRight-click to choose a skill, or drag from Skill Tree (K).\nEmpty slot falls back to Parry / Heavy Attack."))
+					: Context->LocOr("ui.hud.slotEmptyTip", TEXT("Empty Skill Slot\nRight-click to choose a skill, or drag from Skill Tree (K)."));
+				Ctx->ShowTooltip(
+					SNew(SAbyssCardFrame, Context).Padding(FMargin(10.f, 8.f))
+					[
+						AbyssUi::Label(*Context, Label, 11.f, C.TextSoft, false, 1, 260.f)
+					],
+					FVector2D(MouseEvent.GetScreenSpacePosition()), this);
+			}
+		}
+
+		virtual void OnMouseLeave(const FPointerEvent& MouseEvent) override
+		{
+			SCompoundWidget::OnMouseLeave(MouseEvent);
+			bPendingClickCast = false;
+			Ctx->HideTooltip(this);
+		}
+
+	private:
+		TSharedPtr<FAbyssUiContext> Ctx;
+		TSharedPtr<FAbyssHudState> State;
+		int32 SlotIndex = 0;
+		EAbyssInputAction Action = EAbyssInputAction::Skill1;
+		FSimpleDelegate OnOpenPicker;
+		FOnAbyssIndexSelected OnDragHoverChanged;
+		bool bPendingClickCast = false;
+	};
 }
 
 void SAbyssHudBottom::Construct(const FArguments& InArgs, const TSharedRef<FAbyssUiContext>& InContext, const TSharedRef<FAbyssHudState>& InState)
@@ -62,33 +250,34 @@ SAbyssHudBottom::FLayout SAbyssHudBottom::MakeLayout(bool bTouch)
 	L.bTouch = bTouch;
 	if (!bTouch)
 	{
-		// save-ui-input 6.2 desktop column.
+		// Desktop ARPG layout: symmetric 554 px plate housing [RMB] | [1..6] | Utility, framed by HP/MP orbs.
 		L.OrbR = 44.f;
-		L.HpOrb = AbyssHudBottom_Local(361.0, 668.0);
-		L.MpOrb = AbyssHudBottom_Local(919.0, 668.0);
-		L.PlatePos = AbyssHudBottom_Local(389.0, 628.0);
-		L.PlateSize = FVector2D(502.0, 96.0);
-		L.SpiritPos = AbyssHudBottom_Local(447.0, 639.0);
-		L.SpiritSize = FVector2D(254.0, 6.0);
-		L.SpiritLabel = AbyssHudBottom_Local(407.0, 642.0);
-		L.ExpPos = AbyssHudBottom_Local(407.0, 705.0);
-		L.ExpSize = FVector2D(466.0, 8.0);
+		L.HpOrb = AbyssHudBottom_Local(335.0, 668.0);
+		L.MpOrb = AbyssHudBottom_Local(945.0, 668.0);
+		L.PlatePos = AbyssHudBottom_Local(363.0, 628.0);
+		L.PlateSize = FVector2D(554.0, 96.0);
+		L.SpiritPos = AbyssHudBottom_Local(421.0, 639.0);
+		L.SpiritSize = FVector2D(312.0, 6.0);
+		L.SpiritLabel = AbyssHudBottom_Local(381.0, 642.0);
+		L.ExpPos = AbyssHudBottom_Local(381.0, 705.0);
+		L.ExpSize = FVector2D(518.0, 8.0);
 		L.SkillSize = 44.f;
-		L.SkillStart = AbyssHudBottom_Local(407.0, 654.0);
+		L.RmbPos = AbyssHudBottom_Local(381.0, 654.0);
+		L.SkillStart = AbyssHudBottom_Local(439.0, 654.0);
 		L.SkillGap = 6.f;
-		L.UtilityStart = AbyssHudBottom_Local(713.0, 654.0);
+		L.UtilityStart = AbyssHudBottom_Local(743.0, 654.0);
 		L.UtilitySize = FVector2D(50.0, 44.0);
 		L.UtilityGap = 5.f;
 		// I4 potion quick slots: medallions at the inner top of each orb (port addition).
-		L.PotionCenters[0] = AbyssHudBottom_Local(322.0, 616.0);
-		L.PotionCenters[1] = AbyssHudBottom_Local(958.0, 616.0);
+		L.PotionCenters[0] = AbyssHudBottom_Local(296.0, 616.0);
+		L.PotionCenters[1] = AbyssHudBottom_Local(984.0, 616.0);
 		L.PotionR = 15.f;
 		// 3A Action-RPG badges: Awakening [R] and Dual Weapon-Set [I | II] side-by-side right of MP orb (clear of Combat Log).
-		L.AwakenPos = AbyssHudBottom_Local(970.0, 650.0);
+		L.AwakenPos = AbyssHudBottom_Local(996.0, 650.0);
 		L.AwakenSize = FVector2D(82.0, 42.0);
-		L.WeaponSwapPos = AbyssHudBottom_Local(1058.0, 650.0);
+		L.WeaponSwapPos = AbyssHudBottom_Local(1084.0, 650.0);
 		L.WeaponSwapSize = FVector2D(62.0, 42.0);
-		L.ComboCenter = AbyssHudBottom_Local(804.0, 642.0);
+		L.ComboCenter = AbyssHudBottom_Local(830.0, 642.0);
 		L.PromptCenter = AbyssHudBottom_Local(640.0, 612.0);
 		L.PortalCenter = AbyssHudBottom_Local(640.0, 586.0);
 		L.FontScale = 1.f;
@@ -150,6 +339,7 @@ void SAbyssHudBottom::RebuildLayout()
 	{
 		Widget.Reset();
 	}
+	RmbButton.Reset();
 	for (TSharedPtr<SWidget>& Widget : UtilityButtons)
 	{
 		Widget.Reset();
@@ -184,17 +374,41 @@ void SAbyssHudBottom::RebuildLayout()
 		return;
 	}
 	const TSharedRef<FAbyssUiContext> Context = Ctx.ToSharedRef();
-	for (int32 Slot = 0; Slot < 6; ++Slot)
+	const TSharedRef<FAbyssHudState> HudState = State.ToSharedRef();
+	const TWeakPtr<SAbyssHudBottom> WeakSelf = StaticCastSharedRef<SAbyssHudBottom>(AsShared());
+	auto AddSkillSlotHit = [&](int32 Slot, const FVector2D& Pos, EAbyssInputAction Action, TSharedPtr<SWidget>& OutWidget)
 	{
-		const FVector2D Pos = Layout.SkillStart + FVector2D((Layout.SkillSize + Layout.SkillGap) * Slot, 0.0);
-		const EAbyssInputAction Action = static_cast<EAbyssInputAction>(static_cast<int32>(EAbyssInputAction::Skill1) + Slot);
+		TSharedRef<SAbyssHudSkillSlotHit> Hit = SNew(SAbyssHudSkillSlotHit, Context, HudState)
+			.SlotIndex(Slot)
+			.Action(Action)
+			.OnOpenPicker_Lambda([WeakSelf, Slot]()
+			{
+				if (const TSharedPtr<SAbyssHudBottom> Self = WeakSelf.Pin())
+				{
+					Self->ShowSkillPickerPopup(Slot);
+				}
+			})
+			.OnDragHoverChanged_Lambda([WeakSelf](int32 HoverSlot)
+			{
+				if (const TSharedPtr<SAbyssHudBottom> Self = WeakSelf.Pin())
+				{
+					Self->SetDragHoverSlot(HoverSlot);
+				}
+			});
+		OutWidget = Hit;
 		HitCanvas->AddSlot()
 			.Position(Pos)
 			.Size(FVector2D(Layout.SkillSize, Layout.SkillSize))
 			[
-				// Skill-bar clicks share the keyboard path (UAbyssInputSubsystem::PressAction): no cursor aim (6.6).
-				MakeHitArea([Context, Action]() { Context->PressAction(Action); }, nullptr, SkillButtons[Slot])
+				Hit
 			];
+	};
+	AddSkillSlotHit(abyss::SkillBook::kRmbSlot, Layout.RmbPos, EAbyssInputAction::SkillRmb, RmbButton);
+	for (int32 Slot = 0; Slot < 6; ++Slot)
+	{
+		const FVector2D Pos = Layout.SkillStart + FVector2D((Layout.SkillSize + Layout.SkillGap) * Slot, 0.0);
+		const EAbyssInputAction Action = static_cast<EAbyssInputAction>(static_cast<int32>(EAbyssInputAction::Skill1) + Slot);
+		AddSkillSlotHit(Slot, Pos, Action, SkillButtons[Slot]);
 	}
 	const EAbyssInputAction UtilityActions[2] = { EAbyssInputAction::ToggleAutoCombat, EAbyssInputAction::CycleAutoLoot };
 	for (int32 Index = 0; Index < 3; ++Index)
@@ -317,6 +531,128 @@ void SAbyssHudBottom::ShowPotionPopup(int32 Slot)
 	Context->ShowPopup(SNew(SAbyssCardFrame, Context)[List], Position);
 }
 
+void SAbyssHudBottom::ShowSkillPickerPopup(int32 Slot)
+{
+	const abyss::Snapshot* Snap = Ctx->GetSnapshot();
+	const abyss::DataStore* Data = Ctx->GetData();
+	if (Snap == nullptr || Data == nullptr || Snap->skills == nullptr || Ctx->IsHeroDying())
+	{
+		return;
+	}
+	const abyss::SkillBook& Book = *Snap->skills;
+	const TSharedRef<FAbyssUiContext> Context = Ctx.ToSharedRef();
+	const FAbyssUiPalette& C = Context->Style().Colors();
+	const bool bIsRmb = (Slot == abyss::SkillBook::kRmbSlot);
+	const int32 CurrentBound = bIsRmb ? Book.RmbSkill() : Book.HotbarSkill(Slot);
+
+	TSharedRef<SVerticalBox> Root = SNew(SVerticalBox);
+	const FText Title = bIsRmb
+		? Context->LocOr("ui.hud.pickRmbSkill", TEXT("Assign Right-Click Skill"))
+		: Context->LocArgsOr("ui.hud.pickSlotSkill", TEXT("Assign Skill [{slot}]"), { FAbyssUiContext::Arg("slot", Slot + 1) });
+	Root->AddSlot()
+		.AutoHeight()
+		.Padding(FMargin(4.f, 2.f, 4.f, 6.f))
+		[
+			AbyssUi::Label(*Context, Title, 12.f, C.GoldBright, true, 1)
+		];
+
+	// Collect all learned active skills and lay them out in a compact 2-column grid (Diablo / PoE2 quick picker).
+	TArray<int32> Learned;
+	for (size_t i = 0; i < Book.SkillCount(); ++i)
+	{
+		const int32 Idx = static_cast<int32>(i);
+		if (!Book.Skill(Idx).passive && Book.Level(Idx) > 0)
+		{
+			Learned.Add(Idx);
+		}
+	}
+	constexpr int32 Cols = 2;
+	for (int32 RowStart = 0; RowStart < Learned.Num(); RowStart += Cols)
+	{
+		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		for (int32 Col = 0; Col < Cols && (RowStart + Col) < Learned.Num(); ++Col)
+		{
+			const int32 SkillIdx = Learned[RowStart + Col];
+			const std::string SkillId = Book.Skill(SkillIdx).id;
+			const FString Name = Context->SkillName(SkillId);
+			const bool bSelected = (SkillIdx == CurrentBound);
+			FString Badge;
+			if (Book.RmbSkill() == SkillIdx)
+			{
+				Badge = TEXT("RMB");
+			}
+			else if (const int32 BoundNum = Book.HotbarSlotOf(SkillIdx); BoundNum >= 0)
+			{
+				Badge = FString::Printf(TEXT("%d"), BoundNum + 1);
+			}
+			const FString LabelText = Badge.IsEmpty() ? Name : FString::Printf(TEXT("%s [%s]"), *Name, *Badge);
+			Row->AddSlot()
+				.AutoWidth()
+				.Padding(FMargin(2.f))
+				[
+					SNew(SAbyssHitArea, Context)
+					.OnPressed_Lambda([Context, Slot, SkillIdx]()
+					{
+						Context->Submit(abyss::CmdSetHotbar{ Slot, SkillIdx });
+						Context->ClearSelectedAssignSkill();
+						Context->PlaySound(abyss::SfxId::Click);
+						Context->ClosePopup();
+					})
+					[
+						SNew(SBox)
+						.WidthOverride(172.f)
+						.HeightOverride(38.f)
+						[
+							SNew(SAbyssCanvas, Context, [Context, SkillId, Name, LabelText, bSelected](FAbyssPainter& P, const FVector2D& Size)
+							{
+								const FAbyssUiPalette& Palette = P.Style.Colors();
+								const FLinearColor Bg = bSelected ? FAbyssUiStyle::Rgb(0x2a241b) : FAbyssUiStyle::Rgb(0x16141a);
+								const FLinearColor Border = bSelected ? Palette.GoldBright : FAbyssUiStyle::Rgb(0x47414e);
+								P.RoundBox(FVector2D::ZeroVector, Size, Bg, 4.f, Border, bSelected ? 1.8f : 1.f);
+								AbyssUi::PaintSkillTile(P, *Context, SkillId, Name, FVector2D(4.0, 3.0), 32.f);
+								P.Text(FVector2D(42.0, 11.0), LabelText, P.Style.Body(11.f, bSelected, 1),
+									bSelected ? Palette.GoldBright : Palette.Text);
+							})
+						]
+					]
+				];
+		}
+		Root->AddSlot().AutoHeight()[Row];
+	}
+
+	if (CurrentBound >= 0)
+	{
+		Root->AddSlot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			.Padding(FMargin(0.f, 6.f, 0.f, 2.f))
+			[
+				SNew(SAbyssButton, Context)
+				.Text(bIsRmb
+					? Context->LocOr("ui.hud.clearRmbSlot", TEXT("Clear Slot (Use Parry/Heavy)"))
+					: Context->LocOr("ui.skillTree.clear", TEXT("Clear")))
+				.Kind(EAbyssButtonKind::Danger)
+				.FontPx(11.f)
+				.Width(bIsRmb ? 240.f : 150.f)
+				.Height(26.f)
+				.OnClicked_Lambda([Context, Slot]()
+				{
+					Context->Submit(abyss::CmdSetHotbar{ Slot, -1 });
+					Context->PlaySound(abyss::SfxId::Click);
+					Context->ClosePopup();
+				})
+			];
+	}
+
+	FVector2D Position = FVector2D(FSlateApplication::Get().GetCursorPos());
+	const TSharedPtr<SWidget>& Anchor = bIsRmb ? RmbButton : SkillButtons[Slot];
+	if (Anchor.IsValid())
+	{
+		Position = FVector2D(Anchor->GetTickSpaceGeometry().GetAbsolutePosition()) + FVector2D(0.0, -8.0);
+	}
+	Context->ShowPopup(SNew(SAbyssCardFrame, Context).Padding(FMargin(8.f))[Root], Position);
+}
+
 // =====================================================================================================================
 // Paint
 // =====================================================================================================================
@@ -337,6 +673,11 @@ int32 SAbyssHudBottom::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	PaintExp(P);
 	if (!Layout.bTouch)
 	{
+		PaintSkillSlot(P, abyss::SkillBook::kRmbSlot, Now);
+		// Subtle vertical gold divider between [RMB] core skill and [1]..[6] hotbar
+		const double DivX = Layout.RmbPos.X + Layout.SkillSize + 7.0;
+		P.Line(FVector2D(DivX, Layout.RmbPos.Y + 4.0), FVector2D(DivX, Layout.RmbPos.Y + Layout.SkillSize - 4.0),
+			FAbyssUiStyle::WithAlpha(Ctx->Style().Colors().Gold, 0.45f), 1.5f);
 		for (int32 Slot = 0; Slot < 6; ++Slot)
 		{
 			PaintSkillSlot(P, Slot, Now);
@@ -466,27 +807,50 @@ void SAbyssHudBottom::PaintExp(FAbyssPainter& P) const
 void SAbyssHudBottom::PaintSkillSlot(FAbyssPainter& P, int32 Slot, double Now) const
 {
 	const FAbyssHudState& S = *State;
-	const FAbyssHudSkillSlot& Info = S.Slots[Slot];
+	const bool bIsRmb = (Slot == abyss::SkillBook::kRmbSlot);
+	const FAbyssHudSkillSlot& Info = bIsRmb ? S.RmbSlot : S.Slots[Slot];
 	const FAbyssUiStyle& UiStyle = Ctx->Style();
 	const float Size = Layout.SkillSize;
-	const FVector2D Pos = Layout.SkillStart + FVector2D((Size + Layout.SkillGap) * Slot, 0.0);
+	const FVector2D Pos = bIsRmb ? Layout.RmbPos : (Layout.SkillStart + FVector2D((Size + Layout.SkillGap) * Slot, 0.0));
 	const FVector2D Center = Pos + FVector2D(Size * 0.5f, Size * 0.5f);
-	const bool bHovered = SkillButtons[Slot].IsValid() && SkillButtons[Slot]->IsHovered();
+	const TSharedPtr<SWidget>& Btn = bIsRmb ? RmbButton : SkillButtons[Slot];
+	const bool bHovered = Btn.IsValid() && Btn->IsHovered();
+	const bool bAssigning = Ctx->IsAssigningSkill();
+	const bool bDragTarget = (DragHoverSlot == Slot) && (Ctx->DraggingSkill >= 0);
 
-	// slot frame (8.5 skill slot): dark well, iron border, hover glow rgba(255,200,110,0.8)
-	if (bHovered)
+	// Highlight live drop/assign targets when dragging or click-assigning from the Skill Tree!
+	if (bDragTarget)
+	{
+		P.RoundBox(Pos - FVector2D(3.0, 3.0), FVector2D(Size + 6.f, Size + 6.f), FLinearColor(1.f, 0.85f, 0.35f, 0.16f),
+			6.f, UiStyle.Colors().GoldBright, 2.5f);
+	}
+	else if (bAssigning)
+	{
+		const float Pulse = 0.55f + 0.35f * static_cast<float>(FMath::Sin(Now * 6.0));
+		const FLinearColor TargetCol = bIsRmb ? UiStyle.Colors().GoldBright : FAbyssUiStyle::Rgb(0x6fd35a);
+		P.RoundBox(Pos - FVector2D(2.0, 2.0), FVector2D(Size + 4.f, Size + 4.f), FLinearColor::Transparent,
+			6.f, FAbyssUiStyle::WithAlpha(TargetCol, Pulse), 2.f);
+	}
+	else if (bHovered)
 	{
 		P.RoundBox(Pos - FVector2D(2.0, 2.0), FVector2D(Size + 4.f, Size + 4.f), FLinearColor::Transparent, 6.f, FLinearColor(1.f, 0.58f, 0.15f, 0.8f), 2.f);
 	}
-	P.RoundBox(Pos, FVector2D(Size, Size), FAbyssUiStyle::Rgb(0x0c0b0e), 4.f, FAbyssUiStyle::Rgb(0x4a444f), 1.5f);
-	const FString KeyLabel = [this, Slot]()
+	const FLinearColor SlotBorder = bIsRmb ? FAbyssUiStyle::Rgb(0xd4a44a) : FAbyssUiStyle::Rgb(0x4a444f);
+	P.RoundBox(Pos, FVector2D(Size, Size), FAbyssUiStyle::Rgb(0x0c0b0e), 4.f, SlotBorder, bIsRmb ? 2.f : 1.5f);
+	const FString KeyLabel = [this, Slot, bIsRmb]()
 	{
+		if (bIsRmb)
+		{
+			return FString(TEXT("RMB"));
+		}
 		const FString Hint = Ctx->KeyHint(static_cast<EAbyssInputAction>(static_cast<int32>(EAbyssInputAction::Skill1) + Slot));
 		return Hint.IsEmpty() ? FString::FromInt(Slot + 1) : Hint;
 	}();
 	if (!Info.bBound)
 	{
-		P.TextCentered(Center + FVector2D(13.0, 14.0), KeyLabel, UiStyle.Body(9.f, true, 1), FAbyssUiStyle::Rgb(0x4a4450));
+		const FVector2D EmptyBadgePos = bIsRmb ? Center : (Center + FVector2D(13.0, 14.0));
+		P.TextCentered(EmptyBadgePos, KeyLabel, UiStyle.Body(bIsRmb ? 10.f : 9.f, true, 1),
+			bIsRmb ? FAbyssUiStyle::Rgb(0x8e7442) : FAbyssUiStyle::Rgb(0x4a4450));
 		return;
 	}
 	const float IconSize = 36.f;
@@ -540,10 +904,13 @@ void SAbyssHudBottom::PaintSkillSlot(FAbyssPainter& P, int32 Slot, double Now) c
 		P.RoundBox(Pos - FVector2D(1.0, 1.0), FVector2D(Size + 2.f, Size + 2.f), FLinearColor::Transparent, 5.f,
 			FAbyssUiStyle::WithAlpha(UiStyle.Colors().GoldBright, 0.9f), 2.f);
 	}
-	// key badge 14x13 with the number at (+13, +14)
-	const FVector2D Badge = Center + FVector2D(13.0, 14.0);
-	P.RoundBox(Badge - FVector2D(7.0, 6.5), FVector2D(14.0, 13.0), FAbyssUiStyle::Rgb(0x141216), 3.f, FAbyssUiStyle::Rgb(0x6d6573), 1.f);
-	P.TextCentered(Badge, KeyLabel, UiStyle.Body(9.f, true, 0), FAbyssUiStyle::Rgb(0xf0dcae));
+	// key badge: 26x13 for RMB, 14x13 for 1..6
+	const float BadgeW = bIsRmb ? 26.f : 14.f;
+	const FVector2D Badge = Center + FVector2D(bIsRmb ? 7.0 : 13.0, 14.0);
+	P.RoundBox(Badge - FVector2D(BadgeW * 0.5f, 6.5f), FVector2D(BadgeW, 13.0), FAbyssUiStyle::Rgb(0x141216), 3.f,
+		bIsRmb ? FAbyssUiStyle::Rgb(0xd4a44a) : FAbyssUiStyle::Rgb(0x6d6573), 1.f);
+	P.TextCentered(Badge, KeyLabel, UiStyle.Body(bIsRmb ? 8.f : 9.f, true, 0),
+		bIsRmb ? UiStyle.Colors().GoldBright : FAbyssUiStyle::Rgb(0xf0dcae));
 }
 
 void SAbyssHudBottom::PaintUtility(FAbyssPainter& P) const

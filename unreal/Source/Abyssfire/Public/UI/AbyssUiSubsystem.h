@@ -72,6 +72,7 @@ public:
 	virtual void OnAppStateChanged(EAbyssAppState NewState) override;
 	virtual void SyncFrame(const abyss::Snapshot& Snap, const FAbyssFrameInfo& Frame) override;
 	virtual bool HandleBack() override;
+	virtual bool TryHandleSkillHotbarKey(int32 Slot) override;
 	virtual void OnLocaleChanged() override;
 	virtual void ShowSystemError(const FText& Title, const FText& Message) override;
 

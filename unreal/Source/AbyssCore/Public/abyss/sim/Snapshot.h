@@ -82,6 +82,7 @@ struct HeroView {
   double resonanceRemainingMs = 0;
   uint32_t statusMask = 0;
   std::array<SkillSlotView, 6> hotbar{};
+  SkillSlotView rmbSkill{};  // ARPG Right-Click core skill slot (SkillBook::kRmbSlot)
   double dodgeCooldownRemainingMs = 0, dodgeCooldownMs = 0;
   bool invulnerable = false;
   bool autoCombat = false;

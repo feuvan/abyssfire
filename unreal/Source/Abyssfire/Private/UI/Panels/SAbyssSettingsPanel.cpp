@@ -174,6 +174,9 @@ void SAbyssSettingsPanel::Refresh(const abyss::Snapshot& Snap)
 	Row(MakeToggleRow(Ctx->LocOr("ui.settings.classicClickToMove", TEXT("Classic Click-to-Move")),
 		[](const FAbyssUserSettings& S) { return S.bClassicClickToMove; },
 		[](FAbyssUserSettings& S, bool bOn) { S.bClassicClickToMove = bOn; }));
+	Row(MakeToggleRow(Ctx->LocOr("ui.settings.autoCombatChase", TEXT("自动追怪 (Auto-Chase)")),
+		[](const FAbyssUserSettings& S) { return S.bAutoCombatChase; },
+		[](FAbyssUserSettings& S, bool bOn) { S.bAutoCombatChase = bOn; }));
 
 	Scroll->AddSlot()
 		.Padding(FMargin(0.f, 14.f, 0.f, 4.f))

@@ -687,13 +687,13 @@ void ZoneRuntime::OnPointerPress(Vec2 tile, PointerButton button, int32_t pointe
     }
     return;
   }
-  // row 12: ground -> path; always start hold-to-move.
+  // row 12: ground -> path; always start hold-to-move with continuous world goal for silky ARPG steering.
   const TilePos t = RoundToTile(tile);
   if (!grid_.InBounds(t.col, t.row)) return;
   HeroLocomotion* loco = ctx_.sys.locomotion;
   if (loco == nullptr) return;
-  if (loco->MoveTo(t.Center()) && ctx_.sys.combat != nullptr) ctx_.sys.combat->ClearAttackTarget();
-  loco->BeginHold(pointerId, t);
+  if (loco->MoveTo(tile) && ctx_.sys.combat != nullptr) ctx_.sys.combat->ClearAttackTarget();
+  loco->BeginHold(pointerId, t, tile);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

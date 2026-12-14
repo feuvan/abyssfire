@@ -669,6 +669,7 @@ class ABYSS_API CombatSystem {
   // then; while neither changed the hero walks to it again when it steps out of reach (TickCombat).
   EntityId reachLock_ = kNoEntity;
   uint32_t reachLockGeneration_ = 0;
+  bool reachLockExplicit_ = false;
   MonsterOnDeathDef zoneOnDeath_;         // K3: the zone's on-death effect (SetZoneOnDeath)
   std::string zoneOnDeathLabel_;
   bool inCombat_ = false;

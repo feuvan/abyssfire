@@ -927,6 +927,90 @@ TEST_SUITE("combat") {
     CHECK(sim2->View().hero.freeSkillPoints > freeSkillBefore);
     CHECK(sim2->View().skills->Morph(0) == 0);
   }
+
+  TEST_CASE("ARPG Feel: prevPos 120Hz stability, non-intrusive auto-combat, cursor-aimed RMB skill & save compat") {
+    const DataStore& data = Action3AData();
+    SimConfig cfg;
+    cfg.responsiveDirectMove = true;
+    cfg.autoCombatNeverChase = true;
+    cfg.cursorPriorityCasting = true;
+    auto sim = GameSim::Create(data, cfg);
+    REQUIRE(sim != nullptr);
+    REQUIRE(sim->NewGame(ClassId::Mage, Difficulty::Normal, 8842));
+    sim->Context().sys.story->FinishAllBeats();
+    sim->Step();
+
+    // 1. Default RMB skill bound on new game (Mage -> fireball) and exposed in Snapshot.
+    CHECK(sim->View().hero.rmbSkill.skillIndex >= 0);
+    CHECK(sim->View().hero.rmbSkill.skillId == "fireball");
+
+    // 2. 120Hz 0-step render frames NEVER overwrite hero.prevPos (eliminates 9:1 sawtooth stutter).
+    sim->Submit(CmdSetMoveInput{Vec2(1, 0), false});
+    const int32_t steps1 = sim->Frame(17.0);  // 1 sim step
+    REQUIRE(steps1 >= 1);
+    const Vec2 posAfterStep = sim->View().hero.pos;
+    const Vec2 prevAfterStep = sim->View().hero.prevPos;
+    CHECK(DistSq(posAfterStep, prevAfterStep) > 1e-8);
+    const int32_t steps0 = sim->Frame(4.0);  // 0 sim steps (120Hz intermediate frame)
+    CHECK(steps0 == 0);
+    CHECK(sim->View().hero.pos == posAfterStep);
+    CHECK(sim->View().hero.prevPos == prevAfterStep);  // prevPos MUST stay intact!
+
+    // 3. RMB skill binding, swap, clear, and save/load round-trip.
+    const int32_t iceArrow = sim->View().skills->IndexOf("ice_arrow");
+    REQUIRE(iceArrow >= 0);
+    sim->Submit(CmdSetHotbar{SkillBook::kRmbSlot, iceArrow});
+    sim->Step();
+    CHECK(sim->View().hero.rmbSkill.skillId == "ice_arrow");
+    const std::string json = sim->SaveGame(1760000002000);
+    REQUIRE_FALSE(json.empty());
+    std::string err;
+    auto sim2 = GameSim::Create(data, cfg);
+    REQUIRE(sim2->LoadGame(json, &err) == SaveError::None);
+    CHECK(sim2->View().hero.rmbSkill.skillId == "ice_arrow");
+
+    // Clear RMB slot and confirm empty slot persists across save/load.
+    sim2->Submit(CmdSetHotbar{SkillBook::kRmbSlot, -1});
+    sim2->Step();
+    CHECK(sim2->View().hero.rmbSkill.skillIndex == -1);
+    const std::string jsonCleared = sim2->SaveGame(1760000003000);
+    auto sim3 = GameSim::Create(data, cfg);
+    REQUIRE(sim3->LoadGame(jsonCleared, &err) == SaveError::None);
+    CHECK(sim3->View().hero.rmbSkill.skillIndex == -1);
+
+    // 4. Non-intrusive auto-combat NEVER chases out-of-range monsters.
+    ActionRig arig(ClassId::Warrior, 901);
+    REQUIRE(arig.ok);
+    arig.h.config.autoCombatNeverChase = true;
+    arig.h.config.responsiveDirectMove = true;
+    const Vec2 origin = arig.hero.Position();
+    const EntityId farMob = arig.SpawnDummy(origin + Vec2(5.5, 0.0), 1000.0);
+    REQUIRE(farMob != kNoEntity);
+    arig.hero.autoCombat = true;
+    arig.Step(60, false);  // 1 full second with AUTO ON and mob 5.5 tiles away
+    CHECK(DistSq(arig.hero.Position(), origin) < 1e-6);  // stood ground, NEVER walked toward mob!
+    CHECK_FALSE(arig.locomotion.IsApproaching());
+
+    // 5. Cursor-priority casting: free-aimed Fireball flies toward cursor & collides spatially along flight path!
+    ActionRig mrig(ClassId::Mage, 902);
+    REQUIRE(mrig.ok);
+    mrig.h.config.cursorPriorityCasting = true;
+    const Vec2 mStart = mrig.hero.Position();
+    const EntityId staleLock = mrig.SpawnDummy(mStart + Vec2(0.0, 5.0), 1000.0);
+    const EntityId inLineMob = mrig.SpawnDummy(mStart + Vec2(4.0, 0.0), 1000.0);
+    REQUIRE(staleLock != kNoEntity);
+    REQUIRE(inLineMob != kNoEntity);
+    mrig.combat.SetAttackTarget(staleLock, false);  // stale lock is to the South
+    SkillAim cursorEast;
+    cursorEast.hasPoint = true;
+    cursorEast.point = mStart + Vec2(6.0, 0.0);  // player aims East past inLineMob
+    const double eastHpBefore = mrig.monsters.Find(inLineMob)->hp;
+    const double staleHpBefore = mrig.monsters.Find(staleLock)->hp;
+    REQUIRE(mrig.combat.RequestSkillSlot(SkillBook::kRmbSlot, cursorEast) == SkillRequestResult::Executed);
+    mrig.Step(45, false);
+    CHECK(mrig.monsters.Find(inLineMob)->hp < eastHpBefore);  // free-aimed RMB fireball hit monster in cursor path!
+    CHECK(mrig.monsters.Find(staleLock)->hp == doctest::Approx(staleHpBefore));  // did NOT snap onto stale lock!
+  }
 }
 
 }  // namespace abyss

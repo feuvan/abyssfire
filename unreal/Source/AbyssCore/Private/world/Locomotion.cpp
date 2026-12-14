@@ -26,8 +26,64 @@ Vec2 LocoCartToIso(Vec2 t) { return Vec2((t.x - t.y) * 32.0, (t.x + t.y) * 16.0)
 constexpr double kLocoFacePx = 1.5;  // 6.2: face the next node when that vector is > 1.5 px
 constexpr double kLocoParityAccel = 8.0, kLocoParityDecel = 12.0, kLocoParityKeyboardFactor = 0.015;
 constexpr double kLocoParityDirectGraceMs = 120.0;
-constexpr double kLocoHoldStandStill = 0.6;  // 7.2: stand still within 0.6 tiles of the pointer
-constexpr int32_t kLocoHoldNearRings = 3;    // 7.2: findWalkableNear(tile, 3)
+constexpr double kLocoHoldStandStill = 0.6;    // 7.2: parity stand-still radius
+constexpr double kLocoHoldStopRadius = 0.45;   // ARPG hysteresis stop radius (tiles)
+constexpr double kLocoHoldResumeRadius = 0.72; // ARPG hysteresis resume radius (tiles)
+constexpr double kLocoHoldRepathShiftSq = 0.85 * 0.85;
+constexpr double kLocoHoldWallRepathMs = 180.0;
+constexpr int32_t kLocoHoldNearRings = 3;      // 7.2: findWalkableNear(tile, 3)
+
+bool HasLineOfWalk(const ZoneRuntime& zone, Vec2 from, Vec2 to) {
+  auto clearFootprint = [&](Vec2 p) -> bool {
+    constexpr double kPad = 0.28;
+    return zone.Walkable(JsRoundInt(p.x), JsRoundInt(p.y)) &&
+           zone.Walkable(JsRoundInt(p.x + kPad), JsRoundInt(p.y + kPad)) &&
+           zone.Walkable(JsRoundInt(p.x - kPad), JsRoundInt(p.y + kPad)) &&
+           zone.Walkable(JsRoundInt(p.x + kPad), JsRoundInt(p.y - kPad)) &&
+           zone.Walkable(JsRoundInt(p.x - kPad), JsRoundInt(p.y - kPad));
+  };
+  const Vec2 delta = to - from;
+  const double dist = delta.Length();
+  if (dist < 1e-4) return clearFootprint(to);
+  const int32_t steps = (std::max)(1, static_cast<int32_t>(std::ceil(dist / 0.25)));
+  for (int32_t i = 1; i <= steps; ++i) {
+    const Vec2 p = from + delta * (static_cast<double>(i) / static_cast<double>(steps));
+    if (!clearFootprint(p)) return false;
+  }
+  return true;
+}
+
+void SimplifyPathLos(const ZoneRuntime& zone, Vec2 startPos, std::vector<TilePos>& path) {
+  if (path.size() <= 1) return;
+  std::vector<TilePos> out;
+  out.reserve(path.size());
+  Vec2 anchor = startPos;
+  size_t idx = 0;
+  while (idx < path.size()) {
+    size_t best = idx;
+    for (size_t j = path.size() - 1; j > idx; --j) {
+      if (HasLineOfWalk(zone, anchor, path[j].Center())) {
+        best = j;
+        break;
+      }
+    }
+    out.push_back(path[best]);
+    anchor = path[best].Center();
+    idx = best + 1;
+  }
+  path = std::move(out);
+}
+
+void SmoothHeroFacing(Hero& hero, Vec2 targetDir, double blend) {
+  if (targetDir.LengthSq() <= 1e-9) return;
+  const Vec2 cur = hero.Facing();
+  if (cur.LengthSq() <= 1e-9 || cur.x * targetDir.x + cur.y * targetDir.y < -0.85) {
+    hero.SetFacing(targetDir);
+    return;
+  }
+  const Vec2 mixed(cur.x + (targetDir.x - cur.x) * blend, cur.y + (targetDir.y - cur.y) * blend);
+  hero.SetFacing(mixed.LengthSq() > 1e-9 ? mixed.Normalized() : targetDir);
+}
 
 }  // namespace locomotion_impl
 
@@ -55,8 +111,18 @@ bool HeroLocomotion::PathTo(Vec2 goal, double stopRange) {
     if (!zone->Paths().FindWalkableNear(g, locomotion_impl::kLocoHoldNearRings, nearTile)) return false;
     g = nearTile;
   }
+  TilePos startTile(JsRoundInt(hero.x), JsRoundInt(hero.y));
+  if (!zone->Walkable(startTile.col, startTile.row)) {
+    TilePos nearStart;
+    if (zone->Paths().FindWalkableNear(startTile, locomotion_impl::kLocoHoldNearRings, nearStart)) {
+      startTile = nearStart;
+    }
+  }
   std::vector<TilePos> p;
-  if (!zone->Paths().FindPath(JsRound(hero.x), JsRound(hero.y), g.col, g.row, p)) return false;
+  if (!zone->Paths().FindPath(startTile.col, startTile.row, g.col, g.row, p)) return false;
+  if (model_ == HeroSpeedModel::UniformTiles && ctx_.config.responsiveDirectMove) {
+    locomotion_impl::SimplifyPathLos(*zone, hero, p);
+  }
   SetPath(std::move(p));
   return true;
 }
@@ -243,20 +309,34 @@ void HeroLocomotion::SetMoveInput(Vec2 tileDir) {
 }
 
 void HeroLocomotion::BeginHold(int32_t pointerId, TilePos tile) {
+  BeginHold(pointerId, tile, tile.Center());
+}
+
+void HeroLocomotion::BeginHold(int32_t pointerId, TilePos tile, Vec2 worldPos) {
   hold_.active = true;
   hold_.pointerId = pointerId;
   hold_.tile = tile;
   hold_.pointer = tile;
+  hold_.pointerWorld = worldPos;
+  hold_.repathGoal = worldPos;
+  hold_.hasPointerWorld = true;
+  hold_.standingStill = false;
   hold_.repathAtMs = ctx_.Now() + ctx_.data.World().constants.holdMoveRepathMs;
 }
 
 void HeroLocomotion::UpdateHold(int32_t pointerId, TilePos tile, bool down) {
+  UpdateHold(pointerId, tile.Center(), down);
+}
+
+void HeroLocomotion::UpdateHold(int32_t pointerId, Vec2 worldPos, bool down) {
   if (!hold_.active || hold_.pointerId != pointerId) return;  // holds only begin on a world press (7.1 row 12)
   if (!down) {
     hold_ = HoldMoveState{};  // released: the hero finishes the current path
     return;
   }
-  hold_.pointer = tile;
+  hold_.pointer = RoundToTile(worldPos);
+  hold_.pointerWorld = worldPos;
+  hold_.hasPointerWorld = true;
 }
 
 bool HeroLocomotion::TryDirectStep(Vec2 delta, bool slide) {
@@ -366,44 +446,111 @@ bool HeroLocomotion::TickDirect(double dtMs, double speedMul) {
   return true;
 }
 
-void HeroLocomotion::TickHold() {
+bool HeroLocomotion::TickHold(double dtMs, double speedMul) {
   using namespace locomotion_impl;
-  if (!hold_.active) return;
+  if (!hold_.active) return false;
   const ZoneRuntime* zone = ctx_.sys.zone;
-  if (zone == nullptr || !zone->HasZone()) return;
-  const Vec2 hero = ctx_.sys.hero->Position();
-  const int32_t col = (std::max)(0, (std::min)(zone->Grid().Cols() - 1, hold_.pointer.col));
-  const int32_t row = (std::max)(0, (std::min)(zone->Grid().Rows() - 1, hold_.pointer.row));
-  if (JsHypot(col - hero.x, row - hero.y) < kLocoHoldStandStill) {  // close enough: stand still under the cursor
-    path_.clear();
-    return;
+  if (zone == nullptr || !zone->HasZone()) return false;
+  Hero& heroObj = *ctx_.sys.hero;
+  const Vec2 hero = heroObj.Position();
+  const int32_t maxCol = (std::max)(0, zone->Grid().Cols() - 1);
+  const int32_t maxRow = (std::max)(0, zone->Grid().Rows() - 1);
+
+  if (model_ == HeroSpeedModel::IsoPixelParity || !ctx_.config.responsiveDirectMove) {
+    const int32_t col = (std::max)(0, (std::min)(maxCol, hold_.pointer.col));
+    const int32_t row = (std::max)(0, (std::min)(maxRow, hold_.pointer.row));
+    if (JsHypot(col - hero.x, row - hero.y) < kLocoHoldStandStill) {
+      path_.clear();
+      return false;
+    }
+    const bool moved = col != hold_.tile.col || row != hold_.tile.row;
+    const double now = ctx_.Now();
+    if (!moved && now < hold_.repathAtMs && !path_.empty()) return false;
+    hold_.tile = TilePos(col, row);
+    hold_.repathAtMs = now + ctx_.data.World().constants.holdMoveRepathMs;
+    TilePos goal(col, row);
+    if (!zone->Walkable(col, row) && !zone->Paths().FindWalkableNear(TilePos(col, row), kLocoHoldNearRings, goal)) return false;
+    std::vector<TilePos> p;
+    if (zone->Paths().FindPath(JsRound(hero.x), JsRound(hero.y), goal.col, goal.row, p)) {
+      ++generation_;
+      SetPath(std::move(p));
+      ctx_.bus.Publish(HeroMoveInputMsg{});
+    }
+    return false;
   }
-  const bool moved = col != hold_.tile.col || row != hold_.tile.row;
+
+  // UniformTiles ARPG silky hold-to-move: continuous cursor steering with stand-still hysteresis & A* LOS fallback.
+  const Vec2 rawTarget = hold_.hasPointerWorld ? hold_.pointerWorld : hold_.pointer.Center();
+  const Vec2 target((std::max)(0.0, (std::min)(static_cast<double>(maxCol), rawTarget.x)),
+                    (std::max)(0.0, (std::min)(static_cast<double>(maxRow), rawTarget.y)));
+  const Vec2 delta = target - hero;
+  const double dist = delta.Length();
+
+  if (hold_.standingStill) {
+    if (dist < kLocoHoldResumeRadius) {
+      path_.clear();
+      moving_ = false;
+      return true;
+    }
+    hold_.standingStill = false;
+  } else if (dist < kLocoHoldStopRadius) {
+    hold_.standingStill = true;
+    path_.clear();
+    moving_ = false;
+    return true;
+  }
+
+  // Direct-steer fast path: when line-of-walk to the continuous cursor is clear, steer directly in 360° without grid stairs.
+  const double dtSec = dtMs / 1000.0;
+  const double stepLen = (std::min)(dist, heroObj.GroundSpeedTilesPerSec() * speedMul * dtSec);
+  if (stepLen > 1e-6 && HasLineOfWalk(*zone, hero, target)) {
+    const Vec2 dir = delta / dist;
+    if (TryDirectStep(dir * stepLen, true)) {
+      path_.clear();
+      hold_.tile = RoundToTile(target);
+      SmoothHeroFacing(heroObj, dir, 0.42);
+      lastDir_ = dir;
+      moving_ = true;
+      return true;
+    }
+  }
+
+  // Wall/cliff blocked: fall back to LOS-simplified A* with damped repath cadence to prevent tie-break oscillation.
+  const int32_t col = (std::max)(0, (std::min)(maxCol, JsRoundInt(target.x)));
+  const int32_t row = (std::max)(0, (std::min)(maxRow, JsRoundInt(target.y)));
   const double now = ctx_.Now();
-  if (!moved && now < hold_.repathAtMs && !path_.empty()) return;
+  const bool shifted = DistSq(target, hold_.repathGoal) > kLocoHoldRepathShiftSq;
+  if (!path_.empty() && !shifted && now < hold_.repathAtMs) return false;
   hold_.tile = TilePos(col, row);
-  hold_.repathAtMs = now + ctx_.data.World().constants.holdMoveRepathMs;
+  hold_.repathGoal = target;
+  hold_.repathAtMs = now + kLocoHoldWallRepathMs;
   TilePos goal(col, row);
-  if (!zone->Walkable(col, row) && !zone->Paths().FindWalkableNear(TilePos(col, row), kLocoHoldNearRings, goal)) return;
+  if (!zone->Walkable(col, row) && !zone->Paths().FindWalkableNear(TilePos(col, row), kLocoHoldNearRings, goal)) return false;
   std::vector<TilePos> p;
   if (zone->Paths().FindPath(JsRound(hero.x), JsRound(hero.y), goal.col, goal.row, p)) {
+    SimplifyPathLos(*zone, hero, p);
     ++generation_;
     SetPath(std::move(p));
     ctx_.bus.Publish(HeroMoveInputMsg{});
   }
+  return false;
 }
 
 void HeroLocomotion::FaceAlongPath() {
   if (path_.empty()) return;
   Hero& hero = *ctx_.sys.hero;
   const Vec2 pos = hero.Position();
-  const TilePos look = path_.size() > 1 ? path_[1] : path_[0];
+  const TilePos look = (model_ == HeroSpeedModel::IsoPixelParity && path_.size() > 1) ? path_[1] : path_[0];
   const Vec2 v = look.Center() - pos;
   // 6.2: face when the screen vector is > 1.5 px (iso metric), i.e. never flip on a sub-pixel remainder.
   const Vec2 iso = locomotion_impl::LocoCartToIso(v);
   if (iso.LengthSq() > locomotion_impl::kLocoFacePx * locomotion_impl::kLocoFacePx) {
     const Vec2 dir = v.Normalized();
-    hero.SetFacing(dir);
+    if (model_ == HeroSpeedModel::UniformTiles && ctx_.config.responsiveDirectMove) {
+      locomotion_impl::SmoothHeroFacing(hero, dir, 0.35);
+    } else {
+      hero.SetFacing(dir);
+    }
     lastDir_ = dir;
   }
 }
@@ -492,9 +639,11 @@ void HeroLocomotion::Tick(double dtMs) {
   moving_ = !path_.empty() || (model_ == HeroSpeedModel::IsoPixelParity && directMoveMs_ > 0);
   const bool direct = TickDirect(dtMs, speedMul);  // 6.3: keyboard / stick clears hold + path
   if (!direct) {
-    TickHold();
-    TickApproach();
-    TickPath(dtMs, speedMul);
+    const bool holdDirect = TickHold(dtMs, speedMul);
+    if (!holdDirect) {
+      TickApproach();
+      TickPath(dtMs, speedMul);
+    }
   }
   const double dtSec = dtMs / 1000.0;
   speed_ = dtSec > 0 ? (hero.Position() - before).Length() / dtSec : 0.0;
@@ -528,7 +677,7 @@ void HeroLocomotion::Teleport(Vec2 to, TeleportReason reason) {
   roll_ = RollState{};
   directSpeed_ = 0;
   moving_ = false;
-  ctx_.sys.hero->SetPosition(to);
+  ctx_.sys.hero->SnapPosition(to);
   ctx_.events.Emit(EvEntityTeleported{kHeroEntityId, from, to, reason});
 }
 

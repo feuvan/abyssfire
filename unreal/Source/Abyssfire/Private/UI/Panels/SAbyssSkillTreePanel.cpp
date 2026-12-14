@@ -20,6 +20,7 @@
 #include "Framework/AbyssText.h"
 #include "Input/AbyssInputTypes.h"
 #include "UI/AbyssUiStyle.h"
+#include "UI/Widgets/AbyssSkillDragDrop.h"
 #include "UI/Widgets/AbyssUiWidgets.h"
 
 DECLARE_DELEGATE_TwoParams(FOnAbyssSkillCardPress, const FVector2D& /*AbsolutePosition*/, bool /*bTouch*/);
@@ -51,6 +52,7 @@ namespace
 		bool bSynergy = false;
 		bool bSelected = false;
 		int32 BoundSlot = -1;
+		bool bBoundRmb = false;
 		int32 MorphUnlockRank = 5;
 		uint8 ActiveMorph = 0;
 		FString StatsLine;
@@ -138,6 +140,17 @@ public:
 					AbyssUi::Label(*InContext, InContext->LocOr("ui.skillTree.synergy", TEXT("Synergy")), 10.f, C.GoldBright, true, 1)
 				];
 		}
+		if (Data.bBoundRmb)
+		{
+			NameRow->AddSlot()
+				.AutoWidth()
+				.VAlign(VAlign_Bottom)
+				.Padding(FMargin(6.f, 0.f, 0.f, 1.f))
+				[
+					AbyssUi::Label(*InContext, FText::AsCultureInvariant(TEXT("[RMB]")), 10.f,
+						C.GoldBright, true, 1)
+				];
+		}
 		if (Data.BoundSlot >= 0)
 		{
 			NameRow->AddSlot()
@@ -158,13 +171,15 @@ public:
 					Data.bLockLine ? FAbyssUiStyle::Rgb(0xc07a6a) : C.TextSoft, false, 1)
 			];
 
+		const bool bHasMorphButtons = !Data.bPassive && Data.Level >= Data.MorphUnlockRank;
+		const float TextRightPad = bHasMorphButtons ? (Data.bCanInvest ? 112.f : 78.f) : (Data.bCanInvest ? 48.f : 16.f);
 		TSharedRef<SOverlay> Overlay = SNew(SOverlay)
 			+ SOverlay::Slot()
 			[
 				SNew(SAbyssCanvas, InContext, [this](FAbyssPainter& P, const FVector2D& Size) { PaintCard(P, Size); })
 			]
 			+ SOverlay::Slot()
-			.Padding(FMargin(68.f, 8.f, 40.f, 6.f))
+			.Padding(FMargin(68.f, 8.f, TextRightPad, 6.f))
 			[
 				Text
 			];
@@ -240,9 +255,12 @@ public:
 	{
 		if (Context.IsValid())
 		{
+			Context->ClearHoveredTreeSkill(Data.SkillIndex);
 			Context->HideTooltip(this);
 		}
 	}
+
+	bool IsAssignableActive() const { return !Data.bPassive && Data.Level > 0; }
 
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
 	{
@@ -252,9 +270,26 @@ public:
 			TouchStart = FVector2D(MouseEvent.GetScreenSpacePosition());
 			return FReply::Handled();
 		}
+		// Channel B: Right-click a learned active skill card to instantly bind it to the [RMB] Core Skill Slot!
+		if (MouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+		{
+			if (IsAssignableActive() && !Context->IsHeroDying())
+			{
+				Context->HideTooltip(this);
+				Context->Submit(abyss::CmdSetHotbar{ abyss::SkillBook::kRmbSlot, Data.SkillIndex });
+				Context->ClearSelectedAssignSkill();
+				Context->PlaySound(abyss::SfxId::Click);
+			}
+			return FReply::Handled();
+		}
 		if (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 		{
 			Context->HideTooltip(this);
+			if (IsAssignableActive() && !Context->IsHeroDying())
+			{
+				bPendingDesktopClick = true;
+				return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
+			}
 			OnPressed.ExecuteIfBound(FVector2D(MouseEvent.GetScreenSpacePosition()), false);
 		}
 		return FReply::Handled();
@@ -270,14 +305,43 @@ public:
 			{
 				OnPressed.ExecuteIfBound(End, true);
 			}
+			return FReply::Handled();
+		}
+		if (bPendingDesktopClick && MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+		{
+			bPendingDesktopClick = false;
+			if (MyGeometry.IsUnderLocation(MouseEvent.GetScreenSpacePosition()))
+			{
+				OnPressed.ExecuteIfBound(FVector2D(MouseEvent.GetScreenSpacePosition()), false);
+			}
 		}
 		return FReply::Handled();
+	}
+
+	virtual FReply OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+	{
+		bPendingDesktopClick = false;
+		if (!IsAssignableActive() || Context->IsHeroDying())
+		{
+			return FReply::Unhandled();
+		}
+		Context->HideTooltip(this);
+		return FReply::Handled().BeginDragDrop(
+			FAbyssSkillDragDropOp::New(Context.ToSharedRef(), Data.SkillIndex, INDEX_NONE, Data.SkillId, Data.Name));
 	}
 
 	virtual void OnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
 	{
 		SCompoundWidget::OnMouseEnter(MyGeometry, MouseEvent);
 		if (MouseEvent.IsTouchEvent() || Context->IsTouch())
+		{
+			return;
+		}
+		if (IsAssignableActive())
+		{
+			Context->SetHoveredTreeSkill(Data.SkillIndex);
+		}
+		if (Context->DraggingSkill >= 0)
 		{
 			return;
 		}
@@ -292,6 +356,8 @@ public:
 	{
 		SCompoundWidget::OnMouseLeave(MouseEvent);
 		bTouchPress = false;
+		bPendingDesktopClick = false;
+		Context->ClearHoveredTreeSkill(Data.SkillIndex);
 		Context->HideTooltip(this);
 	}
 
@@ -339,7 +405,8 @@ private:
 			Fill = FAbyssUiStyle::Lighten(Fill, 0.06f);
 		}
 		P.Card(FVector2D::ZeroVector, Size, Fill, Border, Strip, Glow);
-		if (Data.bSelected)
+		const bool bLiveSelected = (Context->SelectedAssignSkill == Data.SkillIndex) || (Context->DraggingSkill == Data.SkillIndex);
+		if (Data.bSelected || bLiveSelected)
 		{
 			P.RoundBox(FVector2D(-2.0, -2.0), Size + FVector2D(4.0, 4.0), FLinearColor::Transparent, 6.f, C.GoldBright, 2.f);
 		}
@@ -378,6 +445,7 @@ private:
 	FAbyssSkillCardData Data;
 	FOnAbyssSkillCardPress OnPressed;
 	bool bTouchPress = false;
+	bool bPendingDesktopClick = false;
 	FVector2D TouchStart = FVector2D::ZeroVector;
 };
 
@@ -402,10 +470,14 @@ void SAbyssSkillTreePanel::Construct(const FArguments& InArgs, const TSharedRef<
 
 bool SAbyssSkillTreePanel::HandleBack()
 {
-	if (SelectedSkill >= 0)
+	if (SelectedSkill >= 0 || Ctx->SelectedAssignSkill >= 0)
 	{
-		SelectedSkill = -1;  // Esc first drops the picked skill
-		MarkDirty();
+		SelectedSkill = -1;
+		Ctx->ClearSelectedAssignSkill();
+		if (Ctx->IsTouch())
+		{
+			MarkDirty();
+		}
 		return true;
 	}
 	return false;
@@ -464,7 +536,12 @@ void SAbyssSkillTreePanel::BuildHeader(const abyss::Snapshot& Snap)
 			.Width(138.f)
 			.Height(24.f)
 			.IsEnabled(!Ctx->IsHeroDying() && (Tokens > 0 || Snap.hero.gold >= GoldCost))
-			.OnClicked_Lambda([Context]() { Context->Submit(abyss::CmdRespec{ true, true }); })
+			.OnClicked_Lambda([this, Context]()
+			{
+				SelectedSkill = -1;
+				Context->ClearSelectedAssignSkill();
+				Context->Submit(abyss::CmdRespec{ true, true });
+			})
 		];
 	}
 
@@ -569,9 +646,10 @@ void SAbyssSkillTreePanel::BuildCards(const abyss::Snapshot& Snap)
 		Card.TreeColor = TreeColor;
 		Card.TypeColor = FAbyssUiStyle::Rgb(Data.Classes().damageTypeColors[static_cast<size_t>(Skill.damageType)]);
 		Card.BoundSlot = Book.HotbarSlotOf(SkillIndex);
+		Card.bBoundRmb = (Book.RmbSkill() == SkillIndex);
 		Card.MorphUnlockRank = Data.Combat().action3a.morph.unlockRank;
 		Card.ActiveMorph = Book.Morph(SkillIndex);
-		Card.bSelected = SkillIndex == SelectedSkill;
+		Card.bSelected = (SkillIndex == SelectedSkill) || (SkillIndex == Ctx->SelectedAssignSkill);
 		if (Level >= Card.MaxLevel)
 		{
 			Card.State = EAbyssSkillCardState::Maxed;
@@ -676,7 +754,8 @@ void SAbyssSkillTreePanel::BuildCards(const abyss::Snapshot& Snap)
 			})
 		];
 	}
-	Body->AddSlot().Position(FVector2D(30.0, 100.0)).Size(FVector2D(614.0, 358.0))
+	const double ListHeight = Ctx->IsTouch() ? 358.0 : 426.0;
+	Body->AddSlot().Position(FVector2D(30.0, 100.0)).Size(FVector2D(614.0, ListHeight))
 	[
 		SNew(SBox)
 		.Clipping(EWidgetClipping::ClipToBounds)
@@ -697,6 +776,42 @@ void SAbyssSkillTreePanel::BuildHotbar(const abyss::Snapshot& Snap)
 	const abyss::SkillBook& Book = *Snap.skills;
 	const FAbyssUiPalette& C = Ctx->Style().Colors();
 	const bool bTouch = Ctx->IsTouch();
+	// On desktop, skills bind directly onto the live bottom HUD bar ([RMB] and [1]..[6]) via Drag-and-Drop,
+	// Hover + [1..6]/[RMB] instant hotkey, HUD slot right-click picker, or click-to-assign — no duplicate fake bar!
+	if (!bTouch)
+	{
+		Body->AddSlot().Position(FVector2D(16.0, 534.0)).Size(FVector2D(628.0, 38.0))
+		[
+			SNew(SBox)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				SNew(STextBlock)
+				.Font(Ctx->Style().Body(11.f, false, 1))
+				.ColorAndOpacity_Lambda([Context]()
+				{
+					return FSlateColor(Context->IsAssigningSkill() ? Context->Style().Colors().GoldBright : Context->Style().Colors().Muted);
+				})
+				.Justification(ETextJustify::Center)
+				.WrapTextAt(620.f)
+				.Text_Lambda([Context]()
+				{
+					const abyss::Snapshot* LiveSnap = Context->GetSnapshot();
+					const int32 Active = Context->ActiveAssignSkill();
+					if (Active >= 0 && LiveSnap != nullptr && LiveSnap->skills != nullptr &&
+						static_cast<size_t>(Active) < LiveSnap->skills->SkillCount())
+					{
+						return Context->LocArgsOr("ui.skillTree.hotbarPickLive",
+							TEXT("Click any bottom HUD slot ([RMB] or [1]-[6]) to bind {name}, or press [1]-[6] / [Esc]"),
+							{ FAbyssUiContext::Arg("name", Context->SkillName(LiveSnap->skills->Skill(Active).id)) });
+					}
+					return Context->LocOr("ui.skillTree.hotbarHintDesktop3A",
+						TEXT("Drag skills to the bottom bar · Hover & press [1]-[6] or [Right-Click] to bind · Right-click any HUD slot to swap"));
+				})
+			]
+		];
+		return;
+	}
 	Body->AddSlot().Position(FVector2D(16.0, 466.0)).Size(FVector2D(628.0, 18.0))
 	[
 		AbyssUi::SectionHeader(Context, Ctx->LocOr("ui.skillTree.hotbar", TEXT("Skill bar")), 628.f)
@@ -797,8 +912,20 @@ void SAbyssSkillTreePanel::OnCardClicked(int32 SkillIndex, const FVector2D& Abso
 	const bool bAssignable = Book.Level(SkillIndex) > 0 && !Skill.passive;
 	if (bAssignable)
 	{
-		SelectedSkill = SelectedSkill == SkillIndex ? -1 : SkillIndex;
-		MarkDirty();
+		if (bTouch)
+		{
+			SelectedSkill = SelectedSkill == SkillIndex ? -1 : SkillIndex;
+			Ctx->SetSelectedAssignSkill(SelectedSkill);
+			MarkDirty();
+		}
+		else
+		{
+			// Zero-rebuild desktop selection: both the card and live bottom HUD slots read Ctx->SelectedAssignSkill in OnPaint!
+			const int32 Next = (Ctx->SelectedAssignSkill == SkillIndex) ? -1 : SkillIndex;
+			SelectedSkill = Next;
+			Ctx->SetSelectedAssignSkill(Next);
+			Ctx->PlaySound(abyss::SfxId::Click);
+		}
 	}
 	if (!bTouch)
 	{
@@ -1066,6 +1193,11 @@ TSharedRef<SWidget> SAbyssSkillTreePanel::MakeSkillTooltip(const TSharedRef<FAby
 		AddLine(Ctx->LocArgsOrStr("ui.skillTree.tooltip.nextLevel", TEXT("Next Level (Lv{level})"), { FAbyssUiContext::Arg("level", Level + 1) }),
 			11.f, C.Heading, true, 5.f);
 		AddNumbers(Level + 1, Level > 0);
+	}
+	if (!Ctx->IsTouch() && !Skill.passive && Level > 0)
+	{
+		AddLine(Ctx->LocOrStr("ui.skillTree.tooltip.bindHint", TEXT("Drag to bar · Hover + [1-6] / [RMB] to bind")),
+			10.f, C.Muted, false, 6.f);
 	}
 	return SNew(SBox)
 		.WidthOverride(280.f)

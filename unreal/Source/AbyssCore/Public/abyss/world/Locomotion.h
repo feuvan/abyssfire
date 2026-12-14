@@ -38,6 +38,10 @@ struct HoldMoveState {
   int32_t pointerId = 0;
   TilePos tile;     // tile of the last re-path (hold.col / hold.row)
   TilePos pointer;  // latest picked tile from the input layer (re-projected every frame)
+  Vec2 pointerWorld;       // continuous world tile coord under cursor (silky hold-to-move)
+  Vec2 repathGoal;         // continuous goal at the last A* fallback repath
+  bool hasPointerWorld = false;
+  bool standingStill = false;  // hysteresis flag inside stand-still radius
   double repathAtMs = 0;
 };
 
@@ -108,7 +112,9 @@ class ABYSS_API HeroLocomotion {
   // Hold-to-move (7.2): started by the press chain's ground row (7.1 row 12, repathAt = now + 120); the input layer
   // re-sends the picked tile every frame while the pointer is down (UpdateHold), once with down = false.
   void BeginHold(int32_t pointerId, TilePos tile);
+  void BeginHold(int32_t pointerId, TilePos tile, Vec2 worldPos);
   void UpdateHold(int32_t pointerId, TilePos tile, bool down);
+  void UpdateHold(int32_t pointerId, Vec2 worldPos, bool down);
   bool IsHoldMoving() const { return hold_.active; }
   const HoldMoveState& Hold() const { return hold_; }
   void SetSpeedModel(HeroSpeedModel m) { model_ = m; }
@@ -142,7 +148,8 @@ class ABYSS_API HeroLocomotion {
   bool PathTo(Vec2 goal, double stopRange);
   // Direct (keyboard / stick) movement for one step; returns true when it owned the hero this step.
   bool TickDirect(double dtMs, double speedMul);
-  void TickHold();
+  // Hold-to-move: returns true when continuous direct-steering owned the hero this step (skip TickPath).
+  bool TickHold(double dtMs, double speedMul);
   void TickPath(double dtMs, double speedMul);
   // Moves by `delta` with the W3 axis-separated retry (UniformTiles) or the destination-only rule (parity).
   bool TryDirectStep(Vec2 delta, bool slide);

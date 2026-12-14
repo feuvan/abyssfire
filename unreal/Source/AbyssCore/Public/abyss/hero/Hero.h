@@ -136,7 +136,13 @@ class ABYSS_API Hero {
 
   // ---- position (tile space) ----
   Vec2 Position() const { return pos_; }
+  Vec2 PrevPosition() const { return prevPos_; }
   void SetPosition(Vec2 p) { pos_ = p; }
+  void CapturePrevPos() { prevPos_ = pos_; }
+  void SnapPosition(Vec2 p) {
+    pos_ = p;
+    prevPos_ = p;
+  }
   Vec2 Facing() const { return facing_; }
   void SetFacing(Vec2 f) { facing_ = f; }
 
@@ -219,6 +225,7 @@ class ABYSS_API Hero {
   double mana_ = 0;
   HeroLife life_ = HeroLife::Alive;
   Vec2 pos_;
+  Vec2 prevPos_;
   Vec2 facing_{1, 0};
   SkillBook skills_;
   BuffList buffs_;

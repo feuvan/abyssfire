@@ -135,6 +135,8 @@ private:
 	void HandleAbyssClickCompleted();
 	void HandleAbyssAltClickStarted();
 	void HandleAbyssAltClickCompleted();
+	void HandleAbyssParryHeavyStarted();
+	void HandleAbyssParryHeavyCompleted();
 	void HandleAbyssTouchPressed(ETouchIndex::Type FingerIndex, FVector Location);
 	void HandleAbyssTouchMoved(ETouchIndex::Type FingerIndex, FVector Location);
 	void HandleAbyssTouchReleased(ETouchIndex::Type FingerIndex, FVector Location);
@@ -209,12 +211,14 @@ private:
 	/** Last pointer whose hold was released; the release is re-sent once the input block lifts (it may have been rejected). */
 	int32 AbyssLastReleasedPointer = INDEX_NONE;
 
-	// 3A RMB / touch Parry (< 220 ms tap) vs Charged Heavy / Shield Guard (>= 220 ms hold)
+	// 3A RMB / touch Parry (< 220 ms tap) vs Charged Heavy / Shield Guard (>= 220 ms hold) & RMB skill hold-to-cast
 	bool bAbyssRmbDown = false;
 	bool bAbyssRmbFromTouch = false;
 	bool bAbyssRmbHeavyStarted = false;
 	double AbyssRmbDownSec = 0.0;
 	double AbyssRmbLastRefreshSec = 0.0;
+	bool bAbyssRmbSkillHold = false;
+	double AbyssRmbLastSkillCastSec = 0.0;
 
 	// 3A camera orbit (MMB drag)
 	bool bAbyssMmbDragging = false;

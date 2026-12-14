@@ -85,6 +85,7 @@ namespace
 	// 3A RMB tap (< 220 ms) -> Parry, hold (>= 220 ms) -> Charged Heavy / Shield Guard.
 	constexpr double AbyssPcInput_RmbHoldThresholdMs = 220.0;
 	constexpr double AbyssPcInput_RmbRefreshIntervalSec = 0.14;
+	constexpr double AbyssPcInput_RmbSkillRepeatSec = 0.10;
 	constexpr double AbyssPcInput_LmbComboRepeatSec = 0.12;
 	// 3A camera orbit speeds (MMB drag deg/px, Alt+Q/E deg/s, right-stick X deg/s).
 	constexpr double AbyssPcInput_OrbitDragDegPerPx = 0.35;
@@ -112,6 +113,7 @@ namespace
 		EAbyssInputAction::Skill4,
 		EAbyssInputAction::Skill5,
 		EAbyssInputAction::Skill6,
+		EAbyssInputAction::SkillRmb,
 		EAbyssInputAction::Dodge,
 		EAbyssInputAction::TargetCycle,
 		EAbyssInputAction::ToggleAutoCombat,
@@ -186,6 +188,11 @@ void AAbyssPlayerController::SetupInputComponent()
 		EnhancedComponent->BindAction(AltClickAction, ETriggerEvent::Started, this, &ThisClass::HandleAbyssAltClickStarted);
 		EnhancedComponent->BindAction(AltClickAction, ETriggerEvent::Completed, this, &ThisClass::HandleAbyssAltClickCompleted);
 	}
+	if (const UInputAction* ParryHeavyAction = ActionConfig->GetAction(EAbyssInputAction::ParryHeavy))
+	{
+		EnhancedComponent->BindAction(ParryHeavyAction, ETriggerEvent::Started, this, &ThisClass::HandleAbyssParryHeavyStarted);
+		EnhancedComponent->BindAction(ParryHeavyAction, ETriggerEvent::Completed, this, &ThisClass::HandleAbyssParryHeavyCompleted);
+	}
 	// Analog actions are polled after the input tick (GetBoundActionValue): movement, wheel zoom, stick zoom, orbit stick.
 	for (const EAbyssInputAction ActionId : { EAbyssInputAction::Move, EAbyssInputAction::Zoom, EAbyssInputAction::ZoomStick,
 		EAbyssInputAction::OrbitStick })
@@ -219,6 +226,7 @@ void AAbyssPlayerController::InitAbyssInput()
 	bAbyssMouseHold = false;
 	bAbyssLmbAttackHold = false;
 	bAbyssRmbDown = false;
+	bAbyssRmbSkillHold = false;
 	bAbyssRmbFromTouch = false;
 	bAbyssRmbHeavyStarted = false;
 	bAbyssMmbDragging = false;
@@ -686,6 +694,17 @@ void AAbyssPlayerController::HandleAbyssActionStarted(EAbyssInputAction Action)
 	const int32 SkillSlot = AbyssInputSkillSlot(Action);
 	if (SkillSlot != INDEX_NONE)
 	{
+		// Skill Tree hover/selection quick-bind: pressing 1..6 while the Skill Tree is open assigns to that slot instead of casting.
+		if (!bFromInjection && SkillSlot >= 0 && SkillSlot < abyss::SkillBook::kHotbarSlots)
+		{
+			if (IAbyssUiRoot* UiRoot = AbyssGame != nullptr ? AbyssGame->GetUiRoot() : nullptr)
+			{
+				if (UiRoot->TryHandleSkillHotbarKey(SkillSlot))
+				{
+					return;
+				}
+			}
+		}
 		// Wave 2: keyboard 1/2/3 quick-pick while the Hades 3-Card Boon Draft modal is open.
 		if (Snap->labyrinth.boonDraftOpen && !Snap->labyrinth.boonOffers.empty())
 		{
@@ -896,10 +915,41 @@ void AAbyssPlayerController::HandleAbyssAltClickStarted()
 	{
 		return;
 	}
+	const abyss::Snapshot* Snap = GetAbyssGameSnapshot();
+	if (Snap == nullptr || Snap->cinematic || Snap->inputBlocked)
+	{
+		return;
+	}
+	const bool bShiftHeld = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+	// Diablo / PoE / Last Epoch paradigm: RMB casts the bound core skill aimed at cursor (hold to repeat).
+	// Shift+RMB (or plain RMB when the RMB slot is intentionally empty) triggers Parry / Heavy / Shield Guard.
+	if (!bShiftHeld && Snap->hero.rmbSkill.skillIndex >= 0)
+	{
+		bAbyssRmbSkillHold = true;
+		AbyssRmbLastSkillCastSec = FPlatformTime::Seconds();
+		CastAbyssSkill(abyss::SkillBook::kRmbSlot, EAbyssInputDevice::KeyboardMouse, /*bFromInjection*/ false);
+		return;
+	}
 	BeginAbyssParryOrHeavy(EAbyssInputDevice::KeyboardMouse);
 }
 
 void AAbyssPlayerController::HandleAbyssAltClickCompleted()
+{
+	bAbyssRmbSkillHold = false;
+	EndAbyssParryOrHeavy();
+}
+
+void AAbyssPlayerController::HandleAbyssParryHeavyStarted()
+{
+	const abyss::Snapshot* Snap = GetAbyssGameSnapshot();
+	if (Snap == nullptr || Snap->cinematic || Snap->inputBlocked)
+	{
+		return;
+	}
+	BeginAbyssParryOrHeavy(EAbyssInputDevice::KeyboardMouse);
+}
+
+void AAbyssPlayerController::HandleAbyssParryHeavyCompleted()
 {
 	EndAbyssParryOrHeavy();
 }
@@ -928,6 +978,7 @@ void AAbyssPlayerController::EndAbyssParryOrHeavy()
 	const bool bHeavyWasStarted = bAbyssRmbHeavyStarted;
 	const double ElapsedMs = (FPlatformTime::Seconds() - AbyssRmbDownSec) * 1000.0;
 	bAbyssRmbDown = false;
+	bAbyssRmbSkillHold = false;
 	bAbyssRmbFromTouch = false;
 	bAbyssRmbHeavyStarted = false;
 
@@ -952,11 +1003,31 @@ void AAbyssPlayerController::EndAbyssParryOrHeavy()
 
 void AAbyssPlayerController::TickAbyssRmb(const abyss::Snapshot& Snap)
 {
+	if (bAbyssRmbSkillHold)
+	{
+		if (!IsInputKeyDown(EKeys::RightMouseButton) || !IsAbyssCursorOverWorld() || Snap.cinematic || Snap.inputBlocked ||
+			Snap.hero.rmbSkill.skillIndex < 0)
+		{
+			bAbyssRmbSkillHold = false;
+		}
+		else
+		{
+			const double NowSec = FPlatformTime::Seconds();
+			if ((NowSec - AbyssRmbLastSkillCastSec) >= AbyssPcInput_RmbSkillRepeatSec &&
+				Snap.hero.rmbSkill.cooldownRemainingMs <= 0.0 && Snap.hero.rmbSkill.affordable)
+			{
+				AbyssRmbLastSkillCastSec = NowSec;
+				CastAbyssSkill(abyss::SkillBook::kRmbSlot, EAbyssInputDevice::KeyboardMouse, /*bFromInjection*/ false);
+			}
+		}
+	}
 	if (!bAbyssRmbDown)
 	{
 		return;
 	}
-	if (!bAbyssRmbFromTouch && !IsInputKeyDown(EKeys::RightMouseButton))
+	const bool bParryKeyHeld = IsInputKeyDown(EKeys::RightMouseButton) || IsInputKeyDown(EKeys::G) ||
+		IsInputKeyDown(EKeys::ThumbMouseButton);
+	if (!bAbyssRmbFromTouch && !bParryKeyHeld)
 	{
 		EndAbyssParryOrHeavy();
 		return;
@@ -1050,7 +1121,7 @@ void AAbyssPlayerController::TickAbyssOrbitAndAimLead(const abyss::Snapshot& Sna
 	const UAbyssInputSubsystem* InputSubsystem = GetAbyssInputSubsystem();
 	const bool bDesktopKbm = !bAbyssTouchLayout && InputSubsystem != nullptr
 		&& InputSubsystem->GetLastInputDevice() == EAbyssInputDevice::KeyboardMouse;
-	const bool bActivelyAiming = bAbyssLmbAttackHold || bAbyssRmbDown;
+	const bool bActivelyAiming = bAbyssLmbAttackHold || bAbyssRmbDown || bAbyssRmbSkillHold;
 	FVector2D MousePosition;
 	int32 ViewW = 0;
 	int32 ViewH = 0;
@@ -1222,6 +1293,7 @@ void AAbyssPlayerController::BeginAbyssPinch()
 void AAbyssPlayerController::CancelAbyssWorldPointers()
 {
 	bAbyssLmbAttackHold = false;
+	bAbyssRmbSkillHold = false;
 	bAbyssMmbDragging = false;
 	if (bAbyssRmbDown)
 	{
@@ -1230,6 +1302,7 @@ void AAbyssPlayerController::CancelAbyssWorldPointers()
 			SubmitCommand(abyss::CmdHeavyAttack{ /*release*/ true, 0.0, abyss::Vec2() });
 		}
 		bAbyssRmbDown = false;
+	bAbyssRmbSkillHold = false;
 		bAbyssRmbFromTouch = false;
 		bAbyssRmbHeavyStarted = false;
 	}
@@ -1396,12 +1469,8 @@ void AAbyssPlayerController::UpdateAbyssHold(const FVector2D& ScreenPosition, in
 	{
 		return;
 	}
-	const FIntPoint Rounded = AbyssPcInput_RoundedTile(Tile);
-	if (Rounded == InOutLastTile)
-	{
-		return;   // the core keeps the last pointer tile; it re-paths on its own 120 ms cadence
-	}
-	InOutLastTile = Rounded;
+	InOutLastTile = AbyssPcInput_RoundedTile(Tile);
+	// Stream continuous world tile coordinates every frame while held so the core can steer smoothly in 360 deg.
 	SubmitCommand(abyss::CmdPointerHold{Tile, PointerId, true});
 }
 
@@ -1589,6 +1658,16 @@ void AAbyssPlayerController::ApplyAbyssZoom(float Notches)
 	}
 	if (AAbyssCameraRig* Rig = FindAbyssCameraRig())
 	{
-		Rig->AddZoomInput(Notches);   // positive = zoom in; the rig clamps to W1's 0.75 .. 1.25 of the default distance
+		Rig->AddZoomInput(Notches);
+		if (UAbyssGameInstance* GameInstance = GetAbyssGameInstance())
+		{
+			const float NewZoom = Rig->GetZoomFactor();
+			if (FMath::Abs(GameInstance->GetUserSettings().CameraZoom - NewZoom) >= 0.04f)
+			{
+				FAbyssUserSettings Updated = GameInstance->GetUserSettings();
+				Updated.CameraZoom = NewZoom;
+				GameInstance->ApplyUserSettings(Updated);
+			}
+		}
 	}
 }

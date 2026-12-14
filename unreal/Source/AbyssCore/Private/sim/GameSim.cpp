@@ -234,6 +234,7 @@ void SimImpl::StepOnce() {
     return;
   }
   clock.AdvanceStep();
+  hero->CapturePrevPos();
   const double now = clock.NowMs();
   Timer t;
   while (timers.PopDue(now, t)) {
@@ -486,6 +487,11 @@ bool GameSim::WorldFrozen() const { return impl_->WorldFrozen(); }
 bool GameSim::HasSession() const { return impl_->hasSession; }
 
 double GameSim::NowMs() const { return impl_->clock.NowMs(); }
+
+void GameSim::SetArpgFeelConfig(bool autoCombatNeverChase, bool cursorPriorityCasting) {
+  impl_->config.autoCombatNeverChase = autoCombatNeverChase;
+  impl_->config.cursorPriorityCasting = cursorPriorityCasting;
+}
 
 SimContext& GameSim::Context() { return impl_->ctx; }
 

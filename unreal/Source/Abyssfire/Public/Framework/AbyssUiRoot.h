@@ -36,6 +36,11 @@ public:
 	 * when the UI consumed it. The input agent's IA_Back calls this.
 	 */
 	virtual bool HandleBack() { return false; }
+	/**
+	 * When the Skill Tree panel is open on desktop, pressing 1..6 binds the hovered/selected learned active skill to
+	 * `Slot` (0..5) and consumes the key so it never misfires a skill into the world.
+	 */
+	virtual bool TryHandleSkillHotbarKey(int32 Slot) { return false; }
 	/** The locale changed (settings): re-pull every visible text. */
 	virtual void OnLocaleChanged() {}
 	/** A fatal / blocking error to show (data load failure, corrupt save without backup, save write failure). */

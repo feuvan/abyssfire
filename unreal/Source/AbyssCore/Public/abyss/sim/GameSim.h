@@ -83,6 +83,7 @@ class ABYSS_API GameSim {
   bool WorldFrozen() const;
   bool HasSession() const;
   double NowMs() const;
+  void SetArpgFeelConfig(bool autoCombatNeverChase, bool cursorPriorityCasting);
   SimContext& Context();  // tests / debug tools only
   const SimContext& Context() const;
 

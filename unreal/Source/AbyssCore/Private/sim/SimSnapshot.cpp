@@ -50,10 +50,9 @@ void SimImpl::BuildSnapshot() {
 
   // Hero core view (hero area data, read directly).
   HeroView& h = s.hero;
-  const Vec2 prev = h.pos;
   h.cls = hero->Class();
   h.pos = hero->Position();
-  h.prevPos = hasSession ? prev : h.pos;
+  h.prevPos = hasSession ? hero->PrevPosition() : h.pos;
   h.facing = hero->Facing();
   h.level = hero->Level();
   h.exp = hero->Exp();
@@ -84,17 +83,19 @@ void SimImpl::BuildSnapshot() {
   h.breachShards = session.breachShards;
   h.lowHp = h.maxHp > 0 && h.hp > 0 && h.hp / h.maxHp < data.Combat().hitFeedback.lowHpBelowRatio;
   const SkillBook& book = hero->Skills();
-  for (int32_t i = 0; i < SkillBook::kHotbarSlots; ++i) {
-    SkillSlotView& v = h.hotbar[static_cast<size_t>(i)];
+  auto fillSlot = [&](SkillSlotView& v, int32_t idx) {
     v = SkillSlotView{};
-    const int32_t idx = book.HotbarSkill(i);
-    if (idx < 0) continue;
+    if (idx < 0) return;
     v.skillIndex = idx;
     v.skillId = book.Skill(idx).id;
     v.level = book.Level(idx);
     const double ready = book.ReadyAtMs(idx);
     v.cooldownRemainingMs = ready > s.simNowMs ? ready - s.simNowMs : 0.0;
+  };
+  for (int32_t i = 0; i < SkillBook::kHotbarSlots; ++i) {
+    fillSlot(h.hotbar[static_cast<size_t>(i)], book.HotbarSkill(i));
   }
+  fillSlot(h.rmbSkill, book.RmbSkill());
   s.skills = &book;
   s.heroBuffs = &hero->Buffs();
 

@@ -104,7 +104,7 @@ void SimImpl::ApplyCommand(const Command& cmd) {
           },
           [this](const CmdStop&) { locomotion->Stop(); },
           [this](const CmdPointerPress& c) { zone->OnPointerPress(c.tile, c.button, c.pointerId); },
-          [this](const CmdPointerHold& c) { locomotion->UpdateHold(c.pointerId, RoundToTile(c.tile), c.down); },
+          [this](const CmdPointerHold& c) { locomotion->UpdateHold(c.pointerId, c.tile, c.down); },
           // ---- combat ----
           [this](const CmdAttackTarget& c) { combat->SetAttackTarget(c.target, true); },
           [this](const CmdClearTarget&) { combat->ClearAttackTarget(); },

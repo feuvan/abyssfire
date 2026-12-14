@@ -77,6 +77,7 @@ public:
 	void OnSessionStarted();
 	void OnSessionEnded();
 	bool HandleBack();
+	bool TryHandleSkillHotbarKey(int32 Slot);
 	bool HandleUiInput(const FAbyssUiInputRequest& Request);
 	/** Locale switched: every visible text is rebuilt on the next tick (never inside the click that changed it). */
 	void RequestLocaleRefresh();

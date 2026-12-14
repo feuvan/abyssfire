@@ -168,6 +168,9 @@ struct SaveData {
   int32_t totalBreachesSealed = 0;
   int32_t armorUnlockedTier = 1;
   int32_t armorCosmeticTier = 0;
+  // ---- ARPG Right-Click core skill slot (optional; absent in older saves -> FillRmbDefault) ----
+  bool hasRmbSkill = false;
+  std::string rmbSkill;
 };
 
 }  // namespace abyss

@@ -93,6 +93,12 @@ struct SimConfig {
   // 3A Action-RPG responsive WASD direct movement: 18 ms crisp micro-ramp, 0 ms instant stop (zero ice-skating),
   // dominant-axis wall sliding & perpendicular corner-nudge assist. Disabled by default so legacy S5 parity tests stay exact.
   bool responsiveDirectMove = false;
+  // ARPG non-intrusive auto-combat: AUTO never calls Approach() to pull the hero toward out-of-range monsters,
+  // manual movement suppresses auto basic-attack micro-lunge, and reachLock only re-approaches explicit clicks.
+  bool autoCombatNeverChase = false;
+  // ARPG desktop cursor-priority casting: cursor hover & ground point override stale hero.attackTarget so skills fire
+  // where the player actually points, and untargeted HeroSkill projectiles collide spatially along their flight path.
+  bool cursorPriorityCasting = false;
 };
 
 // Non-owning pointers to the runtime subsystems, in construction order. Never null once GameSim::Create returned.

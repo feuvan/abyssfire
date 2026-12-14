@@ -25,7 +25,8 @@ enum class EAbyssInputAction : uint8
 	OrbitStick,      // Axis1D, gamepad right stick X (smooth 360 camera yaw orbit)
 	// ---- pointer ----
 	Click,           // LMB: smart interact / 3A free-aim primary attack (or Classic Click-to-Move)
-	AltClick,        // RMB: tap (< 220 ms) Parry/Deflect; hold (>= 220 ms) Charged Heavy / Shield Guard
+	AltClick,        // RMB: cast bound RMB core skill (hold to repeat); Shift+RMB or empty slot -> Parry / Heavy / Guard
+	ParryHeavy,      // G / Mouse Thumb: dedicated Parry (tap) / Charged Heavy or Shield Guard (hold)
 	// ---- flow ----
 	Back,            // Esc / Android back / gamepad Start (U4) -> IAbyssUiRoot::HandleBack
 	StoryAdvance,    // Space / Enter / LMB / pad A while a story beat plays (IMC_Story only)
@@ -37,6 +38,7 @@ enum class EAbyssInputAction : uint8
 	Skill4,
 	Skill5,
 	Skill6,
+	SkillRmb,        // Dedicated ARPG Right-Click core skill slot (SkillBook::kRmbSlot = 6)
 	Dodge,
 	TargetCycle,     // "lock" (combat-feel 9.3)
 	ToggleAutoCombat,
@@ -64,9 +66,13 @@ enum class EAbyssInputAction : uint8
 
 inline constexpr int32 AbyssInputActionCount = static_cast<int32>(EAbyssInputAction::Count);
 
-/** Skill slot (0..5) of a Skill1..Skill6 action, else INDEX_NONE. */
+/** Skill slot (0..5, or 6 for SkillRmb) of a Skill1..Skill6 / SkillRmb action, else INDEX_NONE. */
 inline int32 AbyssInputSkillSlot(EAbyssInputAction Action)
 {
+	if (Action == EAbyssInputAction::SkillRmb)
+	{
+		return 6;
+	}
 	const int32 Value = static_cast<int32>(Action);
 	const int32 First = static_cast<int32>(EAbyssInputAction::Skill1);
 	return (Value >= First && Value < First + 6) ? Value - First : INDEX_NONE;

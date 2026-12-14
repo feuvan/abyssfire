@@ -45,6 +45,7 @@ const TCHAR* AbyssInputActionName(EAbyssInputAction Action)
 	case EAbyssInputAction::OrbitStick: return TEXT("IA_OrbitStick");
 	case EAbyssInputAction::Click: return TEXT("IA_Click");
 	case EAbyssInputAction::AltClick: return TEXT("IA_AltClick");
+	case EAbyssInputAction::ParryHeavy: return TEXT("IA_ParryHeavy");
 	case EAbyssInputAction::Back: return TEXT("IA_Back");
 	case EAbyssInputAction::StoryAdvance: return TEXT("IA_StoryAdvance");
 	case EAbyssInputAction::StorySkip: return TEXT("IA_StorySkip");
@@ -54,6 +55,7 @@ const TCHAR* AbyssInputActionName(EAbyssInputAction Action)
 	case EAbyssInputAction::Skill4: return TEXT("IA_Skill4");
 	case EAbyssInputAction::Skill5: return TEXT("IA_Skill5");
 	case EAbyssInputAction::Skill6: return TEXT("IA_Skill6");
+	case EAbyssInputAction::SkillRmb: return TEXT("IA_SkillRmb");
 	case EAbyssInputAction::Dodge: return TEXT("IA_Dodge");
 	case EAbyssInputAction::TargetCycle: return TEXT("IA_TargetCycle");
 	case EAbyssInputAction::ToggleAutoCombat: return TEXT("IA_ToggleAuto");

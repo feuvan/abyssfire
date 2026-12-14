@@ -129,6 +129,8 @@ void SimImpl::BuildSave(SaveData& out, int64_t unixMs) const {
   // v4
   out.hasHotbar = true;
   out.hotbar = hero->Skills().HotbarForSave();
+  out.hasRmbSkill = true;
+  out.rmbSkill = hero->Skills().RmbSkillForSave();
   out.potionSlots = inventory->PotionSlots();
   out.playTimeMs = session.playTimeMs;
   out.rng.present = true;
@@ -219,6 +221,11 @@ SaveError SimImpl::ApplySave(const SaveData& in, std::string* err) {
   // 5 homestead -> 6 pets -> 7 achievements -> 9 settings / difficulty -> 11-12 dialogue + id sets.
   hero->FromSave(s.player);
   if (s.hasHotbar) hero->Skills().LoadHotbar(s.hotbar);
+  if (s.hasRmbSkill) {
+    hero->Skills().LoadRmbSkill(s.rmbSkill);
+  } else {
+    hero->Skills().FillRmbDefault();
+  }
   if (!s.skillMorphs.empty()) {
     hero->Skills().LoadMorphs(s.skillMorphs, data.Combat().action3a.morph.unlockRank);
   }

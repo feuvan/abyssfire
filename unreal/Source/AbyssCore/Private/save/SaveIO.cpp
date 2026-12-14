@@ -350,6 +350,10 @@ SaveError ParseSave(std::string_view json, SaveData& out, std::string* errorMess
       s.hotbar[i] = e.IsString() ? std::string(e.AsString()) : std::string();
     }
   }
+  if (const JsonValue* rmb = raw.Find("rmbSkill"); rmb != nullptr && (rmb->IsString() || rmb->IsNull())) {
+    s.hasRmbSkill = true;
+    s.rmbSkill = rmb->IsString() ? std::string(rmb->AsString()) : std::string();
+  }
   savejson::ReadPotionSlots(raw.Get("potionSlots"), s.potionSlots);
   if (const double pt = SaveIoNumber(raw, "playTimeMs", 0); std::isfinite(pt) && pt > 0) s.playTimeMs = pt;
   SaveIoReadRng(raw.Get("rng"), s.rng);
@@ -616,6 +620,14 @@ std::string SerializeSave(const SaveData& s, bool pretty) {
   if (s.armorCosmeticTier > 0) {
     w.Key("armorCosmeticTier");
     w.Int(std::clamp(s.armorCosmeticTier, 0, std::clamp(s.armorUnlockedTier, 1, 3)));
+  }
+  if (s.hasRmbSkill) {
+    w.Key("rmbSkill");
+    if (s.rmbSkill.empty()) {
+      w.Null();
+    } else {
+      w.String(s.rmbSkill);
+    }
   }
   w.EndObject();
   std::string out = w.Take();

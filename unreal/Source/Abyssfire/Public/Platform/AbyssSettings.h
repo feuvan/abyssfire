@@ -55,6 +55,10 @@ struct ABYSSFIRE_API FAbyssUserSettings
 	bool bDamageNumbers = true;
 	/** Mouse Click/Hold-to-Move primary control scheme (true = Diablo/PoE-style LMB move + smart attack/interact, Shift+LMB force-stand attack, seamless hybrid WASD; false = LMB free-aim attack + WASD move). */
 	bool bClassicClickToMove = true;
+	/** Optional Auto-Combat chase: when false (default), AUTO attacks/casts only enemies already in reach and never pulls the hero away from manual positioning. */
+	bool bAutoCombatChase = false;
+	/** Preferred camera zoom multiplier (0.65..2.35; default 1.30 gives a wider ARPG tactical view). */
+	float CameraZoom = 1.30f;
 	/**
 	 * Brightness 0.5..1.5 (dark remake U1; settings.json video.brightness): an exposure bias of log2(brightness) EV on the
 	 * zone's post-process (AAbyssZoneActor::SetUserExposureEv), the dark chapter's answer to too dark a screen.

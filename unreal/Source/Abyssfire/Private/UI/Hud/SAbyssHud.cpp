@@ -325,12 +325,11 @@ void SAbyssHud::SyncHero(const abyss::Snapshot& Snap, double Now, float DeltaSec
 		S.SpiritColor = FAbyssUiStyle::Rgb(Data->Classes().spirit.For(Hero.cls).visualColor);
 	}
 
-	for (int32 Slot = 0; Slot < 6; ++Slot)
+	auto SyncSlot = [&](const abyss::SkillSlotView& View, FAbyssHudSkillSlot& Out)
 	{
-		const abyss::SkillSlotView& View = Hero.hotbar[static_cast<size_t>(Slot)];
-		FAbyssHudSkillSlot& Out = S.Slots[Slot];
 		const bool bWasCooling = Out.CooldownRemainingMs > 0.0;
 		Out.bBound = View.skillIndex >= 0 && !View.skillId.empty();
+		Out.SkillIndex = Out.bBound ? View.skillIndex : -1;
 		if (Out.SkillId != View.skillId)
 		{
 			Out.SkillId = View.skillId;
@@ -350,7 +349,12 @@ void SAbyssHud::SyncHero(const abyss::Snapshot& Snap, double Now, float DeltaSec
 		{
 			Out.ReadyFlashTime = Now;
 		}
+	};
+	for (int32 Slot = 0; Slot < 6; ++Slot)
+	{
+		SyncSlot(Hero.hotbar[static_cast<size_t>(Slot)], S.Slots[Slot]);
 	}
+	SyncSlot(Hero.rmbSkill, S.RmbSlot);
 	S.DodgeRemainingMs = Hero.dodgeCooldownRemainingMs;
 	S.DodgeTotalMs = Hero.dodgeCooldownMs;
 	S.bAutoCombat = Hero.autoCombat;
@@ -696,6 +700,10 @@ void SAbyssHud::HandleEvent(const abyss::Event& Event, const abyss::Snapshot* Sn
 			{
 				Slot.BufferedUntil = Now + RemainingMs / 1000.0;
 			}
+		}
+		if (State->RmbSlot.SkillId == Buffered->skillId)
+		{
+			State->RmbSlot.BufferedUntil = Now + RemainingMs / 1000.0;
 		}
 	}
 	else if (std::holds_alternative<abyss::EvQuestUpdate>(Event))

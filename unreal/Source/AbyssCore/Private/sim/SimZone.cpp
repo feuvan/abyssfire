@@ -18,6 +18,7 @@ bool SimImpl::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target) {
   // active spawns once with the companion's zone entry below (no zone yet: PetCompanion::OnPetChanged does nothing).
   RetroGrantStoryPets();
   if (!zone->EnterZone(mapId, hasTarget, target)) return false;
+  hero->CapturePrevPos();
   const std::string& id = zone->MapId();
   session.currentMap = id;
   const bool firstVisit = !session.HasVisited(id);

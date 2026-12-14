@@ -2714,16 +2714,42 @@ void AAbyssCharacterActor::UpdateLocomotion(const FAbyssCharacterFrame& Frame)
 	const FAbyssArtClip* Chosen = nullptr;
 	float Rate = 1.f;
 	const char* State = "idle";
+	const float RawSpeedCmS = (Frame.bMoving && Frame.SpeedCmS > MinMovingSpeedCmS) ? Frame.SpeedCmS : 0.f;
+	if (RawSpeedCmS > 0.f && SmoothedSpeedCmS <= 0.f)
+	{
+		SmoothedSpeedCmS = RawSpeedCmS;
+	}
+	else
+	{
+		const float SmoothAlpha = 1.f - FMath::Exp(-14.f * FMath::Max(LocomotionDeltaSec, 1.f / 120.f));
+		SmoothedSpeedCmS = FMath::Lerp(SmoothedSpeedCmS, RawSpeedCmS, SmoothAlpha);
+		if (RawSpeedCmS <= 0.f && SmoothedSpeedCmS < MinMovingSpeedCmS)
+		{
+			SmoothedSpeedCmS = 0.f;
+		}
+	}
 	if (Frame.bMoving && Frame.SpeedCmS > MinMovingSpeedCmS)
 	{
-		// Pick the locomotion clip whose authored ground speed is closest (log ratio), then match the stride (R9).
+		// Pick the locomotion clip whose authored ground speed is closest, with hysteresis so brief corner dips never flash Walk.
 		const FAbyssArtClip* Run = FindArtClip(FName(TEXT("Run")));
 		const FAbyssArtClip* Walk = FindArtClip(FName(TEXT("Walk")));
 		if (Run != nullptr && Walk != nullptr && Run->RefSpeedCmS > 0.f && Walk->RefSpeedCmS > 0.f)
 		{
-			const float RunScore = FMath::Abs(FMath::Loge(Frame.SpeedCmS / Run->RefSpeedCmS));
-			const float WalkScore = FMath::Abs(FMath::Loge(Frame.SpeedCmS / Walk->RefSpeedCmS));
-			Chosen = WalkScore < RunScore ? Walk : Run;
+			const float MidSpeed = FMath::Sqrt(Run->RefSpeedCmS * Walk->RefSpeedCmS);
+			const bool bCurrentlyRun = (LocomotionClip == Run->Name);
+			const bool bCurrentlyWalk = (LocomotionClip == Walk->Name);
+			if (bCurrentlyRun)
+			{
+				Chosen = (SmoothedSpeedCmS < MidSpeed * 0.80f) ? Walk : Run;
+			}
+			else if (bCurrentlyWalk)
+			{
+				Chosen = (SmoothedSpeedCmS > MidSpeed * 1.18f) ? Run : Walk;
+			}
+			else
+			{
+				Chosen = (SmoothedSpeedCmS < MidSpeed) ? Walk : Run;
+			}
 		}
 		else
 		{
@@ -2731,7 +2757,7 @@ void AAbyssCharacterActor::UpdateLocomotion(const FAbyssCharacterFrame& Frame)
 		}
 		if (Chosen != nullptr && Chosen->RefSpeedCmS > 0.f)
 		{
-			Rate = FMath::Clamp(Frame.SpeedCmS / Chosen->RefSpeedCmS, 0.4f, 2.5f);
+			Rate = FMath::Clamp(SmoothedSpeedCmS / Chosen->RefSpeedCmS, 0.4f, 2.5f);
 		}
 		if (ActionState.bUpperBodyOnly && ActionState.bBackpedalLegs)
 		{

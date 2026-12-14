@@ -22,20 +22,22 @@ static TAutoConsoleVariable<float> CVarAbyssShakeScale(
 namespace AbyssCameraRigPrivate
 {
 	constexpr float ReferenceAspect = 16.f / 9.f;
-	constexpr float ZoomNotchFraction = 0.1f;   // one wheel notch = 10 % of the zoom range
+	constexpr float ZoomNotchRatio = 0.91f;     // multiplicative zoom per wheel notch (~9% per notch)
 	constexpr float ZoomSmoothingSec = 0.08f;
 	constexpr float OrbitSmoothingSec = 0.09f;
 	constexpr float OrbitResetSmoothingSec = 0.22f;
 	constexpr float AimLeadSmoothingSec = 0.18f;
 	constexpr float MaxAimLeadCm = 45.f;
-	constexpr float ResponsiveFollowLagCapSec = 0.05f;
+	constexpr float ResponsiveFollowLagCapSec = 0.075f;
 	constexpr float BossFramingZoom = 1.08f;
 	constexpr float BossFramingSmoothingSec = 0.45f;
-	constexpr float ExpandedZoomMin = 0.60f;
-	constexpr float ExpandedZoomMax = 1.65f;
-	constexpr float CloseZoomPitchDeg = -32.f;
-	constexpr float FarZoomPitchDeg = -54.f;
-	constexpr float CloseZoomFovHDeg = 42.f;
+	constexpr float ExpandedZoomMin = 0.65f;
+	constexpr float DefaultZoomFactor = 1.30f;  // higher & wider tactical ARPG default framing
+	constexpr float ExpandedZoomMax = 2.35f;    // high overhead tactical view (~31+ tiles wide)
+	constexpr float CloseZoomPitchDeg = -34.f;
+	constexpr float FarZoomPitchDeg = -58.f;    // steeper overhead elevation when zoomed high
+	constexpr float CloseZoomFovHDeg = 40.f;
+	constexpr float FarZoomFovHDeg = 38.f;
 	constexpr float SoftFollowSec = 0.6f;       // after a story focus the camera glides back
 	constexpr float SoftFollowLagSec = 0.35f;
 	constexpr float ShakeDecayRate = 4.f;       // exp(-4 t / duration): ~2 % of the peak at the end (C9)
@@ -97,7 +99,7 @@ void AAbyssCameraRig::Configure(const FAbyssArtShading& Shading, const abyss::Wo
 	bOrbitReturningHome = false;
 	PitchDeg = BasePitchDeg;
 	FovHDeg = BaseFovHDeg;
-	ZoomTarget = ZoomCurrent = FMath::Clamp(1.f, ZoomMin, ZoomMax);
+	ZoomTarget = ZoomCurrent = FMath::Clamp(AbyssCameraRigPrivate::DefaultZoomFactor, ZoomMin, ZoomMax);
 	BossZoomMultiplier = 1.f;
 	bBossFraming = false;
 	UpdateFov();
@@ -148,13 +150,17 @@ void AAbyssCameraRig::SnapToFocus(const FVector& HeroFocus)
 
 void AAbyssCameraRig::AddZoomInput(float Notches)
 {
-	const float Range = ZoomMax - ZoomMin;
-	SetZoomFactor(ZoomTarget - Notches * Range * AbyssCameraRigPrivate::ZoomNotchFraction);
+	SetZoomFactor(ZoomTarget * FMath::Pow(AbyssCameraRigPrivate::ZoomNotchRatio, Notches));
 }
 
 void AAbyssCameraRig::SetZoomFactor(float DistanceFactor)
 {
 	ZoomTarget = FMath::Clamp(DistanceFactor, ZoomMin, ZoomMax);
+}
+
+void AAbyssCameraRig::SnapZoomFactor(float DistanceFactor)
+{
+	ZoomTarget = ZoomCurrent = FMath::Clamp(DistanceFactor, ZoomMin, ZoomMax);
 }
 
 void AAbyssCameraRig::PulseZoom(float Scale, float InSec, float OutSec)
@@ -468,8 +474,8 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 		}
 	}
 	// Dynamic pitch & FOV curve:
-	//   Zoom in  (1.0 -> 0.60): pitch tilts up from BasePitchDeg (-50) to -32 deg, FOV widens 35 -> 42 deg.
-	//   Zoom out (1.0 -> 1.65): pitch tilts down from BasePitchDeg (-50) to -54 deg, FOV stays at BaseFovHDeg.
+	//   Zoom in  (1.0 -> 0.65): pitch tilts up from BasePitchDeg (-50) to -34 deg, FOV widens 35 -> 40 deg.
+	//   Zoom out (1.0 -> 2.35): pitch elevates from BasePitchDeg (-50) to -58 deg, FOV widens 35 -> 38 deg.
 	if (ZoomCurrent <= 1.f)
 	{
 		const float CloseSpan = FMath::Max(0.05f, 1.f - ZoomMin);
@@ -482,7 +488,7 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 		const float FarSpan = FMath::Max(0.05f, ZoomMax - 1.f);
 		const float T = SmoothStep01((ZoomCurrent - 1.f) / FarSpan);
 		PitchDeg = FMath::Lerp(BasePitchDeg, FarZoomPitchDeg, T);
-		FovHDeg = BaseFovHDeg;
+		FovHDeg = FMath::Lerp(BaseFovHDeg, FMath::Max(BaseFovHDeg, FarZoomFovHDeg), T);
 	}
 	UpdateFov();
 	const float Distance = GetCurrentDistance();

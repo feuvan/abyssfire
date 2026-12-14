@@ -847,24 +847,25 @@ void AAbyssZoneActor::BuildTerrain(const abyss::Snapshot& Snap, const abyss::Dat
 		return;
 	}
 	FAbyssTerrainSettings Settings;
+	Settings.SkirtTiles = 26;
 	if (QualityProfile.bMobile && QualityProfile.Tier == 0)
 	{
-		Settings.SkirtTiles = 14;
+		Settings.SkirtTiles = 18;
 	}
 	if (SubDungeonState.IsValid() && SubDungeonState->bCutFromRock)
 	{
 		// U6 (3D notes 23 / 24): a hand-authored sub-dungeon - the rock the rooms are cut from and everything beyond the map is void
-		// (vertex alpha 0: black), flat (no hills to light) and only as wide as the camera can see past the border.
+		// (vertex alpha 0: black), flat (no hills to light) and wide enough for 2.35x overhead camera framing.
 		Settings.bVoidRock = true;
 		Settings.bEnableRelief = false;
 		Settings.SkirtHillCm = 0.f;
-		Settings.SkirtTiles = 14;
+		Settings.SkirtTiles = 22;
 	}
 	else if (bLabyrinthActive || AbyssThemeRules::IsLabyrinthZone(ZoneMapId))
 	{
-		// Wave 2 (Abyss Labyrinth 2.0): crisp sculpted obsidian arena floor with a subtle central dais and compact skirt.
+		// Wave 2 (Abyss Labyrinth 2.0): crisp sculpted obsidian arena floor with a subtle central dais and wide skirt for 2.35x zoom.
 		Settings.bLabyrinthArena = true;
-		Settings.SkirtTiles = 12;
+		Settings.SkirtTiles = 22;
 		Settings.SkirtHillCm = 90.f;
 		Settings.ReliefScale = 0.25f;
 		FAbyssTerrainDais ArenaDais;
@@ -2609,7 +2610,7 @@ void AAbyssZoneActor::ApplyViewDistance()
 		HeightFog->SetStartDistance(ViewDistanceCm + FogStartBeyondFocusCm);
 		if (AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile))
 		{
-			HeightFog->SetVolumetricFogDistance(FMath::Max(4500.f, ViewDistanceCm * 2.25f));
+			ApplyFog();
 		}
 	}
 }
@@ -2770,11 +2771,13 @@ void AAbyssZoneActor::ApplyFog()
 				FMath::Lerp(ExtinctionScale, EclipseAtmo.VolumetricExtinctionScale, EclipseAtmo.BlendAlpha),
 				AbyssChapter2PresentationRules::MaxChapter2ExtinctionScale);
 		}
+		// Normalize volumetric fog optical depth against overhead camera distance (2.35x zoom has 2.35x longer air column).
+		const float ZoomFogNorm = FMath::Clamp(2125.f / FMath::Max(2125.f, ViewDistanceCm), 0.35f, 1.0f);
 		HeightFog->SetVolumetricFogScatteringDistribution(ScatteringDistribution);
 		HeightFog->SetVolumetricFogAlbedo(ScatterAlbedo.ToFColor(/*bSRGB*/ true));
-		HeightFog->SetVolumetricFogEmissive(EmissiveLift);
-		HeightFog->SetVolumetricFogExtinctionScale(ExtinctionScale * FMath::Clamp(AppliedFogScale, 0.25f, 2.5f));
-		HeightFog->SetVolumetricFogDistance(FMath::Max(4500.f, ViewDistanceCm * 2.25f));
+		HeightFog->SetVolumetricFogEmissive(EmissiveLift * ZoomFogNorm);
+		HeightFog->SetVolumetricFogExtinctionScale(ExtinctionScale * ZoomFogNorm * FMath::Clamp(AppliedFogScale, 0.25f, 2.5f));
+		HeightFog->SetVolumetricFogDistance(FMath::Clamp(ViewDistanceCm * 1.90f, 4500.f, 7500.f));
 	}
 }
 

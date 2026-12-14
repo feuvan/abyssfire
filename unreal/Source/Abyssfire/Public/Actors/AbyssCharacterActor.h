@@ -580,6 +580,7 @@ private:
 	float IdleVariantRemainingSec = -1.f;
 	/** The last frame's visual delta (UpdateLocomotion's clock for the idle variant). */
 	float LocomotionDeltaSec = 0.f;
+	float SmoothedSpeedCmS = 0.f;
 	bool bLastFrameMoving = false;
 	FVector2D LastMoveFacing = FVector2D::ZeroVector;
 	/** Hysteresis timers for upper-body split promotion (>=120 ms moving) and demotion (>=100 ms stopped). */

@@ -146,7 +146,9 @@ void ProjectileSystem::TickSpatialProjectiles() {
   };
   for (size_t i = 0; i < projectiles_.size();) {
     const ProjectileKind kind = projectiles_[i].spec.kind;
-    if (kind != ProjectileKind::HeroBasic && kind != ProjectileKind::ReflectedBolt) {
+    const bool bFreeAimSkill =
+        ctx_.config.cursorPriorityCasting && kind == ProjectileKind::HeroSkill && projectiles_[i].spec.target == kNoEntity;
+    if (kind != ProjectileKind::HeroBasic && kind != ProjectileKind::ReflectedBolt && !bFreeAimSkill) {
       ++i;
       continue;
     }
@@ -155,7 +157,7 @@ void ProjectileSystem::TickSpatialProjectiles() {
     const Vec2 pos(Lerp(projectiles_[i].spec.from.x, projectiles_[i].spec.to.x, t),
                    Lerp(projectiles_[i].spec.from.y, projectiles_[i].spec.to.y, t));
     projectiles_[i].lastPos = pos;
-    const double hitR = (std::max)(0.3, projectiles_[i].spec.radius);
+    const double hitR = (std::max)(bFreeAimSkill ? 0.55 : 0.3, projectiles_[i].spec.radius);
     const Vec2 segMid = (prevPos + pos) * 0.5;
     const double segHalf = Dist(prevPos, pos) * 0.5;
     bool consumed = false;
@@ -172,15 +174,18 @@ void ProjectileSystem::TickSpatialProjectiles() {
       const std::vector<EntityId> hits = SweepCapsule(prevPos, pos, hitR, candidates);
       for (EntityId mid : hits) {
         projectiles_[i].hitIds.push_back(mid);
-        const Projectile copy = projectiles_[i];
-        if (!copy.spec.piercing) {
+        Projectile copy = projectiles_[i];
+        if (bFreeAimSkill || !copy.spec.piercing) {
           ctx_.timers.Cancel(projectiles_[i].timer);
           projectiles_.erase(projectiles_.begin() + static_cast<std::ptrdiff_t>(i));
           ctx_.events.Emit(EvProjectileEnded{copy.id, true});
           consumed = true;
         }
         if (ctx_.sys.combat != nullptr) {
-          if (copy.spec.kind == ProjectileKind::HeroBasic) {
+          if (bFreeAimSkill) {
+            copy.spec.target = mid;
+            ctx_.sys.combat->OnSkillProjectileArrived(copy);
+          } else if (copy.spec.kind == ProjectileKind::HeroBasic) {
             ctx_.sys.combat->OnHeroBasicProjectileHit(copy, mid, false);
           } else {
             ctx_.sys.combat->OnReflectedBoltHit(copy, mid);

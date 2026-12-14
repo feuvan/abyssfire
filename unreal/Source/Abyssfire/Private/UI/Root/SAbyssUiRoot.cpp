@@ -1081,6 +1081,11 @@ void SAbyssUiRoot::OpenPanel(abyss::PanelId Panel)
 
 void SAbyssUiRoot::ClosePanel(abyss::PanelId Panel)
 {
+	if (Panel == abyss::PanelId::Skills)
+	{
+		Ctx->ClearSelectedAssignSkill();
+		Ctx->HoveredTreeSkill = -1;
+	}
 	const int32 Index = FindPanel(Panel);
 	if (Index != INDEX_NONE)
 	{
@@ -1184,6 +1189,11 @@ void SAbyssUiRoot::ReturnFocusToGame() const
 
 bool SAbyssUiRoot::HandleBack()
 {
+	if (Ctx->SelectedAssignSkill >= 0)
+	{
+		Ctx->ClearSelectedAssignSkill();
+		return true;
+	}
 	if (bErrorOpen)
 	{
 		if (AppState != EAbyssAppState::DataError)
@@ -1239,6 +1249,28 @@ bool SAbyssUiRoot::HandleBack()
 		return true;  // C12: during the death window Back does nothing
 	}
 	return false;
+}
+
+bool SAbyssUiRoot::TryHandleSkillHotbarKey(int32 Slot)
+{
+	if (AppState != EAbyssAppState::InGame || !bSession || Ctx->IsTouch())
+	{
+		return false;
+	}
+	const int32 SkillsIdx = FindPanel(abyss::PanelId::Skills);
+	if (SkillsIdx == INDEX_NONE)
+	{
+		return false;
+	}
+	const int32 TargetSkill = Ctx->HoveredTreeSkill >= 0 ? Ctx->HoveredTreeSkill : Ctx->SelectedAssignSkill;
+	if (TargetSkill >= 0 && !Ctx->IsHeroDying())
+	{
+		Ctx->Submit(abyss::CmdSetHotbar{ Slot, TargetSkill });
+		Ctx->ClearSelectedAssignSkill();
+		Ctx->PlaySound(abyss::SfxId::Click);
+	}
+	// While the Skill Tree is open on desktop, consume 1..6 so players never accidentally cast skills into the world.
+	return true;
 }
 
 bool SAbyssUiRoot::HandleUiInput(const FAbyssUiInputRequest& Request)
