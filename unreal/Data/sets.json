@@ -251,5 +251,9 @@
     "set_aw_crown": {"baseId": "a_dragon_helm", "dungeonExclusive": true},
     "set_aw_blade": {"baseId": "w_demon_blade", "dungeonExclusive": true}
   },
-  "i18n": {"name": "data.set.<id>.name", "bonus": "data.set.<id>.bonus.<count>", "affix": "data.setAffix.<affixId>"}
+  "i18n": {"name": "data.set.<id>.name", "bonus": "data.set.<id>.bonus.<count>", "affix": "data.setAffix.<affixId>"},
+  "remake": {
+    "source": ["unreal/GameData/dungeonData.ts"],
+    "modules": {"src/data/dungeonData.ts": "unreal/GameData/dungeonData.ts"}
+  }
 }

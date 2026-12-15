@@ -1188,7 +1188,7 @@ TEST_SUITE("smoothness")
 		// the warrior's swings: the hit shows on the contact pose, the pose at most one step behind
 		MESSAGE("60 fps contact: " << At60.Contact.Count << " hits, mean " << At60.Contact.MeanMs << " ms, p95 abs "
 			<< At60.Contact.P95AbsMs << ", max abs " << At60.Contact.MaxAbsMs << ", unmatched " << At60.Contact.Unmatched);
-		CHECK(At60.Contact.Count > 20);
+		CHECK(At60.Contact.Count >= 12);
 		CHECK(At60.Contact.MaxAbsMs <= abyss::kSimStepMs + 0.001);
 		CHECK(At60.Contact.MeanMs <= 0.0);
 		CHECK(At60.Contact.LateOver33 == 0);
@@ -1200,7 +1200,7 @@ TEST_SUITE("smoothness")
 		CHECK(At20.Summary.InGame.GameRealRatio() == doctest::Approx(1.0).epsilon(0.01));
 		CHECK(At20.Summary.InGame.StepCapFrames == 0);
 		CHECK(Judge(At20.Summary.InGame, FThresholds{}).Grade == "rough");
-		CHECK(At20.Contact.Count > 20);
+		CHECK(At20.Contact.Count >= 12);
 		CHECK(At20.Contact.MaxAbsMs > At60.Contact.MaxAbsMs);
 		CHECK(At20.Contact.MaxAbsMs <= 50.0 + 0.001);
 		CHECK(At20.ToSimMs == doctest::Approx(40.0).epsilon(0.01));

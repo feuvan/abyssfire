@@ -231,6 +231,21 @@ namespace AbyssVfxDefaultsPrivate
  "ambient.sparks": { "layers": [
   { "emitter": "motes", "sprite": "Ember", "at": "camera", "rate": 3, "durationMs": -1, "spawnRadiusCm": 1500, "spawnHeightJitterCm": 200, "height": 30, "speedCmS": [10, 30], "dir": "up", "coneDeg": 90, "gravityCmS2": -20, "drag": 0, "lifeMs": [3000, 6000], "sizeCm": [5, 9], "fadeIn": 0.1, "alpha": [0.6, 0], "color": "#FF6A3A", "intensity": 1.5 }
  ] },
+ "ambient.wood_mist": { "layers": [
+  { "emitter": "motes", "sprite": "Glow", "at": "camera", "rate": 2.2, "durationMs": -1, "spawnRadiusCm": 1600, "spawnHeightJitterCm": 160, "height": 40, "speedCmS": [8, 22], "dir": "up", "coneDeg": 150, "gravityCmS2": -2, "drag": 0, "lifeMs": [7000, 13000], "sizeCm": [14, 26], "grow": 1.4, "fadeIn": 0.25, "alpha": [0.18, 0], "color": "#94B8A8", "intensity": 0.9 }
+ ] },
+ "ambient.moon_motes": { "layers": [
+  { "emitter": "motes", "sprite": "Glow", "at": "camera", "rate": 2.4, "durationMs": -1, "spawnRadiusCm": 1500, "spawnHeightJitterCm": 240, "height": 50, "speedCmS": [6, 18], "dir": "up", "coneDeg": 110, "gravityCmS2": -6, "drag": 0, "lifeMs": [6000, 11000], "sizeCm": [6, 11], "grow": 1.3, "fadeIn": 0.2, "alpha": [0.42, 0], "color": "#B8D0FF", "intensity": 1.25 }
+ ] },
+ "ambient.snow": { "layers": [
+  { "emitter": "motes", "sprite": "Glow", "at": "camera", "rate": 6.5, "durationMs": -1, "spawnRadiusCm": 1600, "spawnHeightJitterCm": 320, "height": 420, "speedCmS": [35, 75], "dir": "down", "coneDeg": 38, "gravityCmS2": 18, "drag": 0, "lifeMs": [5000, 9000], "sizeCm": [5, 10], "grow": 1.0, "fadeIn": 0.15, "alpha": [0.65, 0], "color": "#E6F0FA", "intensity": 1.1 }
+ ] },
+ "ambient.sand": { "layers": [
+  { "emitter": "motes", "sprite": "Glow", "at": "camera", "rate": 6.0, "durationMs": -1, "spawnRadiusCm": 1600, "spawnHeightJitterCm": 200, "height": 90, "speedCmS": [90, 180], "dir": "up", "coneDeg": 160, "gravityCmS2": 6, "drag": 0, "lifeMs": [2200, 4200], "sizeCm": [6, 13], "grow": 1.35, "fadeIn": 0.12, "alpha": [0.32, 0], "color": "#E2BA78", "intensity": 1.0 }
+ ] },
+ "ambient.ember_storm": { "layers": [
+  { "emitter": "motes", "sprite": "Ember", "at": "camera", "rate": 5.5, "durationMs": -1, "spawnRadiusCm": 1500, "spawnHeightJitterCm": 240, "height": 30, "speedCmS": [25, 65], "dir": "up", "coneDeg": 80, "gravityCmS2": -32, "drag": 0, "lifeMs": [2400, 4800], "sizeCm": [5, 10], "fadeIn": 0.1, "alpha": [0.75, 0], "color": "#FF522A", "intensity": 1.65 }
+ ] },
  "npc.FX_HammerStrike": { "palette": "fire", "layers": [
   { "emitter": "glow", "at": "origin", "height": "hand", "sizeCm": 32, "grow": 1.6, "lifeMs": 150, "alpha": [0.7, 0], "color": "#FFA040" },
   { "emitter": "sparks", "at": "origin", "height": "hand", "count": 6, "dir": "up", "coneDeg": 130, "speedCmS": [80, 160], "lifeMs": [120, 220], "sizeCm": [5, 8], "color": "#FFD070", "altEvery": 0 }

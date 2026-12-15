@@ -244,7 +244,9 @@ bool NpcVisibleNow(const NpcDef& npc, const WorldStateView& w) {
 std::vector<const QuestDef*> QuestsSettingFlag(const QuestTables& quests, std::string_view flag) {
   std::vector<const QuestDef*> out;
   for (const QuestDef& q : quests.quests) {
-    if (WsContains(q.setsFlags, flag) || WsCleanses(q, flag)) out.push_back(&q);
+    if (WsContains(q.setsFlags, flag) || WsContains(q.rewards.choiceFlags, flag) || WsCleanses(q, flag)) {
+      out.push_back(&q);
+    }
   }
   return out;
 }

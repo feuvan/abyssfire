@@ -496,6 +496,7 @@ class ABYSS_API CombatSystem {
     bool scorch = false;  // single-target skill hit: EvHit carries the skill's ground scorch (6.4 #7)
     // 3A Action-RPG multipliers (defaults reproduce legacy basic attacks identically).
     double basicMultiplier = 1.0;
+    double skillDamageMul = 1.0;
     double poiseMultiplier = 1.0;
     DamageType basicType = DamageType::Physical;
     bool isHeavy = false;
@@ -554,7 +555,7 @@ class ABYSS_API CombatSystem {
   // Shared single-target / AoE hit (classes 9.7 "apply hit"); `ground` = the C4 ground tick being resolved;
   // `singleTarget` = the 6.4 #7 path (ground scorch).
   HeroHitOutcome ApplySkillHit(const SkillDef& s, int32_t level, EntityId target, bool blastFrom, Vec2 center,
-                               const GroundTick* ground, bool singleTarget = false);
+                               const GroundTick* ground, bool singleTarget = false, double skillDamageMul = 1.0);
   // Applies link `ph.nextLink` of a pending chain lightning and schedules the next one, or the batch shake after the
   // last (C4).
   void FireChainLink(int32_t slot);

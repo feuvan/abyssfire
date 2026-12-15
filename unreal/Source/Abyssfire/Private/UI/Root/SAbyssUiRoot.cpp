@@ -784,7 +784,7 @@ bool SAbyssUiRoot::IsCoreModalOpen() const
 {
 	for (const FPanelEntry& Entry : Panels)
 	{
-		if (Entry.bCoreOwned)
+		if (Entry.bCoreOwned && Entry.Id != abyss::PanelId::LoreText)
 		{
 			return true;
 		}
@@ -796,7 +796,7 @@ bool SAbyssUiRoot::IsBlockingModalOpen() const
 {
 	for (const FPanelEntry& Entry : Panels)
 	{
-		if (Entry.bCoreOwned || Entry.Id == abyss::PanelId::SystemMenu)
+		if ((Entry.bCoreOwned && Entry.Id != abyss::PanelId::LoreText) || Entry.Id == abyss::PanelId::SystemMenu)
 		{
 			return true;
 		}

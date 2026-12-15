@@ -74,9 +74,10 @@ public:
 
 	virtual abyss::PanelId GetPanelId() const override { return abyss::PanelId::LoreText; }
 	virtual void Refresh(const abyss::Snapshot& Snap) override;
-	virtual FVector2D GetDesignSize() const override { return FVector2D(440.0, 260.0); }
-	virtual bool IsModal() const override { return true; }
-	virtual float GetBackdropAlpha() const override { return 0.75f; }
+	virtual FVector2D GetDesignSize() const override { return FVector2D(420.0, 178.0); }
+	virtual FVector2D GetDesignPosition() const override { return FVector2D(-1.0, 88.0); }
+	virtual bool IsModal() const override { return false; }
+	virtual float GetBackdropAlpha() const override { return 0.f; }
 	virtual void TickPanel(const abyss::Snapshot& Snap, double Now) override;
 
 private:

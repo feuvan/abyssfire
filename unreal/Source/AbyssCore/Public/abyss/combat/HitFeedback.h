@@ -102,6 +102,7 @@ class ABYSS_API ShakeThrottle {
   static constexpr size_t kChannels = 3;
   double lastStampMs_[kChannels] = {-1e300, -1e300, -1e300};
   double runningUntilMs_ = -1e300;
+  double runningIntensity_ = 0.0;
 };
 
 // Impact colours (11.1): class basic-impact colour; skills carry SkillDef::impactColor (C6).

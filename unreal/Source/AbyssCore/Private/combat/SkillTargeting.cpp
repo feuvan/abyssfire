@@ -39,7 +39,8 @@ CastShape SkillCastShape(const SkillDef& s) {
 }
 
 bool CastShapeNeedsTarget(CastShape shape) {
-  return shape == CastShape::Melee || shape == CastShape::Dash || shape == CastShape::Instant;
+  // M2: Free-aim melee and charge-dash skills no longer require a locked target; only targeted teleports/marks do.
+  return shape == CastShape::Instant;
 }
 
 bool CastShapeSelects(CastShape shape) {

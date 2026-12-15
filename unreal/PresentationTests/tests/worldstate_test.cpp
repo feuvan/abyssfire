@@ -132,10 +132,14 @@ TEST_SUITE("worldstate")
 		NoFlag.dawnFlag.clear();
 		CHECK(ChapterRowDawn(&NoFlag, Closing, &Dawn, false));
 		CHECK_FALSE(ChapterRowDawn(&NoFlag, Closing, &None, true));
-		// Chapter 2 (The Hanging Wood) has its own dawnFlag (`hw_chapter_dawn`), while Chapters 3-5 have none yet.
+		// M5: Chapters 2-4 have their own dawnFlags (`hw_chapter_dawn`, `am_chapter_dawn`, `sd_chapter_dawn`).
 		REQUIRE(Data().FindChapter("twilight_forest") != nullptr);
 		CHECK(Data().FindChapter("twilight_forest")->dawnFlag == "hw_chapter_dawn");
-		CHECK(Data().FindChapter("anvil_mountains") == nullptr);
+		REQUIRE(Data().FindChapter("anvil_mountains") != nullptr);
+		CHECK(Data().FindChapter("anvil_mountains")->dawnFlag == "am_chapter_dawn");
+		REQUIRE(Data().FindChapter("scorching_desert") != nullptr);
+		CHECK(Data().FindChapter("scorching_desert")->dawnFlag == "sd_chapter_dawn");
+		CHECK(Data().FindChapter("no_such_zone") == nullptr);
 		CHECK_FALSE(ChapterRowDawn(nullptr, Closing, &Dawn, true));
 	}
 

@@ -221,7 +221,8 @@ void SimImpl::OnFreezeBegin(bool cinematic) {
 }
 
 bool SimImpl::InputBlocked() const {
-  return clock.IsFrozen() || session.panels.AnyModalOpen() || CoreModalMask() != 0;
+  // M1: LoreText is a non-blocking diegetic toast card so reading lore on the field never locks movement/combat.
+  return clock.IsFrozen() || session.panels.AnyModalOpen() || (CoreModalMask() & ~PanelBit(PanelId::LoreText)) != 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

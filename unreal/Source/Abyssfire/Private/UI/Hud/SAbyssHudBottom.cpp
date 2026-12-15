@@ -715,7 +715,17 @@ void SAbyssHudBottom::PaintPlate(FAbyssPainter& P) const
 void SAbyssHudBottom::PaintOrb(FAbyssPainter& P, const FVector2D& Center, float Radius, bool bHp, double Now) const
 {
 	const FAbyssHudState& S = *State;
-	const FLinearColor Liquid = bHp ? FAbyssUiStyle::Rgb(0xc0281e) : FAbyssUiStyle::Rgb(0x2a5fd6);
+	// M2 (2.A): Distinct class resource orb palette — Warrior Rage (fiery amber-crimson), Rogue Energy (gold-emerald), Mage Mana (sapphire).
+	FLinearColor Liquid = FAbyssUiStyle::Rgb(0xc0281e);
+	if (!bHp)
+	{
+		switch (S.Class)
+		{
+		case abyss::ClassId::Warrior: Liquid = FAbyssUiStyle::Rgb(0xd8581a); break;
+		case abyss::ClassId::Rogue: Liquid = FAbyssUiStyle::Rgb(0xd4a818); break;
+		case abyss::ClassId::Mage: default: Liquid = FAbyssUiStyle::Rgb(0x2a5fd6); break;
+		}
+	}
 	const float Level = bHp ? S.HpLevel : S.MpLevel;
 	const double Value = bHp ? S.Hp : S.Mana;
 	const double Max = FMath::Max(1.0, bHp ? S.MaxHp : S.MaxMana);
@@ -748,6 +758,15 @@ void SAbyssHudBottom::PaintOrb(FAbyssPainter& P, const FVector2D& Center, float 
 	const FString Text = FString::Printf(TEXT("%s/%s"), *FAbyssUiContext::Int(static_cast<int64>(FMath::CeilToDouble(FMath::Max(0.0, Value)))),
 		*FAbyssUiContext::Int(static_cast<int64>(FMath::RoundToDouble(Max))));
 	P.TextCentered(Center, Text, Ctx->Style().Body(Layout.bTouch ? 21.f : 13.f, true, 3), FLinearColor::White);
+	if (!bHp)
+	{
+		const char* ResKey = S.Class == abyss::ClassId::Warrior ? "ui.hud.resource.rage"
+			: (S.Class == abyss::ClassId::Rogue ? "ui.hud.resource.energy" : "ui.hud.resource.mana");
+		const TCHAR* ResFallback = S.Class == abyss::ClassId::Warrior ? TEXT("Rage")
+			: (S.Class == abyss::ClassId::Rogue ? TEXT("Energy") : TEXT("Mana"));
+		P.TextCentered(Center + FVector2D(0.0, Radius * 0.48), Ctx->LocOrStr(ResKey, ResFallback),
+			Ctx->Style().Body(Layout.bTouch ? 12.f : 9.f, true, 2), FAbyssUiStyle::WithAlpha(FLinearColor::White, 0.85f));
+	}
 }
 
 void SAbyssHudBottom::PaintSpirit(FAbyssPainter& P, double Now) const
@@ -777,6 +796,23 @@ void SAbyssHudBottom::PaintSpirit(FAbyssPainter& P, double Now) const
 	if (ResonanceLabel(ResonanceText, ResonanceFont, ResonanceCenter))
 	{
 		P.TextCentered(ResonanceCenter, ResonanceText, ResonanceFont, FAbyssUiStyle::Rgb(0xffd27a));
+	}
+	// M2 (2.A): Rogue 5-Pip Combo Points indicator directly above the Spirit bar!
+	if (S.Class == abyss::ClassId::Rogue && S.MaxComboPoints > 0)
+	{
+		const int32 MaxPips = FMath::Clamp(S.MaxComboPoints, 1, 5);
+		const double PipSpacing = 18.0;
+		const double StartX = Layout.SpiritPos.X + Layout.SpiritSize.X * 0.5 - (MaxPips - 1) * PipSpacing * 0.5;
+		const double PipY = Layout.SpiritPos.Y - 12.0;
+		for (int32 i = 0; i < MaxPips; ++i)
+		{
+			const bool bLit = i < S.ComboPoints;
+			const FVector2D PipCenter(StartX + i * PipSpacing, PipY);
+			const FLinearColor FillCol = bLit
+				? (S.ComboPoints >= MaxPips ? FAbyssUiStyle::Rgb(0xff522a) : FAbyssUiStyle::Rgb(0xffd84a))
+				: FLinearColor(0.14f, 0.12f, 0.16f, 0.85f);
+			P.Diamond(PipCenter, bLit ? 6.5f : 5.0f, FillCol);
+		}
 	}
 }
 
@@ -1129,6 +1165,9 @@ void SAbyssHudBottom::PaintPrompt(FAbyssPainter& P) const
 		break;
 	case abyss::InteractKind::BreachFissure:
 		Label = Ctx->LocOrStr("breach.prompt.interact", TEXT("Open Breach Fissure"));
+		break;
+	case abyss::InteractKind::WorldShrine:
+		Label = Ctx->LocOrStr("ui.interact.shrine", TEXT("Activate Shrine"));
 		break;
 	default: Label = Ctx->LocOrStr("sys.mobile.interact.use", TEXT("Use")); break;
 	}

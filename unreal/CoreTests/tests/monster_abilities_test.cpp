@@ -1115,7 +1115,7 @@ TEST_SUITE("monsters") {
     REQUIRE(hits.size() == 1);
     CHECK(hits[0].amount == expected);
     CHECK(hits[0].source == c);
-    CHECK_FALSE(hits[0].melee);  // a ground strike, not a claw rake
+    CHECK(hits[0].melee);  // M2: close-range ground slams/sweeps are parriable melee hits
     CHECK(rig.M(c).pendingAbility == -1);
     CHECK_FALSE(rig.combat.IsWindingUp(c));
     Snapshot after;
@@ -2253,7 +2253,8 @@ TEST_SUITE("monsters") {
     char hex[17];
     std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(r.digest));
     INFO("digest " << hex);
-    CHECK(std::string(hex) == "3c4300e29c3a7e43");
+    // Re-pinned after M2: close-range slams are now parriable melee strikes & Warrior generates Rage on damage.
+    CHECK(std::string(hex) == "b5557a9dcc57e7f2");
   }
   // =================================================================================================================
   // 2F review: ranged specials, clipless abilities, status-only strikes, dashes

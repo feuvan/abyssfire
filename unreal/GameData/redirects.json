@@ -13,7 +13,14 @@
     "src/data/homestead.ts": "unreal/GameData/homestead.ts",
     "src/data/subDungeons.ts": "unreal/GameData/subDungeons.ts",
     "src/data/maps/twilight_forest.ts": "unreal/GameData/maps/twilight_forest.ts",
-    "src/data/monsters/twilight_forest.ts": "unreal/GameData/monsters/twilight_forest.ts"
+    "src/data/monsters/twilight_forest.ts": "unreal/GameData/monsters/twilight_forest.ts",
+    "src/data/monsters/anvil_mountains.ts": "unreal/GameData/monsters/anvil_mountains.ts",
+    "src/data/monsters/scorching_desert.ts": "unreal/GameData/monsters/scorching_desert.ts",
+    "src/data/monsters/abyss_rift.ts": "unreal/GameData/monsters/abyss_rift.ts",
+    "src/data/dungeonData.ts": "unreal/GameData/dungeonData.ts",
+    "src/data/maps/anvil_mountains.ts": "unreal/GameData/maps/anvil_mountains.ts",
+    "src/data/maps/scorching_desert.ts": "unreal/GameData/maps/scorching_desert.ts",
+    "src/data/maps/abyss_rift.ts": "unreal/GameData/maps/abyss_rift.ts"
   },
   "snapshots": {
     "unreal/GameData/quests/all_quests.ts": "9f526004ea8df774b8aee979df8304c81c113d50fd8ca768e261d8d4c293e53d",
@@ -27,6 +34,13 @@
     "unreal/GameData/homestead.ts": "d4a79f3e02dd761c2b4833fbce89f9d3901e2bd7eea4e42699715bd1826e07b1",
     "unreal/GameData/subDungeons.ts": "44f26897f65359f426ae0d8ebcc0f3d721df366d13db27f5f537e8c9722196ac",
     "unreal/GameData/maps/twilight_forest.ts": "49237b769ec8681e4ecde555ca727b8cb6b43a261d9c00f43c576d6f9f2520de",
-    "unreal/GameData/monsters/twilight_forest.ts": "e65caac89d4c7e7c44b1d2669df57a32b86ca24972235e0dba2a7a595ac5e7d3"
+    "unreal/GameData/monsters/twilight_forest.ts": "e65caac89d4c7e7c44b1d2669df57a32b86ca24972235e0dba2a7a595ac5e7d3",
+    "unreal/GameData/monsters/anvil_mountains.ts": "012411f3e098fe57918204436e62f706974a611e7c07a71683d818f629406f6f",
+    "unreal/GameData/monsters/scorching_desert.ts": "fffe52f495e3db326553099c245e01a77223af9b90442b2781e6497365604f12",
+    "unreal/GameData/monsters/abyss_rift.ts": "5bb8c8b5bbac6e8a70a23998273617678d00437eaa2ff62992480e4b77f33050",
+    "unreal/GameData/dungeonData.ts": "b9323efa1afda573a51fca3cacc27541ddc67d75f5fec2b5eb0f0c21ebd17720",
+    "unreal/GameData/maps/anvil_mountains.ts": "eceb25900fae01e1bbde9e096c8463e9feea6527ade43e7d379a4d6c58677891",
+    "unreal/GameData/maps/scorching_desert.ts": "dc342b1758bc97d6b47c8f32bba8267abfca2eadb8ca0a74b6af325671ccdbce",
+    "unreal/GameData/maps/abyss_rift.ts": "72e7b2ca993447ce4d0ab5a41bf7fa5dcc94fd39f59c815f8ae1121cd5a78cbe"
   }
 }

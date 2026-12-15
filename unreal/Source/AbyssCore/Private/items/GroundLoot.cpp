@@ -91,6 +91,14 @@ EntityId GroundLootSystem::Drop(ItemInstance item, Vec2 pos, bool despawns) {
   ev.cacheDrop = g.cacheDrop;
   ev.fallInMs = g.cacheDrop ? l.cacheDropFallInMs : 0.0;
   ctx_.events.Emit(std::move(ev));
+  // M3: Drop-moment tiered loot audio — distinct chimes for Magic, Rare & Legendary/Set drops!
+  if (g.item.quality == ItemQuality::Legendary || g.item.quality == ItemQuality::Set) {
+    ctx_.events.Sfx(SfxId::LootLegendary, true, pos, g.id);
+  } else if (g.item.quality == ItemQuality::Rare) {
+    ctx_.events.Sfx(SfxId::LootRare, true, pos, g.id);
+  } else if (g.item.quality == ItemQuality::Magic) {
+    ctx_.events.Sfx(SfxId::LootMagic, true, pos, g.id);
+  }
   const EntityId id = g.id;
   items_.push_back(std::move(g));
   return id;
@@ -126,10 +134,8 @@ double GroundLootSystem::TreasureCacheLuck() const { return HeroAndGearLuck(); }
 double GroundLootSystem::LootLuck() const {
   double luck = HeroAndGearLuck();
   if (ctx_.sys.homestead != nullptr) {
-    // The web's homeBonus is getTotalBonuses() = building bonuses only; the altar blessing (part of the port's
-    // TotalBonuses, Homestead.h) feeds EquipStats instead and never reached the loot roll (loot Q3).
-    luck += ctx_.sys.homestead->TotalBonuses().Get(Stat::MagicFind) -
-            ctx_.sys.homestead->BlessingStats().Get(Stat::MagicFind);
+    // M1: Include Altar Blessing MagicFind (e.g. ley_fortune +30% MF) in loot quality rolls.
+    luck += ctx_.sys.homestead->TotalBonuses().Get(Stat::MagicFind);
   }
   if (ctx_.sys.pets != nullptr) luck += ctx_.sys.pets->Bonuses().Get(Stat::MagicFind);
   if (ctx_.sys.labyrinth != nullptr) luck += ctx_.sys.labyrinth->MagicFindBonus();
@@ -237,7 +243,13 @@ void GroundLootSystem::AutoLoot() {
   const Vec2 pos = hero->Position();
   bool blocked = false;
   for (size_t i = items_.size(); i-- > 0;) {
-    if (GlItemRank(items_[i].item.quality) < minRank) continue;
+    // M3: Smart Auto-Vacuum — when Auto-Loot is enabled (any mode != Off), always vacuum stackable consumables,
+    // gems & crafting materials regardless of the gear quality filter!
+    const ItemBaseDef* base = ctx_.data.Items().FindBase(items_[i].item.baseId);
+    const bool isUtilityStack = base != nullptr &&
+                                (base->type == ItemType::Consumable || base->type == ItemType::Gem ||
+                                 base->type == ItemType::Material);
+    if (!isUtilityStack && GlItemRank(items_[i].item.quality) < minRank) continue;
     if (DistSq(pos, items_[i].pos) > l.pickupRadiusSq) continue;
     if (GrantPickupAt(i)) {
       RemoveItemAt(i, DespawnReason::PickedUp);

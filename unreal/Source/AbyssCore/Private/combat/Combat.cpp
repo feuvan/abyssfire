@@ -370,7 +370,10 @@ HitWeight CombatSystem::DamageMonster(const MonsterHitRequest& r) {
   hit.targetHp = hpAfter;
   hit.targetMaxHp = maxHp;
   hit.skillId = r.skillId;
-  hit.attackerStopMs = r.source == KillSource::HeroBasic ? t.Profile(w).attackerStopMs : 0;
+  // M2: Heavy / Crit / Kill non-tick HeroSkill hits also punch with attacker hitstop alongside HeroBasic.
+  const bool skillHitStop =
+      !r.isTick && r.source == KillSource::HeroSkill && (w == HitWeight::Heavy || w == HitWeight::Crit || w == HitWeight::Kill);
+  hit.attackerStopMs = (r.source == KillSource::HeroBasic || skillHitStop) ? t.Profile(w).attackerStopMs : 0;
   hit.impactBurst = r.impactBurst && !r.isTick;
   hit.melee = false;
   hit.numberSlot = r.numberSlot;
@@ -436,6 +439,10 @@ void CombatSystem::HurtHero(double amount, bool crit, bool tick, DamageType elem
     }
   }
   hero.ApplyDamage(amount);
+  // M2 (2.A): Warrior generates +8 Rage when taking non-tick hit damage.
+  if (!tick && amount > 0 && hero.Class() == ClassId::Warrior) {
+    hero.RestoreMana(8.0);
+  }
   const HitFeedbackTable& t = ctx_.data.Combat().hitFeedback;
   EvHit hit;
   hit.target = kHeroEntityId;
@@ -484,7 +491,9 @@ bool CombatSystem::TryDeathSave() {
   const double now = ctx_.Now();
   // Wave 2 Boss Unique: leg_warden_ashring (ash_phoenix_pulse) fatal-damage defiance!
   if (HasEquippedLegendary("leg_warden_ashring") && FireUniqueAshPhoenixPulse(true)) return true;
-  if (!(ctx_.equip.Get(Stat::DeathSave) > 0) || now < hero.deathSaveReadyAtMs) return false;
+  // M3: Revive leg_aegis (deathDefiance) alongside Stat::DeathSave!
+  const bool hasDeathDefiance = (ctx_.equip.Get(Stat::DeathSave) > 0) || HasEquippedLegendary("leg_aegis");
+  if (!hasDeathDefiance || now < hero.deathSaveReadyAtMs) return false;
   const double hp = std::floor(hero.MaxHp() * kCombatDeathSaveHpFraction);
   hero.SetHp(hp);
   hero.deathSaveReadyAtMs = now + kCombatDeathSaveRearmMs;
@@ -563,9 +572,33 @@ CombatSystem::HeroHitOutcome CombatSystem::HeroHitMonster(const HeroHitSpec& h) 
     }
     hit.crit = r.isCrit;
     hit.total = SaturatingInt32(r.damage);
+    if (h.skill != nullptr && h.skillDamageMul != 1.0) {
+      hit.total = SaturatingInt32(std::floor(hit.total * h.skillDamageMul));
+    }
     if (h.skill != nullptr && h.skill->hasBonusVsStatus && ctx_.sys.status != nullptr &&
         ctx_.sys.status->Has(h.target, h.skill->bonusVsStatus)) {
       hit.total = SaturatingInt32(std::floor(hit.total * h.skill->bonusVsStatusMul));  // combustion x1.5 vs burning
+    }
+    // M3: Revive leg_abyss_crown (dungeonDamageBonus) & leg_void_edge (voidStrike)!
+    if (InDungeonZone() && HasEquippedLegendary("leg_abyss_crown")) {
+      double bonusPct = 30.0;
+      if (const LegendaryDef* leg = ctx_.data.Items().FindLegendary("leg_abyss_crown");
+          leg != nullptr && leg->hasSpecialEffectValue && leg->specialEffectValue > 0.0) {
+        bonusPct = leg->specialEffectValue;
+      }
+      hit.total = SaturatingInt32(std::floor(hit.total * (1.0 + bonusPct / 100.0)));
+    }
+    if (HasEquippedLegendary("leg_void_edge") && ctx_.Rand(RngStream::Combat).Float01() < 0.25) {
+      hit.total = SaturatingInt32(std::floor(hit.total * 1.25));
+      if (MonsterInstance* vm = ms->Find(h.target); vm != nullptr && vm->IsAlive()) {
+        ActiveBuff vuln;
+        vuln.stat = BuffStat::DamageAmplify;
+        vuln.value = 0.20;
+        vuln.durationMs = 4000.0;
+        vuln.startMs = ctx_.Now();
+        vuln.source = kHeroEntityId;
+        vm->buffs.Add(vuln);
+      }
     }
     hit.lifeStolen = r.lifeStolen;  // from r, not the combustion value (classes 9.7)
     hit.manaStolen = r.manaStolen;
@@ -862,7 +895,16 @@ void CombatSystem::OnMonsterBoltArrived(const Projectile& p) {
     ft.text = MakeLoc("ui.combat3a.deflect");
     ctx_.events.Emit(ft);
     EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+    EmitSfx(SfxId::Crit, hero.Position(), kHeroEntityId);
+    ctx_.clock.StartDilation(0.15, 70.0);
+    ctx_.events.Emit(EvSlowMotion{0.15, 70.0});
+    if (hero.Class() == ClassId::Warrior) hero.RestoreMana(18.0);
     Shake(110, 0.006);
+    return;
+  }
+  // M2: Spatial dodgeable MonsterBolt — if the hero walked/rolled > 1.35 tiles away from the aimed landing point, it whiffs!
+  if (DistSq(ctx_.sys.hero->Position(), p.spec.to) > 1.35 * 1.35) {
+    EmitMiss(kHeroEntityId, Faction::Hero, p.spec.source, std::string(), false);
     return;
   }
   // K2: an ability bolt carries its ability (payload = index + 1).
@@ -883,9 +925,11 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
   Hero& hero = *ctx_.sys.hero;
   const double now = ctx_.Now();
   const Combat3ADef& c3a = ctx_.data.Combat().action3a;
-  // 0. 3A Timed Parry (180 ms window): negates melee hit, deals heavy Poise damage, +30 Spirit, arms Riposte!
-  if (!ranged && now <= action_.parryActiveUntilMs) {
-    const double poiseDmg = c3a.parry.poiseDamage;
+  // 0. 3A Timed Parry (180 ms window, 140 deg frontal arc): negates melee/boss sweep hits, deals heavy Poise damage,
+  // +30 Spirit, 70ms clash slow-mo, Warrior +18 Rage, arms Riposte!
+  if (!ranged && now <= action_.parryActiveUntilMs &&
+      BlockArcContains(hero.Position(), action_.parryAimDir, 140.0, m->pos)) {
+    const double poiseDmg = c3a.parry.poiseDamage * (mods != nullptr ? 1.35 : 1.0);
     ApplyPoiseDamage(monsterId, poiseDmg);
     const SpiritGainResult g = hero.GetSpirit().Gain(c3a.parry.spiritGain, false);
     if (g.gained > 0.0) {
@@ -909,6 +953,10 @@ void CombatSystem::ApplyMonsterHit(EntityId monsterId, bool ranged, const Monste
     ft.text = MakeLoc("ui.combat3a.parry");
     ctx_.events.Emit(ft);
     EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+    EmitSfx(SfxId::Crit, hero.Position(), kHeroEntityId);
+    ctx_.clock.StartDilation(0.15, 70.0);
+    ctx_.events.Emit(EvSlowMotion{0.15, 70.0});
+    if (hero.Class() == ClassId::Warrior) hero.RestoreMana(18.0);
     Shake(120, 0.007);
     return;
   }
@@ -1301,9 +1349,14 @@ void CombatSystem::ResolveAbility(EntityId monster) {
   const MonsterHitMods mods = AbilityHitMods(*m, a);
   // 2F review: dmgMul 0 is a status-only strike (the Corpseherd's Keen): no damage roll, the status on a body inside.
   const bool damaging = a.dmgMul > 0;
+  // M2: Close-range melee sweeps/charges (Cone, Line dash, or Circle within 4.5 tiles of caster) are parriable!
+  const bool abilityParriable =
+      (cast.shape.kind == AbilityShapeKind::Cone || cast.hasDash ||
+       (cast.shape.kind == AbilityShapeKind::Circle && DistSq(cast.origin, m->pos) <= 4.5 * 4.5 &&
+        cast.shape.radius <= 4.5));
   if (ShapeContains(cast.shape, cast.origin, cast.dir, hero.Position())) {
     if (damaging) {
-      ApplyMonsterHit(monster, true, &mods);
+      ApplyMonsterHit(monster, !abilityParriable, &mods);
     } else {
       ApplyMonsterStatusOnly(monster, mods);
     }
@@ -2568,13 +2621,27 @@ void CombatSystem::ReleaseDeathMark(const SkillDef& s, int32_t level, EntityId t
   const std::string nameKey = m->def.nameKey;
   const Vec2 mpos = m->pos;
   if (s.damageMultiplier > 0) {
+    Hero& hero = *ctx_.sys.hero;
+    // M2 (2.A): Rogue finisher consumes Combo Points (+18% dmg per CP).
+    const int32_t cp = hero.Class() == ClassId::Rogue ? hero.ConsumeComboPoints() : 0;
+    const double cpMul = 1.0 + 0.18 * static_cast<double>(cp);
     HeroHitSpec h;
     h.target = target;
     h.skill = &s;
     h.level = level;
+    h.skillDamageMul = cpMul;
     h.applyStatusRules = false;
     h.impactBurst = false;
-    HeroHitMonster(h);
+    const HeroHitOutcome dmOut = HeroHitMonster(h);
+    // M2 Rank-5 Morph on death_mark: BranchA Reaper's Verdict (CD reset on kill), BranchB Soul Harvest (heal + energy).
+    const int32_t sidx = hero.Skills().IndexOf(s.id);
+    const uint8_t morph = sidx >= 0 ? hero.Skills().Morph(sidx) : 0;
+    if (morph == static_cast<uint8_t>(SkillMorphBranch::BranchA) && dmOut.killed && sidx >= 0) {
+      hero.Skills().ReduceCooldown(sidx, 1e9, ctx_.Now());
+    } else if (morph == static_cast<uint8_t>(SkillMorphBranch::BranchB)) {
+      hero.Heal(std::floor(hero.MaxHp() * 0.12));
+      hero.RestoreMana(30.0);
+    }
   }
   EvSkillVfx v;
   v.skillId = s.id;
@@ -2656,6 +2723,16 @@ void CombatSystem::ReleaseBuff(const SkillDef& s, int32_t level) {
   b.startMs = now;
   b.source = kHeroEntityId;
   hero.Buffs().Add(b);
+  // M1: vengeful_wrath tooltip promises +40% attack speed alongside its damage bonus.
+  if (s.id == "vengeful_wrath") {
+    ActiveBuff aspd;
+    aspd.stat = BuffStat::AttackSpeed;
+    aspd.value = 0.40;
+    aspd.durationMs = b.durationMs;
+    aspd.startMs = now;
+    aspd.source = kHeroEntityId;
+    hero.Buffs().Add(aspd);
+  }
   ctx_.events.Log(MakeLoc("zone.combat.skillActivated", {CmbSkillNameArg(s)}), LogType::Combat);
   EvSkillVfx v;
   v.skillId = s.id;
@@ -2694,6 +2771,7 @@ void CombatSystem::ReleaseAoe(const SkillDef& s, int32_t level, const CastTarget
   const SkillRules& rules = ctx_.data.Classes().skillRules;
   const double now = ctx_.Now();
   const int32_t sidx = hero.Skills().IndexOf(s.id);
+  const uint8_t skillMorph = sidx >= 0 ? hero.Skills().Morph(sidx) : 0;
   const double radius = CmbEffectiveAoeRadius(ctx_, hero.Skills(), sidx, s, level);
   const Vec2 heroPos = hero.Position();
   const CastShape shape = SkillCastShape(s);
@@ -2752,7 +2830,11 @@ void CombatSystem::ReleaseAoe(const SkillDef& s, int32_t level, const CastTarget
     // C4 chain lightning: link 0 is the target, then the nearest monster not hit yet within aoeRadius of the previous
     // link (at most chainMaxLinks). No target: the bolt flies along the aim and grounds (no hit).
     if (targetAlive) {
-      const int32_t cap = rules.chainMaxLinks;
+      int32_t cap = rules.chainMaxLinks;
+      // M2 Rank-5 Morph: chain_lightning BranchA (Stormfork) adds +3 chain bounces & Electrified surface!
+      if (s.id == "chain_lightning" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA) && cap > 0) {
+        cap += 3;
+      }
       // Every link lies within (links - 1) hops of the first; without a cap, the whole zone.
       double span = radius * static_cast<double>(cap);
       if (cap <= 0) {
@@ -2767,6 +2849,25 @@ void CombatSystem::ReleaseAoe(const SkillDef& s, int32_t level, const CastTarget
     }
   } else {
     targets = CandidatesInRadius(AliveCandidates(center, radius), center, radius);
+    // M2 Rank-5 Morph: whirlwind BranchA (Bladestorm Pull) pulls enemies within radius+1.5 inward before spinning!
+    if (s.id == "whirlwind" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA) && ctx_.sys.zone != nullptr) {
+      const std::vector<EntityId> pullIds = CandidatesInRadius(AliveCandidates(center, radius + 1.5), center, radius + 1.5);
+      for (EntityId pid : pullIds) {
+        if (MonsterInstance* pm = ms->Find(pid); pm != nullptr && pm->IsAlive() && !pm->def.isMiniBoss && pm->role != MonsterRole::StoryBoss) {
+          const Vec2 toHero = center - pm->pos;
+          const double len = toHero.Length();
+          if (len > 0.9) {
+            const Vec2 pulled = pm->pos + (toHero / len) * (std::min)(1.5, len - 0.8);
+            const int32_t tc = static_cast<int32_t>(std::floor(pulled.x));
+            const int32_t tr = static_cast<int32_t>(std::floor(pulled.y));
+            if (ctx_.sys.zone->Walkable(tc, tr)) {
+              ms->Teleport(pid, pulled, TeleportReason::Dash);
+            }
+          }
+        }
+      }
+      targets = CandidatesInRadius(AliveCandidates(center, radius), center, radius);
+    }
   }
   const int32_t stagger = s.port.chainStaggerMs;
 
@@ -2855,6 +2956,27 @@ void CombatSystem::ReleaseAoe(const SkillDef& s, int32_t level, const CastTarget
     return;
   }
   int32_t immediate = 0;
+  // M1: rampage tooltip promises +15% damage per additional enemy hit beyond the first.
+  double aoeExtraMul =
+      (s.id == "rampage" && targets.size() > 1)
+          ? 1.0 + 0.15 * static_cast<double>((std::min<size_t>)(targets.size() - 1, 10))
+          : 1.0;
+  // M2 (2.A): Rogue AoE finishers (multishot, piercing_arrow, arrow_rain, explosive_trap) spend Combo Points for +18%/CP!
+  if (hero.Class() == ClassId::Rogue && !targets.empty() &&
+      (s.id == "multishot" || s.id == "piercing_arrow" || s.id == "arrow_rain" || s.id == "explosive_trap")) {
+    const int32_t cp = hero.ConsumeComboPoints();
+    if (cp > 0) aoeExtraMul *= (1.0 + 0.18 * static_cast<double>(cp));
+  }
+  // M2 Rank-5 Bespoke Surface/Utility Morphs for AoE skills:
+  if (skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB) && (s.id == "whirlwind" || s.id == "war_stomp" || s.id == "arrow_rain")) {
+    PlaceElementalSurface(SurfaceKind::Fire, center, (std::max)(2.0, radius * 0.8), 5500.0,
+                          (std::max)(6.0, std::floor(hero.Derived().baseDamage * 0.25)), kHeroEntityId, s.id);
+    TriggerSurfaceChemistry(center, radius, DamageType::Fire, hero.Derived().baseDamage, kHeroEntityId);
+  } else if (skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA) && (s.id == "blizzard" || s.id == "arrow_rain")) {
+    PlaceElementalSurface(SurfaceKind::Ice, center, (std::max)(2.2, radius * 0.85), 6000.0, 0.0, kHeroEntityId, s.id);
+  } else if (skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA) && s.id == "chain_lightning" && !targets.empty()) {
+    PlaceElementalSurface(SurfaceKind::Electrified, vfxPoint, 2.4, 5500.0, 0.0, kHeroEntityId, s.id);
+  }
   for (size_t k = 0; k < targets.size(); ++k) {
     const EntityId id = targets[k];
     double delay = 0;
@@ -2873,8 +2995,24 @@ void CombatSystem::ReleaseAoe(const SkillDef& s, int32_t level, const CastTarget
       ctx_.timers.Schedule(now + delay, TimerOwner::Combat, static_cast<uint16_t>(CombatTimerKind::SkillDelayedHit),
                            kHeroEntityId, id, slot);
     } else {
-      const HeroHitOutcome o = ApplySkillHit(s, level, id, blastFrom, center, nullptr);
-      if (o.landed) ++immediate;
+      const HeroHitOutcome o = ApplySkillHit(s, level, id, blastFrom, center, nullptr, false, aoeExtraMul);
+      if (o.landed) {
+        ++immediate;
+        if (s.id == "war_stomp" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+          ApplyPoiseDamage(id, 38.0);
+          ApplyStatus(id, StatusType::Stun, 1.0, 1800.0, kHeroEntityId);
+        } else if (s.id == "whirlwind" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB)) {
+          ApplyStatus(id, StatusType::Burn, (std::max)(4.0, std::floor(o.damage * 0.2)), 4000.0, kHeroEntityId);
+        } else if (s.id == "blizzard" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+          ApplyStatus(id, StatusType::Freeze, 1.0, 2200.0, kHeroEntityId);
+        } else if (s.id == "blizzard" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB)) {
+          hero.RestoreMana(std::floor(hero.MaxMana() * 0.04));
+        } else if (s.id == "multishot" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+          ApplyStatus(id, StatusType::Poison, (std::max)(4.0, std::floor(o.damage * 0.18)), 4000.0, kHeroEntityId);
+        } else if (s.id == "multishot" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB) && o.crit) {
+          hero.RestoreMana(15.0);
+        }
+      }
     }
   }
   if (immediate > 0) {
@@ -2953,9 +3091,64 @@ void CombatSystem::ReleaseSingle(const SkillDef& s, int32_t level, const CastTar
   const bool alive = m != nullptr && m->IsAlive();
   const Vec2 heroPos = hero.Position();
   const int32_t skillIndex = hero.Skills().IndexOf(s.id);
+  const uint8_t skillMorph = skillIndex >= 0 ? hero.Skills().Morph(skillIndex) : 0;
   if (!alive) {
-    if (!s.hasProjectile || ctx_.sys.projectiles == nullptr) return;
     const Vec2 dir = CastDirection(heroPos, MakeCastAim(target, aim));
+    // M2: Free-aim Dash (Charge) without a locked target: dashes forward along aim and slams nearby foes at arrival!
+    if (s.port.hasDash && ctx_.sys.locomotion != nullptr && ctx_.sys.zone != nullptr) {
+      const double maxDist = (std::max)(2.5, s.range);
+      Vec2 dashEnd = heroPos;
+      for (double stepD = 0.5; stepD <= maxDist + 1e-6; stepD += 0.5) {
+        const Vec2 probe = heroPos + dir * stepD;
+        const int32_t tc = static_cast<int32_t>(std::floor(probe.x));
+        const int32_t tr = static_cast<int32_t>(std::floor(probe.y));
+        if (!ctx_.sys.zone->Walkable(tc, tr)) break;
+        dashEnd = probe;
+      }
+      if (DistSq(heroPos, dashEnd) > 0.25 &&
+          ctx_.sys.locomotion->StartDash(dashEnd, static_cast<double>(s.port.dashDurationMs), s.id)) {
+        PendingRelease pr;
+        pr.skillIndex = skillIndex;
+        pr.level = level;
+        pr.target = target;
+        pr.aim = aim;
+        const int32_t slot = AllocRelease(pr);
+        ctx_.timers.Schedule(ctx_.Now() + s.port.dashDurationMs, TimerOwner::Combat,
+                             static_cast<uint16_t>(CombatTimerKind::ChargeDashEnd), kHeroEntityId, kNoEntity, slot);
+        return;
+      }
+    }
+    // M2: Free-aim Melee skill (slash, lethal_strike, bleed_strike, backstab) swings in a frontal 110 deg arc!
+    if (!s.hasProjectile && SkillCastShape(s) == CastShape::Melee) {
+      const double swingRange = (std::max)(s.range, hero.Derived().attackRange) + 1.0;
+      std::vector<EntityId> nearby;
+      ctx_.sys.monsters->QueryAlive(heroPos, swingRange + 0.6, nearby);
+      std::vector<SpatialTarget> cands;
+      for (EntityId nid : nearby) {
+        if (const MonsterInstance* nm = ctx_.sys.monsters->Find(nid); nm != nullptr && nm->IsAlive()) {
+          cands.push_back(SpatialTarget{nid, nm->pos, 0.45});
+        }
+      }
+      const std::vector<EntityId> arcHits = SweepArc(heroPos, dir, swingRange, 110.0, cands);
+      EvSkillVfx v;
+      v.skillId = s.id;
+      v.vfxId = s.vfxId;
+      v.caster = kHeroEntityId;
+      v.origin = heroPos;
+      v.point = heroPos + dir * swingRange;
+      v.dir = dir;
+      if (!arcHits.empty()) {
+        v.target = arcHits.front();
+        if (const MonsterInstance* hm = ctx_.sys.monsters->Find(arcHits.front())) v.point = hm->pos;
+      }
+      EmitSkillVfx(s, v);
+      if (!arcHits.empty()) {
+        const HeroHitOutcome o = ApplySkillHit(s, level, arcHits.front(), false, heroPos, nullptr, true);
+        if (o.landed && hero.Class() == ClassId::Rogue) hero.GainComboPoints(o.crit ? 2 : 1);
+      }
+      return;
+    }
+    if (!s.hasProjectile || ctx_.sys.projectiles == nullptr) return;
     const Vec2 end = heroPos + dir * SkillCastReach(ctx_.data.Classes().skillRules, s);
     EvSkillVfx v;  // the cast glint (the flight is the projectile)
     v.skillId = s.id;
@@ -3021,6 +3214,14 @@ void CombatSystem::ReleaseSingle(const SkillDef& s, int32_t level, const CastTar
     p.skillIndex = skillIndex;
     p.skillLevel = level;
     ctx_.sys.projectiles->Launch(p);
+    // M2 Rank-5 Morph: fireball BranchB (Twin Ember) launches a twin bolt slightly offset!
+    if (s.id == "fireball" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB)) {
+      const Vec2 baseDir = CmbDirOr(mpos - heroPos, hero.Facing());
+      const double rad = 10.0 * 3.14159265358979323846 / 180.0;
+      const Vec2 sdir(baseDir.x * std::cos(rad) - baseDir.y * std::sin(rad),
+                      baseDir.x * std::sin(rad) + baseDir.y * std::cos(rad));
+      FireHeroBasicProjectile(sdir, 0, false, 0.65, 0.5, false, false, 0.0, false);
+    }
     // Mage Awakening (Astral Archon): 3-star split bolts on single-target skill projectiles!
     if (action_.awakened && hero.Class() == ClassId::Mage) {
       const double halfSpread = ctx_.data.Combat().action3a.awakening.mageSplitSpreadDeg * 0.5;
@@ -3036,7 +3237,27 @@ void CombatSystem::ReleaseSingle(const SkillDef& s, int32_t level, const CastTar
     return;
   }
   EmitSkillVfx(s, v);
-  ApplySkillHit(s, level, id, false, heroPos, nullptr, true);
+  // M2 Rank-5 Morphs & Rogue Combo Point generation on single-target melee skills:
+  double singleMul = 1.0;
+  if ((s.id == "slash" || s.id == "lethal_strike") && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA) &&
+      m->maxHp > 0 && (m->hp / m->maxHp) < 0.40) {
+    singleMul = 1.40;  // Execute Cleave (+40% vs <40% HP)
+  }
+  const HeroHitOutcome singleOut = ApplySkillHit(s, level, id, false, heroPos, nullptr, true, singleMul);
+  if (singleOut.landed) {
+    if (hero.Class() == ClassId::Rogue && (s.id == "backstab" || s.id == "poison_arrow")) {
+      hero.GainComboPoints(singleOut.crit ? 2 : 1);
+    }
+    if ((s.id == "slash" || s.id == "lethal_strike") && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB)) {
+      ApplyStatus(id, StatusType::Bleed, (std::max)(4.0, std::floor(singleOut.damage * 0.25)), 4000.0, kHeroEntityId);
+      hero.Heal(std::floor(hero.MaxHp() * 0.04));
+    } else if (s.id == "backstab" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+      ApplySkillHit(s, level, id, false, heroPos, nullptr, true, 0.45);  // Shadow Twin echo strike
+    } else if (s.id == "backstab" && skillMorph == static_cast<uint8_t>(SkillMorphBranch::BranchB)) {
+      hero.GainComboPoints(2);
+      ApplyStatus(id, StatusType::Bleed, (std::max)(5.0, std::floor(singleOut.damage * 0.25)), 4000.0, kHeroEntityId);
+    }
+  }
 }
 
 void CombatSystem::ResolveChargeDash(int32_t slot) {
@@ -3044,25 +3265,43 @@ void CombatSystem::ResolveChargeDash(int32_t slot) {
   const PendingRelease pr = releases_[static_cast<size_t>(slot)];
   releases_[static_cast<size_t>(slot)].used = false;
   if (!HeroAlive() || ctx_.session.transitioning) return;
-  const SkillBook& book = ctx_.sys.hero->Skills();
+  Hero& hero = *ctx_.sys.hero;
+  const SkillBook& book = hero.Skills();
   if (pr.skillIndex < 0 || static_cast<size_t>(pr.skillIndex) >= book.SkillCount()) return;
   const SkillDef& s = book.Skill(pr.skillIndex);
-  const MonsterInstance* m = ctx_.sys.monsters->Find(pr.target.id);
+  const uint8_t morph = book.Morph(pr.skillIndex);
+  const Vec2 heroPos = hero.Position();
+  EntityId hitId = pr.target.id;
+  const MonsterInstance* m = hitId != kNoEntity ? ctx_.sys.monsters->Find(hitId) : nullptr;
+  // Free-aim Charge: if no locked target, acquire nearest enemy at arrival within melee reach!
+  if (m == nullptr || !m->IsAlive()) {
+    const double reach = hero.Derived().attackRange + ctx_.data.Classes().skillRules.rangeSlackTiles + 0.6;
+    hitId = AutoPickTarget(reach);
+    m = hitId != kNoEntity ? ctx_.sys.monsters->Find(hitId) : nullptr;
+  }
   if (m == nullptr || !m->IsAlive()) return;
-  // The hit lands where the hero stands: it needs the target within melee reach (attack range + range slack), which an
-  // interrupted dash (C5 stun / freeze) may not reach.
-  const double reach = ctx_.sys.hero->Derived().attackRange + ctx_.data.Classes().skillRules.rangeSlackTiles;
-  if (DistSq(ctx_.sys.hero->Position(), m->pos) > reach * reach) return;
+  const double reach = hero.Derived().attackRange + ctx_.data.Classes().skillRules.rangeSlackTiles + 0.6;
+  if (DistSq(heroPos, m->pos) > reach * reach) return;
   EvSkillVfx v;
   v.skillId = s.id;
   v.vfxId = s.vfxId;
   v.caster = kHeroEntityId;
-  v.target = pr.target.id;
-  v.origin = ctx_.sys.hero->Position();
+  v.target = hitId;
+  v.origin = heroPos;
   v.point = m->pos;
   v.dir = CmbDirOr(m->pos - v.origin, Vec2());
   EmitSkillVfx(s, v);
-  ApplySkillHit(s, pr.level, pr.target.id, false, ctx_.sys.hero->Position(), nullptr, true);
+  const HeroHitOutcome chargeOut = ApplySkillHit(s, pr.level, hitId, false, heroPos, nullptr, true);
+  // M2 Rank-5 Morph on charge: BranchA Juggernaut Impact (arrival AoE shockwave), BranchB Relentless Rush (50% CDR on kill).
+  if (morph == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+    std::vector<EntityId> nearby;
+    ctx_.sys.monsters->QueryAlive(heroPos, 2.5, nearby);
+    for (EntityId nid : nearby) {
+      if (nid != hitId) ApplySkillHit(s, pr.level, nid, true, heroPos, nullptr, false, 0.65);
+    }
+  } else if (morph == static_cast<uint8_t>(SkillMorphBranch::BranchB) && chargeOut.killed) {
+    hero.Skills().ReduceCooldown(pr.skillIndex, s.cooldownMs * 0.5, ctx_.Now());
+  }
 }
 
 void CombatSystem::OnSkillProjectileArrived(const Projectile& p) {
@@ -3073,7 +3312,19 @@ void CombatSystem::OnSkillProjectileArrived(const Projectile& p) {
   const MonsterInstance* m = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(p.spec.target) : nullptr;
   // Target-locked: lands wherever the target is, unless it (or the hero) died in flight.
   if (HeroAlive() && m != nullptr && m->IsAlive()) {
-    ApplySkillHit(s, p.spec.skillLevel, p.spec.target, false, p.spec.from, nullptr, true);
+    const Vec2 impactPos = m->pos;
+    const HeroHitOutcome projOut = ApplySkillHit(s, p.spec.skillLevel, p.spec.target, false, p.spec.from, nullptr, true);
+    if (projOut.landed && ctx_.sys.hero->Class() == ClassId::Rogue && s.id == "poison_arrow") {
+      ctx_.sys.hero->GainComboPoints(projOut.crit ? 2 : 1);
+    }
+    // M2 Rank-5 Morph: fireball BranchA (Cluster Pyre) explodes in a 2.6-tile AoE splash on hit!
+    if (s.id == "fireball" && book.Morph(p.spec.skillIndex) == static_cast<uint8_t>(SkillMorphBranch::BranchA)) {
+      std::vector<EntityId> nearby;
+      ctx_.sys.monsters->QueryAlive(impactPos, 2.6, nearby);
+      for (EntityId nid : nearby) {
+        if (nid != p.spec.target) ApplySkillHit(s, p.spec.skillLevel, nid, true, impactPos, nullptr, false, 0.60);
+      }
+    }
   }
   // The flight's end (the fireball explosion and its authored shake) plays whatever became of the target or the hero,
   // after the hit's own impact shake (the web's damage timer runs in the scene update, the FxEngine task in post-update).
@@ -3152,13 +3403,14 @@ void CombatSystem::ResolveGroundTick(const GroundEffect& g, const GroundTick& ti
 // takeDamage, steal, status rules (alive targets), kill credit, impact burst (skill colour).
 CombatSystem::HeroHitOutcome CombatSystem::ApplySkillHit(const SkillDef& s, int32_t level, EntityId target,
                                                          bool blastFrom, Vec2 center, const GroundTick* ground,
-                                                         bool singleTarget) {
+                                                         bool singleTarget, double skillDamageMul) {
   const MonsterInstance* m = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(target) : nullptr;
   if (m == nullptr || !m->IsAlive()) return {};
   HeroHitSpec h;
   h.target = target;
   h.skill = &s;
   h.level = level;
+  h.skillDamageMul = skillDamageMul;
   h.ground = ground;
   h.applyStatusRules = true;
   h.impactBurst = s.execKind != SkillExecKind::DeathMark && s.execKind != SkillExecKind::SlowTrap;

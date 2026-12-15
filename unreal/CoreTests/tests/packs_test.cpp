@@ -748,6 +748,8 @@ TEST_SUITE("monsters") {
                                     REQUIRE(subs != nullptr);
                                     REQUIRE(subs->Size() > 0);
                                     JsonValue* sd = &subs->MutableMembers()[0].value;
+                                    sd->Remove("tiles");
+                                    sd->Remove("collisions");
                                     JsonValue* spawns = sd->FindMutable("spawns");
                                     REQUIRE((spawns != nullptr && spawns->Size() > 0));
                                     JsonValue* entry = &spawns->MutableItems()[0];
@@ -2569,6 +2571,7 @@ TEST_SUITE("monsters") {
     char hex[17];
     std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(r.digest));
     INFO("digest " << hex);
-    CHECK(std::string(hex) == "3126917caf246261");
+    // Re-pinned after M2: Warrior generates Rage on combat hits/damage & close sweeps are parriable.
+    CHECK(std::string(hex) == "36fa0899e1d707a6");
   }
 }

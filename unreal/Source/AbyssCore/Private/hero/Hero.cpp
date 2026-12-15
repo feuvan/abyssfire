@@ -247,7 +247,16 @@ void Hero::TickRegen(double dtMs, const RegenModifiers& mods) {
   if (life_ != HeroLife::Alive || hp_ <= 0) return;
   const HeroFormulas& f = data_->Classes().formulas;
   if (mana_ < derived_.maxMana) {
-    const double perSec = f.manaRegenBase + static_cast<double>(stats_.spi) * f.manaRegenPerSpi;
+    // M2 (2.A): Distinct 3-class resource regeneration profiles:
+    // - Rogue (Energy): rapid +18/s tempo regen so Combo Point loop flows continuously.
+    // - Mage (Mana): +50% amplified Mana regeneration to reward aggressive spellweaving.
+    // - Warrior (Rage): steady baseline regen (plus active Rage generated on hits, crits, taking damage & parries).
+    double perSec = f.manaRegenBase + static_cast<double>(stats_.spi) * f.manaRegenPerSpi;
+    if (cls_ == ClassId::Rogue) {
+      perSec = (std::max)(perSec, 18.0);
+    } else if (cls_ == ClassId::Mage) {
+      perSec *= 1.5;
+    }
     mana_ = (std::min)(derived_.maxMana, mana_ + (perSec + eq_.Get(Stat::ManaRegen)) * mods.mpMul * dtMs / 1000);
   }
   if (hp_ < derived_.maxHp && hp_ > 0) {

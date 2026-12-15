@@ -115,8 +115,17 @@ private:
 		bool bArmed = false;
 	};
 
+	struct FNpcBark
+	{
+		abyss::EntityId Entity = abyss::kNoEntity;
+		FString Text;
+		double Start = 0.0;
+		double Duration = 4.2;
+	};
+
 	bool Project(const FVector& World, FVector2D& OutLocal, const FVector2D& LocalSize) const;
 	void PaintLabel(FAbyssPainter& P, const FLabel& Label, const FVector2D& LocalSize, double Now) const;
+	void PaintNpcBarks(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const;
 	void PaintBreachMarkers(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const;
 	/** Ground-item labels on demand (DECISIONS R17): visibility, stacking, plates, dimming under live floats. */
 	void PaintGroundLabels(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const;
@@ -138,6 +147,10 @@ private:
 	TSharedPtr<FAbyssUiContext> Ctx;
 	TMap<uint32, FLabel> Labels;
 	TArray<FBreachMarker> BreachMarkers;
+	mutable TOptional<FNpcBark> ActiveBark;
+	double NextBarkAt = 0.0;
+	int32 BarkIndex = 0;
+	std::string BarkZoneId;
 	mutable TArray<FFloat> Floats;
 	mutable TArray<FPopup> Popups;
 	/** Locale the cached label names were built in (-1 = none). */

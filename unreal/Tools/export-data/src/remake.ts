@@ -50,6 +50,7 @@ export const REMAKE_FIELDS: readonly { kind: RemakeKind; path: string; feature: 
   { kind: 'monster', path: 'hitCapHeroMaxHpPct', feature: 'monster.hitCap', wave: 2 },
   { kind: 'quest', path: 'progressKey', feature: 'quest.progressKey', wave: 1 },
   { kind: 'quest', path: 'rewards.choiceLabels', feature: 'quest.choiceLabels', wave: 1 },
+  { kind: 'quest', path: 'rewards.choiceFlags', feature: 'quest.choiceFlags', wave: 4 },
   { kind: 'quest', path: 'defendTarget.waves', feature: 'quest.defendWaves', wave: 1 },
   { kind: 'quest', path: 'defendTarget.approachDeg', feature: 'quest.defendApproach', wave: 1 },
   { kind: 'quest', path: 'setsFlags', feature: 'quest.setsFlags', wave: 2 },

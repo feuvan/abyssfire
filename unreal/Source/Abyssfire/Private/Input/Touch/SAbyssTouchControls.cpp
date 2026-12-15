@@ -607,6 +607,10 @@ void SAbyssTouchControls::UpdateDynamicState(const abyss::Snapshot& Snap, const 
 				InteractButton->SetLabel(LocalizeOr("breach.prompt.interact", TEXT("Open Breach")));
 				InteractButton->SetIcon(HudIcon(TEXT("open")));
 				break;
+			case abyss::InteractKind::WorldShrine:
+				InteractButton->SetLabel(LocalizeOr("ui.interact.shrine", TEXT("Activate Shrine")));
+				InteractButton->SetIcon(HudIcon(TEXT("use")));
+				break;
 			default:
 				InteractButton->SetLabel(LocalizeOr("sys.mobile.interact.use", TEXT("Use")));
 				InteractButton->SetIcon(HudIcon(TEXT("use")));

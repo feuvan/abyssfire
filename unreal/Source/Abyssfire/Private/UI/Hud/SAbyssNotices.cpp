@@ -81,6 +81,43 @@ void SAbyssNotices::Clear()
 	DeathStart = DeathEnd = -100.0;
 	Toasts.Reset();
 	Achievements.Reset();
+	bLowHpDanger = false;
+	LowHpRatio = 1.f;
+	bStoryDecorActive = false;
+	StoryDecorName.Reset();
+	StoryDecorDesc.Reset();
+	StoryDecorLines.Reset();
+	StoryDecorChangedAt = -100.0;
+}
+
+void SAbyssNotices::SetLowHp(bool bInLowHp, float InHpRatio)
+{
+	bLowHpDanger = bInLowHp;
+	LowHpRatio = FMath::Clamp(InHpRatio, 0.f, 1.f);
+}
+
+void SAbyssNotices::SetStoryDecorFocus(const FString& InName, const FString& InDesc)
+{
+	const bool bHasContent = !InName.IsEmpty() || !InDesc.IsEmpty();
+	if (bHasContent)
+	{
+		if (!bStoryDecorActive || StoryDecorName != InName || StoryDecorDesc != InDesc)
+		{
+			StoryDecorName = InName;
+			StoryDecorDesc = InDesc;
+			StoryDecorLines = AbyssNotices_Wrap(InDesc, Ctx->Style().Body(13.f, false, 1), 430.0);
+			if (!bStoryDecorActive)
+			{
+				StoryDecorChangedAt = Ctx->Now();
+			}
+			bStoryDecorActive = true;
+		}
+	}
+	else if (bStoryDecorActive)
+	{
+		bStoryDecorActive = false;
+		StoryDecorChangedAt = Ctx->Now();
+	}
 }
 
 void SAbyssNotices::AddLootNotice(const std::string& BaseId, abyss::ItemQuality Quality, int32 Quantity, const FString& DisplayName)
@@ -230,11 +267,81 @@ int32 SAbyssNotices::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	const double Now = Ctx->Now();
 	FAbyssPainter P(AllottedGeometry, OutDrawElements, LayerId, InWidgetStyle, Ctx->Style());
 	const FVector2D Size(AllottedGeometry.GetLocalSize());
+	PaintLowHpVignette(P, Size, Now);
+	PaintStoryDecorPlaque(P, Size, Now);
 	PaintLoot(P, Size, Now);
 	PaintBanners(P, Size, Now);
 	PaintToasts(P, Size, Now);
 	PaintAchievement(P, Size, Now);
 	return P.Layer;
+}
+
+void SAbyssNotices::PaintLowHpVignette(FAbyssPainter& P, const FVector2D& Size, double Now) const
+{
+	if (!bLowHpDanger || Size.X <= 0.0 || Size.Y <= 0.0)
+	{
+		return;
+	}
+	// Breathing crimson edge danger vignette proportional to missing health (zero cost when healthy).
+	const float Severity = FMath::Clamp((0.30f - LowHpRatio) / 0.25f, 0.25f, 1.f);
+	const float Pulse = 0.55f + 0.45f * FMath::Sin(static_cast<float>(Now) * 5.2f);
+	const float MaxAlpha = (0.14f + 0.18f * Severity) * Pulse;
+	const double BandX = FMath::Clamp(Size.X * 0.065, 36.0, 96.0);
+	const double BandY = FMath::Clamp(Size.Y * 0.085, 32.0, 88.0);
+	const int32 Steps = 4;
+	for (int32 i = 0; i < Steps; ++i)
+	{
+		const float Frac = 1.f - static_cast<float>(i) / static_cast<float>(Steps);
+		const FLinearColor Col(0.68f, 0.04f, 0.05f, MaxAlpha * Frac * Frac);
+		const double StripX = BandX / Steps;
+		const double StripY = BandY / Steps;
+		const double OffX = StripX * i;
+		const double OffY = StripY * i;
+		P.Box(FVector2D(OffX, 0.0), FVector2D(StripX, Size.Y), Col);
+		P.Box(FVector2D(Size.X - OffX - StripX, 0.0), FVector2D(StripX, Size.Y), Col);
+		P.Box(FVector2D(OffX + StripX, OffY), FVector2D(FMath::Max(0.0, Size.X - 2.0 * (OffX + StripX)), StripY), Col);
+		P.Box(FVector2D(OffX + StripX, Size.Y - OffY - StripY), FVector2D(FMath::Max(0.0, Size.X - 2.0 * (OffX + StripX)), StripY), Col);
+	}
+}
+
+void SAbyssNotices::PaintStoryDecorPlaque(FAbyssPainter& P, const FVector2D& Size, double Now) const
+{
+	if (StoryDecorName.IsEmpty() && StoryDecorDesc.IsEmpty())
+	{
+		return;
+	}
+	const double Elapsed = Now - StoryDecorChangedAt;
+	float Alpha = 0.f;
+	if (bStoryDecorActive)
+	{
+		Alpha = AbyssEase::Clamp01(static_cast<float>(Elapsed / 0.25));
+	}
+	else
+	{
+		Alpha = 1.f - AbyssEase::Clamp01(static_cast<float>(Elapsed / 0.30));
+	}
+	if (Alpha <= 0.01f)
+	{
+		return;
+	}
+	const double LineH = 18.0;
+	const double BoxW = 468.0;
+	const double BoxH = 38.0 + FMath::Max(1, StoryDecorLines.Num()) * LineH + 10.0;
+	const FVector2D Pos(Size.X * 0.5 - BoxW * 0.5, Size.Y - 148.0 - BoxH);
+	FAbyssPainter Faded = P;
+	Faded.Tint = P.Tint * FLinearColor(1.f, 1.f, 1.f, Alpha);
+	const FAbyssUiPalette& C = Ctx->Style().Colors();
+	Faded.Frame(Pos, FVector2D(BoxW, BoxH), 2, C.Gold, 0.f, 0.90f);
+	if (!StoryDecorName.IsEmpty())
+	{
+		Faded.TextCentered(FVector2D(Pos.X + BoxW * 0.5, Pos.Y + 18.0), StoryDecorName, Ctx->Style().Title(14.f, true, 2), C.GoldBright);
+	}
+	const FSlateFontInfo DescFont = Ctx->Style().Body(13.f, false, 1);
+	for (int32 i = 0; i < StoryDecorLines.Num(); ++i)
+	{
+		Faded.TextCentered(FVector2D(Pos.X + BoxW * 0.5, Pos.Y + 38.0 + i * LineH), StoryDecorLines[i], DescFont, C.Parchment);
+	}
+	P.Layer = Faded.Layer;
 }
 
 void SAbyssNotices::PaintLoot(FAbyssPainter& P, const FVector2D& Size, double Now) const
@@ -315,6 +422,9 @@ void SAbyssNotices::PaintBanners(FAbyssPainter& P, const FVector2D& Size, double
 			P.TextCentered(FVector2D(CenterX, Y + 38.0),
 				Ctx->LocArgsOrStr("zone.levelUp.level", TEXT("Level {level}"), { FAbyssUiContext::Arg("level", LevelUpLevel) }),
 				Ctx->Style().Body(20.f, true, 3), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xffcc00), Fade));
+			P.TextCentered(FVector2D(CenterX, Y + 64.0),
+				Ctx->LocOrStr("ui.levelUp.hint", TEXT("[C] Spend Stat Points \x00B7 [K] Upgrade Skills")),
+				Ctx->Style().Body(13.f, false, 2), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xf0e4c8), Fade * 0.92f));
 		}
 	}
 

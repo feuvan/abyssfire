@@ -69,6 +69,15 @@ struct DestructibleProp {
   bool blocksWalk = false;
 };
 
+// M4.2: Interactive wild World Shrines (deterministic per-zone placement, dedicated EntityId base 0x60000000u).
+enum class WorldShrineKind : uint8_t { Fury, Haste, Fortune, Sanctuary };
+struct WorldShrine {
+  EntityId id = kNoEntity;
+  WorldShrineKind kind = WorldShrineKind::Fury;
+  Vec2 pos;
+  bool activated = false;
+};
+
 struct InteractTarget {
   InteractKind kind = InteractKind::None;
   EntityId id = kNoEntity;
@@ -190,6 +199,11 @@ class ABYSS_API ZoneRuntime {
   bool DamageProp(EntityId id, double damage, Vec2 impulseDir, bool& outDestroyed, bool& outExploded,
                   Vec2& outPos);
 
+  // ---- M4.2 interactive wild shrines ----
+  std::span<const WorldShrine> Shrines() const { return shrines_; }
+  const WorldShrine* FindShrine(EntityId id) const;
+  bool ActivateShrine(EntityId id);
+
   void FillSnapshot(Snapshot& out) const;
 
  private:
@@ -212,6 +226,8 @@ class ABYSS_API ZoneRuntime {
   std::vector<ExitState> exits_;
   std::vector<DestructibleProp> props_;
   uint32_t nextPropId_ = 0x40000000u;
+  std::vector<WorldShrine> shrines_;
+  uint32_t nextShrineId_ = 0x60000000u;
   PendingInteraction pending_;
   InteractTarget prompt_;
   TimerId portalTimer_ = kNoTimer;

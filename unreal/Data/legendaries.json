@@ -404,5 +404,9 @@
     "name": "data.legendary.<id>.name",
     "effect": "data.legendary.<id>.effect",
     "affix": "data.legAffix.<affixId>"
+  },
+  "remake": {
+    "source": ["unreal/GameData/dungeonData.ts"],
+    "modules": {"src/data/dungeonData.ts": "unreal/GameData/dungeonData.ts"}
   }
 }

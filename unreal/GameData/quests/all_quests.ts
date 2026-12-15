@@ -15,12 +15,12 @@ export const AllQuests: QuestDefinition[] = [
   {
     id: 'q_rf_burial_detail',
     name: '收尸队',
-    description: '收尸队十个人黄昏出了门，再没回来。去北边的埋骨壕，放倒站起来的人。',
+    description: '收尸队十个人黄昏出了门，再没回来。去东边的埋骨壕，放倒还站着的四名复起步卒。',
     zone: 'emerald_plains',
     type: 'kill',
     category: 'main',
     objectives: [
-      { type: 'kill', targetId: 'risen_footman', targetName: '复起步卒', required: 10, current: 0 },
+      { type: 'kill', targetId: 'risen_footman', targetName: '复起步卒', required: 4, current: 0 },
     ],
     rewards: { exp: 120, gold: 25 },
     level: 1,
@@ -191,6 +191,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: {
       exp: 180, gold: 40, choices: ['jewelry', 'weapon'],
       choiceLabels: ['data.questChoice.q_rf_tag_thief.jewelry', 'data.questChoice.q_rf_tag_thief.weapon'],
+      choiceFlags: ['rf_s3_kept_silver', 'rf_s3_returned_tags'],
     },
     prereqQuests: ['q_rf_burial_detail'],
     level: 4,
@@ -215,6 +216,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: {
       exp: 260, gold: 60, choices: ['weapon', 'offhand'],
       choiceLabels: ['data.questChoice.q_rf_oathless.weapon', 'data.questChoice.q_rf_oathless.offhand'],
+      choiceFlags: ['rf_s4_gave_corran', 'rf_s4_gave_serin'],
     },
     prereqQuests: ['q_rf_gnawed_field'],
     level: 7,
@@ -440,6 +442,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: {
       exp: 200, gold: 80, choices: ['jewelry', 'gloves'],
       choiceLabels: ['data.questChoice.q_ancient_relic.leave', 'data.questChoice.q_ancient_relic.cut'],
+      choiceFlags: ['hw_s4_left_tam', 'hw_s4_cut_tam'],
     },
     prereqQuests: ['q_kill_undead'],
     level: 15,
@@ -522,7 +525,8 @@ export const AllQuests: QuestDefinition[] = [
     objectives: [
       { type: 'kill', targetId: 'mountain_troll', targetName: '山岭巨魔', required: 1, current: 0 },
     ],
-    rewards: { exp: 3500, gold: 300, choices: ['armor', 'helmet', 'weapon'], embers: 8 },
+    rewards: { exp: 3500, gold: 300, choices: ['armor', 'helmet', 'weapon'], embers: 8, permanent: { maxLife: 40, skillPoints: 1 } },
+    setsFlags: ['am_chapter_dawn'],
     prereqQuests: ['q_reforge_artifact'],
     level: 28,
     questArea: { col: 45, row: 61, radius: 8 },
@@ -672,7 +676,8 @@ export const AllQuests: QuestDefinition[] = [
     objectives: [
       { type: 'kill', targetId: 'phoenix', targetName: '凤凰', required: 1, current: 0 },
     ],
-    rewards: { exp: 6000, gold: 400, choices: ['jewelry', 'boots', 'helmet'], embers: 10 },
+    rewards: { exp: 6000, gold: 400, choices: ['jewelry', 'boots', 'helmet'], embers: 10, permanent: { maxLife: 60, statPoints: 2 } },
+    setsFlags: ['sd_chapter_dawn'],
     prereqQuests: ['q_kill_sandworms'],
     level: 38,
     questArea: { col: 32, row: 70, radius: 8 },

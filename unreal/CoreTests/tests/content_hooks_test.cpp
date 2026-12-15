@@ -250,6 +250,13 @@ DataEdits HookEdits() {
     open.Set("targetSubDungeon", Str(p.openTarget));
     list.Append(std::move(open));
     At(d, {"maps", p.zone})->Set("subDungeonEntrances", std::move(list));
+    // M5: All shipped sub-dungeons are now hand-authored; strip tiles/collisions on the synthetic openTarget in this
+    // fixture so kOpenEntrance keeps testing an unauthored (inert) sub-dungeon entrance.
+    if (JsonValue* sd = At(d, {"subDungeons", p.openTarget})) {
+      sd->Set("parentZone", Str(p.zone));
+      sd->Remove("tiles");
+      sd->Remove("collisions");
+    }
     // The story boss spawn now spawns the synthetic boss.
     for (JsonValue& s : At(d, {"maps", p.zone, "spawns"})->MutableItems()) {
       if (s.Get("monsterId").AsString() == p.storyBoss) s.Set("monsterId", Str(kSynthBoss));

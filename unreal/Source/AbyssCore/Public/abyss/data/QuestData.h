@@ -103,6 +103,8 @@ struct QuestRewardDef {
   // K1 labelled reward choices (remake schema quest.choiceLabels): one i18n key per `choices` slot, same length (the
   // loader rejects any other length; Finalize requires zh-CN + en). Empty = unlabelled (the slot names).
   std::vector<std::string> choiceLabels;
+  // M4 moral choice world flags (remake schema quest.choiceFlags): optional flag id set per `choices` slot on turn-in.
+  std::vector<std::string> choiceFlags;
   bool hasChoiceQuality = false;
   ItemQuality choiceQuality = ItemQuality::Rare;
   QuestPermanentRewardDef permanent;  // K6

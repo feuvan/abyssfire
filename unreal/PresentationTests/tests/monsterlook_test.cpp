@@ -297,10 +297,10 @@ TEST_SUITE("monsterlook")
 		CHECK(ValdrasDef->phases.size() == 2u);
 		CHECK(PhaseEnterClip(ValdrasDef, 1) == "Roar");
 		CHECK(PhaseEnterClip(ValdrasDef, 2) == "Roar");
-		// no other definition has a phase look: chapters 2-5 have no phase table at all
+		// M5: Chapters 3-5 & Labyrinth bosses/mini-bosses also carry phase tables; regular non-boss monsters without family have none.
 		for (const abyss::MonsterDef& Def : Data().Monsters().defs)
 		{
-			if (Def.family.empty())
+			if (Def.family.empty() && !Def.elite && !Def.isMiniBoss)
 			{
 				CHECK(Def.phases.empty());
 			}

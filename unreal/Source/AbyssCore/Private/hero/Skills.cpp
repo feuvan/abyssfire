@@ -304,6 +304,14 @@ void SkillBook::ReduceAllCooldowns(double deltaMs, double nowMs) {
   }
 }
 
+void SkillBook::ReduceCooldown(int32_t index, double deltaMs, double nowMs) {
+  if (index < 0 || static_cast<size_t>(index) >= readyAt_.size() || !(deltaMs > 0.0)) return;
+  double& ready = readyAt_[static_cast<size_t>(index)];
+  if (ready > nowMs) {
+    ready = (std::max)(nowMs, ready - deltaMs);
+  }
+}
+
 uint8_t SkillBook::Morph(int32_t index) const {
   if (index < 0 || static_cast<size_t>(index) >= morphs_.size()) return 0;
   return morphs_[static_cast<size_t>(index)];

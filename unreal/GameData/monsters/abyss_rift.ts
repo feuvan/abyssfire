@@ -1,0 +1,151 @@
+import type { MonsterDefinition } from '../types';
+
+const HIT_CAP = 35;
+
+export const AbyssRiftMonsters: MonsterDefinition[] = [
+  {
+    id: 'imp',
+    name: '小恶魔',
+    level: 38,
+    hp: 620,
+    damage: 42,
+    defense: 26,
+    speed: 85,
+    aggroRange: 7,
+    attackRange: 1.5,
+    attackSpeed: 700,
+    expReward: 260,
+    goldReward: [45, 90],
+    spriteKey: 'monster_imp',
+    hitCapHeroMaxHpPct: HIT_CAP,
+    lootTable: [
+      { quality: 'normal', dropRate: 0.2 },
+      { quality: 'magic', dropRate: 0.22 },
+      { quality: 'rare', dropRate: 0.06 },
+    ],
+    animCategory: 'flying',
+  },
+  {
+    id: 'lesser_demon',
+    name: '下级恶魔',
+    level: 41,
+    hp: 1000,
+    damage: 52,
+    defense: 35,
+    speed: 50,
+    aggroRange: 7,
+    attackRange: 2.0,
+    attackSpeed: 1200,
+    expReward: 320,
+    goldReward: [55, 110],
+    spriteKey: 'monster_lesser_demon',
+    hitCapHeroMaxHpPct: HIT_CAP,
+    abilities: [
+      {
+        id: 'rend_arc', kind: 'cone', clip: 'Attack02', windupMs: 750, cooldownMs: 6500,
+        aim: 'hero', shape: { radius: 2.6, arcDeg: 110 }, dmgMul: 1.35, status: { type: 'bleed', ms: 3000, value: 12 }, priority: 1,
+      },
+    ],
+    lootTable: [
+      { quality: 'normal', dropRate: 0.15 },
+      { quality: 'magic', dropRate: 0.25 },
+      { quality: 'rare', dropRate: 0.08 },
+    ],
+    animCategory: 'demonic',
+  },
+  {
+    id: 'succubus',
+    name: '魅魔',
+    level: 44,
+    hp: 850,
+    damage: 58,
+    defense: 30,
+    speed: 60,
+    aggroRange: 8,
+    attackRange: 3.5,
+    attackSpeed: 1100,
+    expReward: 380,
+    goldReward: [60, 120],
+    spriteKey: 'monster_succubus',
+    hitCapHeroMaxHpPct: HIT_CAP,
+    abilities: [
+      {
+        id: 'charm_pulse', kind: 'circle', clip: 'Cast01', windupMs: 800, cooldownMs: 8000, rangeMax: 6.0,
+        aim: 'heroAtWindup', shape: { radius: 2.2 }, dmgMul: 1.25, damageType: 'arcane',
+        status: { type: 'slow', ms: 3000, value: 35 }, priority: 1,
+      },
+    ],
+    lootTable: [
+      { quality: 'magic', dropRate: 0.25 },
+      { quality: 'rare', dropRate: 0.1 },
+      { quality: 'legendary', dropRate: 0.02 },
+    ],
+    animCategory: 'demonic',
+  },
+  // Ch.5 Final Boss: Ignaroth, the Erased Sixth Keeper (demon_lord) — 5 telegraphed abilities & 3 escalating phases!
+  {
+    id: 'demon_lord',
+    name: '魔王',
+    level: 48,
+    hp: 6500,
+    damage: 78,
+    defense: 48,
+    speed: 48,
+    aggroRange: 10,
+    attackRange: 3.0,
+    attackSpeed: 1000,
+    expReward: 650,
+    goldReward: [160, 320],
+    spriteKey: 'monster_demon_lord',
+    elite: true,
+    hitCapHeroMaxHpPct: HIT_CAP,
+    abilities: [
+      {
+        id: 'abyssal_cleave', kind: 'cone', clip: 'Attack02', windupMs: 800, cooldownMs: 5000,
+        aim: 'hero', shape: { radius: 3.8, arcDeg: 145 }, dmgMul: 1.45, damageType: 'fire', priority: 1,
+      },
+      {
+        id: 'seal_shatter', kind: 'line', clip: 'Cast01', windupMs: 850, cooldownMs: 7000, rangeMax: 8.0,
+        aim: 'hero', shape: { length: 8.0, width: 1.8 }, dmgMul: 1.6, damageType: 'arcane',
+        status: { type: 'slow', ms: 2500, value: 30 }, priority: 2,
+      },
+      {
+        id: 'oathfire_eruption', kind: 'circle', clip: 'Cast01', windupMs: 900, cooldownMs: 8500, rangeMax: 9.0,
+        aim: 'heroAtWindup', shape: { radius: 2.8 }, dmgMul: 1.65, damageType: 'fire', priority: 3,
+        hazard: { durationMs: 5000, tickMs: 500, tickDmgMul: 0.2, status: { type: 'burn', ms: 2500, value: 18 }, shape: { kind: 'circle', radius: 2.8 } },
+      },
+      {
+        id: 'hellfire_ring', kind: 'ring', clip: 'Cast02', windupMs: 950, cooldownMs: 11000, hpBelowPct: 70,
+        aim: 'self', shape: { radius: 6.5, innerRadius: 2.4 }, dmgMul: 1.75, damageType: 'fire',
+        status: { type: 'burn', ms: 3000, value: 20 }, priority: 4,
+      },
+      {
+        id: 'void_call', kind: 'summon', clip: 'Cast02', windupMs: 1000, cooldownMs: 18000, initialCooldownMs: 6000,
+        hpBelowPct: 75, rangeMax: 12, aim: 'self', priority: 2,
+        summon: { monsterId: 'imp', count: 2, at: 'self', radius: 3.5, capAlive: 4, hpPct: 50 },
+      },
+    ],
+    phases: [
+      {
+        hpBelowPct: 70, enterAction: 'roar', speedMul: 1.12, attackSpeedMul: 1.1,
+        abilitiesOn: ['hellfire_ring', 'void_call'],
+        summons: [{ monsterId: 'imp', count: 3, at: 'self', radius: 4.0, hpPct: 50, delayMs: 900, respawns: 0 }],
+      },
+      {
+        hpBelowPct: 40, enterAction: 'roar', speedMul: 1.25, attackSpeedMul: 1.2,
+        abilitiesOn: ['oathfire_eruption'],
+        summons: [{ monsterId: 'lesser_demon', count: 1, at: 'self', radius: 4.0, hpPct: 60, delayMs: 1000, respawns: 0 }],
+      },
+      {
+        hpBelowPct: 20, enterAction: 'roar', speedMul: 1.35, attackSpeedMul: 1.3,
+        arena: { kind: 'ringShrink', fromR: 11.5, toR: 6.0, overMs: 22000, dpsPctMaxHp: 4.5, damageType: 'fire' },
+      },
+    ],
+    lootTable: [
+      { quality: 'rare', dropRate: 0.6 },
+      { quality: 'legendary', dropRate: 0.18 },
+      { quality: 'set', dropRate: 0.08 },
+    ],
+    animCategory: 'large',
+  },
+];

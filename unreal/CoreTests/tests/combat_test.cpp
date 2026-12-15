@@ -1676,10 +1676,13 @@ TEST_SUITE("combat") {
   }
 
   TEST_CASE("CombatSystem: combat state is a true debounce (A2) and the freeze clears the buffer (F1)") {
-    CombatRig rig(ClassId::Warrior);
+    CombatRig rig(ClassId::Rogue);
     REQUIRE(rig.ok);
     CHECK_FALSE(rig.combat.InCombat());
-    rig.combat.RequestSkill(rig.SkillIndex("slash"), SkillAim{});  // no target: buffered
+    // M2: Melee skills now free-aim; death_mark (CastShape::Instant) still requires a target and buffers when none.
+    const int32_t dm = rig.SkillIndex("death_mark");
+    rig.hero->Skills().SetLevel(dm, 1);
+    rig.combat.RequestSkill(dm, SkillAim{});
     CHECK(rig.combat.Buffer().HasPending());
     rig.combat.OnFreezeBegin(false);
     CHECK_FALSE(rig.combat.Buffer().HasPending());
@@ -3515,9 +3518,10 @@ TEST_SUITE("combat") {
     CHECK(SkillReleaseReach(rules, Skill("charge")) == doctest::Approx(6));
     CHECK(SkillReleaseReach(rules, Skill("freeze")) == doctest::Approx(8));
     CHECK(SkillReleaseReach(rules, Skill("ice_arrow")) == doctest::Approx(8));
-    for (const CastShape sh : {CastShape::Melee, CastShape::Dash, CastShape::Instant}) CHECK(CastShapeNeedsTarget(sh));
-    for (const CastShape sh : {CastShape::Projectile, CastShape::Chain, CastShape::Ground, CastShape::Trap,
-                               CastShape::Cone, CastShape::Line, CastShape::Nova, CastShape::Self, CastShape::Blink}) {
+    CHECK(CastShapeNeedsTarget(CastShape::Instant));
+    for (const CastShape sh : {CastShape::Melee, CastShape::Dash, CastShape::Projectile, CastShape::Chain,
+                               CastShape::Ground, CastShape::Trap, CastShape::Cone, CastShape::Line, CastShape::Nova,
+                               CastShape::Self, CastShape::Blink}) {
       CHECK_FALSE(CastShapeNeedsTarget(sh));
     }
     for (const CastShape sh : {CastShape::Self, CastShape::Blink, CastShape::Nova}) CHECK_FALSE(CastShapeSelects(sh));
@@ -3748,30 +3752,15 @@ TEST_SUITE("combat") {
     CHECK(armed[0].center == trapAim.point);
     // A melee strike with no target / a target beyond its reach: buffered and logged, never silent. The pick it cannot
     // reach is NOT selected: as a lock it would pin every later press (rule a) and the basic attack to it.
+    // M2: Free-aim melee skill (slash) executes immediately in facing direction without a target; targeted Instant
+    // skills (death_mark) still require a target and log noTarget / outOfRange without locking distant enemies.
     CombatRig w(ClassId::Warrior);
-    const auto logged = [&w](std::string_view key) {
-      for (const EvLog& e : EventsOf<EvLog>(w.h.events)) {
-        if (e.text.key == key) return true;
-      }
-      return false;
-    };
     w.hero->lastAttackMs = 0;
     const int32_t slash = w.SkillIndex("slash");
-    CHECK(w.combat.RequestSkill(slash, SkillAim{}) == SkillRequestResult::Buffered);
-    CHECK(logged("zone.combat.noTarget"));
+    CHECK(w.combat.RequestSkill(slash, SkillAim{}) == SkillRequestResult::Executed);
     const Vec2 wp = w.hero->Position();
-    const EntityId g = w.Spawn(fixture::Brute(), wp + Vec2(5, 0));
-    REQUIRE_MONSTER(g);
-    w.h.events.Clear();
-    const double mana0 = w.hero->Mana();
-    CHECK(w.combat.RequestSkill(slash, SkillAim{}) == SkillRequestResult::Buffered);
-    CHECK(logged("zone.combat.outOfRange"));
-    CHECK_FALSE(logged("zone.combat.noTarget"));
-    CHECK(w.combat.AttackTarget() == kNoEntity);
-    CHECK(test::CountEvents<EvTargetChanged>(w.h.events) == 0);
-    CHECK(w.hero->Mana() == mana0);
-    // An attacker that steps next to the warrior is still auto-attacked (no far lock holds the basic attack).
     const EntityId adj = w.Spawn(fixture::Brute(), wp + Vec2(-1, 0));
+    REQUIRE_MONSTER(adj);
     w.monsters.Find(adj)->state = MonsterState::Attack;
     w.h.events.Clear();
     w.Step(60);
@@ -3780,11 +3769,22 @@ TEST_SUITE("combat") {
       swings += a.entity == kHeroEntityId && a.action == AnimAction::Attack;
     }
     CHECK(swings >= 1);
-    // The next press auto-picks the monster in reach.
     w.hero->Skills().ResetCooldowns();
     w.hero->FillHpMana();
     CHECK(w.combat.RequestSkill(slash, SkillAim{}) == SkillRequestResult::Executed);
     CHECK(w.combat.AttackTarget() == adj);
+
+    CombatRig rg(ClassId::Rogue);
+    const auto logged = [&rg](std::string_view key) {
+      for (const EvLog& e : EventsOf<EvLog>(rg.h.events)) {
+        if (e.text.key == key) return true;
+      }
+      return false;
+    };
+    const int32_t dm = rg.SkillIndex("death_mark");
+    rg.hero->Skills().SetLevel(dm, 1);
+    CHECK(rg.combat.RequestSkill(dm, SkillAim{}) == SkillRequestResult::Buffered);
+    CHECK(logged("zone.combat.noTarget"));
 
     // Desktop: a monster hovered beyond the cast reach is refused (outOfRange) and not selected; a later press with the
     // cursor elsewhere auto-picks the monster that came into reach.

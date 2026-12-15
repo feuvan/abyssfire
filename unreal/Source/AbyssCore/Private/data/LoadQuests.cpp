@@ -281,6 +281,14 @@ void LoadQuestsFile(const JNode& r, QuestTables& out) {
         if (q.rewards.choiceLabels[i].empty()) rw.Child("choiceLabels").Error("empty label key");
       }
     }
+    if (rw.Has("choiceFlags")) {  // M4: optional world flag per choice slot
+      q.rewards.choiceFlags = rw.StrList("choiceFlags");
+      if (q.rewards.choiceFlags.size() != q.rewards.choices.size()) {
+        rw.Child("choiceFlags").Error("choiceFlags must have one entry per choices slot (" +
+                                      std::to_string(q.rewards.choices.size()) + "), got " +
+                                      std::to_string(q.rewards.choiceFlags.size()));
+      }
+    }
     if (rw.Has("choiceQuality")) {
       q.rewards.hasChoiceQuality = true;
       q.rewards.choiceQuality = rw.Enum<ItemQuality>("choiceQuality");

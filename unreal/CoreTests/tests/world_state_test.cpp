@@ -744,6 +744,8 @@ TEST_SUITE("world") {
         JsonValue* subs = K6At(doc, {"subDungeons"});
         REQUIRE(subs->Size() > 0);
         JsonValue& sd = subs->MutableMembers()[0].value;
+        sd.Remove("tiles");
+        sd.Remove("collisions");
         JsonValue* spawns = sd.FindMutable("spawns");
         REQUIRE(spawns != nullptr);
         REQUIRE(spawns->Size() > 0);

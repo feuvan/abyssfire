@@ -236,8 +236,8 @@ void AAbyssCameraRig::StartShake(float DurationMs, float Intensity, EAbyssShakeS
 	{
 		return;
 	}
-	// combat-feel.md 11.5: Phaser drops a new shake while one runs (no override, whatever its strength) ...
-	if (ShakeDurationSec > 0.f && ShakeElapsedSec < ShakeDurationSec)
+	// M2: Magnitude-override camera shake — a strictly stronger shake (> 1.15x active) overrides a weaker shake.
+	if (ShakeDurationSec > 0.f && ShakeElapsedSec < ShakeDurationSec && !(Intensity > ShakeIntensity * 1.15f))
 	{
 		return;
 	}

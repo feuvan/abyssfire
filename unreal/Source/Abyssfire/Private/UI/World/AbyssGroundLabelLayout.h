@@ -34,17 +34,17 @@ namespace AbyssGroundLabels
 		bool bAltHeld = false;
 		double HeroDistanceTiles = 1.0e9;
 		bool bRareOrBetter = false;
+		bool bLegendaryOrSet = false;
 		double AgeSec = 1.0e9;
 	};
 
 	/**
-	 * Hovered, Alt held (desktop), the hero within 2 tiles, or a rare+ drop for its first 4 s. bPickupTarget is for a future
-	 * snapshot pickup target (none today: SAbyssWorldLayer leaves it false).
+	 * Hovered, Alt held (desktop), the hero within 2 tiles, a legendary/set drop (persistent!), or a rare drop for 4 s.
 	 */
 	inline bool ShouldShow(const FVisibilityInput& In)
 	{
 		return In.bHovered || In.bPickupTarget || In.bAltHeld || In.HeroDistanceTiles <= ProximityTiles
-			|| (In.bRareOrBetter && In.AgeSec >= 0.0 && In.AgeSec < RareDropShowSec);
+			|| In.bLegendaryOrSet || (In.bRareOrBetter && In.AgeSec >= 0.0 && In.AgeSec < RareDropShowSec);
 	}
 
 	/** Screen rect (Slate px, Y down). */

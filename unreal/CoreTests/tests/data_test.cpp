@@ -279,8 +279,8 @@ TEST_CASE("quests, npcs, dialogue, story, lore") {
 
   const StoryScript& s = d.Story();
   CHECK(s.timing.beatDelayQuestTurnedInMs == 650);
-  // Presentation phases the core step player times (8.5): chapter card 3500 + 3800 + 1600 = 8.9 s uncut.
-  CHECK(s.timing.chapterIntroMs + s.timing.chapterHoldMs + s.timing.chapterOutroMs == 8900);
+  // Presentation phases the core step player times (M1 fast cold-open): chapter card 1400 + 1400 + 800 = 3.6 s uncut.
+  CHECK(s.timing.chapterIntroMs + s.timing.chapterHoldMs + s.timing.chapterOutroMs == 3600);
   CHECK(s.timing.titleHoldMs == 2200);
   CHECK(s.timing.title.inMs == 980);
   CHECK(s.timing.title.outMs == 450);
@@ -288,8 +288,8 @@ TEST_CASE("quests, npcs, dialogue, story, lore") {
   CHECK(s.timing.narrate.outMs == 650);
   CHECK(s.timing.whisper.inMs == 1300);
   CHECK(s.timing.say.inMs == 220);
-  CHECK(s.timing.slidePartInMs == 900);
-  CHECK(s.timing.sequenceBackdropInMs == 900);
+  CHECK(s.timing.slidePartInMs == 650);
+  CHECK(s.timing.sequenceBackdropInMs == 600);
 }
 
 TEST_CASE("pets, homestead, audio, ui, abyss run") {

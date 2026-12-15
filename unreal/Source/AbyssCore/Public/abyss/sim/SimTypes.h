@@ -162,9 +162,10 @@ enum class InteractKind : uint8_t {
   HiddenReward,
   EventPuzzle,
   BreachFissure,
+  WorldShrine,
 };
 ABYSS_ENUM_STRINGS(InteractKind, "none", "loot", "npc", "towerObject", "subDungeon", "labyrinthPortal", "hiddenReward",
-                   "eventPuzzle", "breachFissure")
+                   "eventPuzzle", "breachFissure", "worldShrine")
 
 // Story beats (quests-story-ch1.md 8.2).
 enum class StoryBeatKind : uint8_t { Sequence, Chapter, Cutscene, BossIntro };

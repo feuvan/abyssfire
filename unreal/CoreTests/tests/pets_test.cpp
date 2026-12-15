@@ -1211,9 +1211,10 @@ TEST_SUITE("pets") {
     CHECK(t.Tick(1).blessingEnded);
     CHECK(t.BlessingStats().Empty());
     REQUIRE(t.BuyBlessing("swift_flame"));
-    CHECK(t.OnEnterTower());
-    CHECK_FALSE(t.Blessing().has_value());
+    // M1: Altar Blessings persist across Ember Tower visits instead of wiping when returning to sell/craft.
     CHECK_FALSE(t.OnEnterTower());
+    CHECK(t.Blessing().has_value());
+    CHECK(t.Blessing()->id == "swift_flame");
   }
 
   // ===================================================================================================================
@@ -2012,7 +2013,7 @@ TEST_SUITE("pets") {
     CHECK(r.homestead.BuyBlessing("ember_edge"));
     CHECK(t.Embers() == 25);
     r.homestead.OnEnterTower();
-    CHECK_FALSE(t.Blessing().has_value());
+    CHECK(t.Blessing().has_value());
     // Gem combine: three rubies -> one g_ruby_2 for 160 gold (hero level gate 15).
     for (int i = 0; i < 20; ++i) r.rewards.GrantExp(1000000, ExpSource::Debug);
     REQUIRE(r.hero->Level() >= 15);

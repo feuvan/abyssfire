@@ -73,6 +73,8 @@ struct FAbyssMinimapMarkers
 	TArray<abyss::Vec2> GatherNodes;
 	/** Wave 3: Breach Fissure markers (Kind 0 = dormant, Kind 1 = active incursion). */
 	TArray<FDot> BreachFissures;
+	/** M3: Legendary (Kind 0 = orange) & Set (Kind 1 = emerald) ground loot minimap stars. */
+	TArray<FDot> LootStars;
 	bool bGuide = false;
 	abyss::Vec2 Guide;
 	bool bGuideTurnIn = false;
@@ -95,6 +97,7 @@ struct FAbyssHudState
 
 	int32 Level = 1;
 	int64 Exp = 0, ExpToNext = 1, Gold = 0;
+	int32 Embers = 0, BreachShards = 0;
 	int32 FreeStatPoints = 0, FreeSkillPoints = 0;
 
 	double Spirit = 0.0, SpiritMax = 100.0;
@@ -104,6 +107,8 @@ struct FAbyssHudState
 
 	// 3A Action-RPG combat HUD state (Wave 1)
 	int32 ComboStep = 0;
+	int32 ComboPoints = 0;
+	int32 MaxComboPoints = 5;
 	int32 ActiveWeaponSet = 0;
 	abyss::WeaponArchetypeId WeaponArchetype = abyss::WeaponArchetypeId::Unarmed;
 	bool bParrying = false;

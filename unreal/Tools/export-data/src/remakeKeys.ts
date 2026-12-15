@@ -52,7 +52,7 @@ const quest = {
 type QuestReward = Web.QuestReward;
 const questRewards = {
   web: { exp: true, gold: true, items: true, petReward: true, embers: true, choices: true, choiceQuality: true } satisfies Exact<KeysOf<QuestReward>>,
-  remake: { choiceLabels: true, permanent: true } satisfies Exact<Remade<GD.QuestReward, Web.QuestReward>>,
+  remake: { choiceLabels: true, choiceFlags: true, permanent: true } satisfies Exact<Remade<GD.QuestReward, Web.QuestReward>>,
 };
 type WebDefend = NonNullable<Web.QuestDefinition['defendTarget']>;
 const questDefend = {

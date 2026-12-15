@@ -11,17 +11,12 @@
  */
 import type { BossIntro, Chapter, Cutscene, StorySequence, StoryTrigger } from './types';
 
-// ─── Prologue (chapter1.md §8): the forge → the burned oath → the whisper → the Ashen Crusade → the Breach → the hero
-// wakes in the burn pit. Six slides, title + text (no heading line) ───
+// ─── Prologue (M1 fast cold-open): two punchy atmospheric slides — the Breach & waking in the burn pit ───
 export const PROLOGUE: StorySequence = {
   id: 'prologue',
   slides: [
-    { title: 'story.prologue.1.title', text: 'story.prologue.1.text', mood: 'embers' },
+    { title: 'story.prologue.1.title', text: 'story.prologue.1.text', mood: 'abyss' },
     { title: 'story.prologue.2.title', text: 'story.prologue.2.text', mood: 'night' },
-    { title: 'story.prologue.3.title', text: 'story.prologue.3.text', mood: 'abyss' },
-    { title: 'story.prologue.4.title', text: 'story.prologue.4.text', mood: 'embers' },
-    { title: 'story.prologue.5.title', text: 'story.prologue.5.text', mood: 'abyss' },
-    { title: 'story.prologue.6.title', text: 'story.prologue.6.text', mood: 'night' },
   ],
 };
 

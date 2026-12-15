@@ -672,7 +672,6 @@ namespace AbyssThemeRules
 			&& (In.bRegionWasDominant ? Out.RegionWeight >= RegionLeaveWeight : Out.RegionWeight >= RegionEnterWeight);
 		Out.Dominant = Out.bRegionDominant ? Out.Region : Out.Base;
 
-		const bool bPresentation = !ThemeOf(In.Map).empty();
 		const abyss::ZoneMoodDef& DominantDef = Moods.moods[static_cast<size_t>(Out.Dominant)];
 		const abyss::ZoneWeatherDef* Weather = nullptr;
 		if (DominantDef.hasMoodWeather)
@@ -685,8 +684,17 @@ namespace AbyssThemeRules
 		}
 		if (Weather != nullptr)
 		{
-			Out.Ambience = Weather->ambience;
-			Out.bHasTint = bPresentation && Weather->hasTint && !Weather->ambience.empty();
+			// M1: Honor authored weather type (snow/sand/ember_storm) when ambience is generic dust_motes or empty,
+			// and apply weather tints for all zones (not just dark-remake presentationTheme zones).
+			std::string ResolvedAmbience = Weather->ambience;
+			if (!Weather->type.empty() && Weather->type != "none" &&
+				(ResolvedAmbience.empty() || ResolvedAmbience == "dust_motes" ||
+				 (Weather->type == "ember_storm" && ResolvedAmbience == "sparks")))
+			{
+				ResolvedAmbience = Weather->type;
+			}
+			Out.Ambience = std::move(ResolvedAmbience);
+			Out.bHasTint = Weather->hasTint && !Out.Ambience.empty();
 			Out.Tint = Out.bHasTint ? Weather->tint : 0u;
 		}
 		return Out;

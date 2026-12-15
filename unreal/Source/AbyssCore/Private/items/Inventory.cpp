@@ -303,6 +303,13 @@ void Inventory::FillEquipmentStatBag(StatBag& s) const {
     Stat effect{};
     double effectValue = 0;
     if (ItemSpecialEffectStat(item, *data_, effect, effectValue)) s.Add(effect, effectValue);
+    // M3: Revive leg_maras (allStatsBonus) — expands into all primary stats below via Stat::AllStats.
+    if (!item.legendaryId.empty()) {
+      if (const LegendaryDef* leg = t.FindLegendary(item.legendaryId);
+          leg != nullptr && leg->hasSpecialEffectValue && leg->specialEffect == "allStatsBonus") {
+        s.Add(Stat::AllStats, leg->specialEffectValue);
+      }
+    }
   }
   // Set bonuses: pieces counted by setId (Q14), cumulative bonuses, sets in table order.
   for (const SetDef& set : t.sets) {

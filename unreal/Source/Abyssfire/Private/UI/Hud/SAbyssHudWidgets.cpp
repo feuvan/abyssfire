@@ -817,21 +817,52 @@ int32 SAbyssInfoPlate::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	const FVector2D Size(210.0, S.bTouch ? 56.0 : 46.0);
 	P.Frame(FVector2D::ZeroVector, Size, 2, Ctx->Style().Colors().Gold, 0.f, 0.9f);
 	P.TextCentered(FVector2D(Size.X * 0.5, 13.0), S.ZoneName, Ctx->Style().Title(S.bTouch ? 15.f : 13.f, true, 2), Ctx->Style().Colors().Parchment);
-	// coin + gold (#ffd35a 13 px); embers stay hidden in milestone 1 (DECISIONS Q3)
+	// M3: Compact 3-currency HUD strip (Gold + Embers + Breach Shards when > 0)
 	const FString Gold = FAbyssUiContext::Int(S.Gold);
-	const FSlateFontInfo Font = Ctx->Style().Body(S.bTouch ? 16.f : 13.f, true, 2);
+	const bool bHasExtra = S.Embers > 0 || S.BreachShards > 0;
+	const FSlateFontInfo Font = Ctx->Style().Body(S.bTouch ? 15.f : (bHasExtra ? 11.f : 13.f), true, 2);
 	const FVector2D GoldSize = FAbyssPainter::Measure(Gold, Font);
 	const double RowY = S.bTouch ? 38.0 : 32.0;
-	const double StartX = Size.X * 0.5 - (GoldSize.X + 18.0) * 0.5;
-	if (const FSlateBrush* Coin = Ctx->Glyph(TEXT("gold")))
+	if (!bHasExtra)
 	{
-		P.Brush(FVector2D(StartX, RowY - 7.0), FVector2D(14.0, 14.0), Coin);
+		const double StartX = Size.X * 0.5 - (GoldSize.X + 18.0) * 0.5;
+		if (const FSlateBrush* Coin = Ctx->Glyph(TEXT("gold")))
+		{
+			P.Brush(FVector2D(StartX, RowY - 7.0), FVector2D(14.0, 14.0), Coin);
+		}
+		else
+		{
+			P.Circle(FVector2D(StartX + 7.0, RowY), 6.f, FAbyssUiStyle::Rgb(0xe3b44c), FAbyssUiStyle::Rgb(0x8a5a10), 1.f);
+		}
+		P.Text(FVector2D(StartX + 18.0, RowY - GoldSize.Y * 0.5), Gold, Font, FAbyssUiStyle::Rgb(0xffd35a));
 	}
 	else
 	{
-		P.Circle(FVector2D(StartX + 7.0, RowY), 6.f, FAbyssUiStyle::Rgb(0xe3b44c), FAbyssUiStyle::Rgb(0x8a5a10), 1.f);
+		const FString EmberStr = FString::Printf(TEXT("%d"), S.Embers);
+		const FString ShardStr = FString::Printf(TEXT("%d"), S.BreachShards);
+		const FVector2D EmberSz = FAbyssPainter::Measure(EmberStr, Font);
+		const FVector2D ShardSz = FAbyssPainter::Measure(ShardStr, Font);
+		double TotalW = 14.0 + GoldSize.X;
+		if (S.Embers > 0) TotalW += 10.0 + 11.0 + EmberSz.X;
+		if (S.BreachShards > 0) TotalW += 10.0 + 11.0 + ShardSz.X;
+		double CursorX = Size.X * 0.5 - TotalW * 0.5;
+		P.Circle(FVector2D(CursorX + 5.0, RowY), 4.5f, FAbyssUiStyle::Rgb(0xe3b44c), FAbyssUiStyle::Rgb(0x8a5a10), 1.f);
+		P.Text(FVector2D(CursorX + 12.0, RowY - GoldSize.Y * 0.5), Gold, Font, FAbyssUiStyle::Rgb(0xffd35a));
+		CursorX += 14.0 + GoldSize.X;
+		if (S.Embers > 0)
+		{
+			CursorX += 10.0;
+			P.Diamond(FVector2D(CursorX + 4.0, RowY), 4.5f, FAbyssUiStyle::Rgb(0xff8c2a));
+			P.Text(FVector2D(CursorX + 11.0, RowY - EmberSz.Y * 0.5), EmberStr, Font, FAbyssUiStyle::Rgb(0xffb85c));
+			CursorX += 11.0 + EmberSz.X;
+		}
+		if (S.BreachShards > 0)
+		{
+			CursorX += 10.0;
+			P.Diamond(FVector2D(CursorX + 4.0, RowY), 4.5f, FAbyssUiStyle::Rgb(0xc04aff));
+			P.Text(FVector2D(CursorX + 11.0, RowY - ShardSz.Y * 0.5), ShardStr, Font, FAbyssUiStyle::Rgb(0xe0a6ff));
+		}
 	}
-	P.Text(FVector2D(StartX + 18.0, RowY - GoldSize.Y * 0.5), Gold, Font, FAbyssUiStyle::Rgb(0xffd35a));
 	return P.Layer;
 }
 
@@ -885,13 +916,132 @@ void SAbyssBuffRow::Construct(const FArguments& InArgs, const TSharedRef<FAbyssU
 {
 	Ctx = InContext;
 	State = InState;
-	SetVisibility(EVisibility::HitTestInvisible);
+	SetVisibility(TAttribute<EVisibility>::CreateLambda([WeakState = TWeakPtr<FAbyssHudState>(InState)]()
+	{
+		const TSharedPtr<FAbyssHudState> Pinned = WeakState.Pin();
+		if (!Pinned.IsValid() || !Pinned->bValid)
+		{
+			return EVisibility::Collapsed;
+		}
+		return (Pinned->StatusMask != 0 || Pinned->Buffs.Num() > 0) ? EVisibility::Visible : EVisibility::HitTestInvisible;
+	}));
 	ChildSlot
 	[
 		SNew(SBox)
 		.WidthOverride(320.f)
 		.HeightOverride(28.f)
 	];
+}
+
+FReply SAbyssBuffRow::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	const FAbyssHudState& S = *State;
+	if (!S.bValid)
+	{
+		return FReply::Unhandled();
+	}
+	const FVector2D Local = MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition());
+	const float Cell = S.bTouch ? 26.f : 22.f;
+	const float Step = Cell + 4.f;
+	if (Local.Y < 0.0 || Local.Y > Cell + 4.0 || Local.X < 0.0)
+	{
+		if (HoveredCell != INDEX_NONE)
+		{
+			HoveredCell = INDEX_NONE;
+			Ctx->HideTooltip(this);
+		}
+		return FReply::Unhandled();
+	}
+	const int32 Index = static_cast<int32>(Local.X / Step);
+	const double Within = FMath::Fmod(Local.X, Step);
+	if (Within > Cell)
+	{
+		if (HoveredCell != INDEX_NONE)
+		{
+			HoveredCell = INDEX_NONE;
+			Ctx->HideTooltip(this);
+		}
+		return FReply::Unhandled();
+	}
+
+	AbyssHudRules::StatusCells(S.StatusMask, S.AshnumbStacks, StatusCells);
+	const int32 StatusCount = static_cast<int32>(StatusCells.size());
+	const int32 TotalCount = StatusCount + S.Buffs.Num();
+	if (Index < 0 || Index >= TotalCount)
+	{
+		if (HoveredCell != INDEX_NONE)
+		{
+			HoveredCell = INDEX_NONE;
+			Ctx->HideTooltip(this);
+		}
+		return FReply::Unhandled();
+	}
+
+	HoveredCell = Index;
+	const FAbyssUiPalette& C = Ctx->Style().Colors();
+	FString Title;
+	FString Detail;
+	FLinearColor Accent = C.GoldBright;
+	if (Index < StatusCount)
+	{
+		const AbyssHudRules::FStatusCell& SC = StatusCells[static_cast<size_t>(Index)];
+		const std::string Id(abyss::EnumName(SC.Status));
+		Title = Ctx->HasKey("data.statusEffect." + Id) ? Ctx->LocStr("data.statusEffect." + Id)
+			: Ctx->NameOr(AbyssHudRules::StatusNameKey(SC.Status), Id);
+		if (SC.Stacks > 0)
+		{
+			Detail = FString::Printf(TEXT("x%d"), SC.Stacks);
+		}
+		Accent = FAbyssUiStyle::Rgb(SC.Rgb);
+	}
+	else
+	{
+		const FAbyssHudBuff& Buff = S.Buffs[Index - StatusCount];
+		const bool bDebuff = Buff.Stat == abyss::BuffStat::SlowEffect || Buff.Stat == abyss::BuffStat::Taunted;
+		Accent = bDebuff ? FAbyssUiStyle::Rgb(0xa968ff) : C.GoldBright;
+		const std::string StatName(abyss::EnumName(Buff.Stat));
+		const int32 Pct = FMath::RoundToInt(Buff.Value * 100.0);
+		Title = Ctx->LocArgsOrStr("ui.buff.stat." + StatName,
+			*FString::Printf(TEXT("%s +%d%%"), *AbyssText::ToFString(StatName), Pct),
+			{ FAbyssUiContext::Arg("value", Pct) });
+		if (Buff.RemainingMs > 0.0)
+		{
+			Detail = Ctx->LocArgsOrStr("ui.buff.remaining", TEXT("{seconds}s remaining"),
+				{ FAbyssUiContext::Arg("seconds", FAbyssUiContext::Fixed(Buff.RemainingMs / 1000.0, 1)) });
+		}
+	}
+
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			AbyssUi::Label(*Ctx, FText::AsCultureInvariant(Title), 12.f, Accent, true, 1, 240.f)
+		];
+	if (!Detail.IsEmpty())
+	{
+		Box->AddSlot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 0.f))
+		[
+			AbyssUi::Label(*Ctx, FText::AsCultureInvariant(Detail), 11.f, C.Parchment, false, 1, 240.f)
+		];
+	}
+	TSharedRef<SWidget> Tip = SNew(SAbyssCardFrame, Ctx.ToSharedRef())
+		.Accent(Accent)
+		.Padding(FMargin(9.f, 6.f))
+		.Kind(1)
+		[
+			Box
+		];
+	Ctx->ShowTooltip(Tip, FVector2D(MouseEvent.GetScreenSpacePosition()), this);
+	return FReply::Unhandled();
+}
+
+void SAbyssBuffRow::OnMouseLeave(const FPointerEvent& MouseEvent)
+{
+	SCompoundWidget::OnMouseLeave(MouseEvent);
+	HoveredCell = INDEX_NONE;
+	if (Ctx.IsValid())
+	{
+		Ctx->HideTooltip(this);
+	}
 }
 
 int32 SAbyssBuffRow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,

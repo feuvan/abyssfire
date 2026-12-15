@@ -129,78 +129,135 @@ export const miniBossTwilightForest: MonsterDefinition = {
   ],
 };
 
-// ─── Zone 3: Anvil Mountains ──────────────────────────────────────────
+// ─── Zone 3: Anvil Mountains (M5: telegraphed Iron Guardian kit + Phase 2 Bulwark) ───
 export const miniBossAnvilMountains: MonsterDefinition = {
   id: 'miniboss_iron_guardian',
   name: '铁甲守卫',
   level: 24,
-  hp: 1100,
-  damage: 38,
+  hp: 1650,
+  damage: 40,
   defense: 35,
-  speed: 30,
+  speed: 32,
   aggroRange: 7,
   attackRange: 2.0,
-  attackSpeed: 1600,
-  expReward: 240,
-  goldReward: [38, 75],
+  attackSpeed: 1500,
+  expReward: 260,
+  goldReward: [40, 80],
   spriteKey: 'monster_iron_guardian',
   elite: true,
   isMiniBoss: true,
   animCategory: 'large',
+  hitCapHeroMaxHpPct: 35,
+  abilities: [
+    {
+      id: 'anvil_sweep', kind: 'cone', clip: 'Attack02', windupMs: 750, cooldownMs: 5500,
+      aim: 'hero', shape: { radius: 3.0, arcDeg: 130 }, dmgMul: 1.4, priority: 1,
+    },
+    {
+      id: 'iron_shockwave', kind: 'circle', clip: 'Cast01', windupMs: 850, cooldownMs: 8000, rangeMax: 5.5,
+      aim: 'self', shape: { radius: 3.4 }, dmgMul: 1.5, status: { type: 'slow', ms: 2500, value: 35 }, priority: 2,
+    },
+    {
+      id: 'bulwark_call', kind: 'buff', clip: 'Cast02', windupMs: 800, cooldownMs: 14000, hpBelowPct: 60,
+      aim: 'self', buff: { stat: 'damage', mul: 1.25, ms: 6000, radius: 0 }, priority: 3,
+    },
+  ],
+  phases: [
+    { hpBelowPct: 50, enterAction: 'roar', speedMul: 1.2, attackSpeedMul: 1.18 },
+  ],
   lootTable: [
     { quality: 'magic', dropRate: 0.8 },
-    { quality: 'rare', dropRate: 0.4 },
-    { quality: 'legendary', dropRate: 0.04 },
+    { quality: 'rare', dropRate: 0.45 },
+    { quality: 'legendary', dropRate: 0.05 },
   ],
 };
 
-// ─── Zone 4: Scorching Desert ─────────────────────────────────────────
+// ─── Zone 4: Scorching Desert (M5: telegraphed Sand Wraith kit + Phase 2 Mirage) ───
 export const miniBossScorchingDesert: MonsterDefinition = {
   id: 'miniboss_sand_wraith',
   name: '沙漠亡灵',
   level: 34,
-  hp: 1800,
-  damage: 50,
+  hp: 2400,
+  damage: 52,
   defense: 30,
   speed: 65,
   aggroRange: 8,
   attackRange: 3.0,
   attackSpeed: 1000,
-  expReward: 350,
-  goldReward: [60, 120],
+  expReward: 380,
+  goldReward: [65, 130],
   spriteKey: 'monster_sand_wraith',
   elite: true,
   isMiniBoss: true,
   animCategory: 'demonic',
+  hitCapHeroMaxHpPct: 35,
+  abilities: [
+    {
+      id: 'mirage_lunge', kind: 'line', clip: 'Attack02', windupMs: 700, cooldownMs: 6000, rangeMin: 2.5, rangeMax: 6.5,
+      aim: 'hero', shape: { length: 6.0, width: 1.5 }, dmgMul: 1.45, dash: true, priority: 2,
+    },
+    {
+      id: 'blinding_dust', kind: 'cone', clip: 'Cast01', windupMs: 750, cooldownMs: 7500,
+      aim: 'hero', shape: { radius: 3.8, arcDeg: 110 }, dmgMul: 1.3, status: { type: 'slow', ms: 3000, value: 40 }, priority: 1,
+    },
+    {
+      id: 'sand_vortex', kind: 'circle', clip: 'Cast02', windupMs: 900, cooldownMs: 9500, rangeMax: 7.5,
+      aim: 'heroAtWindup', shape: { radius: 2.6 }, dmgMul: 1.55, damageType: 'fire', priority: 3,
+      hazard: { durationMs: 4500, tickMs: 500, tickDmgMul: 0.18, shape: { kind: 'circle', radius: 2.6 } },
+    },
+  ],
+  phases: [
+    { hpBelowPct: 50, enterAction: 'roar', speedMul: 1.25, attackSpeedMul: 1.2 },
+  ],
   lootTable: [
     { quality: 'magic', dropRate: 0.7 },
-    { quality: 'rare', dropRate: 0.45 },
-    { quality: 'legendary', dropRate: 0.06 },
+    { quality: 'rare', dropRate: 0.5 },
+    { quality: 'legendary', dropRate: 0.08 },
   ],
 };
 
-// ─── Zone 5: Abyss Rift ──────────────────────────────────────────────
+// ─── Zone 5: Abyss Rift (M5: telegraphed Void Herald kit + Phase 2 Rift Call) ───
 export const miniBossAbyssRift: MonsterDefinition = {
   id: 'miniboss_void_herald',
   name: '虚空先驱',
   level: 44,
-  hp: 3200,
-  damage: 65,
+  hp: 3800,
+  damage: 66,
   defense: 42,
-  speed: 50,
+  speed: 52,
   aggroRange: 8,
   attackRange: 3.5,
   attackSpeed: 1000,
-  expReward: 450,
-  goldReward: [100, 200],
+  expReward: 480,
+  goldReward: [110, 220],
   spriteKey: 'monster_void_herald',
   elite: true,
   isMiniBoss: true,
   animCategory: 'demonic',
+  hitCapHeroMaxHpPct: 35,
+  abilities: [
+    {
+      id: 'void_beam', kind: 'line', clip: 'Cast01', windupMs: 800, cooldownMs: 6500, rangeMax: 7.5,
+      aim: 'hero', shape: { length: 7.5, width: 1.6 }, dmgMul: 1.55, damageType: 'arcane', priority: 2,
+    },
+    {
+      id: 'rift_eruption', kind: 'circle', clip: 'Cast02', windupMs: 850, cooldownMs: 9000, rangeMax: 8.0,
+      aim: 'heroAtWindup', shape: { radius: 2.6 }, dmgMul: 1.6, damageType: 'arcane', priority: 3,
+      hazard: { durationMs: 4500, tickMs: 500, tickDmgMul: 0.18, shape: { kind: 'circle', radius: 2.6 } },
+    },
+    {
+      id: 'shadow_call', kind: 'summon', clip: 'Cast02', windupMs: 900, cooldownMs: 16000, initialCooldownMs: 5000,
+      rangeMax: 12, aim: 'self', priority: 1,
+      summon: { monsterId: 'imp', count: 2, at: 'self', radius: 3.0, capAlive: 3, hpPct: 50 },
+    },
+  ],
+  phases: [
+    { hpBelowPct: 50, enterAction: 'roar', speedMul: 1.2, attackSpeedMul: 1.2 },
+  ],
   lootTable: [
-    { quality: 'rare', dropRate: 0.7 },
-    { quality: 'legendary', dropRate: 0.1 },
-    { quality: 'set', dropRate: 0.04 },
+    { quality: 'rare', dropRate: 0.75 },
+    { quality: 'legendary', dropRate: 0.12 },
+    { quality: 'set', dropRate: 0.05 },
   ],
 };
 

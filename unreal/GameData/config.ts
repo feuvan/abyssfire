@@ -75,6 +75,22 @@ export const CHAPTER_CONFIG: ChapterConfig = {
       chapterFinaleCutscene: 'cs_tf_finale',
       dawnFlag: 'hw_chapter_dawn',
     },
+    // Chapter 3, Anvil Mountains (M5 parity): kills Mountain Troll & relights the Anvil Seal.
+    {
+      zone: 'anvil_mountains',
+      storyBoss: { monsterId: 'mountain_troll', notAfterQuestTurnIn: 'q_kill_stone_guardian' },
+      chapterCompleteQuest: 'q_kill_stone_guardian',
+      chapterFinaleCutscene: 'cs_am_finale',
+      dawnFlag: 'am_chapter_dawn',
+    },
+    // Chapter 4, Scorching Desert (M5 parity): defeats Solar Phoenix Helia & relights the Sun Seal.
+    {
+      zone: 'scorching_desert',
+      storyBoss: { monsterId: 'phoenix', notAfterQuestTurnIn: 'q_seal_fire_rift' },
+      chapterCompleteQuest: 'q_seal_fire_rift',
+      chapterFinaleCutscene: 'cs_sd_finale',
+      dawnFlag: 'sd_chapter_dawn',
+    },
   ],
   // Wave 4 campaign unsealing: Chapter 2 opens on Chapter 1 dawn (`rf_chapter_dawn`); Chapters 3-5 open on Chapter 2 dawn (`hw_chapter_dawn`).
   sealedGates: [

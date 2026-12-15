@@ -129,6 +129,22 @@ class ABYSS_API Hero {
   void SetMana(double mana) { mana_ = mana; }
   void FillHpMana();                   // hp = maxHp, mana = maxMana
 
+  // M2 (2.A): Rogue Combo Points (0..5) for distinct 3-class resource loop (Warrior Rage, Rogue Energy+CP, Mage Mana).
+  static constexpr int32_t kMaxComboPoints = 5;
+  int32_t ComboPoints() const { return comboPoints_; }
+  int32_t GainComboPoints(int32_t amount) {
+    if (cls_ != ClassId::Rogue || amount <= 0) return 0;
+    const int32_t prev = comboPoints_;
+    comboPoints_ = (std::min)(kMaxComboPoints, comboPoints_ + amount);
+    return comboPoints_ - prev;
+  }
+  int32_t ConsumeComboPoints() {
+    const int32_t used = comboPoints_;
+    comboPoints_ = 0;
+    return used;
+  }
+  void ClearComboPoints() { comboPoints_ = 0; }
+
   // ---- life ----
   HeroLife Life() const { return life_; }
   bool IsDead() const { return life_ != HeroLife::Alive || hp_ <= 0; }
@@ -223,6 +239,7 @@ class ABYSS_API Hero {
   const ItemBaseDef* lastOffhandBase_ = nullptr;
   double hp_ = 0;
   double mana_ = 0;
+  int32_t comboPoints_ = 0;
   HeroLife life_ = HeroLife::Alive;
   Vec2 pos_;
   Vec2 prevPos_;

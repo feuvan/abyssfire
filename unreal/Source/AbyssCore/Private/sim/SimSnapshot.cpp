@@ -81,6 +81,8 @@ void SimImpl::BuildSnapshot() {
   h.armorUnlockedTier = hero->ArmorUnlockedTier();
   h.armorCosmeticTier = hero->ArmorCosmeticTier();
   h.breachShards = session.breachShards;
+  h.comboPoints = hero->ComboPoints();
+  h.maxComboPoints = Hero::kMaxComboPoints;
   h.lowHp = h.maxHp > 0 && h.hp > 0 && h.hp / h.maxHp < data.Combat().hitFeedback.lowHpBelowRatio;
   const SkillBook& book = hero->Skills();
   auto fillSlot = [&](SkillSlotView& v, int32_t idx) {

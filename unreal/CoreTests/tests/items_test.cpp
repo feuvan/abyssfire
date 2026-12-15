@@ -1082,9 +1082,9 @@ TEST_SUITE("items") {
     const EquipStats e = inv.GearStats();
     CHECK(e.Get(Stat::IgnoreDefense) == 20);  // Grief
     CHECK(e.Get(Stat::DodgeCounter) == 1);    // Shadowstep
-    // Aegis deathDefiance / Mara's allStatsBonus have no combat consumer: nothing added (and no allStats expansion).
+    // M3: Mara's Kaleidoscope allStatsBonus (+2 to all stats) is now active alongside its fixed str!
     const StatBag s = inv.EquipmentStatBag();
-    CHECK(s.Get(Stat::Str) == JsRound(5 * 0.6));  // Mara's fixed str 5 only
+    CHECK(s.Get(Stat::Str) == JsRound(5 * 0.6) + 2);  // Mara's fixed str 3 + allStatsBonus 2
   }
 
   // ===================================================================================================================

@@ -97,14 +97,13 @@ export function exportStory(): TableResult[] {
         bossSightTiles: exp<number>(StoryDirectorMod, 'BOSS_SIGHT'),
         bossBarRangeTiles: exp<number>(StoryDirectorMod, 'BOSS_BAR_RANGE'),
         finalBoss: CHAPTER_CONFIG.finalBoss ?? exp<string>(StoryDirectorMod, 'FINAL_BOSS'),
-        cameraPanMs: 450, letterboxPx: 78, letterboxMs: 450, typewriterCps: 38, chapterHoldMs: 3800,
+        cameraPanMs: 450, letterboxPx: 78, letterboxMs: 450, typewriterCps: 48, chapterHoldMs: 1400,
         focusDefaultMs: 900, creditsPxPerSec: 42,
         // Phase lengths (ms) per step kind (8.5). `in` = reveal before the step waits (input steps) or holds, `out` =
-        // the fade after it. Chapter card: intro 600+500+900+600+900 = 3500, hold chapterHoldMs, outro 900+700 = 1600
-        // (uncut ≈ 8.9 s). say: the typewriter adds text length / typewriterCps after sayInMs.
+        // the fade after it. Chapter card (M1 fast cold-open): intro 1400, hold 1400, outro 800 (uncut = 3.6 s, skippable).
         phases: {
-          sequence: { backdropInMs: 900, moodOutMs: 400, moodInMs: 500, slidePartInMs: 900, slideOutMs: 450, backdropOutMs: 700 },
-          chapter: { introMs: 600 + 500 + 900 + 600 + 900, outroMs: 900 + 700 },
+          sequence: { backdropInMs: 600, moodOutMs: 300, moodInMs: 400, slidePartInMs: 650, slideOutMs: 350, backdropOutMs: 500 },
+          chapter: { introMs: 1400, outroMs: 800 },
           narrate: { inMs: 400 + 700, outMs: 350 + 300 },
           say: { inMs: 220, outMs: 160 },
           whisper: { inMs: 600 + 700, outMs: 600 },

@@ -229,6 +229,12 @@ JsonValue K7SubDungeonJson(const K7Opts& o) {
 // maps.json: the sub-dungeon, and the parent's first entrance opened onto it.
 std::function<void(JsonValue&)> K7EditMaps(K7Opts o) {
   return [o](JsonValue& doc) {
+    // M5: All shipped sub-dungeons are hand-authored; keep the fixture's first sub-dungeon unauthored so K7 tests
+    // continue exercising the generated-sub-dungeon rejection / inert-entrance / save-fallback guards.
+    if (JsonValue* front = K7At(doc, {"subDungeons", test::RealData().World().subDungeons.front().id})) {
+      front->Remove("tiles");
+      front->Remove("collisions");
+    }
     K7At(doc, {"subDungeons"})->Set(kSub, K7SubDungeonJson(o));
     JsonValue* entrances = K7At(doc, {"maps", test::ch1::kZone, "subDungeonEntrances"});
     REQUIRE(entrances->Size() > 0);
@@ -686,14 +692,15 @@ TEST_SUITE("world") {
       CAPTURE(s.id);
       const SubDungeonDef* real = test::RealData().World().FindSubDungeon(s.id);
       REQUIRE(real != nullptr);
-      CHECK(s.hasMap == real->hasMap);
+      // K7EditMaps strips tiles/collisions on subDungeons.front() so the fixture keeps 1 synthetic generated entry.
+      if (s.id != test::RealData().World().subDungeons.front().id) CHECK(s.hasMap == real->hasMap);
       CHECK((d.FindMap(s.id) != nullptr) == s.hasMap);
       CHECK((w.FindEnterableSubDungeon(s.id) != nullptr) == s.hasMap);
       CHECK(s.nameKey == "data.subDungeon." + s.id + ".name");
       generated += s.hasMap ? 0 : 1;
     }
     CHECK(shipped == static_cast<int32_t>(test::RealData().World().subDungeons.size()));
-    CHECK(generated >= 2);  // the web's two
+    CHECK(generated >= 1);  // M5: all 4 shipped sub-dungeons are hand-authored; fixture keeps 1 synthetic generated entry
     // The parent's entrance leads in.
     const MapDef* parent = d.FindMap(test::ch1::kZone);
     REQUIRE(parent != nullptr);
@@ -3016,6 +3023,7 @@ TEST_SUITE("world") {
     // Stage H: re-pinned - the parent zone's trench detail stands at (30,24) (map.spawnAt), so its placements move.
     // 3A Action-RPG Wave 1: re-pinned for poise/stagger & velocity dodge-roll combat events (GCC = Clang).
     // Phase B3 playtest fix: re-pinned because chapter story bosses no longer spawn before their main quest is triggered.
-    CHECK(a == 16764867963891947797ull);
+    // Immersive Masterplan M2/M3: re-pinned for Warrior Rage combat events and tiered drop-moment loot SFX.
+    CHECK(a == 12864055785794031613ull);
   }
 }

@@ -187,6 +187,13 @@ void QuestWorld::InteractNpc(std::string_view npcId) {
     const std::string key = "data.npc." + id + ".dialogue.0";
     ctx_.events.Log(MakeLoc(ctx_.data.Strings().Has(key) ? key : def->dialogue[0]), LogType::Info);
   }
+  // M4.2: Class-reactive flavor greeting when authored for the hero's class.
+  if (ctx_.sys.hero != nullptr) {
+    const std::string clsKey = StrCat("data.npc.", id, ".class.", EnumName(ctx_.sys.hero->Class()));
+    if (ctx_.data.Strings().Has(clsKey)) {
+      ctx_.events.Log(MakeLoc(clsKey), LogType::Info);
+    }
+  }
   if (ctx_.sys.quests != nullptr) ctx_.sys.quests->UpdateProgress(ObjectiveType::Talk, id);
   AdvanceCraftFromNpc(id);
   const NpcPlacement* placement = ctx_.sys.zone != nullptr && ctx_.sys.zone->HasZone() ? ctx_.sys.zone->FindNpc(id)
@@ -337,6 +344,17 @@ bool QuestWorld::TurnIn(std::string_view questId, int32_t choiceIndex) {
     const int32_t last = static_cast<int32_t>(choices.size()) - 1;
     const int32_t pick = (std::max)(0, (std::min)(last, choiceIndex));
     granted.push_back(choices[static_cast<size_t>(pick)]);
+    // M4.2: Moral choice world flags — persist the player's actual decision into SessionState::worldFlags.
+    if (static_cast<size_t>(pick) < reward->choiceFlags.size() && !reward->choiceFlags[static_cast<size_t>(pick)].empty()) {
+      const std::string& flag = reward->choiceFlags[static_cast<size_t>(pick)];
+      if (ctx_.session.SetFlag(flag)) {
+        ctx_.events.Emit(EvWorldFlag{flag, q->id});
+      }
+      if (ctx_.sys.zone != nullptr && ctx_.sys.zone->HasZone()) {
+        ctx_.sys.zone->RefreshNpcVisibility(/*emit=*/true);
+        ctx_.sys.zone->RefreshExitSeals();
+      }
+    }
   }
   for (ItemInstance& item : granted) {
     const I18nArg name = ItemNameArg("name", item, ctx_.data);

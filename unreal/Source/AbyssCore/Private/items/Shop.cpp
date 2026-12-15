@@ -149,8 +149,16 @@ CraftResult ShopSystem::Craft(CraftAction action, std::string_view itemUid) {
   if (inv == nullptr || rewards == nullptr || hero == nullptr) return none;
 
   // Names for the log: salvage / socket use the item before the action, reforge / upgrade the result.
+  auto findBagOrEquip = [&](std::string_view uid) -> const ItemInstance* {
+    if (const ItemInstance* it = inv->Items().FindInBag(uid)) return it;
+    for (const auto& eq : inv->Items().Equipment()) {
+      if (eq.has_value() && eq->uid == uid) return &*eq;
+    }
+    return nullptr;
+  };
+  const bool wasEquipped = inv->Items().FindInBag(itemUid) == nullptr && findBagOrEquip(itemUid) != nullptr;
   const I18nArg before = [&]() {
-    const ItemInstance* it = inv->Items().FindInBag(itemUid);
+    const ItemInstance* it = findBagOrEquip(itemUid);
     return it != nullptr ? ItemNameArg("name", *it, ctx_.data) : I18nArg{"name", std::string(itemUid), false};
   }();
 
@@ -185,11 +193,14 @@ CraftResult ShopSystem::Craft(CraftAction action, std::string_view itemUid) {
       break;
     case CraftAction::Reforge:
     case CraftAction::Upgrade:
-      if (const ItemInstance* it = inv->Items().FindInBag(itemUid)) {
+      if (const ItemInstance* it = findBagOrEquip(itemUid)) {
         ctx_.events.Log(MakeLoc("ui.forge.log." + std::string(EnumName(action)), {ItemNameArg("name", *it, ctx_.data)}),
                         LogType::Loot);
       }
       break;
+  }
+  if (wasEquipped) {
+    ctx_.bus.Publish(EquipStatsDirtyMsg{});
   }
   ctx_.events.Emit(EvCraftPerformed{action, true, r.itemUid, LocText{}});
   ctx_.events.Emit(EvInventoryChanged{});

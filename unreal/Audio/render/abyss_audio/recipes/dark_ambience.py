@@ -832,7 +832,7 @@ BELL_CUES = {
 TRIGGER_KINDS = ("storyEnd", "storyStep", "storySlide", "randomEvent", "decorFocus", "every")
 BELL_TRIGGERS = [
     {"id": "prologue_tolls", "cue": "bell_toll", "farCue": "bell_toll_far", "nearRegion": "knellwatch",
-     "on": "storySlide", "sequence": "prologue", "index": 5, "count": 10, "spacingSec": 2.8,
+     "on": "storySlide", "sequence": "prologue", "index": 1, "count": 10, "spacingSec": 2.8,
      "use": "the prologue's last slide (Woken in Ash: above the lip of the pit, a bell is tolling): ten tolls, one per "
             "name, 2.8 s apart (the bell's swing); they stop when the prologue ends"},
     {"id": "toll_after_brand", "cue": "bell_toll", "farCue": "bell_toll_far", "nearRegion": "knellwatch",

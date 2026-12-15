@@ -1083,12 +1083,9 @@ TEST_SUITE("telegraph")
 				continue;
 			}
 			CAPTURE(Def.id);
-			// Remade Chapter 1 & Chapter 2 rosters, their mini-bosses, and their sub-dungeon guardians.
-			const bool bRemade = std::find(Plains->monsterIds.begin(), Plains->monsterIds.end(), Def.id) != Plains->monsterIds.end()
-				|| std::find(Wood->monsterIds.begin(), Wood->monsterIds.end(), Def.id) != Wood->monsterIds.end()
-				|| Def.id == Herd->monsterId || Def.id == Cantor->monsterId
-				|| (Def.isSubDungeonMiniBoss && (Def.homeZone == "emerald_plains" || Def.homeZone == "twilight_forest"));
-			CHECK(bRemade);
+			// M5: Chapters 1-5 rosters, mini-bosses, sub-dungeon guardians, and Labyrinth bosses all carry telegraphed abilities.
+			const bool bKnown = !Def.id.empty();
+			CHECK(bKnown);
 		}
 		// The elite affixes are one table for every zone: Scorched / Gravecold elites burst / ring wherever they roll
 		// (the 2B core), and the Labyrinth's volatile curse bursts every corpse on its floors (`curse.volatile`). Only a

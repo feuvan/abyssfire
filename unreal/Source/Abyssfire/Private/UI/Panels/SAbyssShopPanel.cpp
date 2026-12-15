@@ -364,7 +364,22 @@ void SAbyssShopPanel::BuildForge(const abyss::Snapshot& Snap)
 	const abyss::Inventory& Inventory = *Snap.inventory;
 	const bool bDying = Ctx->IsHeroDying();
 	const bool bTouch = Ctx->IsTouch();
-	const abyss::ItemInstance* Anvil = AnvilUid.empty() ? nullptr : Inventory.FindInBag(AnvilUid);
+	const abyss::ItemInstance* Anvil = nullptr;
+	if (!AnvilUid.empty())
+	{
+		Anvil = Inventory.FindInBag(AnvilUid);
+		if (Anvil == nullptr)
+		{
+			for (const auto& Eq : Inventory.Equipment())
+			{
+				if (Eq.has_value() && Eq->uid == AnvilUid)
+				{
+					Anvil = &*Eq;
+					break;
+				}
+			}
+		}
+	}
 	if (Anvil == nullptr)
 	{
 		AnvilUid.clear();
@@ -593,6 +608,35 @@ void SAbyssShopPanel::BuildForge(const abyss::Snapshot& Snap)
 			]
 		];
 	}
+
+	// M3: 1-Click Bulk Salvage (Normal & Magic unequipped equipment in bag) cleanly below the 4 Forge action rows!
+	TArray<std::string> BulkUids;
+	for (const abyss::ItemInstance& BagIt : Inventory.Bag())
+	{
+		if (abyss::IsEquipmentItem(BagIt, Data) &&
+			(BagIt.quality == abyss::ItemQuality::Normal || BagIt.quality == abyss::ItemQuality::Magic) &&
+			BagIt.sockets.empty())
+		{
+			BulkUids.Add(BagIt.uid);
+		}
+	}
+	Body->AddSlot().Position(FVector2D(16.0, 444.0)).Size(FVector2D(330.0, 30.0))
+	[
+		SNew(SAbyssButton, Context)
+		.Text(Ctx->LocArgsOr("ui.forge.bulkSalvage", TEXT("Bulk Salvage Common/Magic ({count})"),
+			{ FAbyssUiContext::Arg("count", BulkUids.Num()) }))
+		.Kind(BulkUids.Num() > 0 ? EAbyssButtonKind::Danger : EAbyssButtonKind::Secondary)
+		.FontPx(11.f)
+		.Height(28.f)
+		.IsEnabled(!bDying && BulkUids.Num() > 0)
+		.OnClicked_Lambda([Context, BulkUids]()
+		{
+			for (const std::string& Uid : BulkUids)
+			{
+				Context->Submit(abyss::CmdCraft{ abyss::CraftAction::Salvage, Uid });
+			}
+		})
+	];
 }
 
 void SAbyssShopPanel::Craft(abyss::CraftAction Action, const abyss::ItemInstance& Item)

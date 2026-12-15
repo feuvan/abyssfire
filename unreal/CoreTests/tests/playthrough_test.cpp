@@ -1087,8 +1087,10 @@ TEST_SUITE("playthrough") {
     REQUIRE(p.HasStatus(s6, QuestStatus::Active));
     p.pilot.SetHold(true);
     SimContext& ctx = sim->Context();
-    ctx.sys.story->FinishAllBeats();  // cs_rf_herd (the held bot does not page through it; the world is frozen meanwhile)
-    p.Frame();
+    for (int i = 0; i < 60 && p.V().storyBusy; ++i) {
+      ctx.sys.story->FinishAllBeats();  // drain cs_rf_herd and any delayed turn-in beat
+      p.Frame();
+    }
     REQUIRE_FALSE(p.V().storyBusy);
     const QuestWorld& qw = *ctx.sys.questWorld;
     REQUIRE(qw.Escort().active);

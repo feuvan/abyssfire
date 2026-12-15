@@ -661,13 +661,15 @@ bool CombatSystem::RequestPrimaryAttack(Vec2 aimDir, bool hasPoint, Vec2 point, 
 
   const AnimTimingTable& at = ctx_.data.Combat().anim;
   const std::string art = HeroArtGameId(ctx_.data.Assets(), hero.Class());
-  const char* clipName = ComboAnimClip(step);
+  // M2: Play dedicated Riposte animation when consuming a Parry/Perfect-Dodge Riposte buff!
+  const bool isRiposte = hero.Buffs().Has(BuffStat::Riposte);
+  const char* clipName = isRiposte ? "Riposte" : ComboAnimClip(step);
   const ActionTiming timing = ComputeAttackTiming(at, ctx_.data.Assets(), art, HeroRig(hero.Class()), d.attackSpeedMs,
                                                   clipName);
 
   EvPlayAnim anim;
   anim.entity = kHeroEntityId;
-  anim.action = ComboAnimAction(step);
+  anim.action = isRiposte ? AnimAction::Riposte : ComboAnimAction(step);
   anim.clip = clipName;
   anim.startMs = now;
   anim.contactMs = timing.contactMs;
@@ -717,7 +719,8 @@ bool CombatSystem::RequestParry(Vec2 aimDir) {
   anim.hasFaceTarget = true;
   anim.faceTarget = hero.Position() + dir * 2.0;
   ctx_.events.Emit(anim);
-  EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+  // M2: Subtle stance whoosh on parry press; metallic Block + Crit clash plays only on actual parry contact.
+  EmitSfx(SfxId::Dodge, hero.Position(), kHeroEntityId);
 
   // Immediately deflect any incoming enemy projectiles near the hero!
   if (ctx_.sys.projectiles != nullptr) {
@@ -748,6 +751,11 @@ bool CombatSystem::RequestParry(Vec2 aimDir) {
       ft.pos = hero.Position();
       ft.text = MakeLoc("ui.combat3a.deflect");
       ctx_.events.Emit(ft);
+      EmitSfx(SfxId::Block, hero.Position(), kHeroEntityId);
+      EmitSfx(SfxId::Crit, hero.Position(), kHeroEntityId);
+      ctx_.clock.StartDilation(0.15, 70.0);
+      ctx_.events.Emit(EvSlowMotion{0.15, 70.0});
+      if (hero.Class() == ClassId::Warrior) hero.RestoreMana(18.0);
       Shake(110, 0.006);
     }
   }
@@ -1015,9 +1023,20 @@ void CombatSystem::ResolveSpatialAttack() {
   // Melee free-aim spatial sweep (cleaves ALL monsters & destructible props in the arc!).
   double range = (std::max)(arch.rangeTiles, hero.Derived().attackRange);
   double arcDeg = arch.arcDeg;
-  if (step == 2 && arch.finisher == WeaponFinisherKind::Cleave) {
-    range += arch.finisherRangeBonus;
-    arcDeg = (std::max)(arcDeg, arch.finisherArcDeg);
+  if (step == 2) {
+    if (arch.finisher == WeaponFinisherKind::Cleave) {
+      range += arch.finisherRangeBonus;
+      arcDeg = (std::max)(arcDeg, arch.finisherArcDeg * 1.12);
+    }
+    // M2: Differentiated weapon archetype combo finishers (Sword lunge, Axe wide cleave, Mace poise/stun, Dagger double-strike).
+    if (arch.id == WeaponArchetypeId::Sword) {
+      range += 0.45;
+    } else if (arch.id == WeaponArchetypeId::Axe) {
+      arcDeg = (std::max)(arcDeg, 155.0);
+      poiseMul *= 1.25;
+    } else if (arch.id == WeaponArchetypeId::Mace) {
+      poiseMul *= 1.35;
+    }
   }
   if (heavy) {
     range += 0.35;
@@ -1067,6 +1086,30 @@ void CombatSystem::ResolveSpatialAttack() {
     const HeroHitOutcome o = HeroHitMonster(spec);
     if (o.landed) {
       anyLanded = true;
+      // M2 (2.A): Distinct class resource generation on melee hit (Warrior Rage, Rogue Combo Points).
+      if (hero.Class() == ClassId::Warrior) {
+        hero.RestoreMana((heavy || o.crit) ? 14.0 : 10.0);
+      } else if (hero.Class() == ClassId::Rogue) {
+        hero.GainComboPoints(o.crit ? 2 : 1);
+      }
+      // M2: Weapon archetype combo finishers (Dagger double-strike echo, Mace stun shockwave).
+      if (step == 2 && !heavy) {
+        if (arch.id == WeaponArchetypeId::Dagger) {
+          const MonsterInstance* afterD = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(mid) : nullptr;
+          if (afterD != nullptr && afterD->IsAlive()) {
+            HeroHitSpec echo;
+            echo.target = mid;
+            echo.basicMultiplier = dmgMul * 0.45;
+            echo.poiseMultiplier = 0.5;
+            echo.numberSlot = HitNumberSlot::DoubleStrike;
+            echo.hasFrom = true;
+            echo.from = origin;
+            HeroHitMonster(echo);
+          }
+        } else if (arch.id == WeaponArchetypeId::Mace && ctx_.Rand(RngStream::Combat).Float01() < 0.25) {
+          ApplyStatus(mid, StatusType::Stun, 1.0, 1000.0, kHeroEntityId);
+        }
+      }
       // Wave 2 Boon: frost_combo_chill -> combo hit 3 chills (Slow 35%) + Vulnerable (+20%/30%/40% dmg taken, 4s+).
       if (step == 2 && lab != nullptr && lab->BoonRank("frost_combo_chill") > 0 && ctx_.sys.monsters != nullptr) {
         if (MonsterInstance* targetM = ctx_.sys.monsters->Find(mid); targetM != nullptr && targetM->IsAlive()) {
@@ -1096,7 +1139,7 @@ void CombatSystem::ResolveSpatialAttack() {
           HeroHitMonster(echo);
         }
       }
-      // CritDoubleStrike proc on crit hits
+      // CritDoubleStrike & M3 melee DoubleShot procs
       const double cds = ctx_.equip.Get(Stat::CritDoubleStrike);
       const MonsterInstance* after = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(mid) : nullptr;
       if (o.crit && cds > 0.0 && after != nullptr && after->IsAlive() &&
@@ -1107,6 +1150,16 @@ void CombatSystem::ResolveSpatialAttack() {
         extra.numberSlot = HitNumberSlot::DoubleStrike;
         const HeroHitOutcome eo = HeroHitMonster(extra);
         if (eo.landed) ctx_.events.Log(MakeLoc("zone.combat.comboTrigger"), LogType::Combat);
+      }
+      const double dsPct = ctx_.equip.Get(Stat::DoubleShot);
+      const MonsterInstance* afterDs = ctx_.sys.monsters != nullptr ? ctx_.sys.monsters->Find(mid) : nullptr;
+      if (dsPct > 0.0 && afterDs != nullptr && afterDs->IsAlive() &&
+          CheckDoubleShot(dsPct, 3.0, ctx_.Rand(RngStream::Combat))) {
+        HeroHitSpec extra;
+        extra.target = mid;
+        extra.basicMultiplier = dmgMul;
+        extra.numberSlot = HitNumberSlot::DoubleShot;
+        HeroHitMonster(extra);
       }
     }
   }
@@ -1218,6 +1271,12 @@ void CombatSystem::OnHeroBasicProjectileHit(const Projectile& p, EntityId target
   const HeroHitOutcome o = HeroHitMonster(spec);
   if (o.landed) {
     hero.Buffs().RemoveStat(BuffStat::StealthDamage);
+    // M2 (2.A): Ranged resource generation (Rogue Combo Points, Mage Staff/Wand finisher Mana restore).
+    if (hero.Class() == ClassId::Rogue) {
+      hero.GainComboPoints(o.crit ? 2 : 1);
+    } else if (hero.Class() == ClassId::Mage && p.spec.comboStep == 2) {
+      hero.RestoreMana(8.0);
+    }
     if (p.spec.heavy && HasEquippedLegendary("leg_volgan_moonfang")) {
       Vec2 novaPos = p.spec.to;
       if (ctx_.sys.monsters != nullptr) {
@@ -1771,6 +1830,10 @@ bool CombatSystem::TriggerSurfaceChemistry(Vec2 center, double radius, DamageTyp
 
   if (!found) return false;
   if (matchedHazardId != 0) hazards_.Remove(matchedHazardId);
+  // M2 (2.A): Mage refunds +8% Max Mana when triggering an Elemental Reaction (Shatter / Detonate / Overload).
+  if (source == kHeroEntityId && ctx_.sys.hero != nullptr && ctx_.sys.hero->Class() == ClassId::Mage) {
+    ctx_.sys.hero->RestoreMana(std::floor(ctx_.sys.hero->MaxMana() * 0.08));
+  }
 
   double blastRadius = c3a.chemistry.detonateRadius;
   double dmgMul = c3a.chemistry.detonateDamageMul;

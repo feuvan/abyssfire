@@ -900,6 +900,83 @@ void SAbyssWorldLayer::Sync(const abyss::Snapshot& Snap)
 			BreachMarkers.Add(Entry);
 		}
 	}
+
+	// M1: Periodic ambient NPC overhead speech bubbles (data.zoneBark.<mapId>.<i> & escort NPC line).
+	if (Snap.zone.mapId != BarkZoneId)
+	{
+		BarkZoneId = Snap.zone.mapId;
+		ActiveBark.Reset();
+		BarkIndex = 0;
+		NextBarkAt = Ctx->Now() + 6.0;
+	}
+	const double NowSec = Ctx->Now();
+	if (!Snap.cinematic && !ActiveBark.IsSet() && NowSec >= NextBarkAt)
+	{
+		NextBarkAt = NowSec + Random.FRandRange(13.0f, 18.0f);
+		// Priority 1: Active escort NPC bark if escorting and near the hero.
+		bool bScheduled = false;
+		if (Snap.escort != nullptr && Snap.escort->active && !Snap.escort->questId.empty())
+		{
+			const std::string EscortKey = "data.escortNpc." + Snap.escort->questId + ".line";
+			if (Ctx->HasKey(EscortKey))
+			{
+				for (const TPair<uint32, FLabel>& Pair : Labels)
+				{
+					if (Pair.Value.Desc.Kind == EAbyssWorldWidgetKind::Escort && Pair.Value.bPresent && Pair.Value.bVisible)
+					{
+						FNpcBark Bark;
+						Bark.Entity = Pair.Key;
+						Bark.Text = Ctx->LocStr(EscortKey);
+						Bark.Start = NowSec;
+						Bark.Duration = 4.6;
+						ActiveBark = MoveTemp(Bark);
+						bScheduled = true;
+						break;
+					}
+				}
+			}
+		}
+		// Priority 2: Nearby visible camp/field NPC speaking a zone bark line.
+		if (!bScheduled)
+		{
+			TArray<FString> BarkLines;
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const std::string Key = "data.zoneBark." + Snap.zone.mapId + "." + std::to_string(i);
+				if (Ctx->HasKey(Key))
+				{
+					BarkLines.Add(Ctx->LocStr(Key));
+				}
+			}
+			if (BarkLines.Num() > 0)
+			{
+				abyss::EntityId BestNpc = abyss::kNoEntity;
+				double BestDistSq = 12.0 * 12.0;  // within 12 tiles of hero
+				for (const abyss::NpcView& Npc : Snap.npcs)
+				{
+					const double DSq = abyss::DistSq(Snap.hero.pos, Npc.pos);
+					if (DSq < BestDistSq)
+					{
+						if (const FLabel* L = Labels.Find(Npc.id); L != nullptr && L->bPresent && L->bVisible)
+						{
+							BestDistSq = DSq;
+							BestNpc = Npc.id;
+						}
+					}
+				}
+				if (BestNpc != abyss::kNoEntity)
+				{
+					FNpcBark Bark;
+					Bark.Entity = BestNpc;
+					Bark.Text = BarkLines[BarkIndex % BarkLines.Num()];
+					Bark.Start = NowSec;
+					Bark.Duration = 4.2;
+					++BarkIndex;
+					ActiveBark = MoveTemp(Bark);
+				}
+			}
+		}
+	}
 }
 
 void SAbyssWorldLayer::HandleQuestUpdate(const abyss::EvQuestUpdate& Update, const abyss::Snapshot& Snap)
@@ -1025,6 +1102,7 @@ int32 SAbyssWorldLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		}
 	}
 	PaintBreachMarkers(P, LocalSize, Now);
+	PaintNpcBarks(P, LocalSize, Now);
 	PaintGroundLabels(P, LocalSize, Now);
 	// Floats always paint above the labels.
 	P.NextLayer();
@@ -1062,6 +1140,53 @@ int32 SAbyssWorldLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 		}
 	}
 	return P.Layer;
+}
+
+void SAbyssWorldLayer::PaintNpcBarks(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const
+{
+	if (!ActiveBark.IsSet())
+	{
+		return;
+	}
+	const double T = Now - ActiveBark->Start;
+	if (T < 0.0 || T > ActiveBark->Duration)
+	{
+		ActiveBark.Reset();
+		return;
+	}
+	const FLabel* Speaker = Labels.Find(ActiveBark->Entity);
+	if (Speaker == nullptr || !Speaker->bPresent || !Speaker->bHasFrame || !Speaker->bVisible)
+	{
+		return;
+	}
+	FVector2D Anchor;
+	if (!Project(Speaker->Overhead, Anchor, LocalSize))
+	{
+		return;
+	}
+	if (Anchor.X < -180.0 || Anchor.Y < -80.0 || Anchor.X > LocalSize.X + 180.0 || Anchor.Y > LocalSize.Y + 80.0)
+	{
+		return;
+	}
+	const float In = AbyssEase::Clamp01(static_cast<float>(T / 0.25));
+	const float Out = T > (ActiveBark->Duration - 0.45)
+		? 1.f - AbyssEase::Clamp01(static_cast<float>((T - (ActiveBark->Duration - 0.45)) / 0.45))
+		: 1.f;
+	const float Alpha = In * Out;
+	if (Alpha <= 0.01f)
+	{
+		return;
+	}
+	const FSlateFontInfo Font = Ctx->Style().Body(12.f, false, 1);
+	const FVector2D TextSize = FAbyssPainter::Measure(ActiveBark->Text, Font);
+	const FVector2D BoxSize(TextSize.X + 20.0, TextSize.Y + 12.0);
+	const FVector2D Pos(Anchor.X - BoxSize.X * 0.5, Anchor.Y - 36.0 - BoxSize.Y);
+	FAbyssPainter Faded = P;
+	Faded.Tint = P.Tint * FLinearColor(1.f, 1.f, 1.f, Alpha);
+	const FAbyssUiPalette& C = Ctx->Style().Colors();
+	Faded.RoundBox(Pos, BoxSize, FLinearColor(0.07f, 0.06f, 0.05f, 0.88f), 5.f, FAbyssUiStyle::WithAlpha(C.Gold, 0.8f), 1.2f);
+	Faded.TextCentered(Pos + BoxSize * 0.5, ActiveBark->Text, Font, C.Parchment);
+	P.Layer = Faded.Layer;
 }
 
 void SAbyssWorldLayer::PaintBreachMarkers(FAbyssPainter& P, const FVector2D& LocalSize, double Now) const
@@ -1257,8 +1382,8 @@ void SAbyssWorldLayer::PaintGroundLabels(FAbyssPainter& P, const FVector2D& Loca
 		// label from 2 tiles (DECISIONS R17).
 		In.bAltHeld = bAltHeld;
 		In.HeroDistanceTiles = bHeroKnown ? FVector::Dist2D(Label.Feet, HeroGround) / AbyssUnits::TileUU : 1.0e9;
-		In.bRareOrBetter = Label.Quality == abyss::ItemQuality::Rare || Label.Quality == abyss::ItemQuality::Legendary
-			|| Label.Quality == abyss::ItemQuality::Set;
+		In.bLegendaryOrSet = Label.Quality == abyss::ItemQuality::Legendary || Label.Quality == abyss::ItemQuality::Set;
+		In.bRareOrBetter = Label.Quality == abyss::ItemQuality::Rare || In.bLegendaryOrSet;
 		In.AgeSec = Now - Label.CreatedAt;
 		if (!ShouldShow(In))
 		{
@@ -1272,8 +1397,8 @@ void SAbyssWorldLayer::PaintGroundLabels(FAbyssPainter& P, const FVector2D& Loca
 		}
 		FCandidate& Candidate = Candidates.AddDefaulted_GetRef();
 		Candidate.Label = &Label;
-		Candidate.Font = Ctx->Style().Body(static_cast<float>(Label.NameFontPx), true, 2);
-		Candidate.bPlate = bAltHeld || In.bHovered;
+		Candidate.Font = Ctx->Style().Body(static_cast<float>(In.bLegendaryOrSet ? Label.NameFontPx + 1 : Label.NameFontPx), true, 2);
+		Candidate.bPlate = bAltHeld || In.bHovered || In.bLegendaryOrSet;
 		const FVector2D TextSize = FAbyssPainter::Measure(Label.Name, Candidate.Font);
 		const double Pad = Candidate.bPlate ? PlatePaddingPx : 0.0;
 		FItem& Item = Items.AddDefaulted_GetRef();

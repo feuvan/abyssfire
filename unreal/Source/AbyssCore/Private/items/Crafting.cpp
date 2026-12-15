@@ -92,16 +92,28 @@ void CrfSpendMaterials(const DataStore& data, std::vector<ItemInstance>& bag, co
             bag.end());
 }
 
-const ItemInstance* CrfFindAnywhere(const Inventory& inv, std::string_view uid, bool& inBag) {
+const ItemInstance* CrfFindAnywhere(const Inventory& inv, std::string_view uid, bool& inBag, bool& isEquipped) {
   inBag = false;
+  isEquipped = false;
   if (const ItemInstance* it = inv.FindInBag(uid)) {
     inBag = true;
     return it;
   }
   for (const auto& e : inv.Equipment()) {
-    if (e.has_value() && e->uid == uid) return &*e;
+    if (e.has_value() && e->uid == uid) {
+      isEquipped = true;
+      return &*e;
+    }
   }
   return inv.FindInStash(uid);
+}
+
+ItemInstance* CrfFindMutableBagOrEquip(Inventory& inv, std::string_view uid) {
+  if (ItemInstance* it = inv.FindInBagMutable(uid)) return it;
+  for (auto& e : inv.MutableEquipment()) {
+    if (e.has_value() && e->uid == uid) return &*e;
+  }
+  return nullptr;
 }
 
 void CrfAffixRange(const CraftingDef& c, ItemQuality q, int32_t& lo, int32_t& hi) {
@@ -177,7 +189,8 @@ CraftCheck CheckCraft(const DataStore& data, CraftAction action, std::string_vie
                       int64_t gold) {
   CraftCheck c;
   bool inBag = false;
-  const ItemInstance* item = CrfFindAnywhere(inv, itemUid, inBag);
+  bool isEquipped = false;
+  const ItemInstance* item = CrfFindAnywhere(inv, itemUid, inBag, isEquipped);
   if (item == nullptr) {
     c.reason = CraftFail::NotInBag;
     return c;
@@ -197,7 +210,9 @@ CraftCheck CheckCraft(const DataStore& data, CraftAction action, std::string_vie
     return c;
   }
   c.cost = cost;
-  if (!inBag) {
+  // M3: Allow Forge-on-Equipped for Reforge/Upgrade/Socket; keep Salvage bag-only so worn gear isn't accidentally destroyed!
+  const bool allowedLocation = inBag || (isEquipped && action != CraftAction::Salvage);
+  if (!allowedLocation) {
     c.reason = CraftFail::NotInBag;
     return c;
   }
@@ -262,7 +277,7 @@ CraftResult PerformCraft(const LootContext& ctx, CraftAction action, std::string
       break;
     }
     case CraftAction::Reforge: {
-      ItemInstance* item = inv.FindInBagMutable(itemUid);
+      ItemInstance* item = CrfFindMutableBagOrEquip(inv, itemUid);
       if (item == nullptr) break;
       int32_t lo = 0;
       int32_t hi = 0;
@@ -274,7 +289,7 @@ CraftResult PerformCraft(const LootContext& ctx, CraftAction action, std::string
       break;
     }
     case CraftAction::Upgrade: {
-      ItemInstance* item = inv.FindInBagMutable(itemUid);
+      ItemInstance* item = CrfFindMutableBagOrEquip(inv, itemUid);
       if (item == nullptr) break;
       const std::optional<ItemQuality> next = CraftUpgradeTarget(item->quality);
       if (!next.has_value()) break;
@@ -290,7 +305,7 @@ CraftResult PerformCraft(const LootContext& ctx, CraftAction action, std::string
       break;
     }
     case CraftAction::Socket: {
-      ItemInstance* item = inv.FindInBagMutable(itemUid);
+      ItemInstance* item = CrfFindMutableBagOrEquip(inv, itemUid);
       if (item != nullptr) item->bonusSockets += 1;
       break;
     }

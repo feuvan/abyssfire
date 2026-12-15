@@ -9,6 +9,14 @@
       "dialogue": ["每把剑的柄脚都刻着名字。剑我熔了，名字留给队长。"],
       "lines": [
         {
+          "key": "data.npc.blacksmith.choice.rf_s3_returned_tags",
+          "when": {"flag": "rf_s3_returned_tags"}
+        },
+        {
+          "key": "data.npc.blacksmith.choice.rf_s3_kept_silver",
+          "when": {"flag": "rf_s3_kept_silver"}
+        },
+        {
           "key": "data.npc.blacksmith.after.q_rf_tag_thief",
           "when": {"quest": "q_rf_tag_thief", "state": "turnedIn"}
         },
@@ -65,6 +73,14 @@
       "dialogue": ["坑里爬出来的。能站着，就能拿刀。"],
       "lines": [
         {
+          "key": "data.npc.quest_elder.choice.rf_s4_gave_serin",
+          "when": {"flag": "rf_s4_gave_serin"}
+        },
+        {
+          "key": "data.npc.quest_elder.choice.rf_s4_gave_corran",
+          "when": {"flag": "rf_s4_gave_corran"}
+        },
+        {
           "key": "data.npc.quest_elder.after.q_rf_oathless",
           "when": {"quest": "q_rf_oathless", "state": "turnedIn"}
         },
@@ -88,6 +104,14 @@
       "dialogue": ["新来的？手给我看看。……烫过的。行，不是执灯的手。"],
       "lines": [
         {
+          "key": "data.npc.quest_scout.choice.hw_s4_cut_tam",
+          "when": {"flag": "hw_s4_cut_tam"}
+        },
+        {
+          "key": "data.npc.quest_scout.choice.hw_s4_left_tam",
+          "when": {"flag": "hw_s4_left_tam"}
+        },
+        {
           "key": "data.npc.quest_scout.after.q_talk_hermit",
           "when": {"quest": "q_talk_hermit", "state": "turnedIn"}
         },
@@ -106,6 +130,14 @@
         {
           "key": "data.npc.forest_hermit.active.q_ancient_relic",
           "when": {"quest": "q_ancient_relic", "state": "active"}
+        },
+        {
+          "key": "data.npc.forest_hermit.choice.hw_s4_cut_tam",
+          "when": {"flag": "hw_s4_cut_tam"}
+        },
+        {
+          "key": "data.npc.forest_hermit.choice.hw_s4_left_tam",
+          "when": {"flag": "hw_s4_left_tam"}
         },
         {
           "key": "data.npc.forest_hermit.after.q_seal_dark_source",
@@ -205,6 +237,66 @@
       "dialogueTreeId": null,
       "nameKey": "data.npc.merchant_desert.name"
     },
+    "merchant_dwarf": {
+      "id": "merchant_dwarf",
+      "name": "矮人补给官·博林",
+      "type": "merchant",
+      "dialogue": ["暴雪封山了，药水和卷轴省着点用。", "只要你肯付金币，炉火旁永远有热汤和补给。"],
+      "shopItems": [
+        "c_hp_potion_m",
+        "c_hp_potion_l",
+        "c_mp_potion_m",
+        "c_antidote",
+        "g_ruby_1",
+        "g_sapphire_1",
+        "g_emerald_1",
+        "g_topaz_1"
+      ],
+      "dialogueTreeId": null,
+      "nameKey": "data.npc.merchant_dwarf.name"
+    },
+    "stash_dwarf": {
+      "id": "stash_dwarf",
+      "name": "铁砧库管·格伦",
+      "type": "stash",
+      "dialogue": ["铁砧堡的石库连龙息都烧不穿，放心寄放吧。"],
+      "dialogueTreeId": null,
+      "nameKey": "data.npc.stash_dwarf.name"
+    },
+    "stash_desert": {
+      "id": "stash_desert",
+      "name": "沙海仓管·法里德",
+      "type": "stash",
+      "dialogue": ["风沙盖不住我的驼箱，你的战利品我替你锁好。"],
+      "dialogueTreeId": null,
+      "nameKey": "data.npc.stash_desert.name"
+    },
+    "blacksmith_abyss": {
+      "id": "blacksmith_abyss",
+      "name": "余烬铸匠·维克",
+      "type": "blacksmith",
+      "dialogue": ["裂隙边缘的炉火够烈——拿最硬的料来，我们锻把能弑神的刃。"],
+      "shopItems": [
+        "w_battle_axe",
+        "w_arcane_staff",
+        "w_iron_shield",
+        "a_chain_mail",
+        "a_iron_helm",
+        "a_chain_gloves",
+        "a_chain_boots",
+        "a_heavy_belt"
+      ],
+      "dialogueTreeId": null,
+      "nameKey": "data.npc.blacksmith_abyss.name"
+    },
+    "stash_abyss": {
+      "id": "stash_abyss",
+      "name": "守望者军械官·赛拉斯",
+      "type": "stash",
+      "dialogue": ["所有踏入裂隙的守夜人都把遗物存在这里——希望你是回来取走它们的那一个。"],
+      "dialogueTreeId": null,
+      "nameKey": "data.npc.stash_abyss.name"
+    },
     "plains_herbalist": {
       "id": "plains_herbalist",
       "name": "军医玛勒",
@@ -232,6 +324,17 @@
       "name": "逃兵柯兰",
       "type": "quest",
       "dialogue": ["我跑了，我活下来了。这两件事，哪件更丢人？"],
+      "lines": [
+        {
+          "key": "data.npc.plains_wanderer.choice.rf_s4_gave_corran",
+          "when": {"flag": "rf_s4_gave_corran"}
+        },
+        {
+          "key": "data.npc.plains_wanderer.choice.rf_s4_gave_serin",
+          "when": {"flag": "rf_s4_gave_serin"}
+        },
+        {"key": "data.npc.plains_wanderer.dialogue.0"}
+      ],
       "quests": ["q_rf_oathless"],
       "dialogueTreeId": null,
       "nameKey": "data.npc.plains_wanderer.name"

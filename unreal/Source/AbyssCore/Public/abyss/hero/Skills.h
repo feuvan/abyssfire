@@ -100,6 +100,7 @@ class ABYSS_API SkillBook {
   void ResetCooldowns();
   // 3A Action-RPG: reduces every active cooldown ready time by `deltaMs` (Perfect-Dodge CDR, Mage Awakening 2x tick).
   void ReduceAllCooldowns(double deltaMs, double nowMs);
+  void ReduceCooldown(int32_t index, double deltaMs, double nowMs);
 
   // ---- 3A Rank-5 Skill Morphs & Respec (Wave 1) ----
   // Morph branch: 0 = None, 1 = BranchA (Power/AoE), 2 = BranchB (Tempo/Poise).

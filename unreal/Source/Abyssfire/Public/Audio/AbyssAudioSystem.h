@@ -482,6 +482,16 @@ private:
 	double LastFootNotifySec = -1000.0;
 	double LastFootstepSec = -1000.0;
 	FName HeroSurface;
+	FName HeroTileName;
+	FName CurrentZoneTheme;
+	bool bInSubterraneanZone = false;
+	float CurrentReverbSendMin = 0.12f;
+	float CurrentReverbSendMax = 0.22f;
+	float CurrentLpfRadiusMin = 700.f;
+	float CurrentLpfRadiusMax = 2400.f;
+	float CurrentLpfFreqAtMax = 2800.f;
+	float CurrentAmbiencePitch = 1.0f;
+	float CurrentAmbienceLpfHz = 18000.f;
 	int32 LastFootstepVariant = INDEX_NONE;
 	double LastPreviewSec = -1000.0;
 	bool bInSession = false;

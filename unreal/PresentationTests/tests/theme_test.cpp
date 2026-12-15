@@ -512,17 +512,18 @@ TEST_SUITE("theme")
 		CHECK(Dawn.LightScale == doctest::Approx(0.22));
 		CHECK(MoodAt("emerald_plains", Rim.center.col, Rim.center.row, true).Ambience == "sparks");
 
-		// Web zones: today's mood, weather and formula light scale; no tint, no override, chapter state ignored.
+		// Web zones (M1): honor authored weather types (snow/sand/ember_storm) and weather tints across all chapters.
 		struct FWeb
 		{
 			const char* Zone;
 			abyss::MapTheme Mood;
 			const char* Ambience;
+			bool bHasTint;
 		};
-		for (const FWeb& Web : { FWeb{ "anvil_mountains", abyss::MapTheme::Mountain, "dust_motes" },
-				 FWeb{ "scorching_desert", abyss::MapTheme::Desert, "dust_motes" },
-				 FWeb{ "abyss_rift", abyss::MapTheme::Abyss, "sparks" },
-				 FWeb{ "ember_tower", abyss::MapTheme::Plains, "pollen" } })
+		for (const FWeb& Web : { FWeb{ "anvil_mountains", abyss::MapTheme::Mountain, "snow", true },
+				 FWeb{ "scorching_desert", abyss::MapTheme::Desert, "sand", true },
+				 FWeb{ "abyss_rift", abyss::MapTheme::Abyss, "ember_storm", false },
+				 FWeb{ "ember_tower", abyss::MapTheme::Plains, "pollen", true } })
 		{
 			const std::string ZoneName(Web.Zone);
 			CAPTURE(ZoneName);
@@ -535,7 +536,7 @@ TEST_SUITE("theme")
 				CHECK_FALSE(S.bLightScaleOverride);
 				CHECK(S.LightScale == doctest::Approx(FormulaLightScale(MoodDef(Web.Mood).ambient, MoodDef(Web.Mood).ambientAlpha)));
 				CHECK(S.Ambience == Web.Ambience);
-				CHECK_FALSE(S.bHasTint);   // their weather tints exist (ember_tower #FFE8A0) but stay unused
+				CHECK(S.bHasTint == Web.bHasTint);
 			}
 		}
 
@@ -547,7 +548,7 @@ TEST_SUITE("theme")
 		Floor.bHasHero = true;
 		const FMoodState FloorMood = EffectiveMood(Floor);
 		CHECK(FloorMood.Base == abyss::MapTheme::Abyss);
-		CHECK(FloorMood.Ambience == "sparks");
+		CHECK(FloorMood.Ambience == "ember_storm");
 		CHECK_FALSE(FloorMood.bHasTint);
 	}
 

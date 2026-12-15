@@ -421,9 +421,8 @@ HomesteadTower::TickResult HomesteadTower::Tick(double dtMs) {
 }
 
 bool HomesteadTower::OnEnterTower() {
-  const bool had = blessing_.has_value();
-  blessing_.reset();
-  return had;
+  // M1: Preserve active Altar Blessings across Tower visits (returning to sell/craft no longer wipes paid blessings).
+  return false;
 }
 
 void HomesteadTower::WriteSave(SaveHomestead& out) const {

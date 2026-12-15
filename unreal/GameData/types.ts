@@ -339,6 +339,8 @@ export interface RemakePermanentReward {
 export interface QuestReward extends Web.QuestReward {
   /** [W1] i18n keys labelling `choices` slot by slot (same length). Feature `quest.choiceLabels`. */
   choiceLabels?: string[];
+  /** [M4] World flags set when turning in the corresponding `choices` slot (same length; '' = no flag). Feature `quest.choiceFlags`. */
+  choiceFlags?: string[];
   /** [W2] Permanent reward (K6). Feature `quest.permanentRewards`. */
   permanent?: RemakePermanentReward;
 }

@@ -74,6 +74,32 @@
         "chapterFinaleCutscene": "cs_tf_finale",
         "dawnFlag": "hw_chapter_dawn",
         "decision": "M7, DR18"
+      },
+      {
+        "zone": "anvil_mountains",
+        "storyBoss": {
+          "monsterId": "mountain_troll",
+          "oncePerVisit": true,
+          "notAfterQuestTurnIn": "q_kill_stone_guardian",
+          "farmableAfterChapter": true
+        },
+        "chapterCompleteQuest": "q_kill_stone_guardian",
+        "chapterFinaleCutscene": "cs_am_finale",
+        "dawnFlag": "am_chapter_dawn",
+        "decision": "M7, DR18"
+      },
+      {
+        "zone": "scorching_desert",
+        "storyBoss": {
+          "monsterId": "phoenix",
+          "oncePerVisit": true,
+          "notAfterQuestTurnIn": "q_seal_fire_rift",
+          "farmableAfterChapter": true
+        },
+        "chapterCompleteQuest": "q_seal_fire_rift",
+        "chapterFinaleCutscene": "cs_sd_finale",
+        "dawnFlag": "sd_chapter_dawn",
+        "decision": "M7, DR18"
       }
     ],
     "dormantRespawn": {"heroFartherThan": 16, "retryMs": 5000, "decision": "DR18"},

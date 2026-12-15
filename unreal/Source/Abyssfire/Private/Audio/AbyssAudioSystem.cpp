@@ -553,17 +553,23 @@ USoundAttenuation* UAbyssAudioSystem::GetSpatialAttenuation()
 {
 	if (!IsValid(SpatialAttenuation))
 	{
-		// A4: panning only. No distance attenuation, no air absorption, no focus / occlusion / reverb sends: the virtual
-		// emitter (ComputeVirtualEmitter) carries only the direction.
 		SpatialAttenuation = NewObject<USoundAttenuation>(this, TEXT("AbyssSpatialPanning"));
-		FSoundAttenuationSettings& Settings = SpatialAttenuation->Attenuation;
-		Settings.bAttenuate = false;
-		Settings.bSpatialize = true;
-		Settings.bAttenuateWithLPF = false;
-		Settings.bEnableListenerFocus = false;
-		Settings.bEnableOcclusion = false;
-		Settings.bEnableReverbSend = false;
 	}
+	FSoundAttenuationSettings& Settings = SpatialAttenuation->Attenuation;
+	Settings.bAttenuate = false;
+	Settings.bSpatialize = true;
+	// M4.1: Soft air-absorption LPF & zone-aware acoustic reverb send (open plains / forest canopy / subterranean crypt).
+	Settings.bAttenuateWithLPF = true;
+	Settings.LPFRadiusMin = CurrentLpfRadiusMin;
+	Settings.LPFRadiusMax = CurrentLpfRadiusMax;
+	Settings.LPFFrequencyAtMin = 20000.f;
+	Settings.LPFFrequencyAtMax = CurrentLpfFreqAtMax;
+	Settings.bEnableListenerFocus = false;
+	Settings.bEnableOcclusion = false;
+	Settings.bEnableReverbSend = true;
+	Settings.ReverbSendMethod = EReverbSendMethod::Linear;
+	Settings.ReverbWetLevelMin = CurrentReverbSendMin;
+	Settings.ReverbWetLevelMax = CurrentReverbSendMax;
 	return SpatialAttenuation;
 }
 
@@ -1829,6 +1835,25 @@ void UAbyssAudioSystem::HandleZone(const abyss::EvZone& Event)
 			Remake->bEmittersDirty = true;
 			Remake->bZoneTransition = false;
 		}
+		// M4.1: Update spatial acoustics (reverb send + LPF + ambience pitch/filter sculpting) for the entered zone.
+		{
+			const abyss::Snapshot* Snap = GI ? GI->GetSnapshot() : nullptr;
+			const std::string ThemeStr = Snap ? std::string(abyss::EnumName(Snap->zone.theme)) : std::string();
+			const bool bSub = Snap ? Snap->zone.subDungeon.inside : false;
+			const bool bLab = Snap ? Snap->labyrinth.active : false;
+			const AbyssAmbienceRules::AcousticSpec Spec = AbyssAmbienceRules::AcousticSpecForZone(
+				Event.mapId, ThemeStr, bSub, bLab);
+			CurrentZoneTheme = AbyssAudioSystemPrivate::ToName(ThemeStr);
+			bInSubterraneanZone = bSub || bLab || Event.mapId.rfind("sub_", 0) == 0;
+			CurrentReverbSendMin = Spec.reverbSendMin;
+			CurrentReverbSendMax = Spec.reverbSendMax;
+			CurrentLpfRadiusMin = Spec.lpfRadiusMin;
+			CurrentLpfRadiusMax = Spec.lpfRadiusMax;
+			CurrentLpfFreqAtMax = Spec.lpfFreqAtMax;
+			CurrentAmbiencePitch = Spec.ambiencePitch;
+			CurrentAmbienceLpfHz = Spec.ambienceLpfHz;
+			GetSpatialAttenuation();
+		}
 		if (Asset.IsNone())
 		{
 			StopAmbience(Manifest.Ambience.FadeOutSec);
@@ -1848,6 +1873,13 @@ void UAbyssAudioSystem::StartAmbience(FName Asset)
 {
 	if (Asset == CurrentAmbience && AbyssAudioSystemPrivate::IsSounding(AmbienceComponent))
 	{
+		// M4.1: Even when reusing the same base bed asset across chapters, update biome pitch & LPF sculpting.
+		AmbienceComponent->SetPitchMultiplier(CurrentAmbiencePitch);
+		AmbienceComponent->SetLowPassFilterEnabled(CurrentAmbienceLpfHz < 16000.f);
+		if (CurrentAmbienceLpfHz < 16000.f)
+		{
+			AmbienceComponent->SetLowPassFilterFrequency(CurrentAmbienceLpfHz);
+		}
 		return;
 	}
 	USoundBase* Sound = GetSound(Asset, AbyssAudioSystemPrivate::AmbienceFolder);
@@ -1858,7 +1890,7 @@ void UAbyssAudioSystem::StartAmbience(FName Asset)
 	}
 	if (!IsValid(AmbienceComponent) || AmbienceComponent->GetWorld() != AudioWorld)
 	{
-		AmbienceComponent = UGameplayStatics::CreateSound2D(AudioWorld, Sound, 1.f, 1.f, 0.f, nullptr, true, false);
+		AmbienceComponent = UGameplayStatics::CreateSound2D(AudioWorld, Sound, 1.f, CurrentAmbiencePitch, 0.f, nullptr, true, false);
 		if (AmbienceComponent == nullptr)
 		{
 			return;
@@ -1874,6 +1906,12 @@ void UAbyssAudioSystem::StartAmbience(FName Asset)
 	const FAbyssAudioAssetDef* Def = Manifest.FindAsset(Asset);
 	AmbienceAssetGain = Def ? Def->Gain : 1.f;
 	CurrentAmbience = Asset;
+	AmbienceComponent->SetPitchMultiplier(CurrentAmbiencePitch);
+	AmbienceComponent->SetLowPassFilterEnabled(CurrentAmbienceLpfHz < 16000.f);
+	if (CurrentAmbienceLpfHz < 16000.f)
+	{
+		AmbienceComponent->SetLowPassFilterFrequency(CurrentAmbienceLpfHz);
+	}
 	AmbienceComponent->SetVolumeMultiplier(AmbienceGain());
 	// A random start point: zone re-entries do not always open on the same gust / bird.
 	const float Length = Def && Def->LengthSec > 0.f ? Def->LengthSec : 0.f;
@@ -2237,6 +2275,9 @@ void UAbyssAudioSystem::HandleFrame(const abyss::Snapshot& Snap, const FAbyssFra
 	bHeroAlive = Snap.hero.life == abyss::HeroLife::Alive;
 
 	HeroSurface = NAME_None;
+	HeroTileName = NAME_None;
+	CurrentZoneTheme = AbyssAudioSystemPrivate::ToName(abyss::EnumName(Snap.zone.theme));
+	bInSubterraneanZone = Snap.zone.subDungeon.inside || Snap.labyrinth.active;
 	if (const abyss::ZoneGrid* Grid = Snap.zone.grid)
 	{
 		const int32 Col = FMath::FloorToInt32(HeroTile.X + 0.5);
@@ -2244,6 +2285,7 @@ void UAbyssAudioSystem::HandleFrame(const abyss::Snapshot& Snap, const FAbyssFra
 		if (Grid->InBounds(Col, Row))
 		{
 			const FName TileName = AbyssAudioSystemPrivate::ToName(abyss::EnumName(Grid->Tile(Col, Row)));
+			HeroTileName = TileName;
 			if (const FName* Surface = Manifest.Footsteps.TileSurface.Find(TileName))
 			{
 				HeroSurface = *Surface;
@@ -2544,7 +2586,17 @@ void UAbyssAudioSystem::PlayFootstep()
 	{
 		return;
 	}
-	const TArray<FName>* Variants = Manifest.Footsteps.Surfaces.Find(SurfaceUnderHero());
+	// M4.1: Biome & tile-aware footstep selection (water splash, snow crunch, desert sand, abyss ash, echoing crypt stone).
+	const std::string ThemeStd = AbyssAudioSystemPrivate::ToStd(CurrentZoneTheme);
+	const std::string TileStd = AbyssAudioSystemPrivate::ToStd(HeroTileName);
+	const AbyssAmbienceRules::FootstepSpec Spec = AbyssAmbienceRules::FootstepForTileAndTheme(
+		ThemeStd, TileStd, bInSubterraneanZone);
+	const FName BankName = FName(ANSI_TO_TCHAR(Spec.surfaceBank));
+	const TArray<FName>* Variants = Manifest.Footsteps.Surfaces.Find(BankName);
+	if (Variants == nullptr || Variants->Num() == 0)
+	{
+		Variants = Manifest.Footsteps.Surfaces.Find(SurfaceUnderHero());
+	}
 	if (Variants == nullptr || Variants->Num() == 0)
 	{
 		return;
@@ -2562,7 +2614,12 @@ void UAbyssAudioSystem::PlayFootstep()
 		return;
 	}
 	const FAbyssAudioAssetDef* Def = Manifest.FindAsset(Asset);
-	PlayOneShot(Sound, (Def ? Def->Gain : 1.f) * Manifest.Footsteps.Gain * SfxBusGain(), /*bSpatial*/ false, HeroTile);
+	const float Gain = (Def ? Def->Gain : 1.f) * Manifest.Footsteps.Gain * Spec.gainMul * SfxBusGain();
+	UAudioComponent* Comp = PlayOneShot(Sound, Gain, /*bSpatial*/ Spec.bSpatialReverb, HeroTile);
+	if (IsValid(Comp))
+	{
+		Comp->SetPitchMultiplier(Spec.pitchMul * Random.FRandRange(0.94f, 1.06f));
+	}
 	LastFootstepSec = NowSec;
 }
 

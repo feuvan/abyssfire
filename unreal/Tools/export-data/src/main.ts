@@ -95,7 +95,7 @@ type TableOut = TableResult[] | { tables: TableResult[]; golden: GoldenFile[] };
  * tables/world.ts and tables/setpieces.ts.
  */
 export const REMAKE_SCHEMA: readonly string[] = [
-  'quest.progressKey', 'quest.choiceLabels', 'quest.defendWaves', 'quest.defendApproach',
+  'quest.progressKey', 'quest.choiceLabels', 'quest.choiceFlags', 'quest.defendWaves', 'quest.defendApproach',
   'map.sealedEntrances', 'map.presentationTheme', 'map.regions',
   'map.spawnAt',
   'story.focusAnim',

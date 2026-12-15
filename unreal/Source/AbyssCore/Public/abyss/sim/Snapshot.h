@@ -117,6 +117,9 @@ struct HeroView {
   int32_t armorUnlockedTier = 1;
   int32_t armorCosmeticTier = 0;
   int32_t breachShards = 0;
+  // M2 (2.A): Rogue Combo Points (0..5) for distinct 3-class resource loop.
+  int32_t comboPoints = 0;
+  int32_t maxComboPoints = 5;
 };
 
 struct MonsterView {
@@ -344,10 +347,12 @@ enum class MarkerKind : uint8_t {
   // Wave 3 (appended): a Breach Fissure world marker (`id` = dedicated fissure entity id, `key` = fissureId string,
   // `armed` = dormant & interactable, `sealed` = already sealed).
   BreachFissure,
+  // M4.2 (appended): an interactive World Shrine (`id` = dedicated 0x60000000+ id, `key` = "shrine_fury" etc.).
+  WorldShrine,
 };
 ABYSS_ENUM_STRINGS(MarkerKind, "gatherNode", "clue", "questItemPickup", "lorePickup", "hiddenReward", "soulEcho",
                    "escortNpc", "defendTarget", "eventProp", "storyDecoration", "exit", "camp", "subDungeonEntrance",
-                   "breachFissure")
+                   "breachFissure", "worldShrine")
 
 struct WorldMarkerView {
   EntityId id = kNoEntity;  // kNoEntity for static markers (exits, camps, story decor, sub-dungeon entrances)

@@ -21,8 +21,13 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
     name: '哈尔德·熔剑',
     type: 'blacksmith',
     dialogue: ['每把剑的柄脚都刻着名字。剑我熔了，名字留给队长。'],
-    // After S3: the boy's tag by the forge.
-    lines: [afterTurnIn('blacksmith', 'q_rf_tag_thief'), { key: 'data.npc.blacksmith.dialogue.0' }],
+    // After S3: reactive to the player's moral choice (returned tags to Hald vs melted silver into a ring), plus fallback.
+    lines: [
+      { key: 'data.npc.blacksmith.choice.rf_s3_returned_tags', when: { flag: 'rf_s3_returned_tags' } },
+      { key: 'data.npc.blacksmith.choice.rf_s3_kept_silver', when: { flag: 'rf_s3_kept_silver' } },
+      afterTurnIn('blacksmith', 'q_rf_tag_thief'),
+      { key: 'data.npc.blacksmith.dialogue.0' },
+    ],
     shopItems: ['w_short_sword', 'w_broad_sword', 'w_dagger', 'w_stiletto', 'w_short_bow', 'w_oak_staff', 'w_wooden_shield', 'a_leather_helm', 'a_leather_armor', 'a_leather_gloves', 'a_leather_boots', 'a_leather_belt'],
   },
   merchant: {
@@ -43,8 +48,13 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
     name: '瑟琳·哈洛队长',
     type: 'quest',
     dialogue: ['坑里爬出来的。能站着，就能拿刀。'],
-    // After S4, whichever hand took Harke's head: 「逃兵就是逃兵。……我也是。」
-    lines: [afterTurnIn('quest_elder', 'q_rf_oathless'), { key: 'data.npc.quest_elder.dialogue.0' }],
+    // After S4: reactive to whether Harke's head went to Captain Serin or Corran, plus fallback.
+    lines: [
+      { key: 'data.npc.quest_elder.choice.rf_s4_gave_serin', when: { flag: 'rf_s4_gave_serin' } },
+      { key: 'data.npc.quest_elder.choice.rf_s4_gave_corran', when: { flag: 'rf_s4_gave_corran' } },
+      afterTurnIn('quest_elder', 'q_rf_oathless'),
+      { key: 'data.npc.quest_elder.dialogue.0' },
+    ],
     // The main line and S1 (chapter1.md §7: six quests).
     quests: ['q_rf_burial_detail', 'q_rf_black_blood', 'q_rf_gnawed_field', 'q_rf_ashwheat', 'q_rf_marshal', 'q_rf_last_toll'],
     dialogueTree: DialogueTrees['quest_elder'],
@@ -55,6 +65,8 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
     type: 'quest',
     dialogue: ['新来的？手给我看看。……烫过的。行，不是执灯的手。'],
     lines: [
+      { key: 'data.npc.quest_scout.choice.hw_s4_cut_tam', when: { flag: 'hw_s4_cut_tam' } },
+      { key: 'data.npc.quest_scout.choice.hw_s4_left_tam', when: { flag: 'hw_s4_left_tam' } },
       afterTurnIn('quest_scout', 'q_talk_hermit'),
       { key: 'data.npc.quest_scout.dialogue.0' },
     ],
@@ -68,6 +80,8 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
     dialogue: ['灯我不点了。点着的时候，我看见的都是该吊的人。'],
     lines: [
       { key: 'data.npc.forest_hermit.active.q_ancient_relic', when: { quest: 'q_ancient_relic', state: 'active' } },
+      { key: 'data.npc.forest_hermit.choice.hw_s4_cut_tam', when: { flag: 'hw_s4_cut_tam' } },
+      { key: 'data.npc.forest_hermit.choice.hw_s4_left_tam', when: { flag: 'hw_s4_left_tam' } },
       afterTurnIn('forest_hermit', 'q_seal_dark_source'),
       { key: 'data.npc.forest_hermit.dialogue.0' },
     ],
@@ -112,6 +126,39 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
     dialogue: ['沙漠里水比金子还贵...', '不过我有你需要的一切。'],
     shopItems: ['c_hp_potion_m', 'c_hp_potion_l', 'c_mp_potion_m', 'c_antidote', 'c_tp_scroll', 'c_id_scroll', 'g_ruby_2', 'g_sapphire_2', 'g_diamond_1'],
   },
+  // M5.2: Dedicated Ch3-5 camp NPCs so Knellwatch's lines never leak into later chapters.
+  merchant_dwarf: {
+    id: 'merchant_dwarf',
+    name: '矮人补给官·博林',
+    type: 'merchant',
+    dialogue: ['暴雪封山了，药水和卷轴省着点用。', '只要你肯付金币，炉火旁永远有热汤和补给。'],
+    shopItems: ['c_hp_potion_m', 'c_hp_potion_l', 'c_mp_potion_m', 'c_antidote', 'c_tp_scroll', 'c_id_scroll', 'g_ruby_1', 'g_sapphire_1', 'g_emerald_1', 'g_topaz_1'],
+  },
+  stash_dwarf: {
+    id: 'stash_dwarf',
+    name: '铁砧库管·格伦',
+    type: 'stash',
+    dialogue: ['铁砧堡的石库连龙息都烧不穿，放心寄放吧。'],
+  },
+  stash_desert: {
+    id: 'stash_desert',
+    name: '沙海仓管·法里德',
+    type: 'stash',
+    dialogue: ['风沙盖不住我的驼箱，你的战利品我替你锁好。'],
+  },
+  blacksmith_abyss: {
+    id: 'blacksmith_abyss',
+    name: '余烬铸匠·维克',
+    type: 'blacksmith',
+    dialogue: ['裂隙边缘的炉火够烈——拿最硬的料来，我们锻把能弑神的刃。'],
+    shopItems: ['w_battle_axe', 'w_arcane_staff', 'w_iron_shield', 'a_chain_mail', 'a_iron_helm', 'a_chain_gloves', 'a_chain_boots', 'a_heavy_belt'],
+  },
+  stash_abyss: {
+    id: 'stash_abyss',
+    name: '守望者军械官·赛拉斯',
+    type: 'stash',
+    dialogue: ['所有踏入裂隙的守夜人都把遗物存在这里——希望你是回来取走它们的那一个。'],
+  },
 
   // ─── Zone 1: the Red Field — field NPCs: Marl's dressing station (50,30), Corran's culvert (70,65) ─────────────────
   plains_herbalist: {
@@ -132,6 +179,11 @@ export const NPCDefinitions: Record<string, NPCDefinition> = {
     name: '逃兵柯兰',
     type: 'quest',
     dialogue: ['我跑了，我活下来了。这两件事，哪件更丢人？'],
+    lines: [
+      { key: 'data.npc.plains_wanderer.choice.rf_s4_gave_corran', when: { flag: 'rf_s4_gave_corran' } },
+      { key: 'data.npc.plains_wanderer.choice.rf_s4_gave_serin', when: { flag: 'rf_s4_gave_serin' } },
+      { key: 'data.npc.plains_wanderer.dialogue.0' },
+    ],
     // S4: the bounty on his old sergeant.
     quests: ['q_rf_oathless'],
   },

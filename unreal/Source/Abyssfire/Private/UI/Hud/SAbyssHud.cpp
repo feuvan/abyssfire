@@ -143,7 +143,7 @@ void SAbyssHud::RebuildLayout()
 		Place(Bottom.ToSharedRef(), FAnchors(0.5f, 1.f), FVector2D(0.0, 0.0), FVector2D(0.5, 1.0));
 		Place(CombatLog.ToSharedRef(), FAnchors(0.f, 1.f), FVector2D(12.0, -12.0), FVector2D(0.0, 1.0));
 		Place(DodgePlate.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 12.0), FVector2D(0.0, 0.0));
-		Place(EmberTowerButtonBox.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(142.0, 12.0), FVector2D(0.0, 0.0));
+		Place(EmberTowerButtonBox.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(178.0, 12.0), FVector2D(0.0, 0.0));
 		Place(Buffs.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 44.0), FVector2D(0.0, 0.0));
 		Place(DebugOverlay.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 84.0), FVector2D(0.0, 0.0));
 		Place(TargetFrame.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 10.0), FVector2D(0.5, 0.0));
@@ -311,10 +311,16 @@ void SAbyssHud::SyncHero(const abyss::Snapshot& Snap, double Now, float DeltaSec
 	}
 	S.bDying = Hero.life == abyss::HeroLife::Dying || Hero.hp <= 0.0;
 	S.bLowHp = Hero.lowHp;
+	if (Notices.IsValid())
+	{
+		Notices->SetLowHp(S.bLowHp && !S.bDying && !S.bCinematic, HpRatio);
+	}
 	S.Level = Hero.level;
 	S.Exp = Hero.exp;
 	S.ExpToNext = FMath::Max<int64>(1, Hero.expToNext);
 	S.Gold = Hero.gold;
+	S.Embers = Snap.homesteadView.embers;
+	S.BreachShards = Hero.breachShards;
 	S.FreeStatPoints = Hero.freeStatPoints;
 	S.FreeSkillPoints = Hero.freeSkillPoints;
 	S.Spirit = Hero.spirit;
@@ -322,6 +328,8 @@ void SAbyssHud::SyncHero(const abyss::Snapshot& Snap, double Now, float DeltaSec
 	S.bResonating = Hero.resonating;
 	S.ResonanceRemainingMs = Hero.resonanceRemainingMs;
 	S.ComboStep = Hero.comboStep;
+	S.ComboPoints = Hero.comboPoints;
+	S.MaxComboPoints = FMath::Max(1, Hero.maxComboPoints);
 	S.ActiveWeaponSet = Hero.activeWeaponSet;
 	S.WeaponArchetype = Hero.weaponArchetype;
 	S.bParrying = Hero.parrying;
@@ -550,6 +558,18 @@ void SAbyssHud::SyncMinimapMarkers(const abyss::Snapshot& Snap, double Now)
 	M.DefendTargets.Reset();
 	M.GatherNodes.Reset();
 	M.BreachFissures.Reset();
+	M.LootStars.Reset();
+
+	for (const abyss::GroundItemView& Drop : Snap.groundItems)
+	{
+		if (Drop.quality == abyss::ItemQuality::Legendary || Drop.quality == abyss::ItemQuality::Set)
+		{
+			FAbyssMinimapMarkers::FDot Dot;
+			Dot.Pos = Drop.pos;
+			Dot.Kind = Drop.quality == abyss::ItemQuality::Set ? 1 : 0;
+			M.LootStars.Add(Dot);
+		}
+	}
 
 	for (const abyss::MonsterView& Monster : Snap.monsters)
 	{
@@ -726,12 +746,36 @@ void SAbyssHud::HandleEvent(const abyss::Event& Event, const abyss::Snapshot* Sn
 	{
 		ShowPermanentReward(*Reward);
 	}
+	else if (const abyss::EvStoryDecorFocus* Decor = std::get_if<abyss::EvStoryDecorFocus>(&Event))
+	{
+		if (Notices.IsValid())
+		{
+			if (Decor->decorId.empty())
+			{
+				Notices->SetStoryDecorFocus(FString(), FString());
+			}
+			else if (Decor->showTooltip)
+			{
+				const FString Name = Ctx->NameOr("data.storyDecor." + Decor->decorId + ".name", Decor->decorId);
+				const FString Desc = Ctx->NameOr("data.storyDecor." + Decor->decorId + ".desc", std::string());
+				Notices->SetStoryDecorFocus(Name, Desc);
+			}
+			else
+			{
+				Notices->SetStoryDecorFocus(FString(), FString());
+			}
+		}
+	}
 	else if (const abyss::EvZone* Zone = std::get_if<abyss::EvZone>(&Event))
 	{
 		if (Zone->phase == abyss::EvZone::Phase::Entered)
 		{
 			State->Minimap.NextRefresh = 0.0;
 			bTrackerDirty = true;
+			if (Notices.IsValid())
+			{
+				Notices->SetStoryDecorFocus(FString(), FString());
+			}
 		}
 	}
 }

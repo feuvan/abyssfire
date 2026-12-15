@@ -439,10 +439,11 @@ TEST_SUITE("hero") {
     const Row rows[] = {
         {ClassId::Warrior, 1, 150, 85, 19.6, 9, 2.4, 4.1, 1.55, 1.0, 1.5, 25.6},
         {ClassId::Warrior, 10, 285, 157, 37.6, 18, 2.4, 4.1, 1.55, 1.0, 1.5, 43.6},
-        {ClassId::Mage, 1, 110, 152, 13.2, 7, 1.8, 3.7, 1.55, 0.8, 2.0, 15.2},
-        {ClassId::Mage, 10, 245, 224, 31.2, 16, 1.8, 3.7, 1.55, 0.8, 2.0, 33.2},
-        {ClassId::Rogue, 1, 110, 85, 15.6, 7, 4.2, 6.8, 1.58, 0.8, 1.5, 19.1},
-        {ClassId::Rogue, 10, 245, 157, 33.6, 16, 4.2, 6.8, 1.58, 0.8, 1.5, 37.1},
+        // M2 (2.A): Mage +50% Mana regen (3.0/s); Rogue rapid Energy regen (18.0/s).
+        {ClassId::Mage, 1, 110, 152, 13.2, 7, 1.8, 3.7, 1.55, 0.8, 3.0, 15.2},
+        {ClassId::Mage, 10, 245, 224, 31.2, 16, 1.8, 3.7, 1.55, 0.8, 3.0, 33.2},
+        {ClassId::Rogue, 1, 110, 85, 15.6, 7, 4.2, 6.8, 1.58, 0.8, 18.0, 19.1},
+        {ClassId::Rogue, 10, 245, 157, 33.6, 16, 4.2, 6.8, 1.58, 0.8, 18.0, 37.1},
     };
     const HeroFormulas& f = test::RealData().Classes().formulas;
     for (const Row& row : rows) {

@@ -88,8 +88,8 @@ TEST_SUITE("audio")
 		CHECK(Siege->steps[1].kind == abyss::StoryStepKind::Narrate);
 		CHECK(Row(RowById("finale_dawn_toll")).index == 3);
 		CHECK(Finale->steps[3].kind == abyss::StoryStepKind::Flash);
-		CHECK(Data.Story().prologue.slides.size() == 6);
-		CHECK(Row(RowById("prologue_tolls")).index == 5);
+		CHECK(Data.Story().prologue.slides.size() == 2);
+		CHECK(Row(RowById("prologue_tolls")).index == 1);
 	}
 
 	TEST_CASE("story beats ring the bell")
@@ -102,10 +102,10 @@ TEST_SUITE("audio")
 		CHECK(Cues(MatchStoryStep(Tables(), "cs_rf_herd", "", 2, false)) ==
 			std::vector<std::string>{ "vox_corpseherd_bell" });
 		// A slide matches only slide rows (and a step of the same index never matches a slide row).
-		CHECK(Cues(MatchStoryStep(Tables(), "prologue", "prologue", 5, true)) == std::vector<std::string>{ "bell_toll" });
+		CHECK(Cues(MatchStoryStep(Tables(), "prologue", "prologue", 1, true)) == std::vector<std::string>{ "bell_toll" });
 		CHECK(MatchStoryStep(Tables(), "cs_rf_finale", "", 3, true).empty());
-		CHECK(MatchStoryStep(Tables(), "prologue", "prologue", 4, true).empty());
-		CHECK(MatchStoryStep(Tables(), "epilogue", "epilogue", 5, true).empty());
+		CHECK(MatchStoryStep(Tables(), "prologue", "prologue", 0, true).empty());
+		CHECK(MatchStoryStep(Tables(), "epilogue", "epilogue", 1, true).empty());
 		CHECK(Cues(MatchStoryEnd(Tables(), "cs_rf_brand")) == std::vector<std::string>{ "bell_toll" });
 		CHECK(Cues(MatchStoryEnd(Tables(), "cs_rf_whisper")) == std::vector<std::string>{ "bell_toll" });
 		CHECK(MatchStoryEnd(Tables(), "cs_rf_siege").empty());

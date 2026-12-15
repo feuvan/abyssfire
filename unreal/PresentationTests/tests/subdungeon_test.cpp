@@ -949,8 +949,7 @@ TEST_SUITE("subdungeon")
 
 	TEST_CASE("only the hand-authored sub-dungeon is cut from rock; the generated caves keep the surface's zone rules")
 	{
-		// maps.json has three sub-dungeons and the core calls all three `inside`; void rock, the wall cull, the missing
-		// skirt and the stair belong to the one with an authored map (stage P repair, P-E1).
+		// M5: All three sub-dungeons (Pit, Dwarf Mine, Demon Altar) are now hand-authored and cut from rock.
 		int Authored = 0;
 		int Generated = 0;
 		for (const char* Id : { "sub_rf_pit", "sub_dwarf_mine", "sub_demon_altar" })
@@ -959,15 +958,15 @@ TEST_SUITE("subdungeon")
 			const abyss::SubDungeonDef* Sub = Data().World().FindSubDungeon(Id);
 			REQUIRE(Sub != nullptr);
 			const bool bCut = CutFromRock(true, Sub->hasMap);
-			CHECK(bCut == (std::string_view(Id) == PitId));
+			CHECK(bCut);
 			Authored += bCut ? 1 : 0;
 			Generated += bCut ? 0 : 1;
-			// a cave's deep wall tile still gets its outcrop; the Pit's does not
 			CHECK(BuildsWallBlock(bCut, /*bTouchesOpen*/ false) == !bCut);
 			CHECK(BuildsWallBlock(bCut, /*bTouchesOpen*/ true));
 		}
-		CHECK(Authored == 1);
-		CHECK(Generated == 2);
+		CHECK(Authored == 3);
+		CHECK(Generated == 0);
+		CHECK(!CutFromRock(true, false));   // unauthored caves still keep surface zone rules
 		CHECK(!CutFromRock(false, true));   // the surface, whatever the map
 	}
 

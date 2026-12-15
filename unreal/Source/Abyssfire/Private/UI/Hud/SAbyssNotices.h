@@ -31,6 +31,8 @@ public:
 	void ShowDeath(bool bShow);
 	void ShowToast(const FText& Text, const FLinearColor& Color);
 	void ShowAchievement(const std::string& AchievementId);
+	void SetLowHp(bool bInLowHp, float InHpRatio);
+	void SetStoryDecorFocus(const FString& InName, const FString& InDesc);
 	void Clear();
 
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -68,12 +70,21 @@ private:
 		double Start = -1.0;
 	};
 
+	void PaintLowHpVignette(FAbyssPainter& P, const FVector2D& Size, double Now) const;
+	void PaintStoryDecorPlaque(FAbyssPainter& P, const FVector2D& Size, double Now) const;
 	void PaintLoot(FAbyssPainter& P, const FVector2D& Size, double Now) const;
 	void PaintBanners(FAbyssPainter& P, const FVector2D& Size, double Now) const;
 	void PaintToasts(FAbyssPainter& P, const FVector2D& Size, double Now) const;
 	void PaintAchievement(FAbyssPainter& P, const FVector2D& Size, double Now) const;
 
 	TSharedPtr<FAbyssUiContext> Ctx;
+	bool bLowHpDanger = false;
+	float LowHpRatio = 1.f;
+	FString StoryDecorName;
+	FString StoryDecorDesc;
+	TArray<FString> StoryDecorLines;
+	bool bStoryDecorActive = false;
+	double StoryDecorChangedAt = -100.0;
 	mutable TArray<FLootNotice> Loot;           // newest first
 	mutable TArray<FBanner> Banners;            // centre banners (quest complete / discovery / coming soon), queued
 	mutable TOptional<FBanner> ZoneBanner;

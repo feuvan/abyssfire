@@ -9,12 +9,8 @@
   "prologue": {
     "id": "prologue",
     "slides": [
-      {"title": "story.prologue.1.title", "text": "story.prologue.1.text", "mood": "embers"},
-      {"title": "story.prologue.2.title", "text": "story.prologue.2.text", "mood": "night"},
-      {"title": "story.prologue.3.title", "text": "story.prologue.3.text", "mood": "abyss"},
-      {"title": "story.prologue.4.title", "text": "story.prologue.4.text", "mood": "embers"},
-      {"title": "story.prologue.5.title", "text": "story.prologue.5.text", "mood": "abyss"},
-      {"title": "story.prologue.6.title", "text": "story.prologue.6.text", "mood": "night"}
+      {"title": "story.prologue.1.title", "text": "story.prologue.1.text", "mood": "abyss"},
+      {"title": "story.prologue.2.title", "text": "story.prologue.2.text", "mood": "night"}
     ]
   },
   "chapters": [
@@ -1058,20 +1054,20 @@
     "cameraPanMs": 450,
     "letterboxPx": 78,
     "letterboxMs": 450,
-    "typewriterCps": 38,
-    "chapterHoldMs": 3800,
+    "typewriterCps": 48,
+    "chapterHoldMs": 1400,
     "focusDefaultMs": 900,
     "creditsPxPerSec": 42,
     "phases": {
       "sequence": {
-        "backdropInMs": 900,
-        "moodOutMs": 400,
-        "moodInMs": 500,
-        "slidePartInMs": 900,
-        "slideOutMs": 450,
-        "backdropOutMs": 700
+        "backdropInMs": 600,
+        "moodOutMs": 300,
+        "moodInMs": 400,
+        "slidePartInMs": 650,
+        "slideOutMs": 350,
+        "backdropOutMs": 500
       },
-      "chapter": {"introMs": 3500, "outroMs": 1600},
+      "chapter": {"introMs": 1400, "outroMs": 800},
       "narrate": {"inMs": 1100, "outMs": 650},
       "say": {"inMs": 220, "outMs": 160},
       "whisper": {"inMs": 1300, "outMs": 600},

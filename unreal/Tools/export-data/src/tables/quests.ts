@@ -28,7 +28,7 @@ const exp = <T>(mod: unknown, name: string): T => {
  * one `choiceLabels` key per `choices` slot, one `defendTarget.waves` composition per wave with counts >= 1.
  */
 function checkK1Hooks(q: unknown): void {
-  const r = q as { id: string; progressKey?: string; rewards: { choices?: unknown[]; choiceLabels?: string[] };
+  const r = q as { id: string; progressKey?: string; rewards: { choices?: unknown[]; choiceLabels?: string[]; choiceFlags?: string[] };
     defendTarget?: { totalWaves: number; waves?: { monsterId: string; count: number }[][] } };
   const where = `quests.${r.id}`;
   if (r.progressKey !== undefined) assert(r.progressKey !== '', `${where}.progressKey: empty key`);
@@ -37,6 +37,11 @@ function checkK1Hooks(q: unknown): void {
     assert(labels.length === (r.rewards.choices?.length ?? 0),
       `${where}.rewards.choiceLabels: ${labels.length} label(s) for ${r.rewards.choices?.length ?? 0} choice slot(s)`);
     assert(labels.every(k => k !== ''), `${where}.rewards.choiceLabels: empty key`);
+  }
+  const cflags = r.rewards.choiceFlags;
+  if (cflags) {
+    assert(cflags.length === (r.rewards.choices?.length ?? 0),
+      `${where}.rewards.choiceFlags: ${cflags.length} flag(s) for ${r.rewards.choices?.length ?? 0} choice slot(s)`);
   }
   const waves = r.defendTarget?.waves;
   if (waves) {

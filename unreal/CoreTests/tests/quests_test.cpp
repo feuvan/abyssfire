@@ -598,17 +598,17 @@ TEST_SUITE("story") {
   TEST_CASE("chapter card: StoryAdvance during the hold ends it early; StorySkip ends a card at once") {
     QwSim s(7, false);
     StoryDirector& st = s.Story();
-    st.Skip();  // prologue: jump to the backdrop fade-out
+    st.Skip();  // prologue: jump to the backdrop fade-out (500 ms)
     CHECK(st.Playback().skipping);
-    s.sim->AdvanceRealTime(699);
+    s.sim->AdvanceRealTime(499);
     CHECK(st.Playback().beat.id == "prologue");
     s.sim->AdvanceRealTime(2);
     REQUIRE(st.Playback().beat.id == "chapter_emerald_plains");
     CHECK(st.Progress().Has("prologue"));  // a skipped beat counts as finished (Q7)
-    st.Advance();                          // ignored during the intro
-    s.sim->AdvanceRealTime(3600);          // into the hold
-    st.Advance();                          // ends the hold -> outro 1600
-    s.sim->AdvanceRealTime(1599);
+    st.Advance();                          // ignored during the intro (1400 ms)
+    s.sim->AdvanceRealTime(1500);          // into the hold
+    st.Advance();                          // ends the hold -> outro 800 ms
+    s.sim->AdvanceRealTime(799);
     CHECK(st.IsCinematic());
     s.sim->AdvanceRealTime(2);
     CHECK_FALSE(st.IsBusy());

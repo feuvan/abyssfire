@@ -256,4 +256,102 @@ namespace AbyssAmbienceRules
 		const double Dr = Row1 - Row0;
 		return std::sqrt(Dc * Dc + Dr * Dr);
 	}
+
+	// ---- M4.1 Spatial acoustics & biome-aware footsteps ------------------------------------------------------------
+
+	enum class AcousticProfile : unsigned char
+	{
+		OpenExterior,
+		ForestCanopy,
+		SubterraneanCrypt,
+	};
+
+	struct AcousticSpec
+	{
+		AcousticProfile profile = AcousticProfile::OpenExterior;
+		float reverbSendMin = 0.12f;
+		float reverbSendMax = 0.22f;
+		float lpfRadiusMin = 700.f;
+		float lpfRadiusMax = 2400.f;
+		float lpfFreqAtMax = 2800.f;
+		float ambiencePitch = 1.0f;
+		float ambienceLpfHz = 18000.f;
+	};
+
+	inline AcousticSpec AcousticSpecForZone(std::string_view MapId, std::string_view ThemeName,
+		bool bInSubDungeon, bool bInLabyrinth)
+	{
+		if (bInSubDungeon || bInLabyrinth || MapId.rfind("sub_", 0) == 0 || ThemeName == "labyrinth")
+		{
+			return AcousticSpec{
+				AcousticProfile::SubterraneanCrypt, 0.48f, 0.78f, 600.f, 2100.f, 2200.f, 0.78f, 2600.f
+			};
+		}
+		if (ThemeName == "abyss" || MapId == "abyss_rift")
+		{
+			return AcousticSpec{
+				AcousticProfile::SubterraneanCrypt, 0.42f, 0.68f, 650.f, 2300.f, 2500.f, 0.86f, 3400.f
+			};
+		}
+		if (ThemeName == "forest" || ThemeName == "hangwood" || MapId == "twilight_forest")
+		{
+			return AcousticSpec{
+				AcousticProfile::ForestCanopy, 0.25f, 0.42f, 700.f, 2400.f, 2800.f, 0.92f, 5500.f
+			};
+		}
+		if (ThemeName == "mountain" || MapId == "anvil_mountains")
+		{
+			return AcousticSpec{
+				AcousticProfile::OpenExterior, 0.30f, 0.52f, 750.f, 2600.f, 3000.f, 0.84f, 4800.f
+			};
+		}
+		if (ThemeName == "desert" || MapId == "scorching_desert")
+		{
+			return AcousticSpec{
+				AcousticProfile::OpenExterior, 0.14f, 0.24f, 750.f, 2600.f, 3200.f, 1.14f, 7200.f
+			};
+		}
+		return AcousticSpec{};
+	}
+
+	struct FootstepSpec
+	{
+		const char* surfaceBank = "grass";
+		float pitchMul = 1.0f;
+		float gainMul = 1.0f;
+		bool bSpatialReverb = false;
+	};
+
+	inline FootstepSpec FootstepForTileAndTheme(std::string_view ThemeName, std::string_view TileName,
+		bool bInSubDungeon)
+	{
+		if (TileName == "water")
+		{
+			return FootstepSpec{ "grass", 1.24f, 0.88f, bInSubDungeon };
+		}
+		if (bInSubDungeon || TileName == "stone" || TileName == "wall")
+		{
+			return FootstepSpec{ "stone", bInSubDungeon ? 0.94f : 1.0f, bInSubDungeon ? 1.05f : 1.0f, bInSubDungeon };
+		}
+		if (ThemeName == "mountain")
+		{
+			// Crisp snow crunch on non-stone mountain tiles.
+			return FootstepSpec{ "grass", 0.82f, 0.90f, false };
+		}
+		if (ThemeName == "desert")
+		{
+			// Soft granular sand on non-stone desert tiles.
+			return FootstepSpec{ "dirt", 1.12f, 0.80f, false };
+		}
+		if (ThemeName == "abyss")
+		{
+			// Scorched ash / obsidian gravel.
+			return FootstepSpec{ "stone", 0.88f, 0.95f, true };
+		}
+		if (TileName == "dirt" || TileName == "camp" || TileName == "campWall")
+		{
+			return FootstepSpec{ "dirt", 1.0f, 1.0f, false };
+		}
+		return FootstepSpec{ "grass", 1.0f, 1.0f, false };
+	}
 }

@@ -474,6 +474,22 @@
       "expReward": 490,
       "goldReward": [66, 135],
       "spriteKey": "monster_stone_golem",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "ground_slam",
+          "kind": "circle",
+          "clip": "Attack02",
+          "windupMs": 850,
+          "cooldownMs": 7500,
+          "rangeMax": 3,
+          "aim": "self",
+          "shape": {"radius": 2.6},
+          "dmgMul": 1.45,
+          "status": {"type": "slow", "ms": 2500, "value": 35},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.3},
         {"quality": "magic", "dropRate": 0.18},
@@ -497,6 +513,23 @@
       "expReward": 440,
       "goldReward": [54, 105],
       "spriteKey": "monster_gargoyle",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "stone_dive",
+          "kind": "line",
+          "clip": "Attack02",
+          "windupMs": 700,
+          "cooldownMs": 6500,
+          "rangeMin": 2.2,
+          "rangeMax": 5.5,
+          "aim": "hero",
+          "shape": {"length": 5, "width": 1.3},
+          "dmgMul": 1.35,
+          "dash": true,
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.35},
         {"quality": "magic", "dropRate": 0.15},
@@ -520,6 +553,22 @@
       "expReward": 840,
       "goldReward": [114, 225],
       "spriteKey": "monster_sandworm",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "sand_eruption",
+          "kind": "circle",
+          "clip": "Attack02",
+          "windupMs": 850,
+          "cooldownMs": 8000,
+          "rangeMax": 4.5,
+          "aim": "heroAtWindup",
+          "shape": {"radius": 2.4},
+          "dmgMul": 1.4,
+          "status": {"type": "slow", "ms": 2500, "value": 30},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.2},
         {"quality": "magic", "dropRate": 0.22},
@@ -543,6 +592,7 @@
       "expReward": 840,
       "goldReward": [105, 210],
       "spriteKey": "monster_desert_scorpion",
+      "hitCapHeroMaxHpPct": 35,
       "lootTable": [
         {"quality": "normal", "dropRate": 0.25},
         {"quality": "magic", "dropRate": 0.2},
@@ -566,6 +616,23 @@
       "expReward": 540,
       "goldReward": [90, 180],
       "spriteKey": "monster_fire_elemental",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "ember_burst",
+          "kind": "circle",
+          "clip": "Cast01",
+          "windupMs": 800,
+          "cooldownMs": 7000,
+          "rangeMax": 5.5,
+          "aim": "heroAtWindup",
+          "shape": {"radius": 2},
+          "dmgMul": 1.3,
+          "damageType": "fire",
+          "status": {"type": "burn", "ms": 3000, "value": 8},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.25},
         {"quality": "magic", "dropRate": 0.2},
@@ -589,6 +656,23 @@
       "expReward": 540,
       "goldReward": [90, 180],
       "spriteKey": "monster_fire_elemental",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "ember_burst",
+          "kind": "circle",
+          "clip": "Cast01",
+          "windupMs": 800,
+          "cooldownMs": 7000,
+          "rangeMax": 5.5,
+          "aim": "heroAtWindup",
+          "shape": {"radius": 2},
+          "dmgMul": 1.3,
+          "damageType": "fire",
+          "status": {"type": "burn", "ms": 3000, "value": 8},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.25},
         {"quality": "magic", "dropRate": 0.2},
@@ -612,6 +696,21 @@
       "expReward": 960,
       "goldReward": [165, 330],
       "spriteKey": "monster_lesser_demon",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "rend_arc",
+          "kind": "cone",
+          "clip": "Attack02",
+          "windupMs": 750,
+          "cooldownMs": 6500,
+          "aim": "hero",
+          "shape": {"radius": 2.6, "arcDeg": 110},
+          "dmgMul": 1.35,
+          "status": {"type": "bleed", "ms": 3000, "value": 12},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.15},
         {"quality": "magic", "dropRate": 0.25},
@@ -635,6 +734,23 @@
       "expReward": 1140,
       "goldReward": [180, 360],
       "spriteKey": "monster_succubus",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "charm_pulse",
+          "kind": "circle",
+          "clip": "Cast01",
+          "windupMs": 800,
+          "cooldownMs": 8000,
+          "rangeMax": 6,
+          "aim": "heroAtWindup",
+          "shape": {"radius": 2.2},
+          "dmgMul": 1.25,
+          "damageType": "arcane",
+          "status": {"type": "slow", "ms": 3000, "value": 35},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "magic", "dropRate": 0.25},
         {"quality": "rare", "dropRate": 0.1},
@@ -658,6 +774,7 @@
       "expReward": 1040,
       "goldReward": [135, 270],
       "spriteKey": "monster_imp",
+      "hitCapHeroMaxHpPct": 35,
       "lootTable": [
         {"quality": "normal", "dropRate": 0.2},
         {"quality": "magic", "dropRate": 0.22},
@@ -681,6 +798,21 @@
       "expReward": 1280,
       "goldReward": [165, 330],
       "spriteKey": "monster_lesser_demon",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "rend_arc",
+          "kind": "cone",
+          "clip": "Attack02",
+          "windupMs": 750,
+          "cooldownMs": 6500,
+          "aim": "hero",
+          "shape": {"radius": 2.6, "arcDeg": 110},
+          "dmgMul": 1.35,
+          "status": {"type": "bleed", "ms": 3000, "value": 12},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.15},
         {"quality": "magic", "dropRate": 0.25},
@@ -704,6 +836,22 @@
       "expReward": 560,
       "goldReward": [66, 135],
       "spriteKey": "monster_stone_golem",
+      "hitCapHeroMaxHpPct": 35,
+      "abilities": [
+        {
+          "id": "ground_slam",
+          "kind": "circle",
+          "clip": "Attack02",
+          "windupMs": 850,
+          "cooldownMs": 7500,
+          "rangeMax": 3,
+          "aim": "self",
+          "shape": {"radius": 2.6},
+          "dmgMul": 1.45,
+          "status": {"type": "slow", "ms": 2500, "value": 35},
+          "priority": 1
+        }
+      ],
       "lootTable": [
         {"quality": "normal", "dropRate": 0.3},
         {"quality": "magic", "dropRate": 0.18},
@@ -716,12 +864,20 @@
   },
   "remake": {
     "source": [
+      "unreal/GameData/dungeonData.ts",
+      "unreal/GameData/monsters/abyss_rift.ts",
+      "unreal/GameData/monsters/anvil_mountains.ts",
       "unreal/GameData/monsters/emerald_plains.ts",
+      "unreal/GameData/monsters/scorching_desert.ts",
       "unreal/GameData/monsters/twilight_forest.ts",
       "unreal/GameData/quests/all_quests.ts"
     ],
     "modules": {
+      "src/data/dungeonData.ts": "unreal/GameData/dungeonData.ts",
+      "src/data/monsters/abyss_rift.ts": "unreal/GameData/monsters/abyss_rift.ts",
+      "src/data/monsters/anvil_mountains.ts": "unreal/GameData/monsters/anvil_mountains.ts",
       "src/data/monsters/emerald_plains.ts": "unreal/GameData/monsters/emerald_plains.ts",
+      "src/data/monsters/scorching_desert.ts": "unreal/GameData/monsters/scorching_desert.ts",
       "src/data/monsters/twilight_forest.ts": "unreal/GameData/monsters/twilight_forest.ts",
       "src/data/quests/all_quests.ts": "unreal/GameData/quests/all_quests.ts"
     }

@@ -17,6 +17,7 @@ import { CH2_WORLD_STRINGS } from './ch2World';
 import { COMBAT_3A_STRINGS } from './combat3aStrings';
 import { WAVE2_STRINGS } from './wave2Strings';
 import { WAVE3_STRINGS } from './wave3Strings';
+import { IMMERSIVE_STRINGS } from './immersiveStrings';
 
 const zhCN: Readonly<Record<string, string>> = {
   ...localeColumn(CH1_WORLD_STRINGS, 0),
@@ -30,6 +31,7 @@ const zhCN: Readonly<Record<string, string>> = {
   ...localeColumn(COMBAT_3A_STRINGS, 0),
   ...localeColumn(WAVE2_STRINGS, 0),
   ...localeColumn(WAVE3_STRINGS, 0),
+  ...localeColumn(IMMERSIVE_STRINGS, 0),
 };
 
 export default zhCN;

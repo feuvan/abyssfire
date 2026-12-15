@@ -13,9 +13,11 @@
 #include "abyss/combat/Combat.h"
 #include "abyss/data/DataStore.h"
 #include "abyss/hero/Hero.h"
+#include "abyss/hero/Rewards.h"
 #include "abyss/items/GroundLoot.h"
 #include "abyss/monsters/MonsterSystem.h"
 #include "abyss/quests/Lore.h"
+#include "abyss/quests/QuestSystem.h"
 #include "abyss/quests/QuestWorld.h"
 #include "abyss/save/SaveIO.h"
 #include "abyss/sim/SimContext.h"
@@ -152,6 +154,8 @@ bool ZoneRuntime::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target)
   // zero RNG draws and dedicated EntityId range so no existing entity IDs or RNG streams shift).
   props_.clear();
   nextPropId_ = 0x40000000u;
+  shrines_.clear();
+  nextShrineId_ = 0x60000000u;
   static constexpr std::array<DestructiblePropKind, 6> kPropKinds = {
       DestructiblePropKind::TarBarrel, DestructiblePropKind::Crate,    DestructiblePropKind::Barrel,
       DestructiblePropKind::Urn,       DestructiblePropKind::BoneCairn, DestructiblePropKind::Barricade,
@@ -188,6 +192,52 @@ bool ZoneRuntime::EnterZone(std::string_view mapId, bool hasTarget, Vec2 target)
       break;
     }
   }
+
+  // M4.2: Deterministic Interactive World Shrines (Fury / Haste / Fortune / Sanctuary) in overworld zones.
+  // Dedicated EntityId range (0x60000000u+), zero RNG draws, never shifts replay digests or existing entity IDs.
+  shrines_.clear();
+  nextShrineId_ = 0x60000000u;
+  const bool isSubOrLabyrinth = ctx_.data.World().FindSubDungeon(map->id) != nullptr ||
+                                map->id == ctx_.data.Labyrinth2().zoneId;
+  if (!isSubOrLabyrinth && map->spawns.size() >= 4) {
+    static constexpr std::array<WorldShrineKind, 4> kShrineKinds = {
+        WorldShrineKind::Fury, WorldShrineKind::Haste, WorldShrineKind::Fortune, WorldShrineKind::Sanctuary,
+    };
+    static constexpr std::array<TilePos, 4> kShrineOffsets = {
+        TilePos{3, -3}, TilePos{-3, 3}, TilePos{3, 3}, TilePos{-3, -3},
+    };
+    const size_t stride = (std::max<size_t>)(1, map->spawns.size() / 4);
+    for (size_t idx = 0; idx < kShrineKinds.size(); ++idx) {
+      const size_t si = (idx * stride + 1) % map->spawns.size();
+      const TilePos anchor = map->spawns[si].pos;
+      for (const TilePos off : kShrineOffsets) {
+        const TilePos cand{anchor.col + off.col, anchor.row + off.row};
+        if (!grid_.Walkable(cand.col, cand.row)) continue;
+        const Vec2 pos = cand.Center();
+        if (InSafeZone(pos) || DistSq(pos, start) < 25.0) continue;
+        bool blocked = false;
+        for (const ExitState& ex : exits_) {
+          if (DistSq(pos, ex.def.pos.Center()) < 16.0) { blocked = true; break; }
+        }
+        if (blocked) continue;
+        for (const DestructibleProp& p : props_) {
+          if (DistSq(pos, p.pos) < 4.0) { blocked = true; break; }
+        }
+        if (blocked) continue;
+        for (const WorldShrine& existing : shrines_) {
+          if (DistSq(pos, existing.pos) < 64.0) { blocked = true; break; }
+        }
+        if (blocked) continue;
+        WorldShrine s;
+        s.id = nextShrineId_++;
+        s.kind = kShrineKinds[idx];
+        s.pos = pos;
+        s.activated = false;
+        shrines_.push_back(s);
+        break;
+      }
+    }
+  }
   return true;
 }
 
@@ -214,6 +264,8 @@ void ZoneRuntime::ExitZone() {
   exits_.clear();
   props_.clear();
   nextPropId_ = 0x40000000u;
+  shrines_.clear();
+  nextShrineId_ = 0x60000000u;
   pending_ = PendingInteraction{};
   prompt_ = InteractTarget{};
   pathfinder_.reset();
@@ -358,6 +410,13 @@ bool ZoneRuntime::ResolveTarget(const InteractTarget& t, Vec2& pos, double& rang
       range = ctx_.data.BreachIncursions().interactRangeTiles;
       return true;
     }
+    case InteractKind::WorldShrine: {
+      const WorldShrine* s = FindShrine(t.id);
+      if (s == nullptr || s->activated) return false;
+      pos = s->pos;
+      range = 2.6;
+      return true;
+    }
     default:
       return false;
   }
@@ -474,6 +533,15 @@ InteractTarget ZoneRuntime::FindInteractTarget() const {
       consider(InteractKind::BreachFissure, f.entityId, f.pos, breachRSq, std::to_string(f.fissureId));
     }
   }
+  // M4.2: Active wild shrines within 2.6 tiles.
+  for (const WorldShrine& s : shrines_) {
+    if (s.activated) continue;
+    const char* key = s.kind == WorldShrineKind::Fury      ? "shrine_fury"
+                    : s.kind == WorldShrineKind::Haste     ? "shrine_haste"
+                    : s.kind == WorldShrineKind::Fortune   ? "shrine_fortune"
+                                                           : "shrine_sanctuary";
+    consider(InteractKind::WorldShrine, s.id, s.pos, 2.6 * 2.6, key);
+  }
   return best;
 }
 
@@ -501,10 +569,22 @@ bool ZoneRuntime::ActOn(const InteractTarget& t) {
         ctx_.events.Log(MakeLoc(e->sealedTextKey), LogType::System);
         return true;
       }
+      // M1 FTUE guard (data-driven, no chapter ids): prevent a brand-new Lv1-3 hero with 0 turned-in quests from
+      // stumbling into a Lv5+ sub-dungeon right outside spawn.
+      if (const SubDungeonDef* sd = zone_impl::ZoneEnterable(ctx_.data, *e);
+          sd != nullptr && sd->levelMin >= 5 && ctx_.sys.hero != nullptr &&
+          ctx_.sys.hero->Level() < sd->levelMin - 1 &&
+          (ctx_.sys.quests == nullptr || ctx_.sys.quests->TurnedInIds().empty())) {
+        ctx_.events.Emit(EvBanner{BannerKind::Toast, MakeLoc("zone.subDungeon.pitTooEarly"), LocText{}});
+        ctx_.events.Log(MakeLoc("zone.subDungeon.pitTooEarly"), LogType::System);
+        return true;
+      }
       return EnterSubDungeon(*e);
     }
     case InteractKind::BreachFissure:
       return ctx_.sys.breach != nullptr && ctx_.sys.breach->TriggerByEntity(t.id);
+    case InteractKind::WorldShrine:
+      return ActivateShrine(t.id);
     default:
       return false;
   }
@@ -569,6 +649,8 @@ bool ZoneRuntime::InteractWith(EntityId target) {
     t.kind = InteractKind::EventPuzzle;  // event props (puzzle, merchant) share the 2-tile prop range
   } else if (ctx_.sys.breach != nullptr && ctx_.sys.breach->FindByEntity(target) != nullptr) {
     t.kind = InteractKind::BreachFissure;
+  } else if (FindShrine(target) != nullptr) {
+    t.kind = InteractKind::WorldShrine;
   } else {
     return false;
   }
@@ -667,6 +749,16 @@ void ZoneRuntime::OnPointerPress(Vec2 tile, PointerButton button, int32_t pointe
       if (ActOrWalk(t)) return;
       break;
     }
+  }
+  // M4.2: Wild World Shrine click -> walk-then-activate.
+  for (const WorldShrine& s : shrines_) {
+    if (s.activated || !inBox(s.pos)) continue;
+    InteractTarget t;
+    t.kind = InteractKind::WorldShrine;
+    t.id = s.id;
+    t.pos = s.pos;
+    if (ActOrWalk(t)) return;
+    break;
   }
   // row 10: living monster in the box -> attack lock + approach to attack range (C7).
   if (ctx_.sys.monsters != nullptr) {
@@ -948,6 +1040,104 @@ void ZoneRuntime::FillSnapshot(Snapshot& out) const {
     v.blocksWalk = p.blocksWalk;
     out.props.push_back(v);
   }
+  // M4.2: Active wild shrines exported as WorldMarkerView::WorldShrine.
+  for (const WorldShrine& s : shrines_) {
+    if (s.activated) continue;
+    WorldMarkerView m;
+    m.id = s.id;
+    m.kind = MarkerKind::WorldShrine;
+    m.pos = s.pos;
+    m.key = s.kind == WorldShrineKind::Fury      ? "shrine_fury"
+          : s.kind == WorldShrineKind::Haste     ? "shrine_haste"
+          : s.kind == WorldShrineKind::Fortune   ? "shrine_fortune"
+                                                 : "shrine_sanctuary";
+    m.armed = true;
+    out.markers.push_back(std::move(m));
+  }
+}
+
+const WorldShrine* ZoneRuntime::FindShrine(EntityId id) const {
+  for (const WorldShrine& s : shrines_) {
+    if (s.id == id) return &s;
+  }
+  return nullptr;
+}
+
+bool ZoneRuntime::ActivateShrine(EntityId id) {
+  Hero* hero = ctx_.sys.hero;
+  if (hero == nullptr || hero->Life() != HeroLife::Alive) return false;
+  for (WorldShrine& s : shrines_) {
+    if (s.id != id || s.activated) continue;
+    s.activated = true;
+    const double now = ctx_.Now();
+    const char* keyPrefix = "world.shrine.sanctuary";
+    uint32_t flashColor = 0x60d8ff;
+    switch (s.kind) {
+      case WorldShrineKind::Fury: {
+        keyPrefix = "world.shrine.fury";
+        flashColor = 0xff5a28;
+        ActiveBuff b;
+        b.stat = BuffStat::DamageBonus;
+        b.value = 0.35;
+        b.durationMs = 30000.0;
+        b.startMs = now;
+        hero->Buffs().Add(b);
+        break;
+      }
+      case WorldShrineKind::Haste: {
+        keyPrefix = "world.shrine.haste";
+        flashColor = 0xffe066;
+        ActiveBuff a;
+        a.stat = BuffStat::AttackSpeed;
+        a.value = 0.30;
+        a.durationMs = 30000.0;
+        a.startMs = now;
+        hero->Buffs().Add(a);
+        ActiveBuff mv;
+        mv.stat = BuffStat::MoveSpeed;
+        mv.value = 0.25;
+        mv.durationMs = 30000.0;
+        mv.startMs = now;
+        hero->Buffs().Add(mv);
+        break;
+      }
+      case WorldShrineKind::Fortune: {
+        keyPrefix = "world.shrine.fortune";
+        flashColor = 0xf5c542;
+        ActiveBuff cr;
+        cr.stat = BuffStat::CritBonus;
+        cr.value = 0.25;
+        cr.durationMs = 45000.0;
+        cr.startMs = now;
+        hero->Buffs().Add(cr);
+        if (ctx_.sys.rewards != nullptr) {
+          ctx_.sys.rewards->ChangeGold(150, GoldReason::RandomEvent);
+        }
+        break;
+      }
+      case WorldShrineKind::Sanctuary: {
+        keyPrefix = "world.shrine.sanctuary";
+        flashColor = 0x60d8ff;
+        hero->Heal(hero->MaxHp());
+        hero->RestoreMana(hero->MaxMana());
+        ActiveBuff dr;
+        dr.stat = BuffStat::DamageReduction;
+        dr.value = 0.40;
+        dr.durationMs = 20000.0;
+        dr.startMs = now;
+        hero->Buffs().Add(dr);
+        break;
+      }
+    }
+    const std::string titleKey = std::string(keyPrefix) + ".name";
+    const std::string descKey = std::string(keyPrefix) + ".desc";
+    ctx_.events.Emit(EvCameraFlash{flashColor, 260.0, 0.35});
+    ctx_.events.Sfx(SfxId::LevelUp, true, s.pos, s.id);
+    ctx_.events.Emit(EvBanner{BannerKind::Toast, MakeLoc(titleKey), MakeLoc(descKey)});
+    ctx_.events.Log(MakeLoc(descKey), LogType::System);
+    return true;
+  }
+  return false;
 }
 
 bool ZoneRuntime::Walkable(int32_t col, int32_t row) const {

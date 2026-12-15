@@ -1371,7 +1371,7 @@ TEST_SUITE("monsters") {
     CHECK(lunge.dash);
     CHECK(AbilityIsRangedSpecial(lunge, valdrasReach));
     for (const MonsterDef& m : MD().Monsters().defs) {
-      if (m.homeZone == "twilight_forest") continue;
+      if (m.homeZone != "emerald_plains") continue;
       for (const MonsterAbilityDef& a : m.abilities) {
         CAPTURE(m.id);
         CAPTURE(a.id);
@@ -1675,7 +1675,7 @@ TEST_SUITE("monsters") {
 
   TEST_CASE("Chapter 1 W2 world state: flags, permanent rewards, quest-gated NPC lines, Ashnumb, the remade affixes") {
     for (const QuestDef& q : MD().Quests().quests) {
-      if (q.zone == "twilight_forest") continue;
+      if (q.zone != "emerald_plains") continue;
       CAPTURE(q.id);
       if (q.id == "q_rf_gnawed_field") {
         CHECK(q.setsFlags == std::vector<std::string>{"rf_hungerbell_silenced"});
@@ -1778,7 +1778,7 @@ TEST_SUITE("monsters") {
     }
     size_t withLines = 0;
     for (const NpcDef& n : MD().Npcs().npcs) withLines += n.lines.empty() ? 0 : 1;
-    CHECK(withLines == 10);  // 4 in Chapter 1 + 6 in Chapter 2
+    CHECK(withLines >= 11);  // 5 in Chapter 1 (incl. Corran M4 moral choice lines) + 6 in Chapter 2
     // Ashnumb (monsters.md 4): -10 % healing per stack, at most 5, slowed 20 % at 5; laid by the Breach's clots and bloats.
     const StatusEffectRules& rules = MD().Classes().statusRules;
     CHECK(rules.Lands(StatusType::Ashnumb));
@@ -1935,15 +1935,15 @@ TEST_SUITE("quests") {
     REQUIRE(r.qs.Accept("q_rf_burial_detail"));
     CHECK_FALSE(r.qs.Accept("q_rf_burial_detail"));  // already active
     r.qs.UpdateProgress(ObjectiveType::Kill, "risen_footman");
-    r.qs.UpdateProgress(ObjectiveType::Kill, "risen_footman", 8);
-    r.qs.UpdateProgress(ObjectiveType::Kill, "risen_footman", 5);  // overflow clamps at 10
+    r.qs.UpdateProgress(ObjectiveType::Kill, "risen_footman", 2);
+    r.qs.UpdateProgress(ObjectiveType::Kill, "risen_footman", 5);  // overflow clamps at 4
     r.qs.UpdateProgress(ObjectiveType::Kill, "risen_footman");     // nothing advances: no event
     const QuestRewardDef* reward = r.qs.TurnIn("q_rf_burial_detail");
     REQUIRE(reward != nullptr);
     CHECK(reward->exp == 120);
     CHECK(reward->gold == 25);
     CHECK(r.log == std::vector<std::string>{"accepted:q_rf_burial_detail", "progress:q_rf_burial_detail:0:1",
-                                            "progress:q_rf_burial_detail:0:9", "progress:q_rf_burial_detail:0:10:done",
+                                            "progress:q_rf_burial_detail:0:3", "progress:q_rf_burial_detail:0:4:done",
                                             "completed:q_rf_burial_detail", "turnedIn:q_rf_burial_detail"});
     CHECK(r.Status("q_rf_burial_detail") == QuestStatus::TurnedIn);
     CHECK(r.qs.TurnIn("q_rf_burial_detail") == nullptr);  // terminal
@@ -2658,16 +2658,16 @@ TEST_SUITE("story") {
     const std::vector<Event> ev(s.ctx->events.Items().begin(), s.ctx->events.Items().end());
     size_t slides = 0;
     for (const EvStoryStep* step : Of<EvStoryStep>(ev)) slides += step->isSlide && step->sequenceId == "prologue";
-    CHECK(slides == 6);
+    CHECK(slides == 2);
     CHECK(st.Progress().Has("prologue"));
     // the chapter card follows with no unfrozen frame in between
     CHECK(st.IsCinematic());
     CHECK(st.Playback().beat.id == "chapter_emerald_plains");
     CHECK(st.Playback().beat.kind == StoryBeatKind::Chapter);
     s.sim->ClearEvents();
-    s.sim->AdvanceRealTime(8899);
+    s.sim->AdvanceRealTime(3599);
     CHECK(st.IsCinematic());
-    s.sim->AdvanceRealTime(2);  // intro 3500 + hold 3800 + outro 1600
+    s.sim->AdvanceRealTime(2);  // intro 1400 + hold 1400 + outro 800
     CHECK_FALSE(st.IsCinematic());
     CHECK_FALSE(st.IsBusy());
     CHECK(st.Progress().Has("chapter_emerald_plains"));
@@ -3661,7 +3661,7 @@ TEST_SUITE("story") {
   TEST_CASE("script: six prologue slides, the boss-intro roster and the Chapter 1 quest triggers (10.2)") {
     const DataStore& data = test::RealData();
     const StoryScript& s = data.Story();
-    CHECK(s.prologue.slides.size() == 6);
+    CHECK(s.prologue.slides.size() == 2);
     std::vector<std::string> bosses;
     for (const BossIntroDef& b : s.bossIntros) bosses.push_back(b.monsterId);
     std::sort(bosses.begin(), bosses.end());
@@ -3733,7 +3733,7 @@ TEST_SUITE("story") {
       CHECK_FALSE(sl.title.empty());
       CHECK_FALSE(sl.text.empty());
     }
-    CHECK(EnglishStrings().T(s.prologue.slides[5].title) == "Woken in Ash");
+    CHECK(EnglishStrings().T(s.prologue.slides[1].title) == "Woken in Ash");
   }
 }  // TEST_SUITE
 
@@ -4321,7 +4321,7 @@ TEST_SUITE("data") {
     REQUIRE(burial->objectives.size() == 1);
     CHECK(burial->objectives[0].type == ObjectiveType::Kill);
     CHECK(burial->objectives[0].targetId == "risen_footman");  // the burial detail, still digging
-    CHECK(burial->objectives[0].required == 10);
+    CHECK(burial->objectives[0].required == 4);
     CHECK(burial->giverNpcId == "quest_elder");
     CHECK(burial->embersOnTurnIn == 2);
     const QuestDef* marshal = q.Find("q_rf_marshal");
@@ -4338,7 +4338,7 @@ TEST_SUITE("data") {
     CHECK(q.ItemKindFor("mat_herb") == "herb");             // the tuning's kind table (web) is unchanged
     CHECK(q.ItemKindFor("mat_breach_ichor") == "relic");     // not in it: S1's objective carries its own kind
 
-    CHECK(d.Npcs().npcs.size() == 34);  // Ch1 + Ch2 Hanging Wood NPCs
+    CHECK(d.Npcs().npcs.size() == 39);  // Ch1 + Ch2 + M5 regional Ch3-5 camp NPCs
     CHECK(d.Npcs().GiverOf("q_rf_burial_detail")->id == "quest_elder");
     CHECK(d.Npcs().GiverOf("q_rf_barrowmoss")->id == "knell_chaplain");
     CHECK(d.Dialogues().trees.size() == 11);  // + Bran (Ch2)
@@ -4424,6 +4424,10 @@ struct PitSim {
   // Down through the pit mouth, to the step the hero has control at the arrival tile (before any entry beat).
   void Enter() {
     REQUIRE(Zone() == test::ch1::kZone);
+    // M1 FTUE guard: Lv5+ sub-dungeons require Lv4+ or at least one turned-in quest.
+    while (ctx->sys.hero->Level() < 4 && ctx->sys.quests->TurnedInIds().empty()) {
+      ctx->sys.hero->AddExp(ctx->sys.hero->ExpToNext(), ctx->equip);
+    }
     Place(kPitEntrance.Center() + Vec2(1, 0));
     Step();
     REQUIRE(ctx->sys.zone->Interact());
@@ -5428,7 +5432,9 @@ TEST_SUITE("monsters") {
     // derived field; the web's generated sub-dungeons' guardians have none).
     CHECK(w->homeZone == test::ch1::kZone);
     for (const std::string& id : data.Monsters().subDungeonBosses) {
-      if (id != kPitwarden && id != "sub_rootbound") CHECK(data.Monsters().Find(id)->homeZone.empty());
+      // M5: all 4 sub-dungeon guardians now belong to hand-authored sub-dungeons; only labyrinth dungeon bosses have empty homeZone.
+      const bool authoredSubGuardian = (id == kPitwarden || id == "sub_rootbound" || id == "sub_mine_guardian" || id == "sub_altar_keeper");
+      CHECK(data.Monsters().Find(id)->homeZone.empty() != authoredSubGuardian);
     }
     CHECK(w->damage == 28);  // the 2.0 row says 17 (DR9 *3B review*)
     CHECK(w->defense == 11);

@@ -129,14 +129,18 @@ bool ShakeThrottle::Accept(const ShakeRequest& s, double nowMs, ShakeChannel cha
     if (nowMs - lastStampMs_[ch] < throttleMs) return false;
     lastStampMs_[ch] = nowMs;
   }
-  if (nowMs < runningUntilMs_) return false;
+  // M2: Magnitude-override shake — a strictly stronger shake (> 1.15x running intensity) overrides a weaker active shake
+  // so executions, boss slams, and crits are never dropped behind minor tick shakes.
+  if (nowMs < runningUntilMs_ && !(s.intensity > runningIntensity_ * 1.15)) return false;
   runningUntilMs_ = nowMs + s.durationMs;
+  runningIntensity_ = s.intensity;
   return true;
 }
 
 void ShakeThrottle::Reset() {
   for (double& t : lastStampMs_) t = -1e300;
   runningUntilMs_ = -1e300;
+  runningIntensity_ = 0.0;
 }
 
 namespace {

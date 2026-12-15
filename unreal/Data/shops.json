@@ -46,6 +46,26 @@
       "g_sapphire_2",
       "g_diamond_1"
     ],
+    "merchant_dwarf": [
+      "c_hp_potion_m",
+      "c_hp_potion_l",
+      "c_mp_potion_m",
+      "c_antidote",
+      "g_ruby_1",
+      "g_sapphire_1",
+      "g_emerald_1",
+      "g_topaz_1"
+    ],
+    "blacksmith_abyss": [
+      "w_battle_axe",
+      "w_arcane_staff",
+      "w_iron_shield",
+      "a_chain_mail",
+      "a_iron_helm",
+      "a_chain_gloves",
+      "a_chain_boots",
+      "a_heavy_belt"
+    ],
     "plains_herbalist": ["c_hp_potion_s", "c_hp_potion_m", "c_mp_potion_s", "c_antidote"],
     "crow_trader": [
       "c_hp_potion_s",
@@ -153,6 +173,8 @@
       {"npcId": "merchant", "itemId": "c_id_scroll", "decision": "I2"},
       {"npcId": "merchant_desert", "itemId": "c_tp_scroll", "decision": "I4"},
       {"npcId": "merchant_desert", "itemId": "c_id_scroll", "decision": "I2"},
+      {"npcId": "merchant_dwarf", "itemId": "c_tp_scroll", "decision": "I4"},
+      {"npcId": "merchant_dwarf", "itemId": "c_id_scroll", "decision": "I2"},
       {"npcId": "crow_trader", "itemId": "c_tp_scroll", "decision": "I4"},
       {"npcId": "crow_trader", "itemId": "c_id_scroll", "decision": "I2"}
     ],

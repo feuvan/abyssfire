@@ -249,6 +249,13 @@ void SAbyssMinimap::PaintMap(FAbyssPainter& P, const FAbyssUiContext& Ctx, const
 		P.Circle(Local, 5.5f, FAbyssUiStyle::Rgb(0x1a0f04));
 		P.Star(Local, 4.5f, 4.5f * 0.45f, M.bGuideTurnIn ? FAbyssUiStyle::Rgb(0xffd23a) : FAbyssUiStyle::Rgb(0xffb347));
 	}
+	// M3: Legendary (amber-orange) & Set (emerald) ground loot stars on minimap!
+	for (const FAbyssMinimapMarkers::FDot& Loot : M.LootStars)
+	{
+		const FVector2D Local = X.ToLocal(Loot.Pos);
+		const FLinearColor Col = Loot.Kind == 1 ? FAbyssUiStyle::Rgb(0x45e668) : FAbyssUiStyle::Rgb(0xff9a24);
+		P.Star(Local, 5.2f, 2.3f, Col);
+	}
 	// hero (layer 2, drawn last so it is never covered) with a heading wedge: the hero's tile-space facing through the
 	// same rotation, so it points where the hero model faces / walks on the big screen
 	{

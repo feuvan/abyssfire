@@ -499,6 +499,57 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 			RootBarrow.Add(FName(TEXT("forest_explore")), FName(TEXT("hangwood_eclipse")));
 			RootBarrow.Add(FName(TEXT("forest_combat")), FName(TEXT("hangwood_eclipse")));
 		}
+		// M4.1: Ensure Ch3-5 & sub-dungeons always route through real 4-stem adaptive scores (zero silent chapters).
+		if (!ZoneOverrides.Contains(FName(TEXT("anvil_mountains"))))
+		{
+			TMap<FName, FName>& Anvil = ZoneOverrides.Add(FName(TEXT("anvil_mountains")));
+			Anvil.Add(FName(TEXT("anvil_mountains_explore")), FName(TEXT("labyrinth_combat")));
+			Anvil.Add(FName(TEXT("anvil_mountains_combat")), FName(TEXT("labyrinth_combat")));
+			Anvil.Add(FName(TEXT("anvil_mountains_victory")), FName(TEXT("valdras_falls")));
+			Anvil.Add(FName(TEXT("mountain_explore")), FName(TEXT("labyrinth_combat")));
+			Anvil.Add(FName(TEXT("mountain_combat")), FName(TEXT("labyrinth_combat")));
+			Anvil.Add(FName(TEXT("mountain_victory")), FName(TEXT("valdras_falls")));
+		}
+		if (!ZoneOverrides.Contains(FName(TEXT("sub_dwarf_mine"))))
+		{
+			TMap<FName, FName>& Mine = ZoneOverrides.Add(FName(TEXT("sub_dwarf_mine")));
+			Mine.Add(FName(TEXT("anvil_mountains_explore")), FName(TEXT("labyrinth_combat")));
+			Mine.Add(FName(TEXT("anvil_mountains_combat")), FName(TEXT("labyrinth_combat")));
+			Mine.Add(FName(TEXT("sub_dwarf_mine_explore")), FName(TEXT("labyrinth_combat")));
+			Mine.Add(FName(TEXT("sub_dwarf_mine_combat")), FName(TEXT("labyrinth_combat")));
+			Mine.Add(FName(TEXT("mountain_explore")), FName(TEXT("labyrinth_combat")));
+			Mine.Add(FName(TEXT("mountain_combat")), FName(TEXT("labyrinth_combat")));
+		}
+		if (!ZoneOverrides.Contains(FName(TEXT("scorching_desert"))))
+		{
+			TMap<FName, FName>& Desert = ZoneOverrides.Add(FName(TEXT("scorching_desert")));
+			Desert.Add(FName(TEXT("scorching_desert_explore")), FName(TEXT("red_field")));
+			Desert.Add(FName(TEXT("scorching_desert_combat")), FName(TEXT("siege")));
+			Desert.Add(FName(TEXT("scorching_desert_victory")), FName(TEXT("valdras_falls")));
+			Desert.Add(FName(TEXT("desert_explore")), FName(TEXT("red_field")));
+			Desert.Add(FName(TEXT("desert_combat")), FName(TEXT("siege")));
+			Desert.Add(FName(TEXT("desert_victory")), FName(TEXT("valdras_falls")));
+		}
+		if (!ZoneOverrides.Contains(FName(TEXT("abyss_rift"))))
+		{
+			TMap<FName, FName>& Rift = ZoneOverrides.Add(FName(TEXT("abyss_rift")));
+			Rift.Add(FName(TEXT("abyss_rift_explore")), FName(TEXT("abyss_rift_explore")));
+			Rift.Add(FName(TEXT("abyss_rift_combat")), FName(TEXT("labyrinth_combat")));
+			Rift.Add(FName(TEXT("abyss_rift_victory")), FName(TEXT("valdras_falls")));
+			Rift.Add(FName(TEXT("abyss_explore")), FName(TEXT("abyss_rift_explore")));
+			Rift.Add(FName(TEXT("abyss_combat")), FName(TEXT("labyrinth_combat")));
+			Rift.Add(FName(TEXT("abyss_victory")), FName(TEXT("valdras_falls")));
+		}
+		if (!ZoneOverrides.Contains(FName(TEXT("sub_demon_altar"))))
+		{
+			TMap<FName, FName>& Altar = ZoneOverrides.Add(FName(TEXT("sub_demon_altar")));
+			Altar.Add(FName(TEXT("abyss_rift_explore")), FName(TEXT("labyrinth_combat")));
+			Altar.Add(FName(TEXT("abyss_rift_combat")), FName(TEXT("labyrinth_combat")));
+			Altar.Add(FName(TEXT("sub_demon_altar_explore")), FName(TEXT("labyrinth_combat")));
+			Altar.Add(FName(TEXT("sub_demon_altar_combat")), FName(TEXT("labyrinth_combat")));
+			Altar.Add(FName(TEXT("abyss_explore")), FName(TEXT("labyrinth_combat")));
+			Altar.Add(FName(TEXT("abyss_combat")), FName(TEXT("labyrinth_combat")));
+		}
 	}
 
 	// ---- stingers ----
@@ -541,6 +592,39 @@ bool FAbyssAudioManifest::LoadFromJson(std::string_view Json, const abyss::Audio
 		Ambience.FadeOutSec = JsonFloat(Amb.Get("fadeOutSec"), Ambience.FadeOutSec);
 		Ambience.Gain = FMath::Max(0.f, JsonFloat(Amb.Get("gain"), Ambience.Gain));
 		Ambience.CinematicDuckDb = JsonFloat(Amb.Get("duckInCinematicDb"), Ambience.CinematicDuckDb);
+
+		// M4.1: Populate ambience beds for Ch2-5 & subterranean zones (sculpted per-biome via pitch + LPF in AbyssAudioSystem).
+		auto EnsureThemeBed = [&](const TCHAR* Theme, const TCHAR* Asset)
+		{
+			const FName Key(Theme);
+			if (!Ambience.ByTheme.Contains(Key))
+			{
+				Ambience.ByTheme.Add(Key, FName(Asset));
+			}
+		};
+		auto EnsureZoneBed = [&](const TCHAR* Zone, const TCHAR* Asset)
+		{
+			const FName Key(Zone);
+			if (!Ambience.ByZone.Contains(Key))
+			{
+				Ambience.ByZone.Add(Key, FName(Asset));
+			}
+		};
+		EnsureThemeBed(TEXT("forest"), TEXT("SW_AMB_March"));
+		EnsureThemeBed(TEXT("hangwood"), TEXT("SW_AMB_March"));
+		EnsureThemeBed(TEXT("mountain"), TEXT("SW_AMB_March"));
+		EnsureThemeBed(TEXT("desert"), TEXT("SW_AMB_Plains"));
+		EnsureThemeBed(TEXT("abyss"), TEXT("SW_AMB_BreachRim"));
+		EnsureThemeBed(TEXT("labyrinth"), TEXT("SW_AMB_BreachRim"));
+		EnsureZoneBed(TEXT("twilight_forest"), TEXT("SW_AMB_March"));
+		EnsureZoneBed(TEXT("anvil_mountains"), TEXT("SW_AMB_March"));
+		EnsureZoneBed(TEXT("scorching_desert"), TEXT("SW_AMB_Plains"));
+		EnsureZoneBed(TEXT("abyss_rift"), TEXT("SW_AMB_BreachRim"));
+		EnsureZoneBed(TEXT("sub_rf_pit"), TEXT("SW_AMB_BreachRim"));
+		EnsureZoneBed(TEXT("sub_hw_barrow"), TEXT("SW_AMB_BreachRim"));
+		EnsureZoneBed(TEXT("sub_dwarf_mine"), TEXT("SW_AMB_BreachRim"));
+		EnsureZoneBed(TEXT("sub_demon_altar"), TEXT("SW_AMB_BreachRim"));
+		EnsureZoneBed(TEXT("abyss_labyrinth"), TEXT("SW_AMB_BreachRim"));
 	}
 
 	// ---- footsteps ----

@@ -195,7 +195,7 @@ void ProjectileSystem::TickSpatialProjectiles() {
       }
     }
     if (consumed) continue;
-    if (zone != nullptr && kind == ProjectileKind::HeroBasic) {
+    if (zone != nullptr && (kind == ProjectileKind::HeroBasic || kind == ProjectileKind::HeroSkill)) {
       candidates.clear();
       for (const DestructibleProp& prop : zone->Props()) {
         if (prop.destroyed || alreadyHit(projectiles_[i].hitIds, prop.id)) continue;

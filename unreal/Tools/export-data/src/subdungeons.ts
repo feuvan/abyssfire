@@ -23,9 +23,13 @@ export function cleanseFlagsOf(q: { objectives: readonly ObjectiveLike[] }): str
     .filter((f): f is string => typeof f === 'string' && f !== '');
 }
 
-/** Every world flag some quest sets: by `setsFlags` on its turn-in (K6) or by cleansing (K7). */
-export function flagsSetByQuests(quests: readonly { setsFlags?: string[]; objectives: readonly ObjectiveLike[] }[]): Set<string> {
-  return new Set(quests.flatMap(q => [...(q.setsFlags ?? []), ...cleanseFlagsOf(q)]));
+/** Every world flag some quest sets: by `setsFlags` on its turn-in (K6), `rewards.choiceFlags` (M4), or by cleansing (K7). */
+export function flagsSetByQuests(quests: readonly { setsFlags?: string[]; rewards?: { choiceFlags?: string[] }; objectives: readonly ObjectiveLike[] }[]): Set<string> {
+  return new Set(quests.flatMap(q => [
+    ...(q.setsFlags ?? []),
+    ...(q.rewards?.choiceFlags ?? []).filter(f => f !== ''),
+    ...cleanseFlagsOf(q),
+  ]));
 }
 
 /**

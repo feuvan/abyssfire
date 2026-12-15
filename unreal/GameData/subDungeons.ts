@@ -13,50 +13,14 @@
 import type { SubDungeonMapData, MonsterDefinition } from './types';
 import { SubRfPitMap } from './maps/sub_rf_pit';
 import { SubHwBarrowMap } from './maps/sub_hw_barrow';
+import { SubDwarfMineMap } from './maps/sub_dwarf_mine';
+import { SubDemonAltarMap } from './maps/sub_demon_altar';
 
-// ─── Sub-Dungeon 1: Abandoned Dwarf Mine (Anvil Mountains) ─────────────
-export const subDungeonDwarfMine: SubDungeonMapData = {
-  id: 'sub_dwarf_mine',
-  name: '废弃矮人矿道',
-  parentZone: 'anvil_mountains',
-  cols: 40,
-  rows: 40,
-  theme: 'mountain',
-  seed: 77701,
-  spawns: [
-    { col: 12, row: 10, monsterId: 'gargoyle', count: 4 },
-    { col: 25, row: 15, monsterId: 'stone_golem', count: 3 },
-    { col: 10, row: 25, monsterId: 'gargoyle', count: 4 },
-    { col: 30, row: 28, monsterId: 'stone_golem', count: 3 },
-  ],
-  miniBoss: { col: 20, row: 32, monsterId: 'sub_mine_guardian' },
-  playerStart: { col: 5, row: 5 },
-  exit: { col: 5, row: 3, returnCol: 35, returnRow: 92 },
-  levelRange: [20, 27],
-  bgColor: '#161616',
-};
+// ─── Sub-Dungeon 1: Abandoned Dwarf Mine (Anvil Mountains — M5.3 hand-authored) ───
+export const subDungeonDwarfMine: SubDungeonMapData = SubDwarfMineMap;
 
-// ─── Sub-Dungeon 2: Demon Altar Cavern (Abyss Rift) ───────────────────
-export const subDungeonDemonAltar: SubDungeonMapData = {
-  id: 'sub_demon_altar',
-  name: '恶魔祭坛洞窟',
-  parentZone: 'abyss_rift',
-  cols: 40,
-  rows: 40,
-  theme: 'abyss',
-  seed: 88802,
-  spawns: [
-    { col: 10, row: 12, monsterId: 'imp', count: 6 },
-    { col: 28, row: 10, monsterId: 'lesser_demon', count: 4 },
-    { col: 15, row: 25, monsterId: 'succubus', count: 3 },
-    { col: 30, row: 30, monsterId: 'lesser_demon', count: 4 },
-  ],
-  miniBoss: { col: 20, row: 35, monsterId: 'sub_altar_keeper' },
-  playerStart: { col: 5, row: 5 },
-  exit: { col: 5, row: 3, returnCol: 90, returnRow: 40 },
-  levelRange: [40, 48],
-  bgColor: '#140810',
-};
+// ─── Sub-Dungeon 2: Demon Altar Cavern (Abyss Rift — M5.3 hand-authored) ───
+export const subDungeonDemonAltar: SubDungeonMapData = SubDemonAltarMap;
 
 /** Sub-dungeon mini-boss definitions. */
 export const SubDungeonMiniBosses: Record<string, MonsterDefinition> = {
@@ -78,6 +42,17 @@ export const SubDungeonMiniBosses: Record<string, MonsterDefinition> = {
     isMiniBoss: true,
     isSubDungeonMiniBoss: true,
     animCategory: 'large',
+    hitCapHeroMaxHpPct: 35,
+    abilities: [
+      {
+        id: 'pickaxe_cleave', kind: 'cone', clip: 'Attack02', windupMs: 750, cooldownMs: 5500,
+        aim: 'hero', shape: { radius: 2.8, arcDeg: 120 }, dmgMul: 1.4, priority: 1,
+      },
+      {
+        id: 'cave_in', kind: 'circle', clip: 'Cast01', windupMs: 850, cooldownMs: 8000, rangeMax: 6.0,
+        aim: 'heroAtWindup', shape: { radius: 2.4 }, dmgMul: 1.5, status: { type: 'slow', ms: 2500, value: 35 }, priority: 2,
+      },
+    ],
     lootTable: [
       { quality: 'magic', dropRate: 0.9 },
       { quality: 'rare', dropRate: 0.5 },
@@ -102,6 +77,18 @@ export const SubDungeonMiniBosses: Record<string, MonsterDefinition> = {
     isMiniBoss: true,
     isSubDungeonMiniBoss: true,
     animCategory: 'demonic',
+    hitCapHeroMaxHpPct: 35,
+    abilities: [
+      {
+        id: 'abyss_slash', kind: 'cone', clip: 'Attack02', windupMs: 750, cooldownMs: 5500,
+        aim: 'hero', shape: { radius: 3.2, arcDeg: 130 }, dmgMul: 1.4, damageType: 'arcane', priority: 1,
+      },
+      {
+        id: 'blood_ritual', kind: 'circle', clip: 'Cast01', windupMs: 850, cooldownMs: 8500, rangeMax: 7.0,
+        aim: 'heroAtWindup', shape: { radius: 2.5 }, dmgMul: 1.55, damageType: 'fire', priority: 2,
+        hazard: { durationMs: 4500, tickMs: 500, tickDmgMul: 0.18, shape: { kind: 'circle', radius: 2.5 } },
+      },
+    ],
     lootTable: [
       { quality: 'rare', dropRate: 0.8 },
       { quality: 'legendary', dropRate: 0.12 },

@@ -1,0 +1,141 @@
+import type { MonsterDefinition } from '../types';
+
+const HIT_CAP = 35;
+
+export const ScorchingDesertMonsters: MonsterDefinition[] = [
+  {
+    id: 'fire_elemental',
+    name: '火元素',
+    level: 28,
+    hp: 480,
+    damage: 35,
+    defense: 22,
+    speed: 55,
+    aggroRange: 7,
+    attackRange: 3.5,
+    attackSpeed: 1800,
+    expReward: 180,
+    goldReward: [30, 60],
+    spriteKey: 'monster_fire_elemental',
+    hitCapHeroMaxHpPct: HIT_CAP,
+    abilities: [
+      {
+        id: 'ember_burst', kind: 'circle', clip: 'Cast01', windupMs: 800, cooldownMs: 7000, rangeMax: 5.5,
+        aim: 'heroAtWindup', shape: { radius: 2.0 }, dmgMul: 1.3, damageType: 'fire',
+        status: { type: 'burn', ms: 3000, value: 8 }, priority: 1,
+      },
+    ],
+    lootTable: [
+      { quality: 'normal', dropRate: 0.25 },
+      { quality: 'magic', dropRate: 0.2 },
+      { quality: 'rare', dropRate: 0.06 },
+    ],
+    animCategory: 'flying',
+  },
+  {
+    id: 'desert_scorpion',
+    name: '沙漠蝎',
+    level: 30,
+    hp: 650,
+    damage: 40,
+    defense: 28,
+    speed: 60,
+    aggroRange: 6,
+    attackRange: 1.8,
+    attackSpeed: 1000,
+    expReward: 210,
+    goldReward: [35, 70],
+    spriteKey: 'monster_desert_scorpion',
+    hitCapHeroMaxHpPct: HIT_CAP,
+    lootTable: [
+      { quality: 'normal', dropRate: 0.25 },
+      { quality: 'magic', dropRate: 0.2 },
+      { quality: 'rare', dropRate: 0.06 },
+    ],
+    animCategory: 'beast',
+  },
+  {
+    id: 'sandworm',
+    name: '沙虫',
+    level: 32,
+    hp: 900,
+    damage: 36,
+    defense: 34,
+    speed: 30,
+    aggroRange: 5,
+    attackRange: 2.5,
+    attackSpeed: 2000,
+    expReward: 240,
+    goldReward: [38, 75],
+    spriteKey: 'monster_sandworm',
+    hitCapHeroMaxHpPct: HIT_CAP,
+    abilities: [
+      {
+        id: 'sand_eruption', kind: 'circle', clip: 'Attack02', windupMs: 850, cooldownMs: 8000, rangeMax: 4.5,
+        aim: 'heroAtWindup', shape: { radius: 2.4 }, dmgMul: 1.4, status: { type: 'slow', ms: 2500, value: 30 }, priority: 1,
+      },
+    ],
+    lootTable: [
+      { quality: 'normal', dropRate: 0.2 },
+      { quality: 'magic', dropRate: 0.22 },
+      { quality: 'rare', dropRate: 0.07 },
+    ],
+    animCategory: 'serpentine',
+  },
+  // Ch.4 Story Boss: Solar Phoenix (Helia) — 4 telegraphed fire abilities & 2 escalating solar phases.
+  {
+    id: 'phoenix',
+    name: '凤凰',
+    level: 36,
+    hp: 3800,
+    damage: 60,
+    defense: 36,
+    speed: 68,
+    aggroRange: 9,
+    attackRange: 3.0,
+    attackSpeed: 950,
+    expReward: 480,
+    goldReward: [80, 160],
+    spriteKey: 'monster_phoenix',
+    elite: true,
+    hitCapHeroMaxHpPct: HIT_CAP,
+    abilities: [
+      {
+        id: 'solar_wing_sweep', kind: 'cone', clip: 'Attack02', windupMs: 750, cooldownMs: 5000,
+        aim: 'hero', shape: { radius: 3.6, arcDeg: 140 }, dmgMul: 1.35, damageType: 'fire',
+        status: { type: 'burn', ms: 3000, value: 14 }, priority: 1,
+      },
+      {
+        id: 'cinder_dive', kind: 'line', clip: 'Cast01', windupMs: 800, cooldownMs: 7000, rangeMin: 3.0, rangeMax: 7.5,
+        aim: 'hero', shape: { length: 7.0, width: 1.8 }, dmgMul: 1.55, damageType: 'fire', dash: true, priority: 2,
+      },
+      {
+        id: 'flame_pillar', kind: 'circle', clip: 'Cast01', windupMs: 900, cooldownMs: 8500, rangeMax: 9,
+        aim: 'heroAtWindup', shape: { radius: 2.6 }, dmgMul: 1.6, damageType: 'fire', priority: 3,
+        hazard: { durationMs: 5000, tickMs: 500, tickDmgMul: 0.2, status: { type: 'burn', ms: 2000, value: 12 }, shape: { kind: 'circle', radius: 2.6 } },
+      },
+      {
+        id: 'rebirth_nova', kind: 'ring', clip: 'Cast02', windupMs: 950, cooldownMs: 11000, hpBelowPct: 60,
+        aim: 'self', shape: { radius: 6.0, innerRadius: 2.3 }, dmgMul: 1.7, damageType: 'fire',
+        status: { type: 'burn', ms: 3500, value: 16 }, priority: 4,
+      },
+    ],
+    phases: [
+      {
+        hpBelowPct: 60, enterAction: 'roar', speedMul: 1.18, attackSpeedMul: 1.15,
+        abilitiesOn: ['rebirth_nova'],
+        summons: [{ monsterId: 'fire_elemental', count: 2, at: 'self', radius: 4.0, hpPct: 55, delayMs: 1000, respawns: 0 }],
+      },
+      {
+        hpBelowPct: 30, enterAction: 'roar', speedMul: 1.3, attackSpeedMul: 1.25,
+        arena: { kind: 'ringShrink', fromR: 11, toR: 6.0, overMs: 20000, dpsPctMaxHp: 4.0, damageType: 'fire' },
+      },
+    ],
+    lootTable: [
+      { quality: 'magic', dropRate: 0.45 },
+      { quality: 'rare', dropRate: 0.3 },
+      { quality: 'legendary', dropRate: 0.08 },
+    ],
+    animCategory: 'flying',
+  },
+];

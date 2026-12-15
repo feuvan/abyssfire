@@ -8,24 +8,12 @@
  * Each key maps to [zh-CN, en]; ./zh-CN.ts and ./en.ts take one column each (see ./ch1World.ts).
  */
 export const CH1_STORY_STRINGS: Readonly<Record<string, readonly [zhCN: string, en: string]>> = {
-  // ── Prologue: six slides, title + text (chapter1.md §8; slide <= 110, title <= 12) ──
+  // ── Prologue: two punchy slides, title + text (M1 fast cold-open; slide <= 110, title <= 12) ──
   'story.prologue.1.title': ['渊火', 'Abyssfire'],
-  'story.prologue.1.text': ['世界在深渊之底的火中锻成。六位守火人立誓看护这团火：让它温暖，而不焚烧。',
-    'The world was forged in the fire at the bottom of the Abyss. Six keepers swore to tend it: to let it warm, and never burn.'],
-  'story.prologue.2.title': ['焚誓', 'The Burned Oath'],
-  'story.prologue.2.text': ['六人中最耀眼的一位，最怕火灭。他焚毁誓言，要把世界投回火中重铸。其余五人以命为锁，将他缚于深渊，立下五道封印，并凿去了他的名字。',
-    'The brightest of the six feared most that the fire would go out. He burned his oath to throw the world back into the fire and recast it. The other five made locks of their lives, bound him in the deep under five seals, and chiselled away his name.'],
-  'story.prologue.3.title': ['低语', 'The Whisper'],
-  'story.prologue.3.text': ['千年来，他只能说话。他在黑暗里寻找害怕终结的人，许给他们一团永不熄灭的火。',
-    'For a thousand years he could only speak. In the dark he looked for people who feared the end, and promised them a fire that would never go out.'],
-  'story.prologue.4.title': ['灰誓圣战', 'The Ashen Crusade'],
-  'story.prologue.4.text': ['今年秋天，守焰教会听见了“圣火的召唤”，灰誓圣战开赴东境。最后一战前，元帅瓦德拉斯下令：死守赤幡原，一步不许退。',
-    `This autumn the Church of the Kept Flame heard "the Flame's call", and the Ashen Crusade marched to the eastern border. Before the last battle Lord-Marshal Valdras gave his order: hold the Red Field. Not one step back.`],
-  'story.prologue.5.title': ['渊裂', 'The Breach'],
-  'story.prologue.5.text': ['那一战的血流得太多。赤幡原下的古印裂开了：裂口涌出黑血与魔物。战死的人没有躺下，他们还在执行最后的军令。',
-    'Too much blood was spilled. The old seal beneath the Red Field cracked: black blood and worse welled out of the Breach. The slain did not lie down. They are still obeying their last order.'],
-  'story.prologue.6.title': ['灰中醒来', 'Woken in Ash'],
-  'story.prologue.6.text': ['你在丧钟堡外的焚尸坑里醒来，身上是灰，身下也是灰。掌心烙着一个印记：五焰环绕，中央一空。坑沿之上，一口钟正在敲。',
+  'story.prologue.1.text': ['赤幡原下的古印裂开了。被五道封印缚于深渊的焚誓者再度低语——黑血涌出裂口，战死的人没有躺下。',
+    'The old seal beneath the Red Field has cracked. Bound under five seals in the Abyss, the Oathburner whispers once more—black blood wells from the Breach, and the slain will not lie down.'],
+  'story.prologue.2.title': ['灰中醒来', 'Woken in Ash'],
+  'story.prologue.2.text': ['你在丧钟堡外的焚尸坑里醒来，身上是灰，身下也是灰。掌心烙着一个印记：五焰环绕，中央一空。坑沿之上，一口钟正在敲。',
     'You wake in the burn pit outside Knellwatch, ash above you and ash below. On your palm is a brand: five flames around an empty heart. Above the lip of the pit, a bell is tolling.'],
 
   // ── Chapter card (mood night) ──

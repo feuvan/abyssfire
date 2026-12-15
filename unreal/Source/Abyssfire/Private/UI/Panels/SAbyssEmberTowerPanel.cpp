@@ -290,6 +290,24 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildContent(const abyss::Snapshot& S
 			];
 	}
 
+	if (!Home.inTower && Home.towerUnlocked)
+	{
+		Root->AddSlot()
+			.AutoHeight()
+			.Padding(FMargin(0.f, 0.f, 0.f, 8.f))
+			[
+				SNew(SAbyssCardFrame, Ctx.ToSharedRef())
+				.Accent(FAbyssUiStyle::Rgb(0xd8a248))
+				.Padding(FMargin(10.f, 6.f))
+				.Kind(2)
+				[
+					AbyssUi::Label(*Ctx,
+						Ctx->LocOr("ui.emberTower.enterRequired", TEXT("Enter the Ember Tower first to upgrade wings, harvest, send expeditions, or claim blessings.")),
+						11.f, FAbyssUiStyle::Rgb(0xffd27a), true, 1)
+				]
+			];
+	}
+
 	// ---- Main Split: Left = 6 Wings + Actions, Right = Abyss Labyrinth 2.0 Rift Gate ----
 	TSharedRef<SHorizontalBox> Split = SNew(SHorizontalBox);
 
@@ -472,15 +490,16 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingCard(const abyss::Snapshot& 
 			{ FAbyssUiContext::Arg("gold", Wing.upgradeGoldCost), FAbyssUiContext::Arg("embers", Wing.upgradeEmberCost) });
 	}
 	const std::string BuildingId = Wing.id;
+	const bool bInTower = Snap.homesteadView.inTower;
 	Card->AddSlot()
 		.AutoHeight()
 		[
 			SNew(SAbyssButton, Ctx.ToSharedRef())
 			.Text(UpgradeLabel)
-			.Kind(Wing.canUpgrade ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
+			.Kind((bInTower && Wing.canUpgrade) ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
 			.FontPx(11.f)
 			.Height(26.f)
-			.IsEnabled(!bDying && Wing.canUpgrade && !bMaxed)
+			.IsEnabled(!bDying && bInTower && Wing.canUpgrade && !bMaxed)
 			.OnClicked_Lambda([this, BuildingId]()
 			{
 				Ctx->Submit(abyss::CmdHomesteadUpgrade{ BuildingId });
@@ -506,17 +525,18 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingActionsBar(const abyss::Snap
 
 	int32 WorkshopLv = 0;
 	int32 AltarLv = 0;
-	int32 PetHouseLv = 0;
+	int32 TrainingGroundLv = 0;
 	for (const abyss::HomesteadWingView& W : Home.wings)
 	{
 		if (W.id == "gem_workshop") WorkshopLv = W.level;
 		else if (W.id == "altar") AltarLv = W.level;
-		else if (W.id == "pet_house") PetHouseLv = W.level;
+		else if (W.id == "training_ground") TrainingGroundLv = W.level;
 	}
+	const bool bInTower = Home.inTower;
 
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 
-	// Row 1: Herb Garden Harvest + Hearth Forge Combine + Caravan Post Expedition
+	// Row 1: Herb Garden Harvest + Hearth Forge Combine + Caravan Post Expedition (Short & Long)
 	{
 		TSharedRef<SHorizontalBox> Row1 = SNew(SHorizontalBox);
 
@@ -529,10 +549,10 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingActionsBar(const abyss::Snap
 			[
 				SNew(SAbyssButton, Ctx.ToSharedRef())
 				.Text(HarvestLabel)
-				.Kind(Home.gardenStock > 0 ? EAbyssButtonKind::Success : EAbyssButtonKind::Secondary)
+				.Kind((bInTower && Home.gardenStock > 0) ? EAbyssButtonKind::Success : EAbyssButtonKind::Secondary)
 				.FontPx(11.f)
 				.Height(28.f)
-				.IsEnabled(!bDying && Home.gardenStock > 0)
+				.IsEnabled(!bDying && bInTower && Home.gardenStock > 0)
 				.OnClicked_Lambda([this]()
 				{
 					Ctx->Submit(abyss::CmdHomesteadHarvest{});
@@ -548,10 +568,10 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingActionsBar(const abyss::Snap
 			[
 				SNew(SAbyssButton, Ctx.ToSharedRef())
 				.Text(Ctx->LocOr("ui.emberTower.combineGem", TEXT("Combine Gems (3 -> 1)")))
-				.Kind(!GemId.empty() ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
+				.Kind((bInTower && !GemId.empty()) ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
 				.FontPx(11.f)
 				.Height(28.f)
-				.IsEnabled(!bDying && !GemId.empty())
+				.IsEnabled(!bDying && bInTower && !GemId.empty())
 				.OnClicked_Lambda([this, GemId]()
 				{
 					Ctx->Submit(abyss::CmdHomesteadCombineGem{ GemId });
@@ -559,43 +579,77 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingActionsBar(const abyss::Snap
 				})
 			];
 
-		// Caravan Post Send / Claim Expedition
+		// Caravan Post Send / Claim Expedition (M1: fixed training_ground check + Short/Long options)
 		const std::string IdlePet = AbyssEmberTower_FindIdlePet(Snap);
-		const std::string FirstOption = (Data != nullptr && !Data->Homestead().expeditionOptions.empty())
+		const std::string ShortOption = (Data != nullptr && !Data->Homestead().expeditionOptions.empty())
 			? Data->Homestead().expeditionOptions[0].id
 			: std::string("short");
+		const std::string LongOption = (Data != nullptr && Data->Homestead().expeditionOptions.size() > 1)
+			? Data->Homestead().expeditionOptions[1].id
+			: std::string("long");
 		const bool bClaim = Home.expeditionComplete;
-		const bool bCanSend = !Home.expeditionActive && PetHouseLv > 0 && !IdlePet.empty();
-		FText ExpLabel = bClaim
-			? Ctx->LocOr("ui.emberTower.claimExpedition", TEXT("Claim Expedition"))
-			: Ctx->LocOr("ui.emberTower.sendExpedition", TEXT("Send Pet Expedition"));
-		if (Home.expeditionActive && !bClaim)
+		const bool bCanSend = bInTower && !Home.expeditionActive && TrainingGroundLv > 0 && !IdlePet.empty();
+		if (bClaim || Home.expeditionActive)
 		{
-			const int32 SecLeft = FMath::Max(1, FMath::CeilToInt(Home.expeditionRemainingMs / 1000.0));
-			ExpLabel = FText::AsCultureInvariant(FString::Printf(TEXT("Expedition: %ds"), SecLeft));
-		}
-		Row1->AddSlot()
-			.FillWidth(1.f)
-			[
-				SNew(SAbyssButton, Ctx.ToSharedRef())
-				.Text(ExpLabel)
-				.Kind(bClaim ? EAbyssButtonKind::Success : (bCanSend ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary))
-				.FontPx(11.f)
-				.Height(28.f)
-				.IsEnabled(!bDying && (bClaim || bCanSend))
-				.OnClicked_Lambda([this, bClaim, IdlePet, FirstOption]()
-				{
-					if (bClaim)
+			FText ExpLabel = bClaim
+				? Ctx->LocOr("ui.emberTower.claimExpedition", TEXT("Claim Expedition"))
+				: FText::AsCultureInvariant(FString::Printf(TEXT("Expedition: %ds"), FMath::Max(1, FMath::CeilToInt(Home.expeditionRemainingMs / 1000.0))));
+			Row1->AddSlot()
+				.FillWidth(1.f)
+				[
+					SNew(SAbyssButton, Ctx.ToSharedRef())
+					.Text(ExpLabel)
+					.Kind((bInTower && bClaim) ? EAbyssButtonKind::Success : EAbyssButtonKind::Secondary)
+					.FontPx(11.f)
+					.Height(28.f)
+					.IsEnabled(!bDying && bInTower && bClaim)
+					.OnClicked_Lambda([this]()
 					{
 						Ctx->Submit(abyss::CmdHomesteadClaimExpedition{});
-					}
-					else if (!IdlePet.empty())
+						bDirty = true;
+					})
+				];
+		}
+		else
+		{
+			Row1->AddSlot()
+				.FillWidth(0.55f)
+				.Padding(FMargin(0.f, 0.f, 4.f, 0.f))
+				[
+					SNew(SAbyssButton, Ctx.ToSharedRef())
+					.Text(Ctx->LocOr("ui.emberTower.sendShortExpedition", TEXT("Short Expedition")))
+					.Kind(bCanSend ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
+					.FontPx(11.f)
+					.Height(28.f)
+					.IsEnabled(!bDying && bCanSend)
+					.OnClicked_Lambda([this, IdlePet, ShortOption]()
 					{
-						Ctx->Submit(abyss::CmdHomesteadSendExpedition{ IdlePet, FirstOption });
-					}
-					bDirty = true;
-				})
-			];
+						if (!IdlePet.empty())
+						{
+							Ctx->Submit(abyss::CmdHomesteadSendExpedition{ IdlePet, ShortOption });
+							bDirty = true;
+						}
+					})
+				];
+			Row1->AddSlot()
+				.FillWidth(0.55f)
+				[
+					SNew(SAbyssButton, Ctx.ToSharedRef())
+					.Text(Ctx->LocOr("ui.emberTower.sendLongExpedition", TEXT("Long Expedition")))
+					.Kind(bCanSend ? EAbyssButtonKind::Primary : EAbyssButtonKind::Secondary)
+					.FontPx(11.f)
+					.Height(28.f)
+					.IsEnabled(!bDying && bCanSend)
+					.OnClicked_Lambda([this, IdlePet, LongOption]()
+					{
+						if (!IdlePet.empty())
+						{
+							Ctx->Submit(abyss::CmdHomesteadSendExpedition{ IdlePet, LongOption });
+							bDirty = true;
+						}
+					})
+				];
+		}
 
 		Box->AddSlot()
 			.AutoHeight()
@@ -605,11 +659,12 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingActionsBar(const abyss::Snap
 			];
 	}
 
-	// Row 2: Heart-Flame Altar Blessings
+	// Row 2: Heart-Flame Altar Blessings (with stat summaries & active countdown)
 	if (Data != nullptr && !Data->Homestead().blessings.empty())
 	{
-		const int32 Cost = abyss::BlessingCost(FMath::Max(1, AltarLv));
-		const bool bCanAfford = AltarLv > 0 && Home.embers >= Cost && !bDying;
+		const int32 EffAltarLv = FMath::Max(1, AltarLv);
+		const int32 Cost = abyss::BlessingCost(EffAltarLv);
+		const bool bCanAfford = bInTower && AltarLv > 0 && Home.embers >= Cost && !bDying;
 		TSharedRef<SHorizontalBox> BlessRow = SNew(SHorizontalBox);
 		BlessRow->AddSlot()
 			.AutoWidth()
@@ -639,11 +694,22 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingActionsBar(const abyss::Snap
 			}
 			if (bIsActive)
 			{
-				BName += TEXT(" \x2713");
+				const int32 SecLeft = FMath::Max(0, FMath::CeilToInt(Home.blessingRemainingMs / 1000.0));
+				BName += FString::Printf(TEXT(" \x2713 %dm%02ds"), SecLeft / 60, SecLeft % 60);
 			}
-			BlessRow->AddSlot()
-				.FillWidth(1.f)
-				.Padding(FMargin(0.f, 0.f, 4.f, 0.f))
+			// Build concise stat summary from BlessingStatsFor so players always see what each blessing grants.
+			FString StatSummary;
+			const abyss::StatBag Bag = abyss::BlessingStatsFor(Data->Homestead(), B.id, EffAltarLv);
+			for (size_t Si = 0; Si < abyss::EnumCount<abyss::Stat>(); ++Si)
+			{
+				const abyss::Stat St = static_cast<abyss::Stat>(Si);
+				const double Val = Bag.Get(St);
+				if (Val <= 0.0) continue;
+				if (!StatSummary.IsEmpty()) StatSummary += TEXT(" \x00B7 ");
+				StatSummary += FString::Printf(TEXT("%s %s"), *Ctx->StatValue(St, Val), *Ctx->StatLabel(St));
+			}
+			TSharedRef<SVerticalBox> BlessCol = SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(SAbyssButton, Ctx.ToSharedRef())
 					.Text(FText::AsCultureInvariant(BName))
@@ -656,6 +722,19 @@ TSharedRef<SWidget> SAbyssEmberTowerPanel::BuildWingActionsBar(const abyss::Snap
 						Ctx->Submit(abyss::CmdHomesteadBuyBlessing{ Bid });
 						bDirty = true;
 					})
+				];
+			if (!StatSummary.IsEmpty())
+			{
+				BlessCol->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 2.f, 0.f, 0.f))
+				[
+					AbyssUi::Label(*Ctx, FText::AsCultureInvariant(StatSummary), 9.5f, bIsActive ? C.Good : C.TextSoft, false, 1)
+				];
+			}
+			BlessRow->AddSlot()
+				.FillWidth(1.f)
+				.Padding(FMargin(0.f, 0.f, 4.f, 0.f))
+				[
+					BlessCol
 				];
 		}
 		Box->AddSlot().AutoHeight()[BlessRow];

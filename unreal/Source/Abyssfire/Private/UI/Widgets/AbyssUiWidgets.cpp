@@ -1502,6 +1502,37 @@ namespace AbyssItemTooltip
 				else
 				{
 					const std::vector<abyss::StatDelta> Deltas = abyss::StatDeltas(*Data, Item, Target->equipped);
+					// M3: Summary Estimated Combat Power / DPS Delta badge at top of comparison block!
+					double PowerScore = 0.0;
+					for (const abyss::StatDelta& D : Deltas)
+					{
+						if (D.key.kind == abyss::CompareKey::Kind::AvgDamage) PowerScore += D.delta * 3.0;
+						else if (D.key.kind == abyss::CompareKey::Kind::BaseDefense) PowerScore += D.delta * 1.2;
+						else if (D.key.kind == abyss::CompareKey::Kind::StatKey)
+						{
+							switch (D.key.stat)
+							{
+							case abyss::Stat::Damage: PowerScore += D.delta * 3.0; break;
+							case abyss::Stat::DamagePercent: case abyss::Stat::AttackSpeed: PowerScore += D.delta * 2.5; break;
+							case abyss::Stat::CritRate: case abyss::Stat::CritDamage: PowerScore += D.delta * 2.0; break;
+							case abyss::Stat::Str: case abyss::Stat::Dex: case abyss::Stat::Int: case abyss::Stat::Spi: PowerScore += D.delta * 1.5; break;
+							case abyss::Stat::Vit: case abyss::Stat::Defense: PowerScore += D.delta * 1.2; break;
+							case abyss::Stat::MaxHp: PowerScore += D.delta * 0.2; break;
+							default: PowerScore += D.delta * 0.5; break;
+							}
+						}
+					}
+					if (FMath::Abs(PowerScore) >= 1.0)
+					{
+						const bool bPowerUp = PowerScore > 0.0;
+						const int32 RoundedPower = FMath::Max(1, FMath::RoundToInt(FMath::Abs(PowerScore)));
+						const FString PowerText = Ctx->LocArgsOrStr(
+							bPowerUp ? "ui.compare.powerUp" : "ui.compare.powerDown",
+							bPowerUp ? TEXT("\x25B2 Est. Combat Power +{val}") : TEXT("\x25BC Est. Combat Power -{val}"),
+							{ FAbyssUiContext::Arg("val", RoundedPower) });
+						AbyssTooltip_AddLine(Lines, Ctx, PowerText, 11.f,
+							bPowerUp ? FAbyssUiStyle::Rgb(0x66ff88) : FAbyssUiStyle::Rgb(0xff6b5a), true);
+					}
 					if (Deltas.empty())
 					{
 						AbyssTooltip_AddLine(Lines, Ctx, Ctx->LocOrStr("ui.compare.same", TEXT("Same stats as the equipped item")), 11.f, C.Muted);

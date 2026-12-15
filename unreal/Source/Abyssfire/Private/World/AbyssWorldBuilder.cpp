@@ -1971,6 +1971,7 @@ void UAbyssWorldBuilder::ReconcileMarkers(const abyss::Snapshot& Snap)
 		case abyss::MarkerKind::LorePickup: DefId = "lore:" + Marker.key; break;
 		case abyss::MarkerKind::HiddenReward: DefId = "hidden_reward:" + Marker.key; break;
 		case abyss::MarkerKind::SoulEcho: DefId = "soul_echo"; break;
+		case abyss::MarkerKind::WorldShrine: DefId = "shrine:" + Marker.key; break;
 		default: DefId = Marker.key; break;
 		}
 		const abyss::EntityKind Kind = Marker.kind == abyss::MarkerKind::EscortNpc ? abyss::EntityKind::Escort
@@ -1983,6 +1984,10 @@ void UAbyssWorldBuilder::ReconcileMarkers(const abyss::Snapshot& Snap)
 		if (Marker.kind == abyss::MarkerKind::SoulEcho)
 		{
 			ArtId = std::string(abyss::EnumName(Snap.hero.cls));
+		}
+		else if (Marker.kind == abyss::MarkerKind::WorldShrine)
+		{
+			ArtId = "decor_puzzle_stone";
 		}
 		if (SpawnProp(Marker.id, Kind, DefId, ArtId, Marker.pos, &Snap) != nullptr)
 		{
@@ -3322,13 +3327,14 @@ void UAbyssWorldBuilder::HandlePoiseBroken(const abyss::EvPoiseBroken& Event)
 	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 95.0);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 	{
-		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
-			FLinearColor(1.0f, 0.72f, 0.18f, 1.f), 1.35f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.72f, 0.18f, 1.f), 95.f, 520.f, 0.02f, 0.10f, 0.34f, true);
+		// M2: Distinct golden guard-shatter shockwave burst for Poise Break!
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ShatterIce")), Pos, FRotator::ZeroRotator,
+			FLinearColor(1.0f, 0.78f, 0.22f, 1.f), 1.35f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.76f, 0.20f, 1.f), 105.f, 540.f, 0.02f, 0.12f, 0.36f, true);
 	}
 	if (CameraRig != nullptr)
 	{
-		CameraRig->StartShake(150.f, 0.008f, EAbyssShakeSource::Throttled);
+		CameraRig->StartShake(155.f, 0.009f, EAbyssShakeSource::Throttled);
 	}
 }
 
@@ -3337,9 +3343,12 @@ void UAbyssWorldBuilder::HandleExecution(const abyss::EvExecution& Event)
 	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 90.0);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 	{
+		// M2: Distinct visceral crimson execution rupture + finisher flash!
 		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_DetonateFire")), Pos, FRotator::ZeroRotator,
-			FLinearColor(1.0f, 0.35f, 0.15f, 1.f), 1.2f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.42f, 0.18f, 1.f), 120.f, 600.f, 0.02f, 0.12f, 0.40f, true);
+			FLinearColor(1.0f, 0.18f, 0.12f, 1.f), 1.45f);
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_Awakening_Burst")), Pos, FRotator::ZeroRotator,
+			FLinearColor(1.0f, 0.65f, 0.22f, 1.f), 0.75f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.25f, 0.12f, 1.f), 140.f, 640.f, 0.02f, 0.14f, 0.45f, true);
 	}
 	if (CameraRig != nullptr)
 	{
@@ -3467,13 +3476,14 @@ void UAbyssWorldBuilder::HandleWallSlam(const abyss::EvWallSlam& Event)
 	const FVector Pos = GroundAt(Event.pos) + FVector(0.0, 0.0, 75.0);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 	{
-		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_ParryClash")), Pos, FRotator::ZeroRotator,
-			FLinearColor(1.0f, 0.65f, 0.30f, 1.f), 0.9f);
-		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(1.0f, 0.65f, 0.30f, 1.f), 65.f, 380.f, 0.02f, 0.05f, 0.22f, false);
+		// M2: Distinct heavy impact dust/amber shockwave for Wall Slam!
+		Vfx->SpawnNiagaraBurst(FName(TEXT("NS_DetonateFire")), Pos, FRotator::ZeroRotator,
+			FLinearColor(0.95f, 0.68f, 0.38f, 1.f), 0.75f);
+		Vfx->SpawnDynamicSpellLight(Pos, FLinearColor(0.95f, 0.65f, 0.32f, 1.f), 75.f, 400.f, 0.02f, 0.06f, 0.24f, false);
 	}
 	if (CameraRig != nullptr)
 	{
-		CameraRig->StartShake(120.f, 0.007f, EAbyssShakeSource::Throttled);
+		CameraRig->StartShake(130.f, 0.008f, EAbyssShakeSource::Throttled);
 	}
 }
 
