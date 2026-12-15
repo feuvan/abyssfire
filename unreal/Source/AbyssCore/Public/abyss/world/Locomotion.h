@@ -100,6 +100,7 @@ class ABYSS_API HeroLocomotion {
   const DashState& Dash() const { return dash_; }
   // 3A Action-RPG continuous velocity Dodge-Roll (ease-out physical displacement along walkable tiles).
   bool StartRoll(Vec2 dir, double distanceTiles, double durationMs);
+  void CancelRoll() { roll_ = RollState{}; }
   bool IsRolling() const { return roll_.active; }
   const RollState& Roll() const { return roll_; }
   // 3A melee micro-lunge (0.25 tiles) and soft-body separation nudge (respects walkability without bumping generation).

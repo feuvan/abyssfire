@@ -185,8 +185,11 @@ public:
 	/** Spawns an attached /Game/Abyssfire/VFX/Niagara/NS_* system on a component/socket. */
 	UNiagaraComponent* SpawnNiagaraAttached(FName SystemName, USceneComponent* AttachTo, FName SocketName = NAME_None,
 		const FLinearColor& Color = FLinearColor::White, float Scale = 1.f, bool bPooled = true);
-	/** Spawns pooled fractured debris chunks (SM_Frac_<PropId>_* or procedural wood/stone shards) with bounce & 2.5 s fade. */
+	/** Spawns pooled fractured debris chunks (SM_Frac_<PropId>_* or procedural wood/stone shards) batched by mesh into ISM pools. */
 	void SpawnFracturedDebris(FName PropId, const FVector& WorldPos, const FVector& HitDir, int32 ChunkCount = 7);
+	/** Active ISM debris batch count (draw calls; <= 4 for typical multi-prop shatters) and live chunk count. */
+	int32 GetActiveDebrisDrawCallCount() const;
+	int32 GetActiveDebrisChunkCount() const { return ActiveDebris.Num(); }
 
 	// ---- Wave 2: Bespoke Boss Unique active procs, Patron Boons & Labyrinth Rift VFX ----
 	/** Spawns Niagara + Candela dynamic light + camera kick/shake + ISM fallback for a Boss Unique active proc. */
@@ -451,7 +454,8 @@ private:
 	void UpdateDebris(float DeltaSec);
 	UNiagaraSystem* LoadNiagaraSystem(FName SystemName);
 	UStaticMesh* LoadDebrisChunkMesh(FName PropId, int32 VariantIndex);
-	UStaticMeshComponent* AcquireDebrisComponent(int32& OutSlot);
+	int32 FindOrCreateDebrisPool(UStaticMesh* Mesh, bool bUsingFallback, bool bCastShadow);
+	void FlushDebrisIsmPools();
 	/** DECISIONS R18: recomputes LightScale from the zone mood when the zone changes. */
 	void UpdateLightScale(const abyss::Snapshot& Snap);
 	/**
@@ -520,9 +524,9 @@ private:
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UNiagaraSystem>> NiagaraCache;
 
-	/** Pooled fractured physics debris mesh components attached to RenderActor (GC-tracked). */
+	/** Pooled ISM components for fractured debris (1 draw call per unique shard mesh instead of 1 per chunk). */
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> DebrisComponents;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> DebrisIsmComponents;
 
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UStaticMesh>> DebrisMeshCache;
@@ -539,9 +543,18 @@ private:
 	TObjectPtr<UNiagaraComponent> HeroWeaponTrailComp;
 	FName ActiveHeroWeaponTrailName;
 
+	struct FDebrisPool
+	{
+		TWeakObjectPtr<UStaticMesh> Mesh;
+		int32 ComponentIndex = INDEX_NONE;
+		int32 Capacity = 0;
+		int32 UsedLastFrame = 0;
+		TArray<FTransform> Transforms;
+	};
+
 	struct FDebrisChunk
 	{
-		int32 ComponentSlot = INDEX_NONE;
+		int32 PoolIndex = INDEX_NONE;
 		FVector Position = FVector::ZeroVector;
 		FVector Velocity = FVector::ZeroVector;
 		FRotator Rotation = FRotator::ZeroRotator;
@@ -555,6 +568,7 @@ private:
 	TSharedPtr<FAbyssDynamicLightPool> DynamicLightPool;
 	TSet<FName> MissingNiagaraSystems;
 	TSet<FName> MissingDebrisMeshes;
+	TArray<FDebrisPool> DebrisPools;
 	TArray<FDebrisChunk> ActiveDebris;
 
 	TArray<FPool> Pools;

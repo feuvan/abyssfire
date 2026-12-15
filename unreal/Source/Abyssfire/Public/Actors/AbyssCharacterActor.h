@@ -371,6 +371,8 @@ private:
 	void SyncUpperBodySplit(const FAbyssCharacterFrame& Frame, const FAbyssFrameInfo& Info, float DeltaSec);
 	/** Game-thread terrain sampling for two-bone foot IK and upper-body aim yaw twist. */
 	void UpdateUpperBodyAndFootIk(const FAbyssCharacterFrame& Frame);
+	/** Deterministic procedural secondary bone springs (turn banking, acceleration lean, directional hit recoil). */
+	void UpdateSecondaryMotion(const FAbyssCharacterFrame& Frame, float DeltaSec);
 	/** Advances CurrentYawDeg; true when it changed (PresentFrame applies it together with the location). */
 	bool UpdateFacing(const FAbyssCharacterFrame& Frame, float DeltaSec);
 	/** bSingleView: the facing shown for a desired one (se / sw toward the camera; bAimed keeps an aim in front). */
@@ -719,4 +721,19 @@ private:
 	float AmbushDropElapsedMs = 0.f;
 	float AmbushDropLiftCm = 0.f;
 	float AmbushDropSquashZ = 1.f;
+
+	// Track 3 (v0.41): Deterministic procedural secondary bone springs (Zero Chaos; copied as POD to anim worker)
+	struct FSpringAxis
+	{
+		float Value = 0.f;
+		float Velocity = 0.f;
+	};
+	FSpringAxis BankRollSpring;
+	FSpringAxis AccelPitchSpring;
+	FSpringAxis RecoilPitchSpring;
+	FSpringAxis RecoilRollSpring;
+	FSpringAxis HeadYawSpring;
+	float PrevSecondarySpeedCmS = 0.f;
+	float PrevSecondaryYawDeg = 0.f;
+	bool bHasSecondaryHistory = false;
 };

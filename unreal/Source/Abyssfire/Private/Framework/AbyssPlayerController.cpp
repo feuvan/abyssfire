@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 
 #include "Framework/AbyssGameInstance.h"
+#include "Framework/AbyssPerfProbe.h"
 #include "Framework/AbyssSimDriver.h"
 #include "Framework/AbyssUnits.h"
 #include "Framework/AbyssWorldView.h"
@@ -93,6 +94,7 @@ void AAbyssPlayerController::ApplyCursorAndInputMode()
 
 void AAbyssPlayerController::SubmitCommand(const abyss::Command& Command) const
 {
+	AbyssPerfProbe::MarkActionInput(Command);
 	if (UAbyssGameInstance* GameInstance = GetAbyssGameInstance())
 	{
 		GameInstance->Submit(Command);

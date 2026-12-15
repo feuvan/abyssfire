@@ -28,8 +28,9 @@ from ..report import BuildReport
 from .core import Editor
 
 TAG_DESTRUCTIBLE = "AbyssDestructibleFingerprint"
-DESTRUCTIBLE_VERSION = "voronoi-v2"
+DESTRUCTIBLE_VERSION = "voronoi-v3"
 PALETTE_GRID = 16
+BOX_UV_TILE_CM = 100.0
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,39 @@ def swatch_uv(index: int, grid: int = PALETTE_GRID) -> tuple[float, float]:
     col = index % grid
     row = index // grid
     return (col + 0.5) / float(grid), (row + 0.5) / float(grid)
+
+
+def box_project_uv(x: float, y: float, z: float, nx: float, ny: float, nz: float,
+                   tile_cm: float = BOX_UV_TILE_CM) -> tuple[float, float]:
+    """Consistent world-scaled triplanar box UV projection (100 cm = 1.0 UV) based on dominant face normal axis."""
+    inv = 1.0 / max(tile_cm, 1e-4)
+    ax, ay, az = abs(nx), abs(ny), abs(nz)
+    if az >= ax and az >= ay:
+        return x * inv, y * inv
+    if ax >= ay:
+        return y * inv, z * inv
+    return x * inv, z * inv
+
+
+def is_interior_cut_face(
+    face_normal: tuple[float, float, float],
+    cut_planes: list[tuple[tuple[float, float, float], tuple[float, float, float]]],
+    cos_threshold: float = 0.985,
+) -> bool:
+    """True when `face_normal` aligns with any Voronoi plane-cut bisector normal (interior fracture cap)."""
+    fx, fy, fz = face_normal
+    fmag = math.sqrt(fx * fx + fy * fy + fz * fz)
+    if fmag < 1e-8:
+        return False
+    fx, fy, fz = fx / fmag, fy / fmag, fz / fmag
+    for _origin, (nx, ny, nz) in cut_planes:
+        nmag = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if nmag < 1e-8:
+            continue
+        dot_abs = abs(fx * (nx / nmag) + fy * (ny / nmag) + fz * (nz / nmag))
+        if dot_abs >= cos_threshold:
+            return True
+    return False
 
 
 def rotator_from_z(nx: float, ny: float, nz: float) -> tuple[float, float, float]:
@@ -111,6 +145,7 @@ def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int
     bool_lib = getattr(unreal, "GeometryScriptLibrary_MeshBooleanFunctions", None)
     sm_lib = getattr(unreal, "GeometryScriptLibrary_StaticMeshFunctions", None)
     uv_lib = getattr(unreal, "GeometryScriptLibrary_MeshUVFunctions", None)
+    sel_lib = getattr(unreal, "GeometryScriptLibrary_MeshSelectionFunctions", None)
     dyn_cls = getattr(unreal, "DynamicMesh", None)
     if not (prim_lib and bool_lib and sm_lib and dyn_cls):
         return False
@@ -124,9 +159,20 @@ def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int
             w = spec.radius_cm * (2.2 if spec.shape == "barricade" else 1.6)
             d = spec.radius_cm * (0.6 if spec.shape == "barricade" else 1.6)
             prim_lib.append_box(dyn, prim_opts, xf, w, d, spec.height_cm, 1, 1, 1)
+
+        # Collapse exterior primitive UV0 onto the exact exterior swatch center before slicing
+        u_ext, v_ext = swatch_uv(spec.exterior_swatch)
+        u_int, v_int = swatch_uv(spec.interior_swatch)
+        if uv_lib is not None and hasattr(uv_lib, "scale_mesh_uvs") and hasattr(uv_lib, "translate_mesh_uvs"):
+            uv_lib.scale_mesh_uvs(dyn, 0, unreal.Vector2D(0.0, 0.0), unreal.Vector2D(0.0, 0.0))
+            uv_lib.translate_mesh_uvs(dyn, 0, unreal.Vector2D(u_ext, v_ext))
+
         cut_opts = unreal.GeometryScriptMeshPlaneCutOptions()
+        if hasattr(cut_opts, "fill_holes"):
+            cut_opts.fill_holes = True
         math_lib = getattr(unreal, "MathLibrary", None)
-        for origin, normal in _voronoi_plane_cuts(spec, chunk_idx):
+        cuts = _voronoi_plane_cuts(spec, chunk_idx)
+        for origin, normal in cuts:
             # ApplyMeshPlaneCut slices along CutFrame's local XY plane (normal = local +Z)
             if math_lib is not None and hasattr(math_lib, "make_rot_from_z"):
                 rot = math_lib.make_rot_from_z(unreal.Vector(*normal))
@@ -139,11 +185,45 @@ def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int
                 scale=unreal.Vector(1.0, 1.0, 1.0),
             )
             bool_lib.apply_mesh_plane_cut(dyn, cut_xf, cut_opts)
-        # Collapse all shard UVs onto the exact exterior swatch center so Props_March never bleeds into magenta cells
+
+        # Keep UV0 strictly swatch-collapsed (zero magenta bleed) while assigning interior fracture planes to
+        # `interior_swatch` when UE 5.8 MeshSelectionFunctions + selection-aware UV transforms are present.
         if uv_lib is not None and hasattr(uv_lib, "scale_mesh_uvs") and hasattr(uv_lib, "translate_mesh_uvs"):
-            u_ext, v_ext = swatch_uv(spec.exterior_swatch)
             uv_lib.scale_mesh_uvs(dyn, 0, unreal.Vector2D(0.0, 0.0), unreal.Vector2D(0.0, 0.0))
             uv_lib.translate_mesh_uvs(dyn, 0, unreal.Vector2D(u_ext, v_ext))
+            if (sel_lib is not None and hasattr(sel_lib, "select_mesh_elements_by_normal_angle")
+                    and hasattr(uv_lib, "translate_mesh_selection_uvs")):
+                sel_type = getattr(unreal, "GeometryScriptMeshSelectionType", None)
+                tri_type = getattr(sel_type, "TRIANGLES", None) if sel_type is not None else None
+                du = u_int - u_ext
+                dv = v_int - v_ext
+                for _origin, normal in cuts:
+                    for sign in (-1.0, 1.0):
+                        try:
+                            nvec = unreal.Vector(normal[0] * sign, normal[1] * sign, normal[2] * sign)
+                            sel = sel_lib.select_mesh_elements_by_normal_angle(dyn, nvec, 4.0, tri_type)
+                            uv_lib.translate_mesh_selection_uvs(dyn, 0, sel, unreal.Vector2D(du, dv))
+                        except Exception:  # noqa: BLE001 - optional selection API per UE minor build
+                            pass
+
+            # Populate UV channel 1 with consistent world-scaled box projection (100 cm = 1.0 UV)
+            if hasattr(uv_lib, "set_num_uv_sets") and hasattr(uv_lib, "set_mesh_uvs_from_box_projection"):
+                try:
+                    uv_lib.set_num_uv_sets(dyn, 2)
+                    box_xf = unreal.Transform(
+                        location=unreal.Vector(0.0, 0.0, 0.0),
+                        rotation=unreal.Rotator(0.0, 0.0, 0.0),
+                        scale=unreal.Vector(BOX_UV_TILE_CM, BOX_UV_TILE_CM, BOX_UV_TILE_CM),
+                    )
+                    box_opts = unreal.GeometryScriptRecomputeUVsOptions() if hasattr(
+                        unreal, "GeometryScriptRecomputeUVsOptions") else None
+                    if box_opts is not None:
+                        uv_lib.set_mesh_uvs_from_box_projection(dyn, 1, box_xf, box_opts, 2)
+                    else:
+                        uv_lib.set_mesh_uvs_from_box_projection(dyn, 1, box_xf)
+                except Exception:  # noqa: BLE001 - UV1 box projection is additive; keep UV0 intact
+                    pass
+
         copy_opts = unreal.GeometryScriptCopyMeshToAssetOptions()
         target_lod = unreal.GeometryScriptMeshWriteLOD()
         sm_lib.copy_mesh_to_static_mesh(dyn, mesh, copy_opts, target_lod)
@@ -153,7 +233,8 @@ def _try_geometry_script_chunk(mesh: Any, spec: DestructibleSpec, chunk_idx: int
 
 
 def _build_fallback_shard(mesh: Any, spec: DestructibleSpec, chunk_idx: int) -> None:
-    """Builds a deterministic angular Voronoi debris shard via StaticMeshDescription with swatch-collapsed UVs."""
+    """Builds a deterministic angular Voronoi debris shard via StaticMeshDescription with swatch-collapsed UV0
+    (exterior vs interior fracture swatches) and uniform 100cm world-scaled box projection on UV1."""
     desc = unreal.StaticMesh.create_static_mesh_description(mesh)
     group = desc.create_polygon_group()
     desc.set_polygon_group_material_slot_name(group, spec.material_instance)
@@ -217,6 +298,11 @@ def ensure_chunk(ed: Editor, spec: DestructibleSpec, chunk_idx: int, report: Bui
     if not created and not force and ed.get_tag(mesh, TAG_DESTRUCTIBLE) == fp:
         report.asset(pkg_path, "StaticMesh", "unchanged", prop=spec.prop_id, chunk=chunk_idx)
         return mesh
+    if mesh is not None and not created:
+        # UE 5.8 BuildFromStaticMeshDescriptions asserts on an already-loaded runtime-built UStaticMesh when
+        # -AllowCommandletRendering has initialized its FRenderResource; recreate from the template mesh cleanly.
+        mesh = None
+        ed.assets.delete_asset(pkg_path)
     if mesh is None:
         mesh = ed.assets.duplicate_asset(ENGINE_BASE_MESH, pkg_path)
         if mesh is None:
@@ -226,6 +312,22 @@ def ensure_chunk(ed: Editor, spec: DestructibleSpec, chunk_idx: int, report: Bui
     used_gs = _try_geometry_script_chunk(mesh, spec, chunk_idx)
     if not used_gs:
         _build_fallback_shard(mesh, spec, chunk_idx)
+
+    # Populate UV channel 1 with consistent world-scaled 100cm = 1.0 box projection via StaticMeshEditorSubsystem
+    # (keeps UV channel 0 strictly swatch-collapsed on Props_March exterior/interior swatches).
+    if ed.smes is not None:
+        try:
+            num_uvs = int(ed.smes.get_num_uv_channels(mesh, 0))
+            if num_uvs < 2:
+                ed.smes.add_uv_channel(mesh, 0)
+            ed.smes.generate_box_uv_channel(
+                mesh, 0, 1,
+                unreal.Vector(0.0, 0.0, 0.0),
+                unreal.Rotator(0.0, 0.0, 0.0),
+                unreal.Vector(BOX_UV_TILE_CM, BOX_UV_TILE_CM, BOX_UV_TILE_CM),
+            )
+        except Exception:  # noqa: BLE001 - optional UV1 helper in stripped/mock editors
+            pass
 
     # Bind the prop's Stylized PBR material instance when already built
     mat = ed.load(f"{paths.INSTANCES_DIR}/{spec.material_instance}")

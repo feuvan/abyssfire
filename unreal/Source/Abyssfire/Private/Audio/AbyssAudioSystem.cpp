@@ -130,6 +130,15 @@ namespace AbyssAudioSystemPrivate
 	FAutoConsoleCommandWithWorldAndArgs AbyssAudioCueCommand(TEXT("abyss.Audio.Cue"),
 		TEXT("abyss.Audio.Cue <cueId> [3d]: plays an SFX cue (e.g. hit, skill_fire, monster_aggro)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ConsoleCue));
+	TAutoConsoleVariable<int32> CVarAbyssAudioHrtf(
+		TEXT("abyss.Audio.HRTF"),
+#if PLATFORM_IOS || PLATFORM_ANDROID
+		0,
+#else
+		1,
+#endif
+		TEXT("1 enables binaural HRTF spatialization (SPATIALIZATION_HRTF) on spatial world cues; 0 uses default stereo panning."),
+		ECVF_Default);
 }
 
 // =====================================================================================================================
@@ -559,6 +568,9 @@ USoundAttenuation* UAbyssAudioSystem::GetSpatialAttenuation()
 	FSoundAttenuationSettings& Settings = SpatialAttenuation->Attenuation;
 	Settings.bAttenuate = false;
 	Settings.bSpatialize = true;
+	Settings.SpatializationAlgorithm = (AbyssAudioSystemPrivate::CVarAbyssAudioHrtf.GetValueOnGameThread() != 0)
+		? ESoundSpatializationAlgorithm::SPATIALIZATION_HRTF
+		: ESoundSpatializationAlgorithm::SPATIALIZATION_Default;
 	// M4.1: Soft air-absorption LPF & zone-aware acoustic reverb send (open plains / forest canopy / subterranean crypt).
 	Settings.bAttenuateWithLPF = true;
 	Settings.LPFRadiusMin = CurrentLpfRadiusMin;
@@ -566,6 +578,7 @@ USoundAttenuation* UAbyssAudioSystem::GetSpatialAttenuation()
 	Settings.LPFFrequencyAtMin = 20000.f;
 	Settings.LPFFrequencyAtMax = CurrentLpfFreqAtMax;
 	Settings.bEnableListenerFocus = false;
+	// Zone meshes are NoCollision; deterministic wall occlusion & distance attenuation are evaluated via ZoneGrid DDA.
 	Settings.bEnableOcclusion = false;
 	Settings.bEnableReverbSend = true;
 	Settings.ReverbSendMethod = EReverbSendMethod::Linear;
@@ -1589,8 +1602,33 @@ UAudioComponent* UAbyssAudioSystem::PlayOneShot(USoundBase* Sound, float Volume,
 	FVector Location;
 	if (bSpatial && ComputeVirtualEmitter(Tile, Location))
 	{
-		return UGameplayStatics::SpawnSoundAtLocation(AudioWorld, Sound, Location, FRotator::ZeroRotator, Volume, 1.f,
-			0.f, GetSpatialAttenuation(), nullptr, /*bAutoDestroy*/ true);
+		float EffectiveVolume = Volume;
+		float OcclusionLpfHz = 20000.f;
+		if (const UAbyssGameInstance* GI = GetAbyssGameInstance())
+		{
+			if (const abyss::Snapshot* Snap = GI->GetSnapshot())
+			{
+				const AbyssAmbienceRules::FSpatialAcousticsResult Acoustics =
+					AbyssAmbienceRules::EvaluateZoneGridAcoustics(Snap->zone.grid, HeroTile.X, HeroTile.Y,
+						Tile.X, Tile.Y, /*MaxHearTiles*/ 22.0, Snap->zone.subDungeon.inside);
+				// Keep a subtle floor for distant combat readability while preserving strong near-vs-far depth and wall muffling.
+				const float WallFloor = Acoustics.occludingWalls > 0 ? 0.05f : 0.12f;
+				EffectiveVolume = Volume * FMath::Max(WallFloor, Acoustics.gainMul);
+				OcclusionLpfHz = Acoustics.lpfHz;
+			}
+		}
+		UAudioComponent* Comp = UGameplayStatics::SpawnSoundAtLocation(AudioWorld, Sound, Location, FRotator::ZeroRotator,
+			EffectiveVolume, 1.f, 0.f, GetSpatialAttenuation(), nullptr, /*bAutoDestroy*/ true);
+		if (IsValid(Comp))
+		{
+			const float FinalLpfHz = FMath::Min(AppliedWorldLpfHz, OcclusionLpfHz);
+			if (FinalLpfHz < 16000.f)
+			{
+				Comp->SetLowPassFilterEnabled(true);
+				Comp->SetLowPassFilterFrequency(FinalLpfHz);
+			}
+		}
+		return Comp;
 	}
 	return UGameplayStatics::SpawnSound2D(AudioWorld, Sound, Volume, 1.f, 0.f, nullptr,
 		/*bPersistAcrossLevelTransition*/ false, /*bAutoDestroy*/ true);
@@ -3108,7 +3146,28 @@ void UAbyssAudioSystem::TickRemakeAmbience(const abyss::Snapshot& Snap, float Re
 			continue;
 		}
 		const FName Asset = Spot.Asset;
-		const float Volume = static_cast<float>(Gain) * AssetGain(Asset) * Shared;
+		float EmitterOcclusionGain = 1.f;
+		float EmitterOcclusionLpfHz = 20000.f;
+		if (Snap.zone.grid != nullptr)
+		{
+			const AbyssAmbienceRules::FSpatialAcousticsResult Occ =
+				AbyssAmbienceRules::EvaluateZoneGridAcoustics(Snap.zone.grid, HeroTile.X, HeroTile.Y,
+					Spot.Col, Spot.Row, Spot.InnerTiles + Spot.FalloffTiles + 4.0, Snap.zone.subDungeon.inside);
+			EmitterOcclusionLpfHz = Occ.lpfHz;
+			if (Occ.occludingWalls == 1)
+			{
+				EmitterOcclusionGain = 0.68f;
+			}
+			else if (Occ.occludingWalls == 2)
+			{
+				EmitterOcclusionGain = 0.46f;
+			}
+			else if (Occ.occludingWalls >= 3)
+			{
+				EmitterOcclusionGain = 0.32f;
+			}
+		}
+		const float Volume = static_cast<float>(Gain) * EmitterOcclusionGain * AssetGain(Asset) * Shared;
 		FVector Location;
 		const bool bPanned = ComputeVirtualEmitter(SpotTile, Location);
 		if (bPanned && IsValid(Comp) && !Comp->bAllowSpatialization)
@@ -3159,6 +3218,16 @@ void UAbyssAudioSystem::TickRemakeAmbience(const abyss::Snapshot& Snap, float Re
 		if (bPanned && Comp->bAllowSpatialization)
 		{
 			Comp->SetWorldLocation(Location);
+		}
+		if (IsValid(Comp))
+		{
+			const float EffectiveEmitterLpf = FMath::Min(AppliedWorldLpfHz, EmitterOcclusionLpfHz);
+			const bool bApplyEmitterLpf = EffectiveEmitterLpf < 16000.f;
+			Comp->SetLowPassFilterEnabled(bApplyEmitterLpf);
+			if (bApplyEmitterLpf)
+			{
+				Comp->SetLowPassFilterFrequency(EffectiveEmitterLpf);
+			}
 		}
 		AbyssAudioSystemPrivate::SetVolumeIfChanged(Comp, Volume);
 	}

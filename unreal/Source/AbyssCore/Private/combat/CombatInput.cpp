@@ -32,6 +32,36 @@ int32_t InputBuffer::ConsumeReady(double nowMs, const std::function<bool(int32_t
   return skill_;
 }
 
+BufferedActionKind SelectHighestPriorityBufferedAction(bool hasDodge, bool hasSkill, bool hasPrimary) {
+  if (hasDodge) return BufferedActionKind::Dodge;
+  if (hasSkill) return BufferedActionKind::Skill;
+  if (hasPrimary) return BufferedActionKind::Primary;
+  return BufferedActionKind::None;
+}
+
+bool IsInRecoveryCancelWindow(double elapsedMs, double totalMs, double cancelAfterRatio) {
+  if (!(totalMs > 0.0) || elapsedMs < 0.0) return false;
+  const double ratio = Clamp(cancelAfterRatio, 0.0, 1.0);
+  return elapsedMs + 1e-6 >= totalMs * ratio;
+}
+
+void DodgeBuffer::Store(Vec2 dir, double nowMs) {
+  has_ = true;
+  dir_ = dir;
+  expiresAt_ = nowMs + (std::max)(0.0, windowMs_);
+}
+
+bool DodgeBuffer::ConsumeIfReady(double nowMs, Vec2& outDir) {
+  if (!has_) return false;
+  if (nowMs > expiresAt_) {
+    has_ = false;
+    return false;
+  }
+  has_ = false;
+  outDir = dir_;
+  return true;
+}
+
 void DodgeController::Start(double nowMs) {
   lastStartMs_ = nowMs;
   cooldownEndsAtMs_ = nowMs + (std::max)(0.0, def_->dodgeCooldownMs);

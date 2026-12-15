@@ -1141,4 +1141,34 @@ TEST_SUITE("telegraph")
 			OnDeathDamages("affix.frozen", nullptr, &Affixes), true) == ELook::None);
 		CHECK(FuseStartRecipe("affix.frozen", true) == "elite.frozen.death");
 	}
+
+	TEST_CASE("hollow ring annulus selection cuts interior overdraw without clipping lit pixels")
+	{
+		const FContract C = DefaultContract();
+
+		// 1. Boss closing Arena ring (radius 6 tiles = 960 cm, outside wash ~160 cm -> hole 0.66 * 1120 = 739 cm < 960 cm): uses hollow mesh!
+		const FGeometry ArenaGeo = MakeGeometry(Circle(6.0), { 10.0, 10.0 }, { 1.0, 0.0 },
+			OutsideReachCm(C.Style(EStyle::Arena), true));
+		CHECK(ShouldUseHollowRingMesh(ArenaGeo, C.Style(EStyle::Arena)));
+
+		// 2. Wide Ring strike (outer 5 tiles, inner 3.8 tiles -> inner 608 cm > 0.66 * 808 + 8 = 541 cm): uses hollow mesh!
+		const FGeometry WideRingGeo = MakeGeometry(Ring(5.0, 3.8), { 10.0, 10.0 }, { 1.0, 0.0 },
+			OutsideReachCm(C.Style(EStyle::Boss), false));
+		CHECK(ShouldUseHollowRingMesh(WideRingGeo, C.Style(EStyle::Boss)));
+
+		// 3. Thick Ring strike whose inner radius sits inside the annulus cutout (inner 1.5 tiles) safely stays on SM_FX_Quad!
+		const FGeometry ThickRingGeo = MakeGeometry(Ring(5.0, 1.5), { 10.0, 10.0 }, { 1.0, 0.0 },
+			OutsideReachCm(C.Style(EStyle::Boss), false));
+		CHECK_FALSE(ShouldUseHollowRingMesh(ThickRingGeo, C.Style(EStyle::Boss)));
+
+		// 4. Filled Circle strike (Normal style has bFill=true) MUST keep SM_FX_Quad so interior fill sweeps from center!
+		const FGeometry CircleGeo = MakeGeometry(Circle(4.0), { 10.0, 10.0 }, { 1.0, 0.0 },
+			OutsideReachCm(C.Style(EStyle::Normal), false));
+		CHECK_FALSE(ShouldUseHollowRingMesh(CircleGeo, C.Style(EStyle::Normal)));
+
+		// 5. Cone and Line shapes NEVER use the circular annulus mesh.
+		const FGeometry LineGeo = MakeGeometry(Line(6.0, 2.0), { 10.0, 10.0 }, { 1.0, 0.0 },
+			OutsideReachCm(C.Style(EStyle::Normal), false));
+		CHECK_FALSE(ShouldUseHollowRingMesh(LineGeo, C.Style(EStyle::Normal)));
+	}
 }

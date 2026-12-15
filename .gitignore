@@ -33,3 +33,6 @@ __pycache__/
 *.pyc
 unreal/Art/pipeline/cache/
 Art/pipeline/cache/
+
+# Local external reference archives (never committed)
+/references/

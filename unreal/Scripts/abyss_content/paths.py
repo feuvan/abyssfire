@@ -116,8 +116,10 @@ T_DEFAULT_NORMAL = "T_AF_Default_Normal"
 T_DEFAULT_ORM = "T_AF_Default_ORM"
 T_DEFAULT_HEIGHT = "T_AF_Default_Height"
 T_DEFAULT_BLACK = "T_AF_Default_Black"
+T_DETAIL_NOISE = "T_AF_DetailNoise"
 
 SM_FX_QUAD = "SM_FX_Quad"
+SM_FX_RING_ANNULUS = "SM_FX_RingAnnulus"
 
 # Asset metadata tags written on imported assets (idempotent re-runs).
 TAG_SOURCE_SHA = "AbyssSourceSha256"

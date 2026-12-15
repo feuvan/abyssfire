@@ -1122,6 +1122,8 @@ def build_plan(manifest_path: Path | None = None, export_dir: Path | None = None
 
 def classify_texture(name: str) -> tuple[str, str, bool]:
     """Texture asset name -> (kind, content folder, sRGB) by the naming convention (art-inventory-ch1.md 2.2)."""
+    if name == paths.T_DETAIL_NOISE:
+        return "mask", paths.TEXTURES_DIR, False
     if name.startswith("T_AF_Palette_"):
         if name.endswith("_P"):
             return "palette_p", paths.TEXTURES_DIR, False
@@ -1235,6 +1237,11 @@ def plan_textures(export_dir: Path, palettes: dict[str, Palette], data: dict[str
             continue
         for rel in terrain_files(section):
             add(export_dir / rel, f"terrain {theme}", False)
+    # Shared 4-channel tileable micro-detail / strata noise LUT (Art/Export/Textures/T_AF_DetailNoise.png):
+    # sampled in AF_TerrainPBR (steep-slope triplanar strata) and AF_NormalStrength (palette micro-relief).
+    detail_noise_path = export_dir / "Textures" / f"{paths.T_DETAIL_NOISE}.png"
+    if detail_noise_path.is_file():
+        add(detail_noise_path, f"shared {paths.T_DETAIL_NOISE}", False)
     if scan:
         for sub in TEXTURE_SCAN_DIRS:
             root = export_dir / sub

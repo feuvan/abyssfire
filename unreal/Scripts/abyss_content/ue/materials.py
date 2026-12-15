@@ -61,6 +61,7 @@ class Ctx:
     tex_orm: str = ""
     tex_height: str = ""
     tex_black: str = ""
+    tex_detail_noise: str = ""
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -403,6 +404,8 @@ def build_toon(g: Graph, ctx: Ctx, variant: str, ash: bool = False, band: bool =
     normal_out = g.custom(hlsl.normal_strength_node(), {
         "N": pn["RGB"],
         "Strength": g.scalar("NormalStrength", 1.0, group="Stylized PBR"),
+        "DetailNoise": g.texture_object("DetailNoise", ctx.tex_detail_noise or ctx.tex_orm or ctx.tex_white,
+                                        "SAMPLERTYPE_LINEAR_COLOR"),
         "LP": _pre_skinned_position_ps(g),
         "ORM": porm["RGBA"],
         "UseUnwrappedPBR": use_unwrapped,
@@ -571,8 +574,9 @@ def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any,
     # dark remake Wave 3: the zone grade on the albedo (sun term and ambient fill both follow), and the void rock of a
     # sub-dungeon (vertex colour A; 1 everywhere else).
     vc = g.vertex_color()
+    world_pos = g.node("MaterialExpressionWorldPosition")
     albedo = g.custom(hlsl.zone_grade_node(), {
-        "Col": albedo, "Pw": g.node("MaterialExpressionWorldPosition"), "Void": vc["A"],
+        "Col": albedo, "Pw": world_pos, "Void": vc["A"],
         **_grade_wires(g, ctx)})
     pbr_uv = g.texcoord(0, tiling=1.0 / paths.TERRAIN_PERIOD_TILES)
     n0 = g.texture("TerrainPBR0_N", ctx.tex_normal or ctx.tex_white, "SAMPLERTYPE_NORMAL", uv=pbr_uv,
@@ -598,6 +602,11 @@ def _terrain_outputs(g: Graph, ctx: Ctx, albedo: Any,
         "PrimaryTileId": g.scalar("PrimaryTileId", 0.0, group="Terrain PBR"),
         "HeightContrast": g.scalar("HeightBlendContrast", 0.12, group="Terrain PBR"),
         "NormalStrength": g.scalar("TerrainNormalStrength", 1.28, group="Terrain PBR"),
+        "WorldPos": world_pos,
+        "WorldNormal": g.node("MaterialExpressionVertexNormalWS"),
+        "DetailNoise": g.texture_object("DetailNoise", ctx.tex_detail_noise or ctx.tex_orm or ctx.tex_white,
+                                        "SAMPLERTYPE_LINEAR_COLOR"),
+        "SlopeStrataStrength": g.scalar("SlopeStrataStrength", 0.42, group="Terrain PBR"),
     })
     ambient = g.custom(hlsl.terrain_emissive_node(), {"Albedo": albedo, "Amb": g.mpc(ctx.mpc, "Ambient")})
     g.output(g.mul(albedo, g.mpc(ctx.mpc, "SunScale")), "MP_BASE_COLOR")
@@ -935,6 +944,7 @@ def make_context(plan: Plan, report: BuildReport) -> Ctx:
         tex_orm=_tex(paths.T_DEFAULT_ORM),
         tex_height=_tex(paths.T_DEFAULT_HEIGHT),
         tex_black=_tex(paths.T_DEFAULT_BLACK),
+        tex_detail_noise=_planned_texture(plan, paths.T_DETAIL_NOISE) or _tex(paths.T_DEFAULT_ORM),
     )
 
 

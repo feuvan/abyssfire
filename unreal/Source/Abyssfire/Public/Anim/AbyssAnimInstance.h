@@ -38,6 +38,17 @@ struct FAbyssFootIkParams
 	float Alpha = 0.f;
 };
 
+/** Game-thread procedural secondary bone-spring offsets copied as pure POD into FAbyssAnimProxy (Zero Chaos). */
+struct FAbyssSecondaryMotionParams
+{
+	float PelvisRollDeg = 0.f;
+	float SpinePitchDeg = 0.f;
+	float SpineRollDeg = 0.f;
+	float HeadLagYawDeg = 0.f;
+	float HeadPitchDeg = 0.f;
+	float Alpha = 0.f;
+};
+
 struct FAbyssAnimProxy : public FAnimInstanceProxy
 {
 	FAbyssAnimProxy() = default;
@@ -62,6 +73,7 @@ private:
 	float UpperWeight = 0.f;
 	float TorsoAimYawDeg = 0.f;
 	FAbyssFootIkParams FootIk;
+	FAbyssSecondaryMotionParams SecondaryMotion;
 	FAbyssAnimLayer AddLayer;
 	float AddWeight = 0.f;
 
@@ -72,6 +84,7 @@ private:
 	FCompactPoseBoneIndex Spine01Bone{ INDEX_NONE };
 	FCompactPoseBoneIndex Spine02Bone{ INDEX_NONE };
 	FCompactPoseBoneIndex Spine03Bone{ INDEX_NONE };
+	FCompactPoseBoneIndex HeadBone{ INDEX_NONE };
 	FCompactPoseBoneIndex ThighLBone{ INDEX_NONE };
 	FCompactPoseBoneIndex CalfLBone{ INDEX_NONE };
 	FCompactPoseBoneIndex FootLBone{ INDEX_NONE };
@@ -113,6 +126,8 @@ public:
 	/** Game-thread ground-height offsets for two-bone leg IK and pelvis drop on 3D terrain slopes. */
 	void SetFootGroundOffsets(float LeftFootOffsetCm, float RightFootOffsetCm, float LeftSlopePitchDeg,
 		float RightSlopePitchDeg, float IkAlpha);
+	/** Deterministic procedural secondary bone-spring angles (turn bank, accel lean, directional hit recoil). */
+	void SetSecondaryMotion(const FAbyssSecondaryMotionParams& InParams);
 	/** Additive one-shot on top of the current pose (HurtAdd), weight fading out over the clip's last 30 %. */
 	void PlayAdditive(UAnimSequence* Seq, float Weight, float PlayRate = 1.f);
 	/** Hit-stop (combat-feel.md 11.2): freezes this actor's animation only. */
@@ -172,6 +187,7 @@ private:
 	float TorsoAimYawCurrent = 0.f;
 	FAbyssFootIkParams FootIkTarget;
 	FAbyssFootIkParams FootIkCurrent;
+	FAbyssSecondaryMotionParams SecondaryMotionCurrent;
 	float AddTime = 0.f;
 	float AddWeightTarget = 0.f;
 	float AddRate = 1.f;

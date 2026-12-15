@@ -98,6 +98,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> QuadMesh;
 
+	/** Optional hollow annulus mesh (SM_FX_RingAnnulus) eliminating interior overdraw on Arena / Ring decals. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> RingAnnulusMesh;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> DecalMaterial;
 

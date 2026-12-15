@@ -205,6 +205,21 @@ class DestructiblesMathAndSwatchTests(unittest.TestCase):
             self.assertNotEqual(valid[spec.interior_swatch].upper(), "#FF00FF")
             u, v = destructibles.swatch_uv(spec.exterior_swatch)
             self.assertTrue(0.0 < u < 1.0 and 0.0 < v < 1.0)
+            self.assertNotEqual(spec.exterior_swatch, spec.interior_swatch, spec.prop_id)
+
+    def test_destructible_box_uv_projection_and_cut_face_classification(self) -> None:
+        sys.modules["unreal"] = fake_unreal.MOD
+        from abyss_content.ue import destructibles
+
+        # World-scaled 100cm = 1.0 UV on dominant normal axes
+        self.assertEqual(destructibles.box_project_uv(50.0, 25.0, 10.0, 0.0, 0.0, 1.0), (0.5, 0.25))
+        self.assertEqual(destructibles.box_project_uv(50.0, 25.0, 10.0, 1.0, 0.0, 0.0), (0.25, 0.1))
+        self.assertEqual(destructibles.box_project_uv(50.0, 25.0, 10.0, 0.0, -1.0, 0.0), (0.5, 0.1))
+        cuts = destructibles._voronoi_plane_cuts(destructibles.DESTRUCTIBLE_SPECS[0], 0)
+        self.assertTrue(destructibles.is_interior_cut_face(cuts[0][1], cuts))
+        n0 = cuts[0][1]
+        self.assertTrue(destructibles.is_interior_cut_face((-n0[0], -n0[1], -n0[2]), cuts))
+        self.assertFalse(destructibles.is_interior_cut_face((0.0, 0.0, 0.0), cuts))
 
 
 class PreviewArtefactsTests(unittest.TestCase):

@@ -1746,6 +1746,7 @@ def stylized_pbr_node(sh: Shading) -> CustomNode:
 NORMAL_STRENGTH_INPUTS = (
     NodeInput("N", "float3"),          # Tangent-space normal sampled from SAMPLERTYPE_NORMAL
     NodeInput("Strength", "float"),    # Normal intensity multiplier
+    NodeInput("DetailNoise", "Texture2D"),                            # T_AF_DetailNoise (R=fBm, G=Worley, B=grain, A=strata)
     NodeInput("LP", "float3", "float3(0.f, 0.f, 0.f)"),               # PreSkinnedPosition (cm, bind-pose object space)
     NodeInput("ORM", "float4", "float4(1.f, 0.82f, 0.f, 1.f)"),       # ORM for metal vs cloth/stone micro-grain class
     NodeInput("UseUnwrappedPBR", "float", "1.f"),                     # 1=unwrapped 2K normal, 0=palette triplanar detail
@@ -1754,13 +1755,26 @@ NORMAL_STRENGTH_INPUTS = (
 _NORMAL_STRENGTH = """
 float s = max(Strength, 0.0);
 float isMet = step(0.5, ORM.b);
-float f1 = lerp(0.42, 0.24, isMet);
-float f2 = lerp(1.15, 0.78, isMet);
-float3 p1 = float3(LP.x, LP.y, LP.z) * f1;
-float3 p2 = float3(LP.x, LP.y, LP.z) * f2;
-float gx = cos(p1.x + p1.z * 0.7) * sin(p1.y * 0.9) * 0.55 + cos(p2.x * 1.3 - p2.y) * 0.30;
-float gy = sin(p1.y + p1.x * 0.6) * cos(p1.z * 0.8) * 0.55 + sin(p2.y * 1.1 + p2.z) * 0.30;
-float dAmp = (1.0 - saturate(UseUnwrappedPBR)) * saturate(DetailStrength) * lerp(0.18, 0.26, isMet);
+float sc = lerp(0.018, 0.013, isMet);
+float2 dUvA = float2(LP.x * sc, LP.y * sc);
+float2 dUvB = float2((LP.x + LP.y) * 0.70710678 * sc, LP.z * sc);
+float2 ddxA = ddx(dUvA);
+float2 ddyA = ddy(dUvA);
+float2 ddxB = ddx(dUvB);
+float2 ddyB = ddy(dUvB);
+float dAmp = (1.0 - saturate(UseUnwrappedPBR)) * saturate(DetailStrength) * lerp(0.24, 0.32, isMet);
+float gx = 0.0;
+float gy = 0.0;
+if (dAmp > 0.001) {
+    float4 nA = DetailNoise.SampleGrad(DetailNoiseSampler, frac(dUvA), ddxA, ddyA);
+    float4 nB = DetailNoise.SampleGrad(DetailNoiseSampler, frac(dUvB), ddxB, ddyB);
+    float mGx = (nA.g - 0.5) * 1.15 + (nB.b - 0.5) * 0.65;
+    float mGy = (nB.g - 0.5) * 1.15 - (nA.b - 0.5) * 0.65;
+    float dGx = (nA.r - 0.5) * 1.10 + (nB.a - 0.5) * 0.75;
+    float dGy = (nB.r - 0.5) * 1.10 + (nA.b - 0.5) * 0.60;
+    gx = lerp(dGx, mGx, isMet);
+    gy = lerp(dGy, mGy, isMet);
+}
 float3 tn = float3(N.r * s + gx * dAmp, N.g * s + gy * dAmp, max(N.b, 0.001));
 float3 res = normalize(tn);
 return res;
@@ -1768,9 +1782,9 @@ return res;
 
 
 def normal_strength_node() -> CustomNode:
-    """AF_NormalStrength: scales unwrapped tangent normal maps and synthesizes bind-pose 3D micro-normals for
-    collapsed-UV palette meshes (zero UV-swimming on skinned characters)."""
-    return CustomNode("AF_NormalStrength", "Tangent normal strength + object-space micro-detail for palette meshes",
+    """AF_NormalStrength: scales unwrapped tangent normal maps and samples T_AF_DetailNoise via bind-pose triplanar
+    projections in PreSkinnedPosition space for collapsed-UV palette meshes (zero UV-swimming on skinned characters)."""
+    return CustomNode("AF_NormalStrength", "Tangent normal strength + bind-pose LUT micro-detail for palette meshes",
                       "float3", NORMAL_STRENGTH_INPUTS, _NORMAL_STRENGTH.strip() + "\n")
 
 
@@ -1788,6 +1802,10 @@ TERRAIN_PBR_INPUTS = (
     NodeInput("PrimaryTileId", "float", "0.f"),# Tile paint index mapped to TerrainPBR0 (0=March ash, 2=Pit stone)
     NodeInput("HeightContrast", "float"),      # Height-lerp sharpness (e.g. 0.15)
     NodeInput("NormalStrength", "float"),      # Normal perturbation scale
+    NodeInput("WorldPos", "float3"),           # Absolute world position (cm) for triplanar cliff strata
+    NodeInput("WorldNormal", "float3"),        # World-space geometric normal for steep-slope mask
+    NodeInput("DetailNoise", "Texture2D"),     # T_AF_DetailNoise (R=fBm, G=Worley, B=grain, A=strata)
+    NodeInput("SlopeStrataStrength", "float", "0.42f"),  # World-space triplanar cliff strata relief
 )
 TERRAIN_PBR_OUTPUTS = (
     NodeInput("Roughness", "float"),
@@ -1795,6 +1813,12 @@ TERRAIN_PBR_OUTPUTS = (
     NodeInput("AO", "float"),
 )
 _TERRAIN_PBR = """
+float2 triXZ = float2(WorldPos.x * 0.0042, WorldPos.z * 0.0068);
+float2 triYZ = float2(WorldPos.y * 0.0042, WorldPos.z * 0.0068);
+float2 dxXZ = ddx(triXZ);
+float2 dyXZ = ddy(triXZ);
+float2 dxYZ = ddx(triYZ);
+float2 dyYZ = ddy(triYZ);
 int cols = max((int)(MapCols + 0.5), 1);
 int rows = max((int)(MapRows + 0.5), 1);
 float2 b0 = floor(UV);
@@ -1837,6 +1861,21 @@ float3 nMix = lerp(float3(N0.r, N0.g, N0.b), float3(N1.r, N1.g, N1.b), t);
 float ns = max(NormalStrength, 0.0);
 float3 nOut = normalize(float3(nMix.x * ns, nMix.y * ns, max(nMix.z, 0.001)));
 float3 ormMix = lerp(float3(ORM0.r, ORM0.g, ORM0.b), float3(ORM1.r, ORM1.g, ORM1.b), t);
+float3 absWn = abs(WorldNormal);
+float slope = smoothstep(0.18, 0.55, 1.0 - saturate(absWn.z));
+float stAmp = slope * saturate(SlopeStrataStrength);
+if (stAmp > 0.005) {
+    float4 sXZ = DetailNoise.SampleGrad(DetailNoiseSampler, frac(triXZ), dxXZ, dyXZ);
+    float4 sYZ = DetailNoise.SampleGrad(DetailNoiseSampler, frac(triYZ), dxYZ, dyYZ);
+    float wx = absWn.x / max(absWn.x + absWn.y, 1e-4);
+    float4 strata = lerp(sXZ, sYZ, wx);
+    float sx = (strata.g - 0.5) * 1.10 + (strata.r - 0.5) * 0.55;
+    float sy = (strata.a - 0.5) * 1.45 + (strata.b - 0.5) * 0.40;
+    nOut = normalize(float3(nOut.x + sx * stAmp, nOut.y + sy * stAmp, max(nOut.z, 0.001)));
+    ormMix.r = saturate(ormMix.r * lerp(1.0, 0.72 + 0.35 * strata.g, stAmp));
+    ormMix.g = clamp(lerp(ormMix.g, clamp(0.76 + (strata.a - 0.5) * 0.24, 0.58, 0.96), slope * 0.75), 0.08, 0.98);
+    ormMix.b = lerp(ormMix.b, ormMix.b * 0.25, slope);
+}
 AO = saturate(ormMix.r);
 Roughness = clamp(ormMix.g, 0.08, 0.98);
 Metallic = saturate(ormMix.b);
@@ -1845,8 +1884,8 @@ return nOut;
 
 
 def terrain_pbr_blend_node() -> CustomNode:
-    """AF_TerrainPBR: 2K height-lerp Normal + ORM PBR splat blending for M_AF_Terrain / M_AF_Terrain_Painted."""
-    return CustomNode("AF_TerrainPBR", "Terrain 2K height-lerp Normal and ORM PBR splat blend",
+    """AF_TerrainPBR: 2K height-lerp Normal + ORM PBR splat blending + world-space triplanar cliff strata."""
+    return CustomNode("AF_TerrainPBR", "Terrain 2K height-lerp Normal, ORM splat, and triplanar cliff strata",
                       "float3", TERRAIN_PBR_INPUTS, _TERRAIN_PBR.strip() + "\n",
                       additional_outputs=TERRAIN_PBR_OUTPUTS)
 

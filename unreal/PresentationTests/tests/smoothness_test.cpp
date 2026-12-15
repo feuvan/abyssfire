@@ -1552,4 +1552,34 @@ TEST_SUITE("smoothness")
 		const std::vector<FScene> Scenes = { { "camp", ESceneKind::Camp } };
 		CHECK(Judge(Summarize(Samples, Scenes, FSimLimits{}).InGame, T).Grade == "smooth");
 	}
+
+	TEST_CASE("input-to-dispatch latency tracker measures rolling p50/p95/max and classifies 3A combat commands")
+	{
+		CHECK(ClassifyCommand(abyss::CmdPrimaryAttack{}) == ECommandClass::Attack);
+		CHECK(ClassifyCommand(abyss::CmdParry{}) == ECommandClass::Attack);
+		CHECK(ClassifyCommand(abyss::CmdHeavyAttack{}) == ECommandClass::Attack);
+		CHECK(ClassifyCommand(abyss::CmdExecute{}) == ECommandClass::Attack);
+		CHECK(ClassifyCommand(abyss::CmdDodge{}) == ECommandClass::Dodge);
+
+		FInputLatencyTracker Tracker;
+		CHECK(Tracker.Summarize().Count == 0);
+		// Inject 20 samples spanning 2.0ms .. 21.0ms
+		for (int i = 0; i < 20; ++i)
+		{
+			const double T0 = 100.0 + static_cast<double>(i);
+			const double LatencySec = (2.0 + static_cast<double>(i)) / 1000.0;
+			Tracker.MarkInputEdge(T0);
+			Tracker.MarkInputEdge(T0 + 0.0005);  // earliest edge preserved until dispatch
+			Tracker.MarkDispatched(T0 + LatencySec);
+		}
+		const FInputLatencySummary Sum = Tracker.Summarize();
+		CHECK(Sum.Count == 20);
+		CHECK(Sum.LastMs == doctest::Approx(21.f).epsilon(0.05));
+		CHECK(Sum.P50Ms >= 11.f);
+		CHECK(Sum.P50Ms <= 12.f);
+		CHECK(Sum.P95Ms >= 19.5f);
+		CHECK(Sum.MaxMs == doctest::Approx(21.f).epsilon(0.05));
+		Tracker.Reset();
+		CHECK(Tracker.Summarize().Count == 0);
+	}
 }

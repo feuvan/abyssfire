@@ -267,4 +267,66 @@ TEST_SUITE("audio")
 		CHECK_FALSE(Dead.bHeartbeatActive);
 		CHECK(Dead.worldLpfHz == doctest::Approx(1800.f));
 	}
+
+	TEST_CASE("deterministic ZoneGrid DDA wall occlusion and distance rolloff")
+	{
+		using namespace AbyssAmbienceRules;
+
+		abyss::ZoneGrid Grid(24, 24);
+		for (int32_t R = 0; R < 24; ++R)
+		{
+			for (int32_t C = 0; C < 24; ++C)
+			{
+				Grid.SetTile(C, R, abyss::TileType::Grass);
+			}
+		}
+
+		// 1. Clear line of sight within 3 tiles: full gain, 20 kHz LPF, 0 walls.
+		const FSpatialAcousticsResult NearClear = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 4.5, 10.0, 18.0, false);
+		CHECK(NearClear.occludingWalls == 0);
+		CHECK(NearClear.lpfHz == doctest::Approx(20000.f));
+		CHECK(NearClear.gainMul == doctest::Approx(1.0f));
+
+		// 2. Water / Stone tiles do NOT occlude audio; distance attenuates monotonically from 3 to 18 tiles.
+		Grid.SetTile(5, 10, abyss::TileType::Water);
+		Grid.SetTile(6, 10, abyss::TileType::Stone);
+		const FSpatialAcousticsResult MidClear = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 9.0, 10.0, 18.0, false);
+		const FSpatialAcousticsResult FarClear = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 15.0, 10.0, 18.0, false);
+		const FSpatialAcousticsResult BeyondMax = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 22.0, 10.0, 18.0, false);
+		CHECK(MidClear.occludingWalls == 0);
+		CHECK(MidClear.gainMul < NearClear.gainMul);
+		CHECK(FarClear.gainMul < MidClear.gainMul);
+		CHECK(FarClear.gainMul > 0.f);
+		CHECK(BeyondMax.gainMul == doctest::Approx(0.f));
+
+		// 3. Single solid Wall tile muffles to 2600 Hz and 0.68x gain (distance <= 3 tiles).
+		Grid.SetTile(3, 10, abyss::TileType::Wall);
+		const FSpatialAcousticsResult OneWall = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 4.5, 10.0, 18.0, false);
+		CHECK(OneWall.occludingWalls == 1);
+		CHECK(OneWall.lpfHz == doctest::Approx(2600.f));
+		CHECK(OneWall.gainMul == doctest::Approx(0.68f));
+
+		// 4. Indoor sub-dungeon tightens stone wall absorption (2600 * 0.88 = 2288 Hz).
+		const FSpatialAcousticsResult OneWallIndoor = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 4.5, 10.0, 18.0, true);
+		CHECK(OneWallIndoor.occludingWalls == 1);
+		CHECK(OneWallIndoor.lpfHz == doctest::Approx(2600.f * 0.88f));
+
+		// 5. Two walls (Wall + CampWall) -> 1350 Hz / 0.46x; three+ walls -> 800 Hz / 0.32x.
+		Grid.SetTile(4, 10, abyss::TileType::CampWall);
+		const FSpatialAcousticsResult TwoWalls = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 5.0, 10.0, 18.0, false);
+		CHECK(TwoWalls.occludingWalls == 2);
+		CHECK(TwoWalls.lpfHz == doctest::Approx(1350.f));
+		CHECK(TwoWalls.gainMul == doctest::Approx(0.46f));
+
+		Grid.SetTile(5, 10, abyss::TileType::Wall);
+		const FSpatialAcousticsResult ThreeWalls = EvaluateZoneGridAcoustics(&Grid, 2.0, 10.0, 6.0, 10.0, 18.0, false);
+		CHECK(ThreeWalls.occludingWalls == 3);
+		CHECK(ThreeWalls.lpfHz == doctest::Approx(800.f));
+		CHECK(ThreeWalls.gainMul < TwoWalls.gainMul);
+
+		// 6. Source resting directly on a wall edge tile does not self-occlude when no wall sits strictly between hero and source.
+		Grid.SetTile(12, 12, abyss::TileType::Wall);
+		const FSpatialAcousticsResult EdgeSource = EvaluateZoneGridAcoustics(&Grid, 10.0, 12.0, 12.0, 12.0, 18.0, false);
+		CHECK(EdgeSource.occludingWalls == 0);
+	}
 }

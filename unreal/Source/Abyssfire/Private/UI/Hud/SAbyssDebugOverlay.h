@@ -38,6 +38,7 @@ private:
 	TSharedPtr<STextBlock> ThreadLine;
 	TSharedPtr<STextBlock> RenderLine;
 	TSharedPtr<STextBlock> SystemLine;
+	TSharedPtr<STextBlock> BudgetLine;
 	TSharedPtr<STextBlock> WorldLine;
 
 	TWeakObjectPtr<AAbyssCameraRig> CachedCameraRig;

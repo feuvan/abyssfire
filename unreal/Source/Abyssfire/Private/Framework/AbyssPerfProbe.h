@@ -17,6 +17,9 @@
 /** The frame record of the running autotest, null otherwise (set and cleared by FAbyssAutoTestRun). */
 inline AbyssSmoothnessRules::FProbeFrame* GAbyssPerfProbe = nullptr;
 
+/** Rolling raw input-to-dispatch latency tracker for live debug overlay and feel verification (game thread only). */
+inline AbyssSmoothnessRules::FInputLatencyTracker GAbyssInputLatency;
+
 namespace AbyssPerfProbe
 {
 	using ECounter = AbyssSmoothnessRules::ECounter;
@@ -27,6 +30,38 @@ namespace AbyssPerfProbe
 		return false;
 #else
 		return GAbyssPerfProbe != nullptr;
+#endif
+	}
+
+	inline void MarkActionInput(const abyss::Command& Command)
+	{
+#if !UE_BUILD_SHIPPING
+		const AbyssSmoothnessRules::ECommandClass Class = AbyssSmoothnessRules::ClassifyCommand(Command);
+		if (Class == AbyssSmoothnessRules::ECommandClass::Attack
+			|| Class == AbyssSmoothnessRules::ECommandClass::Skill
+			|| Class == AbyssSmoothnessRules::ECommandClass::Dodge
+			|| Class == AbyssSmoothnessRules::ECommandClass::Potion)
+		{
+			GAbyssInputLatency.MarkInputEdge(FPlatformTime::Seconds());
+		}
+#else
+		(void)Command;
+#endif
+	}
+
+	inline void MarkSimDispatched()
+	{
+#if !UE_BUILD_SHIPPING
+		GAbyssInputLatency.MarkDispatched(FPlatformTime::Seconds());
+#endif
+	}
+
+	inline AbyssSmoothnessRules::FInputLatencySummary GetInputLatencySummary()
+	{
+#if !UE_BUILD_SHIPPING
+		return GAbyssInputLatency.Summarize();
+#else
+		return {};
 #endif
 	}
 

@@ -553,6 +553,51 @@ namespace AbyssTelegraphRules
 		return G;
 	}
 
+	/** Inner cutout ratio (33 / 50 cm) of SM_FX_RingAnnulus built by abyss_content/ue/fxmeshes.py. */
+	inline constexpr double HollowRingMeshInnerRatio = 0.66;
+
+	/**
+	 * True when every lit pixel of this decal lies strictly outside SM_FX_RingAnnulus's hollow center hole (with an
+	 * 8 cm AA/chord safety margin), allowing hollow Arena, Ring, and Hazard decals to drop interior translucent
+	 * overdraw to 0% with bit-identical shading.
+	 */
+	inline bool ShouldUseHollowRingMesh(const FGeometry& G, const FStyleLook& Look,
+		double MeshInnerRatio = HollowRingMeshInnerRatio)
+	{
+		if (G.Shape != EShape::Circle && G.Shape != EShape::Ring)
+		{
+			return false;
+		}
+		if (!(G.SizeXCm > 1.0) || std::fabs(G.SizeXCm - G.SizeYCm) > 1e-3)
+		{
+			return false;
+		}
+		if (std::fabs(G.LocalOriginXCm) > 1e-3 || std::fabs(G.LocalOriginYCm) > 1e-3)
+		{
+			return false;
+		}
+		double MinDrawnRadiusCm = 0.0;
+		if (G.Shape == EShape::Ring)
+		{
+			MinDrawnRadiusCm = G.B;
+		}
+		else if (!Look.bFill)
+		{
+			MinDrawnRadiusCm = Look.bRimOutside ? G.ACm : (G.ACm - Look.RimWidthCm);
+			if (Look.InnerRim.bOn)
+			{
+				const double InnerR = G.ACm * Look.InnerRim.AtFraction - Look.InnerRim.WidthCm;
+				MinDrawnRadiusCm = (std::min)(MinDrawnRadiusCm, InnerR);
+			}
+		}
+		else
+		{
+			return false;
+		}
+		const double HoleRadiusCm = MeshInnerRatio * (G.SizeXCm * 0.5);
+		return MinDrawnRadiusCm >= HoleRadiusCm + 8.0;
+	}
+
 	/** One pixel of the decal, as the material measures it (hlsl.py AF_Telegraph; the A12 preview's telegraph_layer). */
 	struct FSample
 	{

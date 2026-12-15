@@ -1945,26 +1945,44 @@ class StylizedPbrTests(unittest.TestCase):
         float3 litE; float metE, roughE, aoE;
         float3 emitE = {cpp_call(pbr, {"Base": "float3(1.f, 0.4f, 0.1f)", "P": "float4(0.f, 0.f, 1.f, 0.4f)",
                                        "Lit": "litE", "Metallic": "metE", "Roughness": "roughE", "AO": "aoE"}, pbr_defaults)};
-        float3 nFlat = AF_NormalStrength(float3(0.f, 0.f, 1.f), 1.5f);
-        float3 nPert = AF_NormalStrength(float3(0.3f, -0.2f, 0.9f), 1.5f);
-        float3 nTri = AF_NormalStrength(float3(0.f, 0.f, 1.f), 1.0f, float3(12.f, 7.f, 35.f),
-                                        float4(1.f, 0.28f, 0.85f, 1.f), 0.f, 0.28f);
+        Texture2D noiseLut;
+        noiseLut.Width = 2; noiseLut.Height = 2;
+        noiseLut.Texels = {{float4(0.85f, 0.20f, 0.90f, 0.15f), float4(0.15f, 0.85f, 0.25f, 0.90f),
+                            float4(0.75f, 0.30f, 0.10f, 0.80f), float4(0.25f, 0.70f, 0.80f, 0.20f)}};
+        float3 nFlat = AF_NormalStrength(float3(0.f, 0.f, 1.f), 1.5f, noiseLut, SamplerState{{}});
+        float3 nPert = AF_NormalStrength(float3(0.3f, -0.2f, 0.9f), 1.5f, noiseLut, SamplerState{{}});
+        float3 nTriMet = AF_NormalStrength(float3(0.f, 0.f, 1.f), 1.0f, noiseLut, SamplerState{{}},
+                                           float3(12.f, 7.f, 35.f), float4(1.f, 0.28f, 0.85f, 1.f), 0.f, 0.34f);
+        float3 nTriStone = AF_NormalStrength(float3(0.f, 0.f, 1.f), 1.0f, noiseLut, SamplerState{{}},
+                                             float3(12.f, 7.f, 35.f), float4(1.f, 0.82f, 0.0f, 1.f), 0.f, 0.34f);
         Texture2D tiles;
         tiles.Width = 2; tiles.Height = 2;
         tiles.Texels = {{float4(0.f, 0.f, 1.f, 0.f), float4(1.f/255.f, 0.f, 1.f, 0.f),
                          float4(0.f, 0.f, 1.f, 0.f), float4(1.f/255.f, 0.f, 1.f, 0.f)}};
         float tR, tM, tA;
-        float3 tN = AF_TerrainPBR(float3(0.f, 0.f, 1.f), float3(0.3f, 0.f, 0.95f),
-                                  float3(0.9f, 0.85f, 0.02f), float3(0.7f, 0.15f, 0.10f),
-                                  0.2f, 0.9f, float2(0.5f, 0.f), tiles, SamplerState{{}},
-                                  2.f, 2.f, 0.f, 0.15f, 1.0f, tR, tM, tA);
-        std::printf("%.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f\\n",
+        float3 tNFlat = AF_TerrainPBR(float3(0.f, 0.f, 1.f), float3(0.3f, 0.f, 0.95f),
+                                      float3(0.9f, 0.85f, 0.02f), float3(0.7f, 0.15f, 0.10f),
+                                      0.2f, 0.9f, float2(0.5f, 0.f), tiles, SamplerState{{}},
+                                      2.f, 2.f, 0.f, 0.15f, 1.0f,
+                                      float3(120.f, 240.f, 0.f), float3(0.f, 0.f, 1.f),
+                                      noiseLut, SamplerState{{}}, 0.42f, tR, tM, tA);
+        float cR, cM, cA;
+        float3 tNCliff = AF_TerrainPBR(float3(0.f, 0.f, 1.f), float3(0.3f, 0.f, 0.95f),
+                                       float3(0.9f, 0.85f, 0.02f), float3(0.7f, 0.15f, 0.10f),
+                                       0.2f, 0.9f, float2(0.5f, 0.f), tiles, SamplerState{{}},
+                                       2.f, 2.f, 0.f, 0.15f, 1.0f,
+                                       float3(120.f, 240.f, 180.f), float3(0.85f, 0.15f, 0.50f),
+                                       noiseLut, SamplerState{{}}, 0.42f, cR, cM, cA);
+        float cliffDelta = length(tNCliff - tNFlat);
+        float metStoneDelta = length(nTriMet - nTriStone);
+        std::printf("%.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f\\n",
                     lit.x, emit.x, emitNoEnv.x, met, rough, ao, metE, litE.x, length(nFlat), length(nPert),
-                    length(nTri), tR, tM);
+                    length(nTriMet), tR, tM, cR, cM, cliffDelta, metStoneDelta, nFlat.z);
         """
         out = [float(x) for x in compile_and_run(
             cpp_unit([pbr, nrm_node, tpbr], "int main() {\n" + body + "\nreturn 0; }"), run=True).split()]
-        lit_x, emit_x, emit_no_env, met, rough, ao, met_e, lit_e, len_flat, len_pert, len_tri, t_rough, t_metal = out
+        (lit_x, emit_x, emit_no_env, met, rough, ao, met_e, lit_e, len_flat, len_pert,
+         len_tri, t_rough, t_metal, c_rough, c_metal, cliff_delta, met_stone_delta, n_flat_z) = out
         # 75% physically lit BaseColor (0.4 * 0.75 = 0.30) + non-zero 25% stylized Emissive floor + metal env fallback
         self.assertAlmostEqual(lit_x, 0.30, places=4)
         self.assertGreater(emit_x, emit_no_env)
@@ -1976,11 +1994,17 @@ class StylizedPbrTests(unittest.TestCase):
         self.assertAlmostEqual(met_e, 0.0, places=4)
         self.assertAlmostEqual(lit_e, 0.0, places=4)
         self.assertAlmostEqual(len_flat, 1.0, places=4)
+        self.assertAlmostEqual(n_flat_z, 1.0, places=4)  # UseUnwrappedPBR=1 skips LUT perturbation completely
         self.assertAlmostEqual(len_pert, 1.0, places=4)
         self.assertAlmostEqual(len_tri, 1.0, places=4)
-        # TileIds-driven terrain height-lerp selects the much higher H1=0.9 wet surface (Roughness 0.15, Metallic 0.10)
+        self.assertGreater(met_stone_delta, 0.02)        # Metal vs dielectric channels produce distinct micro-normals
+        # Flat terrain keeps height-lerp H1=0.9 wet surface (Roughness 0.15, Metallic 0.10)
         self.assertLess(t_rough, 0.20)
         self.assertGreater(t_metal, 0.08)
+        # Steep cliff triggers triplanar rock strata perturbation, matte roughness, and suppressed metallic
+        self.assertGreater(cliff_delta, 0.03)
+        self.assertGreater(c_rough, 0.50)
+        self.assertLess(c_metal, t_metal * 0.5)
 
 
 if __name__ == "__main__":

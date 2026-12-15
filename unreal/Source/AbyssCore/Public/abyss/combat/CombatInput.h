@@ -40,6 +40,36 @@ class ABYSS_API InputBuffer {
   double expiresAt_ = 0;
 };
 
+// Unified priority arbitration across buffered hero combat actions: Dodge > Skill > Primary.
+enum class BufferedActionKind : uint8_t { None = 0, Primary, Skill, Dodge };
+
+ABYSS_API BufferedActionKind SelectHighestPriorityBufferedAction(bool hasDodge, bool hasSkill, bool hasPrimary);
+
+// True once elapsedMs has reached cancelAfterRatio (default 70%) of a positive action/roll totalMs duration.
+ABYSS_API bool IsInRecoveryCancelWindow(double elapsedMs, double totalMs, double cancelAfterRatio = 0.70);
+
+// DodgeBuffer: stores a momentarily blocked dodge press (e.g. near cooldown end, stun end, or dash/roll tail)
+// for up to windowMs (default 160 ms) so Space/B fires cleanly on the very first eligible simulation step.
+class ABYSS_API DodgeBuffer {
+ public:
+  explicit DodgeBuffer(double windowMs = 160.0) : windowMs_(windowMs) {}
+
+  void Store(Vec2 dir, double nowMs);
+  bool HasPending() const { return has_; }
+  bool HasPendingAt(double nowMs) const { return has_ && nowMs <= expiresAt_; }
+  Vec2 PendingDir() const { return dir_; }
+  double WindowMs() const { return windowMs_; }
+  double ExpiresAtMs() const { return expiresAt_; }
+  bool ConsumeIfReady(double nowMs, Vec2& outDir);
+  void Clear() { has_ = false; }
+
+ private:
+  double windowMs_;
+  bool has_ = false;
+  Vec2 dir_;
+  double expiresAt_ = 0;
+};
+
 // DodgeController (8.1): cooldown 900, i-frames 220, one Spirit 'dodge' per i-frame window.
 class ABYSS_API DodgeController {
  public:

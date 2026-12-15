@@ -173,6 +173,10 @@ void UAbyssSimDriver::Tick(float DeltaTime)
 	const bool bHadEvents = !Sim->Events().empty();
 	// 3-4. this frame's events, then the requested autosave and deferred flow calls.
 	DispatchEvents(*GameInstance);
+	if (Steps > 0 || bHadEvents)
+	{
+		AbyssPerfProbe::MarkSimDispatched();
+	}
 	if (!GameInstance->HasSession())
 	{
 		return;

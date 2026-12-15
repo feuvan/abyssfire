@@ -1797,6 +1797,8 @@ void CombatSystem::KillHero(HeroDeathCause cause) {
   hero.SetLife(HeroLife::Dying);
   if (hero.Hp() > 0) hero.SetHp(0);
   buffer_.Clear();
+  dodgeBuffer_.Clear();
+  action_.ClearPrimaryBuffer();
   if (ctx_.sys.locomotion != nullptr) ctx_.sys.locomotion->Stop();
   // Player.die(): spirit reset (events), death anim.
   Spirit& sp = hero.GetSpirit();
@@ -2325,32 +2327,59 @@ EntityId CombatSystem::BufferedCastTarget(int32_t skillIndex) const {
 }
 
 void CombatSystem::ConsumeBufferedSkill() {
-  if (action_.bufferedPrimary) {
-    const double now = ctx_.Now();
-    if (now > action_.bufferedPrimaryUntilMs) {
+  const double now = ctx_.Now();
+  if (action_.bufferedPrimary && now > action_.bufferedPrimaryUntilMs) {
+    action_.ClearPrimaryBuffer();
+  }
+  if (dodgeBuffer_.HasPending() && !dodgeBuffer_.HasPendingAt(now)) {
+    dodgeBuffer_.Clear();
+  }
+
+  HeroLocomotion* loco = ctx_.sys.locomotion;
+  const bool canAct = HeroAlive() && !ctx_.session.transitioning && !HeroImmobilized();
+  const bool dashBusy = loco != nullptr && loco->IsDashing();
+  const bool rollBusy = loco != nullptr && loco->IsRolling();
+  const bool rollRecoveryCancel =
+      rollBusy && IsInRecoveryCancelWindow(now - action_.rollStartMs, ctx_.data.Combat().action3a.dodgeRoll.durationMs, 0.70);
+
+  // Priority 1: Dodge > Skill > Primary (defensive survival cancels and preempts offensive queues).
+  const bool dodgeReady = canAct && !dashBusy && !rollBusy && dodge_.CanStart(now) && dodgeBuffer_.HasPendingAt(now);
+  const EntityId skillTarget = buffer_.HasPending() ? BufferedCastTarget(buffer_.PendingSkill()) : kNoEntity;
+  const bool skillReady =
+      buffer_.HasPending() && now <= buffer_.ExpiresAtMs() && EvaluateCast(buffer_.PendingSkill(), skillTarget, false) == CastGate::Ok;
+  const Hero& hero = *ctx_.sys.hero;
+  const bool primaryCooldownReady =
+      hero.lastAttackMs == 0 || now - hero.lastAttackMs + 1e-6 >= hero.Derived().attackSpeedMs;
+  const bool primaryReady = action_.bufferedPrimary && canAct && !dashBusy && (!rollBusy || rollRecoveryCancel) && primaryCooldownReady;
+
+  const BufferedActionKind chosen = SelectHighestPriorityBufferedAction(dodgeReady, skillReady, primaryReady);
+  if (chosen == BufferedActionKind::Dodge) {
+    Vec2 dir;
+    if (dodgeBuffer_.ConsumeIfReady(now, dir)) {
       action_.ClearPrimaryBuffer();
-    } else if (HeroAlive() && !ctx_.session.transitioning && !HeroImmobilized()) {
-      HeroLocomotion* loco = ctx_.sys.locomotion;
-      const bool busy = loco != nullptr && (loco->IsDashing() || loco->IsRolling());
-      const Hero& hero = *ctx_.sys.hero;
-      const bool ready = hero.lastAttackMs == 0 || now - hero.lastAttackMs + 1e-6 >= hero.Derived().attackSpeedMs;
-      if (!busy && ready) {
-        const Vec2 aimDir = action_.bufferedPrimaryAimDir;
-        const bool hasPt = action_.bufferedPrimaryHasPoint;
-        const Vec2 pt = action_.bufferedPrimaryPoint;
-        const EntityId hov = action_.bufferedPrimaryHover;
-        action_.ClearPrimaryBuffer();
-        RequestPrimaryAttack(aimDir, hasPt, pt, hov);
-      }
+      if (RequestDodge(dir)) return;
     }
   }
-  if (!buffer_.HasPending()) return;
-  const EntityId target = BufferedCastTarget(buffer_.PendingSkill());
-  const int32_t idx = buffer_.ConsumeReady(
-      ctx_.Now(), [this, target](int32_t i) { return EvaluateCast(i, target, false) == CastGate::Ok; });
-  if (idx < 0) return;
-  SelectCastTarget(ctx_.sys.hero->Skills().Skill(idx), target);
-  TryUseSkill(idx, bufferedAim_, target);
+
+  if (chosen == BufferedActionKind::Skill || (!dodgeReady && buffer_.HasPending())) {
+    const int32_t idx = buffer_.ConsumeReady(
+        now, [this, skillTarget](int32_t i) { return EvaluateCast(i, skillTarget, false) == CastGate::Ok; });
+    if (idx >= 0) {
+      action_.ClearPrimaryBuffer();
+      SelectCastTarget(ctx_.sys.hero->Skills().Skill(idx), skillTarget);
+      TryUseSkill(idx, bufferedAim_, skillTarget);
+      return;
+    }
+  }
+
+  if (primaryReady) {
+    const Vec2 aimDir = action_.bufferedPrimaryAimDir;
+    const bool hasPt = action_.bufferedPrimaryHasPoint;
+    const Vec2 pt = action_.bufferedPrimaryPoint;
+    const EntityId hov = action_.bufferedPrimaryHover;
+    action_.ClearPrimaryBuffer();
+    RequestPrimaryAttack(aimDir, hasPt, pt, hov);
+  }
 }
 
 CastAim CombatSystem::MakeCastAim(const CastTarget& target, const SkillAim& aim) const {
@@ -3444,10 +3473,20 @@ void CombatSystem::ApplySkillStatuses(const SkillDef& s, int32_t level, EntityId
 bool CombatSystem::RequestDodge(Vec2 requestedDir) {
   Hero& hero = *ctx_.sys.hero;
   const double now = ctx_.Now();
-  if (!HeroAlive() || !dodge_.CanStart(now) || HeroImmobilized()) return false;
+  if (!HeroAlive() || ctx_.session.transitioning) return false;
   ZoneRuntime* zone = ctx_.sys.zone;
   if (zone == nullptr || !zone->HasZone()) return false;
-  if (ctx_.sys.locomotion != nullptr && ctx_.sys.locomotion->IsDashing()) return false;
+  const bool busy = ctx_.sys.locomotion != nullptr && (ctx_.sys.locomotion->IsDashing() || ctx_.sys.locomotion->IsRolling());
+  const bool immobilized = HeroImmobilized();
+  const bool onCooldown = !dodge_.CanStart(now);
+  if (immobilized || busy || onCooldown) {
+    // Buffer the dodge press up to 160 ms if momentarily blocked by stun, dash/roll tail, or nearly-done cooldown.
+    if (immobilized || busy || dodge_.CooldownRemainingMs(now) <= dodgeBuffer_.WindowMs()) {
+      dodgeBuffer_.Store(requestedDir, now);
+      action_.ClearPrimaryBuffer();
+    }
+    return false;
+  }
   const CombatInputDef& def = ctx_.data.Combat().input;
   const Combat3ADef& c3a = ctx_.data.Combat().action3a;
   Vec2 dest;
@@ -3456,6 +3495,8 @@ bool CombatSystem::RequestDodge(Vec2 requestedDir) {
     return false;  // no landing tile: no dodge, cooldown not spent
   }
   // 3A Action-RPG: any-frame swing/charge/guard cancel on dodge-roll!
+  dodgeBuffer_.Clear();
+  action_.ClearPrimaryBuffer();
   CancelPendingHeroAttack();
   action_.heavyCharging = false;
   action_.shieldGuarding = false;
@@ -4049,6 +4090,7 @@ void CombatSystem::CancelPendingStrikes(bool emitCancelled) {
 // F1 (every freeze): the input buffer. F2 (cinematic): every pending monster contact (lastAttackMs kept).
 void CombatSystem::OnFreezeBegin(bool cinematic) {
   buffer_.Clear();
+  dodgeBuffer_.Clear();
   action_.ClearPrimaryBuffer();
   if (cinematic) CancelPendingStrikes(true);
 }
@@ -4060,6 +4102,7 @@ void CombatSystem::OnZoneEnter() {
   hero.attackTarget = kNoEntity;
   ClearIndicator();
   buffer_.Clear();
+  dodgeBuffer_.Clear();
   dodge_.Reset();
   shake_.Reset();
   CancelPendingHeroAttack();
@@ -4085,6 +4128,7 @@ void CombatSystem::OnZoneExit() {
   zoneOnDeathLabel_.clear();
   DropGroundRolls(kNoEntity);
   buffer_.Clear();
+  dodgeBuffer_.Clear();
   CancelPendingHeroAttack();
   action_.ResetForZone();
   if (inCombat_) {

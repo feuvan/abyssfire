@@ -399,6 +399,7 @@ class ABYSS_API CombatSystem {
   const std::vector<PendingOnDeath>& PendingOnDeathEffects() const { return onDeath_; }
   const DodgeController& Dodge() const { return dodge_; }
   const InputBuffer& Buffer() const { return buffer_; }
+  const DodgeBuffer& PendingDodgeBuffer() const { return dodgeBuffer_; }
   // Combatant views for the damage formula (combat-feel 1.2).
   Combatant HeroCombatant() const;
   static Combatant MonsterCombatant(const MonsterInstance& m);
@@ -650,6 +651,7 @@ class ABYSS_API CombatSystem {
 
   SimContext& ctx_;
   InputBuffer buffer_;
+  DodgeBuffer dodgeBuffer_;
   DodgeController dodge_;
   ShakeThrottle shake_;
   SkillAim bufferedAim_;

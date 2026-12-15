@@ -142,6 +142,7 @@ void FAbyssAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecond
 	UpperWeight = Instance->UpperSeq != nullptr ? FMath::Clamp(Instance->UpperWeightCurrent, 0.f, 1.f) : 0.f;
 	TorsoAimYawDeg = Instance->TorsoAimYawCurrent;
 	FootIk = Instance->FootIkCurrent;
+	SecondaryMotion = Instance->SecondaryMotionCurrent;
 	AddLayer = FAbyssAnimLayer{ Instance->AdditiveSeq.Get(), Instance->AddTime, false };
 	AddWeight = 0.f;
 	if (AddLayer.Seq != nullptr)
@@ -169,6 +170,7 @@ void FAbyssAnimProxy::EnsureBoneCache(const FBoneContainer& BoneContainer)
 	Spine01Bone = FindCompactBone(BoneContainer, FName(TEXT("spine_01")));
 	Spine02Bone = FindCompactBone(BoneContainer, FName(TEXT("spine_02")));
 	Spine03Bone = FindCompactBone(BoneContainer, FName(TEXT("spine_03")));
+	HeadBone = FindCompactBone(BoneContainer, FName(TEXT("head")));
 	ThighLBone = FindCompactBone(BoneContainer, FName(TEXT("thigh_l")));
 	CalfLBone = FindCompactBone(BoneContainer, FName(TEXT("calf_l")));
 	FootLBone = FindCompactBone(BoneContainer, FName(TEXT("foot_l")));
@@ -226,8 +228,14 @@ bool FAbyssAnimProxy::Evaluate(FPoseContext& Output)
 		&& (FMath::Abs(FootIk.LeftFootOffsetCm) > 0.35f || FMath::Abs(FootIk.RightFootOffsetCm) > 0.35f
 			|| FMath::Abs(FootIk.PelvisOffsetCm) > 0.35f || FMath::Abs(FootIk.LeftSlopePitchDeg) > 0.5f
 			|| FMath::Abs(FootIk.RightSlopePitchDeg) > 0.5f);
+	const bool bHasSecondaryMotion = SecondaryMotion.Alpha > 0.01f
+		&& (FMath::Abs(SecondaryMotion.PelvisRollDeg) > 0.08f
+			|| FMath::Abs(SecondaryMotion.SpinePitchDeg) > 0.08f
+			|| FMath::Abs(SecondaryMotion.SpineRollDeg) > 0.08f
+			|| FMath::Abs(SecondaryMotion.HeadLagYawDeg) > 0.08f
+			|| FMath::Abs(SecondaryMotion.HeadPitchDeg) > 0.08f);
 
-	if (bHasUpper || bHasTorsoTwist || bHasFootIk)
+	if (bHasUpper || bHasTorsoTwist || bHasFootIk || bHasSecondaryMotion)
 	{
 		const FBoneContainer& BoneContainer = Output.Pose.GetBoneContainer();
 		EnsureBoneCache(BoneContainer);
@@ -254,10 +262,11 @@ bool FAbyssAnimProxy::Evaluate(FPoseContext& Output)
 			}
 		}
 
-		// ---- component-space torso aim yaw twist + pelvis drop + two-bone foot terrain IK ----
+		// ---- component-space torso aim yaw twist + pelvis drop + two-bone foot terrain IK + secondary bone springs ----
 		const bool bRunTwist = bHasTorsoTwist && Spine01Bone.IsValid();
 		const bool bRunIk = bHasFootIk && PelvisBone.IsValid() && ThighLBone.IsValid() && ThighRBone.IsValid();
-		if (bRunTwist || bRunIk)
+		const bool bRunSecondary = bHasSecondaryMotion && (PelvisBone.IsValid() || Spine01Bone.IsValid() || HeadBone.IsValid());
+		if (bRunTwist || bRunIk || bRunSecondary)
 		{
 			FCSPose<FCompactPose> CSPose;
 			CSPose.InitPose(Output.Pose);
@@ -297,6 +306,55 @@ bool FAbyssAnimProxy::Evaluate(FPoseContext& Output)
 					SpineCS.SetRotation((YawRot * SpineCS.GetRotation()).GetNormalized());
 					const FBoneTransform SpineUpdate(SpineChain[S], SpineCS);
 					CSPose.SafeSetCSBoneTransforms(MakeArrayView(&SpineUpdate, 1));
+				}
+			}
+
+			if (bRunSecondary)
+			{
+				// Character component space: +Y forward (roll axis), +X right (pitch axis), +Z up (yaw axis).
+				const float W = FMath::Clamp(SecondaryMotion.Alpha, 0.f, 1.f);
+				if (PelvisBone.IsValid() && FMath::Abs(SecondaryMotion.PelvisRollDeg) > 0.08f)
+				{
+					FTransform PelvisCS = CSPose.GetComponentSpaceTransform(PelvisBone);
+					const FQuat BankRot(FVector(0.0, 1.0, 0.0),
+						FMath::DegreesToRadians(static_cast<double>(SecondaryMotion.PelvisRollDeg * 0.45f * W)));
+					PelvisCS.SetRotation((BankRot * PelvisCS.GetRotation()).GetNormalized());
+					const FBoneTransform PelvisUpdate(PelvisBone, PelvisCS);
+					CSPose.SafeSetCSBoneTransforms(MakeArrayView(&PelvisUpdate, 1));
+				}
+
+				if (FMath::Abs(SecondaryMotion.SpinePitchDeg) > 0.08f || FMath::Abs(SecondaryMotion.SpineRollDeg) > 0.08f)
+				{
+					const FCompactPoseBoneIndex SpineChain[3] = { Spine01Bone, Spine02Bone, Spine03Bone };
+					const float SpineShare[3] = { 0.28f, 0.38f, 0.34f };
+					for (int32 S = 0; S < 3; ++S)
+					{
+						if (!SpineChain[S].IsValid())
+						{
+							continue;
+						}
+						FTransform SpineCS = CSPose.GetComponentSpaceTransform(SpineChain[S]);
+						const FQuat PitchRot(FVector(1.0, 0.0, 0.0),
+							FMath::DegreesToRadians(static_cast<double>(SecondaryMotion.SpinePitchDeg * SpineShare[S] * W)));
+						const FQuat RollRot(FVector(0.0, 1.0, 0.0),
+							FMath::DegreesToRadians(static_cast<double>(SecondaryMotion.SpineRollDeg * SpineShare[S] * W)));
+						SpineCS.SetRotation((RollRot * PitchRot * SpineCS.GetRotation()).GetNormalized());
+						const FBoneTransform SpineUpdate(SpineChain[S], SpineCS);
+						CSPose.SafeSetCSBoneTransforms(MakeArrayView(&SpineUpdate, 1));
+					}
+				}
+
+				if (HeadBone.IsValid()
+					&& (FMath::Abs(SecondaryMotion.HeadLagYawDeg) > 0.08f || FMath::Abs(SecondaryMotion.HeadPitchDeg) > 0.08f))
+				{
+					FTransform HeadCS = CSPose.GetComponentSpaceTransform(HeadBone);
+					const FQuat YawRot(FVector::UpVector,
+						FMath::DegreesToRadians(static_cast<double>(SecondaryMotion.HeadLagYawDeg * W)));
+					const FQuat PitchRot(FVector(1.0, 0.0, 0.0),
+						FMath::DegreesToRadians(static_cast<double>(SecondaryMotion.HeadPitchDeg * W)));
+					HeadCS.SetRotation((YawRot * PitchRot * HeadCS.GetRotation()).GetNormalized());
+					const FBoneTransform HeadUpdate(HeadBone, HeadCS);
+					CSPose.SafeSetCSBoneTransforms(MakeArrayView(&HeadUpdate, 1));
 				}
 			}
 
@@ -432,6 +490,16 @@ void UAbyssAnimInstance::SetFootGroundOffsets(float LeftFootOffsetCm, float Righ
 	FootIkTarget.LeftSlopePitchDeg = FMath::Clamp(LeftSlopePitchDeg, -MaxSlopePitchDeg, MaxSlopePitchDeg);
 	FootIkTarget.RightSlopePitchDeg = FMath::Clamp(RightSlopePitchDeg, -MaxSlopePitchDeg, MaxSlopePitchDeg);
 	FootIkTarget.Alpha = FMath::Clamp(IkAlpha, 0.f, 1.f);
+}
+
+void UAbyssAnimInstance::SetSecondaryMotion(const FAbyssSecondaryMotionParams& InParams)
+{
+	SecondaryMotionCurrent.PelvisRollDeg = FMath::Clamp(InParams.PelvisRollDeg, -12.f, 12.f);
+	SecondaryMotionCurrent.SpinePitchDeg = FMath::Clamp(InParams.SpinePitchDeg, -22.f, 22.f);
+	SecondaryMotionCurrent.SpineRollDeg = FMath::Clamp(InParams.SpineRollDeg, -18.f, 18.f);
+	SecondaryMotionCurrent.HeadLagYawDeg = FMath::Clamp(InParams.HeadLagYawDeg, -25.f, 25.f);
+	SecondaryMotionCurrent.HeadPitchDeg = FMath::Clamp(InParams.HeadPitchDeg, -18.f, 18.f);
+	SecondaryMotionCurrent.Alpha = FMath::Clamp(InParams.Alpha, 0.f, 1.f);
 }
 
 void UAbyssAnimInstance::PlayAdditive(UAnimSequence* Seq, float Weight, float PlayRate)

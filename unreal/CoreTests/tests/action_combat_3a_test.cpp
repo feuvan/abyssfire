@@ -1011,6 +1011,64 @@ TEST_SUITE("combat") {
     CHECK(mrig.monsters.Find(inLineMob)->hp < eastHpBefore);  // free-aimed RMB fireball hit monster in cursor path!
     CHECK(mrig.monsters.Find(staleLock)->hp == doctest::Approx(staleHpBefore));  // did NOT snap onto stale lock!
   }
+
+  TEST_CASE("unified priority action input buffer: dodge > skill > primary and roll recovery cancel") {
+    // 1. Pure arbitration & recovery-cancel rules.
+    CHECK(SelectHighestPriorityBufferedAction(true, true, true) == BufferedActionKind::Dodge);
+    CHECK(SelectHighestPriorityBufferedAction(false, true, true) == BufferedActionKind::Skill);
+    CHECK(SelectHighestPriorityBufferedAction(false, false, true) == BufferedActionKind::Primary);
+    CHECK(SelectHighestPriorityBufferedAction(false, false, false) == BufferedActionKind::None);
+    CHECK_FALSE(IsInRecoveryCancelWindow(150.0, 250.0, 0.70));
+    CHECK(IsInRecoveryCancelWindow(175.0, 250.0, 0.70));
+    CHECK(IsInRecoveryCancelWindow(250.0, 250.0, 0.70));
+
+    // 2. Dodge buffered within 160 ms of cooldown completion fires automatically on exact ready tick and beats primary.
+    ActionRig rig(ClassId::Warrior, 910);
+    REQUIRE(rig.ok);
+    const Vec2 dirEast(1.0, 0.0);
+    REQUIRE(rig.combat.RequestDodge(dirEast));
+    const double cdMs = rig.combat.Dodge().CooldownMs();
+    // Advance to 80 ms before dodge cooldown finishes (well inside 160 ms buffer window).
+    const int stepsToWindow = static_cast<int>(std::floor((cdMs - 80.0) / kSimStepMs));
+    rig.Step(stepsToWindow, true);
+    CHECK(rig.combat.Dodge().CooldownRemainingMs(rig.h.clock.NowMs()) <= 100.0);
+    CHECK(rig.combat.Dodge().CooldownRemainingMs(rig.h.clock.NowMs()) > 0.0);
+
+    // Queue primary attack first (during active cooldown or normal), then press Dodge slightly before cooldown expires.
+    rig.combat.RequestPrimaryAttack(dirEast, false, Vec2{}, kNoEntity);
+    rig.combat.RequestPrimaryAttack(dirEast, false, Vec2{}, kNoEntity);  // buffered primary
+    CHECK_FALSE(rig.combat.RequestDodge(dirEast));                        // buffered dodge (clears lower-priority primary)
+    CHECK(rig.combat.PendingDodgeBuffer().HasPending());
+    CHECK_FALSE(rig.combat.ActionState().bufferedPrimary);
+
+    // Step across the cooldown boundary: buffered dodge fires automatically!
+    rig.h.events.Clear();
+    rig.Step(10, false);
+    const auto dodges = DrainOf<EvDodgeStarted>(rig.h.events);
+    CHECK(dodges.size() == 1);
+    CHECK_FALSE(rig.combat.PendingDodgeBuffer().HasPending());
+
+    // 3. Roll recovery cancel: pressing primary attack at >= 70% of dodge roll duration cancels tail into attack!
+    ActionRig rrig(ClassId::Warrior, 911);
+    REQUIRE(rrig.ok);
+    REQUIRE(rrig.combat.RequestDodge(Vec2(1.0, 0.0)));
+    const double rollDurMs = rrig.data.Combat().action3a.dodgeRoll.durationMs;
+    const int stepsToRecovery = static_cast<int>(std::ceil((rollDurMs * 0.75) / kSimStepMs));
+    rrig.Step(stepsToRecovery, true);
+    CHECK(rrig.locomotion.IsRolling());
+    CHECK(rrig.combat.RequestPrimaryAttack(Vec2(1.0, 0.0), false, Vec2{}, kNoEntity));
+    CHECK_FALSE(rrig.locomotion.IsRolling());
+
+    // 4. Freeze clears pending dodge buffer (D13 F1 invariant).
+    ActionRig frig(ClassId::Warrior, 912);
+    REQUIRE(frig.ok);
+    REQUIRE(frig.combat.RequestDodge(Vec2(1.0, 0.0)));
+    frig.Step(stepsToWindow, true);
+    CHECK_FALSE(frig.combat.RequestDodge(Vec2(1.0, 0.0)));
+    CHECK(frig.combat.PendingDodgeBuffer().HasPending());
+    frig.combat.OnFreezeBegin(false);
+    CHECK_FALSE(frig.combat.PendingDodgeBuffer().HasPending());
+  }
 }
 
 }  // namespace abyss

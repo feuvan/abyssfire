@@ -23,6 +23,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1089,7 +1090,9 @@ namespace AbyssSmoothnessRules
 			return ECommandClass::Move;
 		}
 		if (std::holds_alternative<abyss::CmdAttackTarget>(Command) || std::holds_alternative<abyss::CmdCycleTarget>(Command)
-			|| std::holds_alternative<abyss::CmdClearTarget>(Command))
+			|| std::holds_alternative<abyss::CmdClearTarget>(Command) || std::holds_alternative<abyss::CmdPrimaryAttack>(Command)
+			|| std::holds_alternative<abyss::CmdParry>(Command) || std::holds_alternative<abyss::CmdHeavyAttack>(Command)
+			|| std::holds_alternative<abyss::CmdExecute>(Command) || std::holds_alternative<abyss::CmdActivateSpirit>(Command))
 		{
 			return ECommandClass::Attack;
 		}
@@ -1235,6 +1238,89 @@ namespace AbyssSmoothnessRules
 		std::vector<float> ToSimMs[CommandClassCount];
 		std::vector<float> ToFrameMs[CommandClassCount];
 		int Submitted[CommandClassCount] = {};
+	};
+
+	struct FInputLatencySummary
+	{
+		int Count = 0;
+		float LastMs = 0.f;
+		float P50Ms = 0.f;
+		float P95Ms = 0.f;
+		float MaxMs = 0.f;
+	};
+
+	/** Zero-allocation rolling ring buffer measuring wall-clock ms from raw input edge to post-sim event dispatch. */
+	class FInputLatencyTracker
+	{
+	public:
+		static constexpr std::size_t Capacity = 128;
+
+		void Reset()
+		{
+			PendingInputSec = -1.0;
+			Count = 0;
+			WriteIdx = 0;
+			LastMs = 0.f;
+		}
+
+		void MarkInputEdge(double InputWallSec)
+		{
+			if (PendingInputSec < 0.0)
+			{
+				PendingInputSec = InputWallSec;
+			}
+		}
+
+		void MarkDispatched(double DispatchWallSec)
+		{
+			if (PendingInputSec < 0.0)
+			{
+				return;
+			}
+			const float DeltaMs = static_cast<float>((std::max)(0.0, (DispatchWallSec - PendingInputSec) * 1000.0));
+			PendingInputSec = -1.0;
+			LastMs = DeltaMs;
+			Ring[WriteIdx] = DeltaMs;
+			WriteIdx = (WriteIdx + 1) % Capacity;
+			if (Count < Capacity)
+			{
+				++Count;
+			}
+		}
+
+		FInputLatencySummary Summarize() const
+		{
+			FInputLatencySummary Out;
+			if (Count == 0)
+			{
+				return Out;
+			}
+			std::array<float, Capacity> Sorted{};
+			for (std::size_t i = 0; i < Count; ++i)
+			{
+				Sorted[i] = Ring[i];
+			}
+			std::sort(Sorted.begin(), Sorted.begin() + static_cast<std::ptrdiff_t>(Count));
+			auto Pick = [&](double Q) -> float
+			{
+				const std::size_t Idx = static_cast<std::size_t>(
+					(std::min)(static_cast<double>(Count - 1), std::floor(Q * static_cast<double>(Count - 1) + 0.5)));
+				return Sorted[Idx];
+			};
+			Out.Count = static_cast<int>(Count);
+			Out.LastMs = LastMs;
+			Out.P50Ms = Pick(0.50);
+			Out.P95Ms = Pick(0.95);
+			Out.MaxMs = Sorted[Count - 1];
+			return Out;
+		}
+
+	private:
+		double PendingInputSec = -1.0;
+		std::array<float, Capacity> Ring{};
+		std::size_t Count = 0;
+		std::size_t WriteIdx = 0;
+		float LastMs = 0.f;
 	};
 
 	// =================================================================================================================

@@ -20,10 +20,12 @@
 
 #include "Camera/AbyssCameraRig.h"
 #include "Framework/AbyssGameInstance.h"
+#include "Framework/AbyssPerfProbe.h"
 #include "Platform/AbyssSettings.h"
 #include "UI/AbyssUiStyle.h"
 #include "UI/Core/AbyssUiDraw.h"
 #include "UI/Widgets/AbyssUiWidgets.h"
+#include "Vfx/AbyssVfxSystem.h"
 
 namespace
 {
@@ -127,6 +129,15 @@ void SAbyssDebugOverlay::Construct(const FArguments& InArgs, const TSharedRef<FA
 				.Padding(FMargin(0.f, 1.f, 0.f, 0.f))
 				[
 					SAssignNew(SystemLine, STextBlock)
+					.Font(LineFont)
+					.ColorAndOpacity(FSlateColor(SecondaryColor))
+					.Text(FText::GetEmpty())
+				]
+				+ SVerticalBox::Slot()
+				.AutoHeight()
+				.Padding(FMargin(0.f, 1.f, 0.f, 0.f))
+				[
+					SAssignNew(BudgetLine, STextBlock)
 					.Font(LineFont)
 					.ColorAndOpacity(FSlateColor(SecondaryColor))
 					.Text(FText::GetEmpty())
@@ -329,6 +340,33 @@ void SAbyssDebugOverlay::RefreshLines(const abyss::Snapshot& Snap, const FAbyssF
 		SystemLine->SetText(FText::AsCultureInvariant(FString::Printf(
 			TEXT("RAM %.0f MB"), UsedMb)));
 	}
+
+	// 4b) Streaming Texture Pool + ISM Debris Batches + Input-to-Dispatch Latency (p50/p95)
+	int32 TexPoolMb = 0;
+	if (const IConsoleVariable* CVarPool = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Streaming.PoolSize")))
+	{
+		TexPoolMb = CVarPool->GetInt();
+	}
+	int32 DebrisBatches = 0;
+	int32 DebrisChunks = 0;
+	if (GameInstance != nullptr)
+	{
+		if (const UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(GameInstance->GetWorld()))
+		{
+			DebrisBatches = Vfx->GetActiveDebrisDrawCallCount();
+			DebrisChunks = Vfx->GetActiveDebrisChunkCount();
+		}
+	}
+	const AbyssSmoothnessRules::FInputLatencySummary InLat = AbyssPerfProbe::GetInputLatencySummary();
+	const FString LatText = InLat.Count > 0
+		? FString::Printf(TEXT("%.1f/%.1f ms"), InLat.P50Ms, InLat.P95Ms)
+		: FString(TEXT("--"));
+	BudgetLine->SetText(FText::AsCultureInvariant(FString::Printf(
+		TEXT("TexPool %d MB  ·  Debris %db/%dc  ·  InLat %s"),
+		TexPoolMb,
+		DebrisBatches,
+		DebrisChunks,
+		*LatText)));
 
 	// 5) Zone / Hero tile pos / Entity counts / Sim steps
 	int32 AliveMonsters = 0;

@@ -622,8 +622,10 @@ bool CombatSystem::RequestPrimaryAttack(Vec2 aimDir, bool hasPoint, Vec2 point, 
 
   const HeroDerived& d = hero.Derived();
   const bool rolling = loco != nullptr && loco->IsRolling();
+  const bool rollRecoveryCancel =
+      rolling && IsInRecoveryCancelWindow(now - action_.rollStartMs, c3a.dodgeRoll.durationMs, 0.70);
   const bool onCooldown = hero.lastAttackMs != 0 && now - hero.lastAttackMs + 1e-6 < d.attackSpeedMs;
-  if (rolling || onCooldown) {
+  if ((rolling && !rollRecoveryCancel) || onCooldown) {
     // 200 ms primary combo input buffer so early LMB clicks during swing recovery or roll chain smoothly!
     action_.bufferedPrimary = true;
     action_.bufferedPrimaryUntilMs = now + 200.0;
@@ -632,6 +634,9 @@ bool CombatSystem::RequestPrimaryAttack(Vec2 aimDir, bool hasPoint, Vec2 point, 
     action_.bufferedPrimaryPoint = point;
     action_.bufferedPrimaryHover = hoverTarget;
     return false;
+  }
+  if (rollRecoveryCancel && loco != nullptr) {
+    loco->CancelRoll();
   }
   action_.ClearPrimaryBuffer();
 

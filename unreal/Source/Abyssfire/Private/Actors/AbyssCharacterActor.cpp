@@ -30,6 +30,7 @@
 #include "Actors/AbyssCorpseRules.h"
 #include "Actors/AbyssMonsterLookRules.h"
 #include "Anim/AbyssAnimInstance.h"
+#include "Anim/AbyssLocomotionBlendRules.h"
 #include "Audio/AbyssAudioSystem.h"
 #include "Framework/AbyssText.h"
 #include "Framework/AbyssUnits.h"
@@ -992,6 +993,14 @@ void AAbyssCharacterActor::ResetPresentation()
 	AmbushDropElapsedMs = 0.f;
 	AmbushDropLiftCm = 0.f;
 	AmbushDropSquashZ = 1.f;
+	BankRollSpring = {};
+	AccelPitchSpring = {};
+	RecoilPitchSpring = {};
+	RecoilRollSpring = {};
+	HeadYawSpring = {};
+	PrevSecondarySpeedCmS = 0.f;
+	PrevSecondaryYawDeg = 0.f;
+	bHasSecondaryHistory = false;
 	SetActorTickEnabled(false);
 	SustainedMoveSec = 0.f;
 	SustainedStopSec = 0.f;
@@ -1020,6 +1029,7 @@ void AAbyssCharacterActor::ResetPresentation()
 		Anim->ClearUpperBodyAction(0.f);
 		Anim->SetTorsoAimYawOffset(0.f);
 		Anim->SetFootGroundOffsets(0.f, 0.f, 0.f, 0.f, 0.f);
+		Anim->SetSecondaryMotion(FAbyssSecondaryMotionParams{});
 		Anim->SetFrozen(false);
 	}
 	if (VisualRoot != nullptr)
@@ -1531,6 +1541,20 @@ void AAbyssCharacterActor::StartRecoil(const FVector& FromWorld, float Strength)
 	// recoil = min(14, hurtKnockback x 0.65 x s) px along n -> cm (45 px per tile).
 	RecoilPeakCm = FMath::Min(14.f, HurtKnockbackPx * 0.65f * Strength) * AbyssWorldUtil::VfxPxToCm;
 	RecoilElapsedSec = 0.f;
+
+	// Inject directional upper-body hit-recoil spring velocity (evaluated on anim worker thread, Zero Chaos).
+	const float YawRad = FMath::DegreesToRadians(CurrentYawDeg);
+	const FVector2D Fwd2D(FMath::Cos(YawRad), FMath::Sin(YawRad));
+	const FVector2D Right2D(-Fwd2D.Y, Fwd2D.X);
+	const float LocalFwd = static_cast<float>(FVector2D::DotProduct(Dir, Fwd2D));
+	const float LocalRight = static_cast<float>(FVector2D::DotProduct(Dir, Right2D));
+	const float ImpulseScale = FMath::Clamp(Strength, 0.25f, 2.2f) * 185.f;
+	AbyssLocomotionBlendRules::FBoneSpringState PitchState{ RecoilPitchSpring.Value, RecoilPitchSpring.Velocity };
+	AbyssLocomotionBlendRules::FBoneSpringState RollState{ RecoilRollSpring.Value, RecoilRollSpring.Velocity };
+	AbyssLocomotionBlendRules::ImpulseBoneSpring(PitchState, LocalFwd * ImpulseScale);
+	AbyssLocomotionBlendRules::ImpulseBoneSpring(RollState, -LocalRight * ImpulseScale * 0.85f);
+	RecoilPitchSpring = { PitchState.Value, PitchState.Velocity };
+	RecoilRollSpring = { RollState.Value, RollState.Velocity };
 }
 
 void AAbyssCharacterActor::StartJolt(float Strength)
@@ -1567,6 +1591,7 @@ void AAbyssCharacterActor::BeginDeath(const abyss::EvPlayAnim& Event)
 		Anim->ClearUpperBodyAction(0.f);
 		Anim->SetTorsoAimYawOffset(0.f);
 		Anim->SetFootGroundOffsets(0.f, 0.f, 0.f, 0.f, 0.f);
+		Anim->SetSecondaryMotion(FAbyssSecondaryMotionParams{});
 		Anim->SetFrozen(false);
 	}
 	bCorpseDeath = false;
@@ -2603,35 +2628,17 @@ bool AAbyssCharacterActor::UpdateFacing(const FAbyssCharacterFrame& Frame, float
 		}
 		if (ActionState.bUpperBodyOnly && Frame.bMoving && Frame.SpeedCmS > MinMovingSpeedCmS)
 		{
-			// Split upper-body strafe/backpedal: keep lower-body yaw aligned with travel (turning only past +-55 deg),
-			// flip + backpedal past 110 deg, and let UpdateUpperBodyAndFootIk twist the spine to cover the remainder.
+			// Split upper-body 8-way strafe/backpedal with 16-deg hysteresis (102/118 deg) so legs never chatter near 110 deg.
 			const FVector2D MoveDir = !Frame.MoveDir.IsNearlyZero() ? Frame.MoveDir.GetSafeNormal() : Frame.Facing.GetSafeNormal();
 			const FVector2D AimDir = ActionState.FaceDir.GetSafeNormal();
 			if (!MoveDir.IsNearlyZero() && !AimDir.IsNearlyZero())
 			{
 				const float MoveYawDeg = FMath::RadiansToDegrees(FMath::Atan2(MoveDir.Y, MoveDir.X));
 				const float AimYawDeg = FMath::RadiansToDegrees(FMath::Atan2(AimDir.Y, AimDir.X));
-				const float DeltaDeg = FMath::FindDeltaAngleDegrees(MoveYawDeg, AimYawDeg);
-				const float AbsDelta = FMath::Abs(DeltaDeg);
-				float BodyYawDeg = MoveYawDeg;
-				if (AbsDelta > 110.f)
-				{
-					ActionState.bBackpedalLegs = true;
-					const float ReverseMoveYaw = FMath::UnwindDegrees(MoveYawDeg + 180.f);
-					const float RevDelta = FMath::FindDeltaAngleDegrees(ReverseMoveYaw, AimYawDeg);
-					BodyYawDeg = FMath::Abs(RevDelta) <= 55.f
-						? ReverseMoveYaw
-						: FMath::UnwindDegrees(AimYawDeg - FMath::Sign(RevDelta) * 55.f);
-				}
-				else
-				{
-					ActionState.bBackpedalLegs = false;
-					if (AbsDelta > 55.f)
-					{
-						BodyYawDeg = FMath::UnwindDegrees(AimYawDeg - FMath::Sign(DeltaDeg) * 55.f);
-					}
-				}
-				const float BodyYawRad = FMath::DegreesToRadians(BodyYawDeg);
+				const AbyssLocomotionBlendRules::FStrafeLocomotionResult Strafe =
+					AbyssLocomotionBlendRules::EvaluateStrafeYawAndBackpedal(MoveYawDeg, AimYawDeg, ActionState.bBackpedalLegs);
+				ActionState.bBackpedalLegs = Strafe.bBackpedalLegs;
+				const float BodyYawRad = FMath::DegreesToRadians(Strafe.BodyYawDeg);
 				Desired = FVector2D(FMath::Cos(BodyYawRad), FMath::Sin(BodyYawRad));
 				bAimed = false;
 			}
@@ -3027,6 +3034,68 @@ void AAbyssCharacterActor::UpdateUpperBodyAndFootIk(const FAbyssCharacterFrame& 
 	Anim->SetFootGroundOffsets(LeftOffsetCm, RightOffsetCm, LeftPitchDeg, RightPitchDeg, IkAlpha);
 }
 
+void AAbyssCharacterActor::UpdateSecondaryMotion(const FAbyssCharacterFrame& Frame, float DeltaSec)
+{
+	UAbyssAnimInstance* Anim = GetAnim();
+	if (Anim == nullptr || Body == nullptr)
+	{
+		return;
+	}
+	if (bDying || bDormantPose || !Frame.bAlive)
+	{
+		Anim->SetSecondaryMotion(FAbyssSecondaryMotionParams{});
+		bHasSecondaryHistory = false;
+		return;
+	}
+
+	const float CurSpeed = (Frame.bMoving && Frame.SpeedCmS > AbyssCharacterPrivate::MinMovingSpeedCmS) ? Frame.SpeedCmS : 0.f;
+	float TargetBankDeg = 0.f;
+	float TargetAccelPitchDeg = 0.f;
+	float TargetHeadYawDeg = 0.f;
+	if (bHasSecondaryHistory && DeltaSec > 1e-4f)
+	{
+		const float TurnRateDegPerSec = AbyssLocomotionBlendRules::DeltaAngleDegrees(PrevSecondaryYawDeg, CurrentYawDeg) / DeltaSec;
+		const float SpeedRatio = FMath::Clamp(CurSpeed / 450.f, 0.f, 1.f);
+		const float AccelCmS2 = (CurSpeed - PrevSecondarySpeedCmS) / DeltaSec;
+		if (EntityKind == abyss::EntityKind::Hero || Frame.bElite)
+		{
+			TargetBankDeg = AbyssLocomotionBlendRules::ComputeTurnBankRollDeg(TurnRateDegPerSec, SpeedRatio);
+			TargetAccelPitchDeg = AbyssLocomotionBlendRules::ComputeAccelPitchDeg(AccelCmS2);
+			TargetHeadYawDeg = FMath::Clamp(-TurnRateDegPerSec * 0.035f * SpeedRatio, -14.f, 14.f);
+		}
+	}
+	PrevSecondarySpeedCmS = CurSpeed;
+	PrevSecondaryYawDeg = CurrentYawDeg;
+	bHasSecondaryHistory = true;
+
+	auto StepAxis = [DeltaSec](FSpringAxis& Axis, float Target, float Stiffness, float Zeta, float MaxAbs) -> float
+	{
+		AbyssLocomotionBlendRules::FBoneSpringState S{ Axis.Value, Axis.Velocity };
+		const float Val = AbyssLocomotionBlendRules::StepBoneSpring(S, Target, Stiffness, Zeta, DeltaSec, MaxAbs);
+		Axis = { S.Value, S.Velocity };
+		return Val;
+	};
+
+	const float BankDeg = StepAxis(BankRollSpring, TargetBankDeg, 150.f, 0.78f, 10.f);
+	const float AccelPitch = StepAxis(AccelPitchSpring, TargetAccelPitchDeg, 130.f, 0.80f, 8.f);
+	const float RecoilPitch = StepAxis(RecoilPitchSpring, 0.f, 240.f, 0.52f, 18.f);
+	const float RecoilRoll = StepAxis(RecoilRollSpring, 0.f, 220.f, 0.55f, 15.f);
+	const float HeadYaw = StepAxis(HeadYawSpring, TargetHeadYawDeg, 160.f, 0.72f, 16.f);
+
+	FAbyssSecondaryMotionParams Out;
+	Out.PelvisRollDeg = BankDeg;
+	Out.SpinePitchDeg = AccelPitch + RecoilPitch;
+	Out.SpineRollDeg = BankDeg * 0.65f + RecoilRoll;
+	Out.HeadLagYawDeg = HeadYaw;
+	Out.HeadPitchDeg = RecoilPitch * 0.55f - AccelPitch * 0.35f;
+
+	const float PeakMag = FMath::Max(
+		FMath::Max(FMath::Abs(Out.PelvisRollDeg), FMath::Abs(Out.SpinePitchDeg)),
+		FMath::Max(FMath::Abs(Out.SpineRollDeg), FMath::Max(FMath::Abs(Out.HeadLagYawDeg), FMath::Abs(Out.HeadPitchDeg))));
+	Out.Alpha = PeakMag > 0.08f ? 1.f : 0.f;
+	Anim->SetSecondaryMotion(Out);
+}
+
 void AAbyssCharacterActor::UpdateRecoil(float DeltaSec)
 {
 	if (RecoilElapsedSec < 0.f)
@@ -3369,6 +3438,7 @@ void AAbyssCharacterActor::PresentFrame(const FAbyssCharacterFrame& Frame, const
 		UpdateLocomotion(Frame);
 	}
 	UpdateUpperBodyAndFootIk(Frame);
+	UpdateSecondaryMotion(Frame, ActionDelta);
 
 	// ---- procedural offsets on the visual root ----
 	UpdateRecoil(ActionDelta);

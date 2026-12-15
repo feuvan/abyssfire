@@ -23,6 +23,7 @@
 #include "abyss/base/Enums.h"
 #include "abyss/base/Json.h"
 #include "abyss/data/MapData.h"
+#include "abyss/world/Grid.h"
 #include "abyss/world/MapGen.h"
 
 #include "Audio/AbyssAudioDataRules.h"
@@ -404,5 +405,156 @@ namespace AbyssAmbienceRules
 		}
 		Out.worldLpfHz = LpfHz;
 		return Out;
+	}
+
+	// ---- Track 5 (v0.41): Deterministic ZoneGrid DDA Wall Occlusion & Distance Attenuation -------------------------
+
+	struct FSpatialAcousticsResult
+	{
+		float gainMul = 1.f;
+		float lpfHz = 20000.f;
+		int occludingWalls = 0;
+		float distanceTiles = 0.f;
+	};
+
+	inline bool IsAcousticallySolidTile(abyss::TileType Tile)
+	{
+		return Tile == abyss::TileType::Wall || Tile == abyss::TileType::CampWall;
+	}
+
+	/**
+	 * Deterministic 2D grid DDA acoustic raymarch between hero and sound source in tile space.
+	 * Because zone meshes are NoCollision, UE physics occlusion traces are disabled and this pure grid DDA provides
+	 * exact wall-muffling LPF + distance attenuation across outdoor maps, camps, sub-dungeons, and Labyrinth walls.
+	 */
+	template <typename WallPred>
+	inline FSpatialAcousticsResult EvaluateGridSpatialAcoustics(
+		double HeroCol, double HeroRow, double SrcCol, double SrcRow,
+		double MaxHearTiles, bool bIndoorSubDungeon, WallPred&& IsWallTile)
+	{
+		FSpatialAcousticsResult Out;
+		const double Dx = SrcCol - HeroCol;
+		const double Dy = SrcRow - HeroRow;
+		const double Dist = std::sqrt(Dx * Dx + Dy * Dy);
+		Out.distanceTiles = static_cast<float>(Dist);
+
+		constexpr double InnerTiles = 3.0;
+		const double OuterTiles = MaxHearTiles > InnerTiles + 1.0 ? MaxHearTiles : (InnerTiles + 1.0);
+		float DistGain = 1.f;
+		if (Dist >= OuterTiles)
+		{
+			DistGain = 0.f;
+		}
+		else if (Dist > InnerTiles)
+		{
+			const double U = (Dist - InnerTiles) / (OuterTiles - InnerTiles);
+			DistGain = static_cast<float>((1.0 - U) / (1.0 + 1.25 * U));
+		}
+
+		// Amanatides & Woo 2D DDA over integer cells (shift +0.5 so tile c spans [c, c+1) matching RoundToTile).
+		const double X0 = HeroCol + 0.5;
+		const double Y0 = HeroRow + 0.5;
+		const double X1 = SrcCol + 0.5;
+		const double Y1 = SrcRow + 0.5;
+		int C = static_cast<int>(std::floor(X0));
+		int R = static_cast<int>(std::floor(Y0));
+		const int EndC = static_cast<int>(std::floor(X1));
+		const int EndR = static_cast<int>(std::floor(Y1));
+
+		int Walls = 0;
+		if (C != EndC || R != EndR)
+		{
+			const double RayDx = X1 - X0;
+			const double RayDy = Y1 - Y0;
+			const int StepX = RayDx > 0.0 ? 1 : (RayDx < 0.0 ? -1 : 0);
+			const int StepY = RayDy > 0.0 ? 1 : (RayDy < 0.0 ? -1 : 0);
+
+			const double InvDx = std::fabs(RayDx) > 1e-9 ? (1.0 / std::fabs(RayDx)) : 1e30;
+			const double InvDy = std::fabs(RayDy) > 1e-9 ? (1.0 / std::fabs(RayDy)) : 1e30;
+
+			double TMaxX = StepX > 0
+				? (static_cast<double>(C + 1) - X0) * InvDx
+				: (StepX < 0 ? (X0 - static_cast<double>(C)) * InvDx : 1e30);
+			double TMaxY = StepY > 0
+				? (static_cast<double>(R + 1) - Y0) * InvDy
+				: (StepY < 0 ? (Y0 - static_cast<double>(R)) * InvDy : 1e30);
+
+			constexpr int MaxSteps = 96;
+			for (int Step = 0; Step < MaxSteps && (C != EndC || R != EndR); ++Step)
+			{
+				if (TMaxX < TMaxY)
+				{
+					C += StepX;
+					TMaxX += InvDx;
+				}
+				else if (TMaxY < TMaxX)
+				{
+					R += StepY;
+					TMaxY += InvDy;
+				}
+				else
+				{
+					C += StepX;
+					R += StepY;
+					TMaxX += InvDx;
+					TMaxY += InvDy;
+				}
+				if (C == EndC && R == EndR)
+				{
+					break;
+				}
+				if (IsWallTile(C, R))
+				{
+					++Walls;
+					if (Walls >= 3)
+					{
+						break;
+					}
+				}
+			}
+		}
+
+		float OccGain = 1.f;
+		float OccLpf = 20000.f;
+		if (Walls == 1)
+		{
+			OccGain = 0.68f;
+			OccLpf = 2600.f;
+		}
+		else if (Walls == 2)
+		{
+			OccGain = 0.46f;
+			OccLpf = 1350.f;
+		}
+		else if (Walls >= 3)
+		{
+			OccGain = 0.32f;
+			OccLpf = 800.f;
+		}
+		if (bIndoorSubDungeon && Walls > 0)
+		{
+			OccLpf *= 0.88f;
+		}
+
+		Out.occludingWalls = Walls;
+		Out.gainMul = DistGain * OccGain;
+		Out.lpfHz = OccLpf;
+		return Out;
+	}
+
+	inline FSpatialAcousticsResult EvaluateZoneGridAcoustics(
+		const abyss::ZoneGrid* Grid, double HeroCol, double HeroRow, double SrcCol, double SrcRow,
+		double MaxHearTiles, bool bIndoorSubDungeon)
+	{
+		if (Grid == nullptr)
+		{
+			return EvaluateGridSpatialAcoustics(HeroCol, HeroRow, SrcCol, SrcRow, MaxHearTiles, bIndoorSubDungeon,
+				[](int, int) { return false; });
+		}
+		return EvaluateGridSpatialAcoustics(HeroCol, HeroRow, SrcCol, SrcRow, MaxHearTiles, bIndoorSubDungeon,
+			[Grid](int Col, int Row)
+			{
+				return Grid->InBounds(Col, Row) && IsAcousticallySolidTile(Grid->Tile(Col, Row));
+			});
 	}
 }

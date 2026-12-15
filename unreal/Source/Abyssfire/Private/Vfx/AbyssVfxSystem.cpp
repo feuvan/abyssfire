@@ -246,7 +246,8 @@ void UAbyssVfxSystem::Deinitialize()
 	DynamicPointLights.Reset();
 	NiagaraCache.Reset();
 	MissingNiagaraSystems.Reset();
-	DebrisComponents.Reset();
+	DebrisIsmComponents.Reset();
+	DebrisPools.Reset();
 	DebrisMeshCache.Reset();
 	MissingDebrisMeshes.Reset();
 	FallbackDebrisCube = nullptr;
@@ -415,12 +416,20 @@ void UAbyssVfxSystem::ClearAll()
 		DynamicLightPool->Clear(DynamicPointLights);
 	}
 	ActiveDebris.Reset();
-	for (UStaticMeshComponent* DebrisComp : DebrisComponents)
+	for (FDebrisPool& Pool : DebrisPools)
 	{
-		if (DebrisComp != nullptr)
+		UInstancedStaticMeshComponent* Comp = DebrisIsmComponents.IsValidIndex(Pool.ComponentIndex)
+			? DebrisIsmComponents[Pool.ComponentIndex].Get() : nullptr;
+		if (Comp != nullptr && Pool.Capacity > 0)
 		{
-			DebrisComp->SetVisibility(false);
+			Pool.Transforms.Init(AbyssVfxSystemPrivate::HiddenTransform(), Pool.Capacity);
+			Comp->BatchUpdateInstancesTransforms(0, Pool.Transforms, /*bWorldSpace*/ false,
+				/*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
+			AbyssWorldUtil::MarkInstancesDirty(*Comp);
+			Comp->SetVisibility(false);
 		}
+		Pool.UsedLastFrame = 0;
+		Pool.Transforms.Reset();
 	}
 	if (IsValid(HeroWeaponTrailComp))
 	{
@@ -3367,56 +3376,127 @@ UStaticMesh* UAbyssVfxSystem::LoadDebrisChunkMesh(FName PropId, int32 VariantInd
 	return FallbackDebrisCube.Get();
 }
 
-UStaticMeshComponent* UAbyssVfxSystem::AcquireDebrisComponent(int32& OutSlot)
+int32 UAbyssVfxSystem::GetActiveDebrisDrawCallCount() const
 {
-	OutSlot = INDEX_NONE;
-	if (!EnsureRenderer() || RenderActor == nullptr || RenderActor->GetRootComponent() == nullptr)
+	int32 ActiveBatches = 0;
+	for (const FDebrisPool& Pool : DebrisPools)
 	{
-		return nullptr;
-	}
-	// Reuse any hidden pooled component first.
-	for (int32 Slot = 0; Slot < DebrisComponents.Num(); ++Slot)
-	{
-		UStaticMeshComponent* Comp = DebrisComponents[Slot].Get();
-		if (Comp != nullptr && !Comp->IsVisible())
+		if (Pool.UsedLastFrame > 0)
 		{
-			OutSlot = Slot;
-			return Comp;
+			++ActiveBatches;
 		}
 	}
-	if (DebrisComponents.Num() < AbyssCombatSpectacleRules::DebrisMaxChunks)
+	return ActiveBatches;
+}
+
+int32 UAbyssVfxSystem::FindOrCreateDebrisPool(UStaticMesh* Mesh, bool bUsingFallback, bool bCastShadow)
+{
+	if (Mesh == nullptr || !EnsureRenderer() || RenderActor == nullptr || RenderActor->GetRootComponent() == nullptr)
 	{
-		const int32 Slot = DebrisComponents.Num();
-		UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(RenderActor.Get(),
-			FName(*FString::Printf(TEXT("AbyssDebris_%02d"), Slot)));
-		Comp->SetMobility(EComponentMobility::Movable);
-		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Comp->SetGenerateOverlapEvents(false);
-		Comp->SetCanEverAffectNavigation(false);
-		Comp->SetCastShadow(!Quality.bMobile && Quality.Tier >= 2);
-		Comp->SetVisibility(false);
-		Comp->SetupAttachment(RenderActor->GetRootComponent());
-		Comp->RegisterComponent();
-		DebrisComponents.Add(Comp);
-		OutSlot = Slot;
-		return Comp;
+		return INDEX_NONE;
 	}
-	// Pool full: recycle the oldest active debris chunk.
-	if (ActiveDebris.Num() > 0)
+	for (int32 PoolIdx = 0; PoolIdx < DebrisPools.Num(); ++PoolIdx)
 	{
-		int32 OldestIdx = 0;
-		for (int32 Idx = 1; Idx < ActiveDebris.Num(); ++Idx)
+		if (DebrisPools[PoolIdx].Mesh.Get() == Mesh)
 		{
-			if (ActiveDebris[Idx].AgeSec > ActiveDebris[OldestIdx].AgeSec)
+			if (UInstancedStaticMeshComponent* Existing = DebrisIsmComponents.IsValidIndex(DebrisPools[PoolIdx].ComponentIndex)
+				? DebrisIsmComponents[DebrisPools[PoolIdx].ComponentIndex].Get() : nullptr)
 			{
-				OldestIdx = Idx;
+				Existing->SetCastShadow(bCastShadow);
+			}
+			return PoolIdx;
+		}
+	}
+
+	const int32 CompIdx = DebrisIsmComponents.Num();
+	UInstancedStaticMeshComponent* Comp = NewObject<UInstancedStaticMeshComponent>(RenderActor.Get(),
+		FName(*FString::Printf(TEXT("AbyssDebrisISM_%02d"), CompIdx)));
+	Comp->SetMobility(EComponentMobility::Movable);
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Comp->SetGenerateOverlapEvents(false);
+	Comp->SetCanEverAffectNavigation(false);
+	Comp->SetCastShadow(bCastShadow);
+	Comp->SetStaticMesh(Mesh);
+	if (bUsingFallback)
+	{
+		if (FallbackDebrisMaterial == nullptr && MeshMaterial != nullptr)
+		{
+			FallbackDebrisMaterial = UMaterialInstanceDynamic::Create(MeshMaterial.Get(), this);
+			if (FallbackDebrisMaterial != nullptr)
+			{
+				FallbackDebrisMaterial->SetVectorParameterValue(FName(TEXT("Color")), FLinearColor(0.30f, 0.23f, 0.17f, 1.f));
+				FallbackDebrisMaterial->SetVectorParameterValue(FName(TEXT("Tint")), FLinearColor(0.30f, 0.23f, 0.17f, 1.f));
 			}
 		}
-		OutSlot = ActiveDebris[OldestIdx].ComponentSlot;
-		ActiveDebris.RemoveAtSwap(OldestIdx, EAllowShrinking::No);
-		return DebrisComponents.IsValidIndex(OutSlot) ? DebrisComponents[OutSlot].Get() : nullptr;
+		if (FallbackDebrisMaterial != nullptr)
+		{
+			Comp->SetMaterial(0, FallbackDebrisMaterial.Get());
+			Comp->SetCustomPrimitiveDataVector4(0, FVector4(0.30f, 0.23f, 0.17f, 1.0f));
+		}
 	}
-	return nullptr;
+	Comp->SetVisibility(false);
+	Comp->SetupAttachment(RenderActor->GetRootComponent());
+	Comp->RegisterComponent();
+	DebrisIsmComponents.Add(Comp);
+
+	FDebrisPool& Pool = DebrisPools.AddDefaulted_GetRef();
+	Pool.Mesh = Mesh;
+	Pool.ComponentIndex = CompIdx;
+	return DebrisPools.Num() - 1;
+}
+
+void UAbyssVfxSystem::FlushDebrisIsmPools()
+{
+	using namespace AbyssVfxSystemPrivate;
+	for (FDebrisPool& Pool : DebrisPools)
+	{
+		Pool.Transforms.Reset();
+	}
+	for (const FDebrisChunk& Chunk : ActiveDebris)
+	{
+		if (!DebrisPools.IsValidIndex(Chunk.PoolIndex))
+		{
+			continue;
+		}
+		const float Fade = AbyssCombatSpectacleRules::ComputeDebrisFade(Chunk.AgeSec, Chunk.LifeSec);
+		const FTransform Xf(Chunk.Rotation.Quaternion(), Chunk.Position, Chunk.BaseScale * FMath::Max(0.01f, Fade));
+		DebrisPools[Chunk.PoolIndex].Transforms.Add(Xf);
+	}
+	for (FDebrisPool& Pool : DebrisPools)
+	{
+		UInstancedStaticMeshComponent* Comp = DebrisIsmComponents.IsValidIndex(Pool.ComponentIndex)
+			? DebrisIsmComponents[Pool.ComponentIndex].Get() : nullptr;
+		if (Comp == nullptr)
+		{
+			Pool.UsedLastFrame = 0;
+			continue;
+		}
+		const int32 Used = Pool.Transforms.Num();
+		if (Used == 0 && Pool.UsedLastFrame == 0)
+		{
+			continue;
+		}
+		if (Used > Pool.Capacity)
+		{
+			const int32 Grow = FMath::Max(Used - Pool.Capacity, 8);
+			for (int32 Add = 0; Add < Grow; ++Add)
+			{
+				Comp->AddInstance(HiddenTransform(), /*bWorldSpace*/ false);
+			}
+			Pool.Capacity += Grow;
+		}
+		const int32 Touched = FMath::Max(Used, Pool.UsedLastFrame);
+		Pool.Transforms.Reserve(Touched);
+		for (int32 Index = Used; Index < Touched; ++Index)
+		{
+			Pool.Transforms.Add(HiddenTransform());
+		}
+		Comp->BatchUpdateInstancesTransforms(0, Pool.Transforms, /*bWorldSpace*/ false,
+			/*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
+		AbyssWorldUtil::MarkInstancesDirty(*Comp);
+		Comp->SetVisibility(Used > 0);
+		Pool.UsedLastFrame = Used;
+	}
 }
 
 void UAbyssVfxSystem::SpawnFracturedDebris(FName PropId, const FVector& WorldPos, const FVector& HitDir, int32 ChunkCount)
@@ -3435,45 +3515,33 @@ void UAbyssVfxSystem::SpawnFracturedDebris(FName PropId, const FVector& WorldPos
 
 	for (int32 i = 0; i < Count; ++i)
 	{
-		int32 Slot = INDEX_NONE;
-		UStaticMeshComponent* Comp = AcquireDebrisComponent(Slot);
-		if (Comp == nullptr || Slot == INDEX_NONE)
-		{
-			break;
-		}
 		UStaticMesh* ChunkMesh = LoadDebrisChunkMesh(PropId, i % 4);
 		if (ChunkMesh == nullptr)
 		{
 			continue;
 		}
 		const bool bUsingFallback = (ChunkMesh == FallbackDebrisCube.Get());
-		Comp->SetStaticMesh(ChunkMesh);
-		if (bUsingFallback)
+		const int32 PoolIdx = FindOrCreateDebrisPool(ChunkMesh, bUsingFallback, bCastShadow);
+		if (PoolIdx == INDEX_NONE)
 		{
-			if (FallbackDebrisMaterial == nullptr && MeshMaterial != nullptr)
+			break;
+		}
+		// Pool cap: evict the oldest active debris chunk when hitting DebrisMaxChunks.
+		if (ActiveDebris.Num() >= AbyssCombatSpectacleRules::DebrisMaxChunks)
+		{
+			int32 OldestIdx = 0;
+			for (int32 Idx = 1; Idx < ActiveDebris.Num(); ++Idx)
 			{
-				// Solid-color MID from M_AF_FX_Mesh (no palette atlas UV sampling, zero magenta swatch bleed).
-				FallbackDebrisMaterial = UMaterialInstanceDynamic::Create(MeshMaterial.Get(), this);
-				if (FallbackDebrisMaterial != nullptr)
+				if (ActiveDebris[Idx].AgeSec > ActiveDebris[OldestIdx].AgeSec)
 				{
-					FallbackDebrisMaterial->SetVectorParameterValue(FName(TEXT("Color")), FLinearColor(0.30f, 0.23f, 0.17f, 1.f));
-					FallbackDebrisMaterial->SetVectorParameterValue(FName(TEXT("Tint")), FLinearColor(0.30f, 0.23f, 0.17f, 1.f));
+					OldestIdx = Idx;
 				}
 			}
-			if (FallbackDebrisMaterial != nullptr)
-			{
-				Comp->SetMaterial(0, FallbackDebrisMaterial.Get());
-				Comp->SetCustomPrimitiveDataVector4(0, FVector4(0.30f, 0.23f, 0.17f, 1.0f));
-			}
+			ActiveDebris.RemoveAtSwap(OldestIdx, EAllowShrinking::No);
 		}
-		else
-		{
-			Comp->EmptyOverrideMaterials();
-		}
-		Comp->SetCastShadow(bCastShadow);
 
 		FDebrisChunk& Chunk = ActiveDebris.AddDefaulted_GetRef();
-		Chunk.ComponentSlot = Slot;
+		Chunk.PoolIndex = PoolIdx;
 		Chunk.Position = WorldPos + FVector(Random.FRandRange(-22.f, 22.f), Random.FRandRange(-22.f, 22.f), Random.FRandRange(18.f, 58.f));
 		const float AngleRad = FMath::DegreesToRadians(Random.FRandRange(-55.f, 55.f));
 		const FVector SpreadDir(
@@ -3488,38 +3556,36 @@ void UAbyssVfxSystem::SpawnFracturedDebris(FName PropId, const FVector& WorldPos
 			Random.FRandRange(-520.f, 520.f),
 			Random.FRandRange(-520.f, 520.f),
 			Random.FRandRange(-520.f, 520.f));
-		// Procedural splinter/stone-shard proportions when SM_Frac_* is absent; unit scale for authored chunks.
 		Chunk.BaseScale = bUsingFallback
 			? FVector(Random.FRandRange(0.10f, 0.24f), Random.FRandRange(0.06f, 0.16f), Random.FRandRange(0.05f, 0.14f))
 			: FVector(Random.FRandRange(0.85f, 1.15f));
 		Chunk.AgeSec = 0.f;
 		Chunk.LifeSec = AbyssCombatSpectacleRules::DebrisLifetimeSec;
 		Chunk.bSettled = false;
-
-		Comp->SetWorldLocationAndRotation(Chunk.Position, Chunk.Rotation);
-		Comp->SetWorldScale3D(Chunk.BaseScale);
-		Comp->SetVisibility(true);
 	}
+	FlushDebrisIsmPools();
 }
 
 void UAbyssVfxSystem::UpdateDebris(float DeltaSec)
 {
-	if (ActiveDebris.Num() == 0 || DeltaSec <= 0.f)
+	if (DeltaSec <= 0.f)
 	{
+		return;
+	}
+	if (ActiveDebris.Num() == 0)
+	{
+		if (GetActiveDebrisDrawCallCount() > 0)
+		{
+			FlushDebrisIsmPools();
+		}
 		return;
 	}
 	for (int32 Idx = ActiveDebris.Num() - 1; Idx >= 0; --Idx)
 	{
 		FDebrisChunk& Chunk = ActiveDebris[Idx];
 		Chunk.AgeSec += DeltaSec;
-		UStaticMeshComponent* Comp = DebrisComponents.IsValidIndex(Chunk.ComponentSlot)
-			? DebrisComponents[Chunk.ComponentSlot].Get() : nullptr;
-		if (Chunk.AgeSec >= Chunk.LifeSec || Comp == nullptr)
+		if (Chunk.AgeSec >= Chunk.LifeSec || !DebrisPools.IsValidIndex(Chunk.PoolIndex))
 		{
-			if (Comp != nullptr)
-			{
-				Comp->SetVisibility(false);
-			}
 			ActiveDebris.RemoveAtSwap(Idx, EAllowShrinking::No);
 			continue;
 		}
@@ -3550,10 +3616,8 @@ void UAbyssVfxSystem::UpdateDebris(float DeltaSec)
 				}
 			}
 		}
-		const float Fade = AbyssCombatSpectacleRules::ComputeDebrisFade(Chunk.AgeSec, Chunk.LifeSec);
-		Comp->SetWorldLocationAndRotation(Chunk.Position, Chunk.Rotation);
-		Comp->SetWorldScale3D(Chunk.BaseScale * FMath::Max(0.01f, Fade));
 	}
+	FlushDebrisIsmPools();
 }
 
 // =====================================================================================================================

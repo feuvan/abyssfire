@@ -292,6 +292,7 @@ bool UAbyssTelegraphSystem::EnsureResources()
 	}
 	bResourcesResolved = true;
 	QuadMesh = Assets->LoadContentMesh(TEXT("FX"), TEXT("SM_FX_Quad"));
+	RingAnnulusMesh = Assets->LoadContentMesh(TEXT("FX"), TEXT("SM_FX_RingAnnulus"));
 	DecalMaterial = Assets->LoadMaterial(TEXT("M_AF_Telegraph"));
 	if (QuadMesh == nullptr || DecalMaterial == nullptr)
 	{
@@ -1102,6 +1103,13 @@ void UAbyssTelegraphSystem::Tick(const FAbyssFrameInfo& Frame, const abyss::Snap
 		}
 		if (!D.bTransformValid)
 		{
+			UStaticMesh* WantMesh = (RingAnnulusMesh != nullptr && ShouldUseHollowRingMesh(D.Geo, C.Style(D.Style)))
+				? RingAnnulusMesh.Get()
+				: QuadMesh.Get();
+			if (WantMesh != nullptr && Component->GetStaticMesh() != WantMesh)
+			{
+				Component->SetStaticMesh(WantMesh);
+			}
 			Component->SetRelativeLocation(FVector(D.Geo.CentreXCm, D.Geo.CentreYCm, D.GroundZ + GroundLiftCm));
 			Component->SetRelativeRotation(FRotator(0.0, D.Geo.YawDeg, 0.0));
 			Component->SetRelativeScale3D(FVector(D.Geo.SizeXCm / 100.0, D.Geo.SizeYCm / 100.0, 1.0));
