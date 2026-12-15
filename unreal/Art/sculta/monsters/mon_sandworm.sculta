@@ -1,0 +1,23 @@
+# Abyssfire Ch4 Monster — Salt-Dune Sandworm (Pure-Rust Sculta-Pipe)
+# Coiled armored burrowing wyrm (~2.0m tall raised maw) with segmented chitin rings and four serrated mandibles.
+
+_seg1 = cyl(0.42, 0.36, segs=10) | move(0, -0.45, 0.22)
+_seg2 = cyl(0.38, 0.38, segs=10) | rot(18, 0, 0) | move(0, -0.22, 0.54)
+_seg3 = cyl(0.35, 0.42, segs=10) | rot(8, 0, 0) | move(0, -0.02, 0.92)
+_seg4 = cyl(0.33, 0.42, segs=10) | rot(-14, 0, 0) | move(0, 0.14, 1.32)
+_head_ring = cyl(0.36, 0.34, segs=10) | rot(-32, 0, 0) | move(0, 0.32, 1.66)
+
+_jaw_t = cone(0.11, 0.015, 0.42, segs=6) | rot(76, 0, 0) | move(0, 0.62, 1.94)
+_jaw_b = cone(0.11, 0.015, 0.42, segs=6) | rot(112, 0, 0) | move(0, 0.62, 1.56)
+_jaw_l = cone(0.11, 0.015, 0.42, segs=6) | rot(94, 0, 22) | move(-0.24, 0.60, 1.74)
+_jaw_r = cone(0.11, 0.015, 0.42, segs=6) | rot(94, 0, -22) | move(0.24, 0.60, 1.74)
+
+_fin1 = cone(0.10, 0.015, 0.26, segs=5) | rot(-45, 0, 0) | move(0, -0.34, 0.86)
+_fin2 = cone(0.09, 0.015, 0.24, segs=5) | rot(-55, 0, 0) | move(0, -0.16, 1.28)
+_tail = cone(0.36, 0.08, 0.62, segs=8) | rot(-82, 0, 0) | move(0, -0.90, 0.22)
+
+mon_mesh = (
+    _seg1 | add(_seg2) | add(_seg3) | add(_seg4) | add(_head_ring)
+    | add(_jaw_t) | add(_jaw_b) | add(_jaw_l) | add(_jaw_r)
+    | add(_fin1) | add(_fin2) | add(_tail)
+) | mat("MI_AF_PBR_SK_Mon_Sandworm", color=(0.68, 0.56, 0.40), metallic=0.14, roughness=0.72)

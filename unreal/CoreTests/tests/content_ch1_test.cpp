@@ -4347,8 +4347,8 @@ TEST_SUITE("data") {
     CHECK(elder->FindNode(elder->startNodeId) != nullptr);
 
     const StoryScript& s = d.Story();
-    CHECK(s.cutscenes.size() == 31);  // Ch1 + Ch2 dark-remake beats
-    CHECK(s.triggers.size() == 25);
+    CHECK(s.cutscenes.size() == 32);  // Full 5-act dark-remake beats (incl. cs_ar_finale)
+    CHECK(s.triggers.size() == 26);
     CHECK(s.triggers[0].subjectId == "q_rf_burial_detail");
     CHECK(s.BossIntroFor("valdras")->cutscene == "cs_boss_valdras");
     const Cutscene* brand = s.FindCutscene("cs_rf_brand");

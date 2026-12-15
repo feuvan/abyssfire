@@ -365,6 +365,9 @@ private:
 	void StartAmbience(FName Asset);
 	void StopAmbience(float FadeOutSec);
 	float AmbienceGain() const;
+	/** Immersive v0.40: dynamic low-HP / bullet-time acoustic LPF sculpting + physiological heartbeat loop. */
+	void UpdatePhysiologicalAudio(const abyss::Snapshot& Snap, const FAbyssFrameInfo& Frame);
+	void StopHeartbeat();
 
 	// ---- footsteps ----
 	void BindHero(const abyss::Snapshot& Snap);
@@ -452,6 +455,10 @@ private:
 	// Ambience.
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> AmbienceComponent;
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> HeartbeatComponent;
+	float AppliedWorldLpfHz = 20000.f;
+	float CurrentHeartbeatGain = 0.f;
 	FName CurrentAmbience;
 	float AmbienceAssetGain = 1.f;
 	float AmbienceDuckDb = 0.f;

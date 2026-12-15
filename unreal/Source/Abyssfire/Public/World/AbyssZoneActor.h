@@ -426,6 +426,10 @@ private:
 	uint8 ResolveActiveChapter2MoodProfile() const;
 	/** Wave 4: applies calibrated Chapter 2 atmosphere (key light, rim, ambient fill, fog & post-process grade). */
 	void ApplyChapter2Atmosphere(bool bLive);
+	/** Immersive v0.40: resolves the active Chapter 1 mood profile (`march`, `breach_rim`, `march_dawn`, `pit`, `pit_cleansed`). */
+	uint8 ResolveActiveChapter1MoodProfile() const;
+	/** Immersive v0.40: applies calibrated Chapter 1 atmosphere (cold ash-slate SkyLight, ground bounce, volumetric contrast). */
+	void ApplyChapter1Atmosphere(bool bLive);
 	/** Wave 4: applies non-destructive Volgan Act-3 Eclipse darkening & personal lantern light (`85 cd`, <= 140 cd). */
 	void ApplyEclipseAtmosphere(bool bLive);
 	FVector GroundPoint(double TileX, double TileY) const;
@@ -474,6 +478,10 @@ private:
 	/** Wave 4: Volgan Act-3 Eclipse personal lantern point light (85 cd, strictly <= 140 cd; NAME_None, RF_Transient). */
 	UPROPERTY(Transient)
 	TObjectPtr<UPointLightComponent> EclipseLanternLight;
+
+	/** Immersive v0.40: Warm Candela hearth & Burn Pit sanctuary point lights (<= 145 cd, organic dual-sine flicker). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UPointLightComponent>> HearthLights;
 
 	/** Translucent twins of M_AF_Toon / M_AF_Toon_Foliage for the fade ghosts (content build; nullptr when missing). */
 	UPROPERTY(Transient)
@@ -638,4 +646,7 @@ private:
 	TSet<int32> OcclusionCoveringScratch;
 	TSet<int32> OcclusionDirtyScratch;
 	TSet<int32> OcclusionDirtyGhostsScratch;
+	TArray<float> HearthBaseCandelas;
+	TArray<double> HearthPhaseOffsets;
+	double HearthFlickerClockSec = 0.0;
 };

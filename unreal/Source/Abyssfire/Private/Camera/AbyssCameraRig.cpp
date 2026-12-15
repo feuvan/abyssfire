@@ -10,6 +10,7 @@
 
 #include "abyss/data/MapData.h"
 
+#include "UI/Hud/AbyssHudRules.h"
 #include "World/AbyssArtManifest.h"
 #include "World/AbyssWorldTypes.h"
 
@@ -228,6 +229,29 @@ void AAbyssCameraRig::AddDirectionalKick(const FVector2D& GroundDir, float Ampli
 void AAbyssCameraRig::SetBossFramingActive(bool bActive)
 {
 	bBossFraming = bActive;
+}
+
+void AAbyssCameraRig::SetDialogueFocus(bool bActive, const FVector& HeroWorld, const FVector& NpcWorld)
+{
+	bDialogueFocusActive = bActive;
+	if (bActive)
+	{
+		DialogueHeroWorld = HeroWorld;
+		DialogueNpcWorld = NpcWorld;
+	}
+}
+
+void AAbyssCameraRig::SetTitleDioramaView(const FVector& FocusWorld, float YawDegIn, float PitchDegIn, float DistanceCmIn, float FovDegIn)
+{
+	ApplyViewTarget();
+	Focus = FocusWorld;
+	YawDeg = YawTargetDeg = YawDegIn;
+	PitchDeg = PitchDegIn;
+	FovHDeg = FovDegIn;
+	UpdateFov();
+	const FRotator ViewRotation(PitchDeg, YawDeg, 0.f);
+	const FVector Forward = ViewRotation.Vector();
+	SetActorLocationAndRotation(Focus - Forward * FMath::Max(120.f, DistanceCmIn), ViewRotation);
 }
 
 void AAbyssCameraRig::StartShake(float DurationMs, float Intensity, EAbyssShakeSource Source)
@@ -461,6 +485,14 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 		}
 	}
 
+	// ---- dialogue camera dolly blend (Immersive v0.40) ----
+	const float DialogueTargetBlend = (bDialogueFocusActive && !bStoryFocus) ? 1.f : 0.f;
+	DialogueBlend = FMath::Lerp(DialogueBlend, DialogueTargetBlend, AbyssWorldUtil::ExpBlend(RealDeltaSec, 0.24f));
+	if (DialogueBlend < 0.002f && DialogueTargetBlend <= 0.f)
+	{
+		DialogueBlend = 0.f;
+	}
+
 	// ---- zoom, boss pull-back & dynamic pitch-on-zoom curve ----
 	ZoomCurrent = FMath::Lerp(ZoomCurrent, ZoomTarget, AbyssWorldUtil::ExpBlend(RealDeltaSec, ZoomSmoothingSec));
 	const float TargetBossZoom = bBossFraming ? BossFramingZoom : 1.f;
@@ -490,8 +522,22 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 		PitchDeg = FMath::Lerp(BasePitchDeg, FarZoomPitchDeg, T);
 		FovHDeg = FMath::Lerp(BaseFovHDeg, FMath::Max(BaseFovHDeg, FarZoomFovHDeg), T);
 	}
+	FVector EffectiveFocus = Focus;
+	float Distance = GetCurrentDistance();
+	if (DialogueBlend > 0.f)
+	{
+		const FVector RightAxis = GetGroundRight();
+		const AbyssHudRules::FDialogueCameraPlan Plan = AbyssHudRules::EvaluateDialogueCameraPlan(
+			DialogueHeroWorld.X, DialogueHeroWorld.Y, DialogueHeroWorld.Z,
+			DialogueNpcWorld.X, DialogueNpcWorld.Y, DialogueNpcWorld.Z,
+			RightAxis.X, RightAxis.Y);
+		const FVector PlanFocus(Plan.FocusX, Plan.FocusY, Plan.FocusZ);
+		const float SmoothDialogue = SmoothStep01(DialogueBlend);
+		EffectiveFocus = FMath::Lerp(Focus, PlanFocus, SmoothDialogue);
+		PitchDeg = FMath::Lerp(PitchDeg, Plan.PitchDeg, SmoothDialogue);
+		Distance = FMath::Lerp(Distance, DefaultDistance * Plan.ZoomFactor, SmoothDialogue);
+	}
 	UpdateFov();
-	const float Distance = GetCurrentDistance();
 
 	// ---- cursor aim look-ahead & directional strike kick ----
 	const FVector2D EffectiveLeadTarget = bStoryFocus ? FVector2D::ZeroVector : AimLeadTarget;
@@ -549,9 +595,9 @@ void AAbyssCameraRig::UpdateRig(float RealDeltaSec, const FVector& HeroFocus, bo
 	const FRotator ViewRotation(PitchDeg, YawDeg, 0.f);
 	const FVector Forward = ViewRotation.Vector();
 	const FVector Pivot(
-		Focus.X + AimLeadCurrent.X + KickOffset.X,
-		Focus.Y + AimLeadCurrent.Y + KickOffset.Y,
-		bHasHero || bStoryFocus ? Focus.Z : FocusZ);
+		EffectiveFocus.X + AimLeadCurrent.X + KickOffset.X,
+		EffectiveFocus.Y + AimLeadCurrent.Y + KickOffset.Y,
+		bHasHero || bStoryFocus || DialogueBlend > 0.f ? EffectiveFocus.Z : FocusZ);
 	SetActorLocationAndRotation(Pivot - Forward * Distance + ShakeOffset, ViewRotation);
 
 	UpdateFades(RealDeltaSec);

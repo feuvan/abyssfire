@@ -1,0 +1,29 @@
+# Abyssfire Ch4 Boss — Helia, the Unquenched Pyre (Pure-Rust Sculta-Pipe)
+# Towering winged solar-pyre phoenix boss (~3.2m wingspan, ~2.45m tall) with sun-halo crown & blazing flame tail.
+
+_body = sphere(0.34, segs=12, rings=8) | scale(0.92, 1.25, 1.50) | move(0, 0, 1.28)
+_chest_ribs = box(0.54, 0.42, 0.56) | bevel("all", 0.06, segs=1) | move(0, 0.12, 1.46)
+_neck = cyl(0.12, 0.48, segs=8) | rot(16, 0, 0) | move(0, 0.16, 1.88)
+_head = sphere(0.20, segs=10, rings=8) | scale(0.85, 1.25, 1.05) | move(0, 0.24, 2.12)
+_beak = cone(0.072, 0.010, 0.26, segs=6) | rot(98, 0, 0) | move(0, 0.46, 2.08)
+_crown_c = cone(0.065, 0.008, 0.46, segs=6) | rot(-30, 0, 0) | move(0, 0.12, 2.40)
+_crown_l = cone(0.052, 0.008, 0.38, segs=5) | rot(-24, -34, 0) | move(-0.14, 0.14, 2.34)
+_crown_r = cone(0.052, 0.008, 0.38, segs=5) | rot(-24, 34, 0) | move(0.14, 0.14, 2.34)
+
+_wing_l1 = box(0.82, 0.08, 0.62) | rot(0, -14, -10) | move(-0.62, -0.06, 1.62)
+_wing_l2 = box(0.86, 0.06, 0.46) | rot(0, -28, -18) | move(-1.26, -0.18, 1.78)
+_wing_r1 = box(0.82, 0.08, 0.62) | rot(0, 14, 10) | move(0.62, -0.06, 1.62)
+_wing_r2 = box(0.86, 0.06, 0.46) | rot(0, 28, 18) | move(1.26, -0.18, 1.78)
+
+_plume_c = box(0.22, 0.05, 1.18) | rot(-36, 0, 0) | move(0, -0.52, 0.68)
+_plume_l = box(0.16, 0.04, 1.02) | rot(-32, -16, 0) | move(-0.28, -0.44, 0.66)
+_plume_r = box(0.16, 0.04, 1.02) | rot(-32, 16, 0) | move(0.28, -0.44, 0.66)
+_talon_l = cone(0.075, 0.018, 0.32, segs=6) | rot(166, 0, 0) | move(-0.18, 0.10, 0.72)
+_talon_r = cone(0.075, 0.018, 0.32, segs=6) | rot(166, 0, 0) | move(0.18, 0.10, 0.72)
+
+mon_mesh = (
+    _body | add(_chest_ribs) | add(_neck) | add(_head) | add(_beak)
+    | add(_crown_c) | add(_crown_l) | add(_crown_r)
+    | add(_wing_l1) | add(_wing_l2) | add(_wing_r1) | add(_wing_r2)
+    | add(_plume_c) | add(_plume_l) | add(_plume_r) | add(_talon_l) | add(_talon_r)
+) | mat("MI_AF_PBR_SK_Mon_Helia", color=(0.95, 0.46, 0.14), metallic=0.32, roughness=0.32)

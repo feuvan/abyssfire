@@ -30,8 +30,8 @@
     {
       "file": "assets.json",
       "counts": {"entries": 12},
-      "bytes": 2369657,
-      "sha256": "4383a9429a9343703ea7482e65528b4d0ca0c66bd257f25d7f23b5ef36f44ebd"
+      "bytes": 2440417,
+      "sha256": "1b978c61a3844a24458344729269f7b48cb3e1e4355796c4bd29d2e4090466e1"
     },
     {
       "file": "audio_cues.json",
@@ -84,8 +84,8 @@
     {
       "file": "dialogue_trees.json",
       "counts": {"trees": 11, "nodes": 94},
-      "bytes": 31970,
-      "sha256": "13d57e677987f759f3d97d9b884a9dc23e9996786a379420ee33016670abdaed"
+      "bytes": 31718,
+      "sha256": "a61fa0db89a1031f0f6575dc39f6f843b2cce85333b6a68744e726921d5db022"
     },
     {
       "file": "difficulty.json",
@@ -125,21 +125,21 @@
     },
     {
       "file": "i18n_en.json",
-      "counts": {"keys": 3224},
-      "bytes": 270146,
-      "sha256": "575e420f0b98a79d1a500630cca78c9a9ba4dba22d0d69a49d5e33b22d6e70d0"
+      "counts": {"keys": 3278},
+      "bytes": 274093,
+      "sha256": "56f8fc9e7afc6002699de46e57df8e0ba3a78519db586ae4e5d8ce2a768e71d3"
     },
     {
       "file": "i18n_zh-CN.json",
-      "counts": {"keys": 3223},
-      "bytes": 260439,
-      "sha256": "9eae3eac496f5a28ba7ccdbeb865ae30661061d6632030e7b55178bace89918d"
+      "counts": {"keys": 3277},
+      "bytes": 265453,
+      "sha256": "b5a1d3acb2fc27c15c0a760b996e1daf1b2f0c0f54bbe0954c09d86de84d6b3f"
     },
     {
       "file": "i18n_zh-TW.json",
-      "counts": {"keys": 3223},
-      "bytes": 260606,
-      "sha256": "0da45af4e738c35f677af8a7f8bf5f75337dfedde9af0ba2976127a6b040e9bc"
+      "counts": {"keys": 3277},
+      "bytes": 265621,
+      "sha256": "217cc83b02991fb5ea1835be6bae18d0befac1373dc9684173382cd25bffdf55"
     },
     {
       "file": "item_bases.json",
@@ -194,14 +194,14 @@
     {
       "file": "minibosses.json",
       "counts": {"zones": 5, "dialogues": 5},
-      "bytes": 4147,
-      "sha256": "514ff936fb89c944883e8431db91b75f24f39a68477d12eb010e3f78324ffb01"
+      "bytes": 3895,
+      "sha256": "c44c9425a789cdfeb1c54eefd5dc8487b02f7663e3b3e52530b36e4b9551a966"
     },
     {
       "file": "monster_ai.json",
       "counts": {"constants": 25},
-      "bytes": 3871,
-      "sha256": "33df028cfc43ebef271ce1d1ce1387c57a57af8c2e4099b4ff0dacec153c47c9"
+      "bytes": 4286,
+      "sha256": "4bfd7b64e0c9fa0086c813eab67f00030b4b93a360e233c60477e2ae95ebc189"
     },
     {
       "file": "monsters.json",
@@ -218,8 +218,8 @@
     {
       "file": "npcs.json",
       "counts": {"npcs": 39},
-      "bytes": 22246,
-      "sha256": "bfeb4db4a2e8882ae3a084073491f82afb077b07d65195f4f2422d6501f2e5fa"
+      "bytes": 23981,
+      "sha256": "ec8c2358fcbde57e42a202b933422e7fd5c4cd1a38e0a684f1d7442d5531bf66"
     },
     {
       "file": "pets.json",
@@ -248,8 +248,8 @@
     {
       "file": "quests.json",
       "counts": {"quests": 59, "emeraldPlains": 12, "hunts": 16},
-      "bytes": 95292,
-      "sha256": "87a8856209cc65e82804f49ecb0bac7fe1ea1d64ee1eefcd13df01beff5cf371"
+      "bytes": 98051,
+      "sha256": "f3510b691f3fb2055873849266df4beb55a5c8d027c085c32cfe1d02213843f5"
     },
     {
       "file": "random_events.json",
@@ -313,9 +313,9 @@
     },
     {
       "file": "story.json",
-      "counts": {"chapters": 5, "cutscenes": 31, "bossIntros": 6, "triggers": 25},
-      "bytes": 36424,
-      "sha256": "15d001d3199260f5e8ea878b227430424cbb3da802a6c4b563c12fd57497ed4a"
+      "counts": {"chapters": 5, "cutscenes": 32, "bossIntros": 6, "triggers": 26},
+      "bytes": 37320,
+      "sha256": "f321838e3e7275f5b6f6018498e1f089705d275e94ab2cb9ff09b8237e4ac968"
     },
     {
       "file": "terrain_styles.json",
@@ -332,8 +332,8 @@
     {
       "file": "world_constants.json",
       "counts": {"constants": 20},
-      "bytes": 2199,
-      "sha256": "cdcacda17e0d23133b41bfe4611bfa1f32d545965894e492621f12ccacf77595"
+      "bytes": 2613,
+      "sha256": "c0a2ec0235c01000cfb0b996e68b907045cefd7c03065e84a05f354b5266805c"
     },
     {
       "file": "zone_moods.json",

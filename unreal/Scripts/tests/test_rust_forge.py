@@ -152,6 +152,43 @@ class RustForgeToolchainTest(unittest.TestCase):
             self.assertEqual([m["name"] for m in gltf["materials"]], ["MI_AF_PBR_SM_Prop_ScultaSealAltar", "M_AF_Outline"])
             self.assertEqual(len(gltf["meshes"][0]["primitives"]), 2)
 
+    def test_immersion_pack_resolves_all_8_pets_and_ch3_5_bosses(self):
+        """Immersive v0.40: all 8 ley-beast pets & Ch3-5 bosses/mobs resolve to distinct assets (zero placeholder clones)."""
+        mpath = UNREAL_DIR / "Art" / "Export" / "manifest.json"
+        if not mpath.is_file():
+            self.skipTest("no Art/Export/manifest.json")
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+        gid_to_assets: dict[str, list[str]] = {}
+        for name, entry in (data.get("assets") or {}).items():
+            for gid in entry.get("gameIds") or []:
+                gid_to_assets.setdefault(gid, []).append(name)
+
+        expected_pets = {
+            "pet_sprite": "SK_Pet_Lanternwisp",
+            "pet_storm_wolf": "SK_Pet_StormWolf",
+            "pet_owl": "SK_Pet_Owl",
+            "pet_cat": "SK_Pet_Cat",
+            "pet_jade_tortoise": "SK_Pet_JadeTortoise",
+            "pet_dragon": "SK_Pet_Dragon",
+            "pet_phoenix": "SK_Pet_Phoenix",
+            "pet_void_butterfly": "SK_Pet_VoidButterfly",
+        }
+        for gid, expected_asset in expected_pets.items():
+            self.assertEqual(gid_to_assets.get(gid), [expected_asset], f"{gid} must map exclusively to {expected_asset}")
+
+        expected_monsters = {
+            "mountain_troll": "SK_Mon_Gorm",
+            "phoenix": "SK_Mon_Helia",
+            "sandworm": "SK_Mon_Sandworm",
+            "imp": "SK_Mon_RiftGrub",
+            "succubus": "SK_Mon_Keening",
+            "miniboss_void_herald": "SK_Mon_Hierarch",
+            "dungeon_abyss_lord": "SK_Mon_Kassanor",
+            "demon_lord": "SK_Mon_DemonLord",
+        }
+        for gid, expected_asset in expected_monsters.items():
+            self.assertEqual(gid_to_assets.get(gid), [expected_asset], f"{gid} must map exclusively to {expected_asset}")
+
 
 if __name__ == "__main__":
     unittest.main()

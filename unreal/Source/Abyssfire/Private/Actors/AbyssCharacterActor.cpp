@@ -36,6 +36,7 @@
 #include "Vfx/AbyssTelegraphRules.h"
 #include "Vfx/AbyssVfxSystem.h"
 #include "World/AbyssAssetLibrary.h"
+#include "World/AbyssChapter1PresentationRules.h"
 #include "World/AbyssChapter2PresentationRules.h"
 #include "World/AbyssSubDungeonRules.h"
 #include "World/AbyssWorldBuilder.h"
@@ -134,11 +135,16 @@ namespace AbyssCharacterPrivate
 		float Px720 = 0.f;       // width beyond the ink at 720 rows
 	};
 
-	FRimLook RimLookFor(EAbyssSelectionRim Kind)
+	FRimLook RimLookFor(EAbyssSelectionRim Kind, bool bHeroElevated = false)
 	{
 		switch (Kind)
 		{
-		case EAbyssSelectionRim::Hero: return { 0xFFF4DC, 2.f };
+		case EAbyssSelectionRim::Hero:
+		{
+			const AbyssChapter1PresentationRules::FHeroRimSpec Spec =
+				AbyssChapter1PresentationRules::EvaluateHeroRim(bHeroElevated);
+			return { Spec.Rgb, Spec.Px720 };
+		}
 		case EAbyssSelectionRim::Target: return { 0xFF5A3C, 1.5f };
 		case EAbyssSelectionRim::Hover: return { 0xFFB03C, 1.5f };
 		case EAbyssSelectionRim::None: break;
@@ -889,6 +895,19 @@ void AAbyssCharacterActor::SyncRimWeapons()
 	UpdateSelectionRimVisibility(/*bForce*/ true);
 }
 
+void AAbyssCharacterActor::SetHeroRimElevated(bool bElevated)
+{
+	if (bHeroRimElevated == bElevated)
+	{
+		return;
+	}
+	bHeroRimElevated = bElevated;
+	if (RimKind == EAbyssSelectionRim::Hero)
+	{
+		ApplyRimLook();
+	}
+}
+
 void AAbyssCharacterActor::ApplyRimLook()
 {
 	using namespace AbyssCharacterPrivate;
@@ -896,7 +915,7 @@ void AAbyssCharacterActor::ApplyRimLook()
 	{
 		return;
 	}
-	const FRimLook Look = RimLookFor(RimKind);
+	const FRimLook Look = RimLookFor(RimKind, bHeroRimElevated);
 	const FLinearColor Color = AbyssWorldUtil::ColorFromRgb(Look.Rgb);   // linear, as M_AF_SelectRim's RimColor
 	static const FName RimColorName(TEXT("RimColor"));
 	static const FName RimPxName(TEXT("RimPx720"));

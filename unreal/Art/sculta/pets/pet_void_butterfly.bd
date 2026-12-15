@@ -1,0 +1,31 @@
+// Abyssfire Ley-Beast Pet — Void-Rift Butterfly (BoneDry-Pipe -> UE 5 .ue.glb)
+asm = load("-")
+rig = skeleton("SKEL_Pet_VoidButterfly")
+  | bone("root", head=(0, 0, 0.32), tail=(0, 0, 0.66))
+  | bone("wing_L", parent="root", head=(-0.06, -0.02, 0.50), tail=(-0.46, -0.02, 0.60))
+  | bone("wing_R", parent="root", head=(0.06, -0.02, 0.50), tail=(0.46, -0.02, 0.60))
+  | joint("j_wing_L", parent="root", child="wing_L", type="hinge", anchor=(-0.06, -0.02, 0.50), axis=(0, 0, 1), range=(-60, 60))
+  | joint("j_wing_R", parent="root", child="wing_R", type="hinge", anchor=(0.06, -0.02, 0.50), axis=(0, 0, 1), range=(-60, 60))
+  | bind_skin(mesh=asm, res=24, mode="lbs")
+
+idle = rig | animate(name="Idle", duration=0.70, fps=30, loop=true)
+  | actuate("j_wing_L", from=-36, to=38, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=36, to=-38, ease="smoothstep", cyclic=true)
+
+walk = rig | animate(name="Walk", duration=0.50, fps=30, loop=true)
+  | actuate("j_wing_L", from=-46, to=46, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=46, to=-46, ease="smoothstep", cyclic=true)
+
+attack = rig | animate(name="Attack01", duration=0.40, fps=30, loop=false)
+  | actuate("j_wing_L", from=48, to=-50, ease="cubic", cyclic=false)
+  | actuate("j_wing_R", from=-48, to=50, ease="cubic", cyclic=false)
+
+cast = rig | animate(name="Cast01", duration=0.40, fps=30, loop=false)
+  | actuate("j_wing_L", from=-20, to=52, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=20, to=-52, ease="smoothstep", cyclic=true)
+
+hurt = rig | animate(name="Hurt", duration=0.30, fps=30, loop=false)
+  | actuate("j_wing_L", from=0, to=-48, ease="cubic", cyclic=false)
+  | actuate("j_wing_R", from=0, to=48, ease="cubic", cyclic=false)
+
+pack = pack_clips([idle, walk, attack, cast, hurt]) | lint(swept_collision=false)

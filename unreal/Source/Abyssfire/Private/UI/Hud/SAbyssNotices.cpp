@@ -408,23 +408,61 @@ void SAbyssNotices::PaintBanners(FAbyssPainter& P, const FVector2D& Size, double
 		}
 	}
 
-	// level-up at y 202: text 32 px #ffd700 scale 0.5 -> 1 (400 ms Back.easeOut), level 20 px; at 2.5 s fade + rise 20 px
+	// Immersive v0.40: Gothic ember-gold level-up banner (burnished antique gold + obsidian vignette band + filigree rules
+	// + rising golden sparks, elevated cleanly above the hero silhouette at 17.5% viewport height).
 	{
 		const double T = Now - LevelUpStart;
-		if (T >= 0.0 && T < 3.1)
+		if (T >= 0.0 && T < 3.4)
 		{
-			const float Pop = 0.5f + 0.5f * AbyssEase::BackOut(AbyssEase::Clamp01(static_cast<float>(T / 0.4)));
-			const float Fade = T > 2.5 ? 1.f - AbyssEase::Clamp01(static_cast<float>((T - 2.5) / 0.6)) : 1.f;
-			const double Rise = T > 2.5 ? 20.0 * AbyssEase::Clamp01(static_cast<float>((T - 2.5) / 0.6)) : 0.0;
-			const double Y = Size.Y * (202.0 / 720.0) - Rise;
-			P.TextCentered(FVector2D(CenterX, Y), Ctx->LocOrStr("zone.levelUp.text", TEXT("Level Up!")), Ctx->Style().Title(32.f, true, 4),
-				FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xffd700), Fade), Pop);
-			P.TextCentered(FVector2D(CenterX, Y + 38.0),
+			const float InAlpha = AbyssEase::Clamp01(static_cast<float>(T / 0.28));
+			const float Pop = 0.84f + 0.16f * AbyssEase::BackOut(AbyssEase::Clamp01(static_cast<float>(T / 0.42)));
+			const float FadeOut = T > 2.65 ? 1.f - AbyssEase::Clamp01(static_cast<float>((T - 2.65) / 0.75)) : 1.f;
+			const float Alpha = InAlpha * FadeOut;
+			const double Rise = T > 2.65 ? 16.0 * AbyssEase::Clamp01(static_cast<float>((T - 2.65) / 0.75)) : 0.0;
+			const double Y = Size.Y * 0.175 - Rise;
+
+			// Soft obsidian gradient backing ribbon (no harsh boxy outline)
+			const double BandW = 380.0;
+			const FLinearColor BandMid(0.05f, 0.03f, 0.02f, 0.68f * Alpha);
+			const FLinearColor BandEdge(0.05f, 0.03f, 0.02f, 0.f);
+			P.ColoredQuad(FVector2D(CenterX - BandW * 0.5, Y - 24.0), FVector2D(BandW * 0.5, 96.0), BandEdge, BandMid, BandMid, BandEdge);
+			P.ColoredQuad(FVector2D(CenterX, Y - 24.0), FVector2D(BandW * 0.5, 96.0), BandMid, BandEdge, BandEdge, BandMid);
+
+			// Subtle warm crimson-ember halo behind the forged crest
+			P.Glow(FVector2D(CenterX, Y + 14.0), 145.f * Pop, FLinearColor(0.85f, 0.34f, 0.12f, 0.16f * Alpha), 10);
+
+			// Antique gold filigree rules with center diamond accents
+			const FLinearColor Filigree = FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xc29248), 0.85f * Alpha);
+			const double RuleHalf = 158.0 * Pop;
+			P.Line(FVector2D(CenterX - RuleHalf, Y - 22.0), FVector2D(CenterX - 12.0, Y - 22.0), Filigree, 1.2f);
+			P.Line(FVector2D(CenterX + 12.0, Y - 22.0), FVector2D(CenterX + RuleHalf, Y - 22.0), Filigree, 1.2f);
+			P.Diamond(FVector2D(CenterX, Y - 22.0), 6.f, Filigree);
+
+			P.Line(FVector2D(CenterX - RuleHalf * 0.72, Y + 48.0), FVector2D(CenterX + RuleHalf * 0.72, Y + 48.0),
+				FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0x9a7034), 0.65f * Alpha), 1.f);
+
+			// Rising golden ember sparks (10 deterministic particles drifting upward)
+			for (int32 SparkIdx = 0; SparkIdx < 10; ++SparkIdx)
+			{
+				const double Phase = FMath::Fmod(T * (0.55 + 0.09 * (SparkIdx % 4)) + SparkIdx * 0.17, 1.0);
+				const double SpreadX = (static_cast<double>(SparkIdx) - 4.5) * 32.0 + FMath::Sin(T * 3.5 + SparkIdx * 1.3) * 10.0;
+				const double SparkY = Y + 46.0 - Phase * 78.0;
+				const float SparkAlpha = Alpha * FMath::Sin(static_cast<float>(UE_PI * Phase)) * 0.85f;
+				P.Circle(FVector2D(CenterX + SpreadX, SparkY), 1.4f + (SparkIdx % 2) * 0.7f,
+					FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xf6cf7c), SparkAlpha));
+			}
+
+			// Forged ivory-gold title & burnished antique-gold level line (refined 2px dark shadow, no arcade yellow)
+			const FLinearColor TitleShadow = FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0x1a0e06), 0.9f * Alpha);
+			const FSlateFontInfo TitleFont = Ctx->Style().Font(EAbyssFontFace::Title, 30.f, true, 2, TitleShadow);
+			P.TextCentered(FVector2D(CenterX, Y + 4.0), Ctx->LocOrStr("zone.levelUp.text", TEXT("Level Up!")),
+				TitleFont, FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xf5dfb0), Alpha), Pop);
+			P.TextCentered(FVector2D(CenterX, Y + 34.0),
 				Ctx->LocArgsOrStr("zone.levelUp.level", TEXT("Level {level}"), { FAbyssUiContext::Arg("level", LevelUpLevel) }),
-				Ctx->Style().Body(20.f, true, 3), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xffcc00), Fade));
-			P.TextCentered(FVector2D(CenterX, Y + 64.0),
+				Ctx->Style().Title(17.f, true, 2), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xcfa258), Alpha));
+			P.TextCentered(FVector2D(CenterX, Y + 60.0),
 				Ctx->LocOrStr("ui.levelUp.hint", TEXT("[C] Spend Stat Points \x00B7 [K] Upgrade Skills")),
-				Ctx->Style().Body(13.f, false, 2), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xf0e4c8), Fade * 0.92f));
+				Ctx->Style().Body(12.f, false, 1), FAbyssUiStyle::WithAlpha(FAbyssUiStyle::Rgb(0xd8ccb6), Alpha * 0.88f));
 		}
 	}
 

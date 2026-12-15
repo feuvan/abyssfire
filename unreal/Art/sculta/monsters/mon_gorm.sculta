@@ -1,0 +1,32 @@
+# Abyssfire Ch3 Boss — Gorm, the Unforged (Pure-Rust Sculta-Pipe)
+# Towering (~2.65m tall) chained forge-titan with anvil pauldrons, molten furnace ribcage, and horned iron smith-helm.
+
+_pelvis = box(0.76, 0.52, 0.36) | bevel("all", 0.06, segs=1) | move(0, 0, 1.05)
+_torso = box(1.12, 0.72, 0.86) | bevel("all", 0.09, segs=1) | move(0, 0.02, 1.62)
+_chest_furnace = cyl(0.32, 0.24, segs=8) | rot(90, 0, 0) | move(0, 0.34, 1.64)
+_pauldron_l = box(0.46, 0.52, 0.38) | bevel("all", 0.06, segs=1) | rot(0, -18, 0) | move(-0.74, 0, 2.02)
+_pauldron_r = box(0.46, 0.52, 0.38) | bevel("all", 0.06, segs=1) | rot(0, 18, 0) | move(0.74, 0, 2.02)
+_anvil_crest = box(0.62, 0.36, 0.26) | bevel("all", 0.04, segs=1) | move(0, -0.20, 2.18)
+
+_head = sphere(0.24, segs=10, rings=8) | scale(0.95, 1.05, 1.12) | move(0, 0.06, 2.26)
+_horn_l = cone(0.085, 0.015, 0.34, segs=6) | rot(10, -48, 0) | move(-0.24, 0.08, 2.42)
+_horn_r = cone(0.085, 0.015, 0.34, segs=6) | rot(10, 48, 0) | move(0.24, 0.08, 2.42)
+
+_arm_ul = cyl(0.18, 0.62, segs=8) | rot(0, -12, 0) | move(-0.76, 0.02, 1.54)
+_arm_ur = cyl(0.18, 0.62, segs=8) | rot(0, 12, 0) | move(0.76, 0.02, 1.54)
+_forearm_l = box(0.32, 0.34, 0.58) | bevel("all", 0.04, segs=1) | move(-0.84, 0.14, 1.02)
+_forearm_r = box(0.32, 0.34, 0.58) | bevel("all", 0.04, segs=1) | move(0.84, 0.14, 1.02)
+_maul_shaft = cyl(0.06, 1.55, segs=8) | rot(76, 0, 0) | move(0.86, 0.62, 0.92)
+_maul_head = box(0.46, 0.58, 0.44) | bevel("all", 0.05, segs=1) | move(0.86, 1.24, 1.04)
+
+_leg_l = cyl(0.20, 0.98, segs=8) | move(-0.30, 0, 0.50)
+_leg_r = cyl(0.20, 0.98, segs=8) | move(0.30, 0, 0.50)
+_boot_l = box(0.34, 0.48, 0.22) | bevel("all", 0.04, segs=1) | move(-0.30, 0.08, 0.11)
+_boot_r = box(0.34, 0.48, 0.22) | bevel("all", 0.04, segs=1) | move(0.30, 0.08, 0.11)
+
+mon_mesh = (
+    _pelvis | add(_torso) | add(_chest_furnace) | add(_pauldron_l) | add(_pauldron_r) | add(_anvil_crest)
+    | add(_head) | add(_horn_l) | add(_horn_r)
+    | add(_arm_ul) | add(_arm_ur) | add(_forearm_l) | add(_forearm_r) | add(_maul_shaft) | add(_maul_head)
+    | add(_leg_l) | add(_leg_r) | add(_boot_l) | add(_boot_r)
+) | mat("MI_AF_PBR_SK_Mon_Gorm", color=(0.30, 0.24, 0.22), metallic=0.68, roughness=0.46)

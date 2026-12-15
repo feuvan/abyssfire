@@ -7,9 +7,12 @@
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
 #include <utility>
@@ -255,6 +258,20 @@ FText UAbyssGameInstance::LocalizeOr(std::string_view Key, const TCHAR* EnglishF
 // App state, registration
 // =====================================================================================================================
 
+bool UAbyssGameInstance::SupportsLiveTitleDiorama() const
+{
+	if (AbyssPlatform::IsMobilePlatform() || QualityTier == EAbyssQualityTier::Low
+		|| IsRunningCommandlet() || !FApp::CanEverRender())
+	{
+		return false;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("AbyssNoTitleDiorama")))
+	{
+		return false;
+	}
+	return true;
+}
+
 void UAbyssGameInstance::SetAppState(EAbyssAppState NewState)
 {
 	if (AppState == NewState)
@@ -265,9 +282,11 @@ void UAbyssGameInstance::SetAppState(EAbyssAppState NewState)
 	AppState = NewState;
 	if (GEngine != nullptr && GEngine->GameViewport != nullptr)
 	{
-		// MainMenu / Boot / DataError are 100% opaque Slate UI: disable 3D world rendering so the menu never pays
-		// Lumen/VSM/VolumetricFog/Metal-PSO compilation stalls behind the title screen.
-		GEngine->GameViewport->bDisableWorldRendering = (NewState != EAbyssAppState::InGame);
+		// Desktop Balanced+ renders the lightweight 3D Knellwatch Title Diorama on MainMenu; Low/Mobile/Boot/DataError
+		// disable 3D world rendering behind opaque 2D Slate UI.
+		const bool bRenderWorld = (NewState == EAbyssAppState::InGame)
+			|| (NewState == EAbyssAppState::MainMenu && SupportsLiveTitleDiorama());
+		GEngine->GameViewport->bDisableWorldRendering = !bRenderWorld;
 	}
 	AbyssPlatform::SetScreenSaverAllowed(NewState != EAbyssAppState::InGame);
 	OnAppStateChanged.Broadcast(NewState);
@@ -286,7 +305,9 @@ void UAbyssGameInstance::NotifyGameWorldReady(UWorld* World)
 	}
 	else if (GEngine != nullptr && GEngine->GameViewport != nullptr)
 	{
-		GEngine->GameViewport->bDisableWorldRendering = (AppState != EAbyssAppState::InGame);
+		const bool bRenderWorld = (AppState == EAbyssAppState::InGame)
+			|| (AppState == EAbyssAppState::MainMenu && SupportsLiveTitleDiorama());
+		GEngine->GameViewport->bDisableWorldRendering = !bRenderWorld;
 	}
 	if (AppState == EAbyssAppState::DataError)
 	{

@@ -459,14 +459,23 @@ std::vector<std::string> Flatten(const std::vector<DefendWaveEntry>& wave) {
 
 TEST_SUITE("data") {
   TEST_CASE("K1 loaders: only the remade chapter carries hooks; elsewhere the absent fields keep their defaults") {
-    // The web-exported chapters (2-5) author none of the K1 fields: their records keep the loader defaults. The remade
-    // Chapter 1 (TestContent.h ch1::kZone) uses them; content_ch1_test.cpp pins its values.
+    // All five acts now carry dark-remake progressKey hooks; every authored progressKey and choiceLabel must resolve in zh-CN & en.
     const DataStore& d = test::RealData();
+    const I18n& i18n = d.Strings();
     for (const QuestDef& q : d.Quests().quests) {
-      if (q.zone == test::ch1::kZone || q.zone == "twilight_forest") continue;
       CAPTURE(q.id);
-      CHECK(q.progressKey.empty());
-      CHECK(q.rewards.choiceLabels.empty());
+      if (!q.progressKey.empty()) {
+        CHECK(i18n.Lookup(LocaleId::ZhCN, q.progressKey) != nullptr);
+        CHECK(i18n.Lookup(LocaleId::En, q.progressKey) != nullptr);
+      }
+      if (!q.rewards.choiceLabels.empty()) {
+        CHECK(q.rewards.choiceLabels.size() == q.rewards.choices.size());
+        for (const std::string& lbl : q.rewards.choiceLabels) {
+          CHECK(i18n.Lookup(LocaleId::ZhCN, lbl) != nullptr);
+          CHECK(i18n.Lookup(LocaleId::En, lbl) != nullptr);
+        }
+      }
+      if (q.zone == test::ch1::kZone || q.zone == "twilight_forest") continue;
       if (q.id != "q_defend_seal_abyss") {
         CHECK(q.defendTarget.waves.empty());
       }

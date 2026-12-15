@@ -325,14 +325,23 @@ TEST_SUITE("world") {
     CHECK_FALSE(e.sealed);
     CHECK(data.World().FindEnterableSubDungeon("sub_hw_barrow") != nullptr);
     const WorldConstants& wc = data.World().constants;
-    REQUIRE(wc.sealedGates.size() == 2);
+    REQUIRE(wc.sealedGates.size() == 4);
     const SealedGateDef* ch2Gate = wc.SealedGateTo("twilight_forest");
     REQUIRE(ch2Gate != nullptr);
     CHECK(ch2Gate->hasOpenWhen);  // opens on rf_chapter_dawn
     const SealedGateDef* east = wc.SealedGateTo("anvil_mountains");
     REQUIRE(east != nullptr);
     CHECK(east->messageKey == "zone.exit.sealedChapter3");
-    CHECK(east->hasOpenWhen);  // opens on hw_chapter_dawn (unlocks Chapters 3-5)
+    CHECK(east->hasOpenWhen);  // opens on hw_chapter_dawn
+    const SealedGateDef* ch4Gate = wc.SealedGateTo("scorching_desert");
+    REQUIRE(ch4Gate != nullptr);
+    CHECK(ch4Gate->messageKey == "zone.exit.sealedChapter4");
+    CHECK(ch4Gate->hasOpenWhen);  // opens on am_chapter_dawn
+    const SealedGateDef* ch5Gate = wc.SealedGateTo("abyss_rift");
+    REQUIRE(ch5Gate != nullptr);
+    CHECK(ch5Gate->messageKey == "zone.exit.sealedChapter5");
+    CHECK(ch5Gate->hasOpenWhen);  // opens on sd_chapter_dawn
+    CHECK(data.Monsters().ai.chapters.size() == 5);
     REQUIRE(map.exits.size() == 2);
     CHECK(map.exits[1].targetMap == "anvil_mountains");
     CHECK(map.exits[1].pos == TilePos{119, 119});

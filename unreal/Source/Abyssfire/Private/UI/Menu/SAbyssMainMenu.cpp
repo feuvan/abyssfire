@@ -27,6 +27,7 @@
 #include "UI/Menu/SAbyssMenuBackground.h"
 #include "UI/Root/SAbyssDialogs.h"
 #include "UI/Widgets/AbyssUiWidgets.h"
+#include "World/AbyssWorldBuilder.h"
 
 namespace
 {
@@ -252,6 +253,13 @@ void SAbyssMainMenu::ShowScreen(EScreen InScreen)
 {
 	Screen = InScreen;
 	ScreenStart = Ctx->Now();
+	if (UAbyssGameInstance* GameInstance = Ctx->GetGameInstance())
+	{
+		if (UAbyssWorldBuilder* Builder = UAbyssWorldBuilder::Get(GameInstance->GetWorld()))
+		{
+			Builder->SetTitlePreviewClass(abyss::ClassId::Warrior, InScreen == EScreen::ClassSelect);
+		}
+	}
 	RebuildScreen();
 }
 
@@ -788,6 +796,16 @@ TSharedRef<SWidget> SAbyssMainMenu::BuildClassSelect()
 			.IsFocusable(false)
 			.ClickMethod(bTouch ? EButtonClickMethod::DownAndUp : EButtonClickMethod::MouseDown)
 			.TouchMethod(EButtonTouchMethod::PreciseTap)
+			.OnHovered_Lambda([this, Class]()
+			{
+				if (UAbyssGameInstance* GameInstance = Ctx->GetGameInstance())
+				{
+					if (UAbyssWorldBuilder* Builder = UAbyssWorldBuilder::Get(GameInstance->GetWorld()))
+					{
+						Builder->SetTitlePreviewClass(Class, true);
+					}
+				}
+			})
 			.OnClicked_Lambda([this, Class]()
 			{
 				Ctx->PlaySound(abyss::SfxId::Click);

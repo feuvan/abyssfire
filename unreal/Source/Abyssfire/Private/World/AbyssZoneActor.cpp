@@ -45,6 +45,7 @@
 #include "World/AbyssArtManifest.h"
 #include "World/AbyssAssetLibrary.h"
 #include "World/AbyssBreachPresentationRules.h"
+#include "World/AbyssChapter1PresentationRules.h"
 #include "World/AbyssChapter2PresentationRules.h"
 #include "World/AbyssLabyrinthPresentationRules.h"
 #include "World/AbyssSetPieces.h"
@@ -654,6 +655,17 @@ void AAbyssZoneActor::ClearZone()
 		EclipseLanternLight->DestroyComponent();
 		EclipseLanternLight = nullptr;
 	}
+	for (UPointLightComponent* HearthLight : HearthLights)
+	{
+		if (HearthLight != nullptr)
+		{
+			HearthLight->DestroyComponent();
+		}
+	}
+	HearthLights.Reset();
+	HearthBaseCandelas.Reset();
+	HearthPhaseOffsets.Reset();
+	HearthFlickerClockSec = 0.0;
 	WingVisualSlots.Reset();
 	LabyrinthPropSlots.Reset();
 	BreachPropSlots.Reset();
@@ -1774,7 +1786,10 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 		{
 			// Hanging Wood: Hollow Mill (camp 0) and Crow Carts (camp 1) burn warm camp firelight; Dark Lantern (camp 2,
 			// Bran the Lampless) stays deliberately unlit (smouldering brazier, matching "灯我不点了").
-			if (AbyssThemeRules::IsHangingWoodZone(ZoneMapId) && Prop.campIndex != 2)
+			// Chapter 1 Red Field (`march`): Knellwatch (camp 0) and Crowmarket (camp 1) emit genuine warm firelight
+			// pools fulfilling Tone Pillar 5 ("Warmth is rare and earned"), contrasting sharply with the ash-grey march.
+			if ((AbyssThemeRules::IsHangingWoodZone(ZoneMapId) && Prop.campIndex != 2)
+				|| (ZoneMapId == "emerald_plains" && (Prop.campIndex == 0 || Prop.campIndex == 1)))
 			{
 				FAbyssZoneEffectSpot LitSpot;
 				LitSpot.RecipeId = FName(TEXT("camp.torch"));
@@ -1783,8 +1798,57 @@ void AAbyssZoneActor::BuildCamps(const abyss::Snapshot& Snap, const abyss::DataS
 			}
 			else
 			{
-				AddEffectSpot(FName(TEXT("camp.torch")), Location);   // march: camp.torch@march, the brazier's smoulder (no light)
+				AddEffectSpot(FName(TEXT("camp.torch")), Location);
 			}
+		}
+	}
+
+	// Immersive v0.40: Chapter 1 Burn Pit awakening beacon & camp hearth pools (calibrated Candelas <= 145 cd,
+	// contrasting warm amber sanctuary pools against the cold ash-slate dusk — Tone Pillar 5: "Warmth is rare and earned").
+	if (ZoneMapId == "emerald_plains")
+	{
+		auto SpawnWarmHearthLight = [this](const FVector& WorldPos, uint32 Rgb, float IntensityCd, float RadiusCm, double PhaseRad)
+		{
+			UPointLightComponent* HearthLight = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
+			HearthLight->SetMobility(EComponentMobility::Movable);
+			HearthLight->SetIntensityUnits(ELightUnits::Candelas);
+			HearthLight->bUseInverseSquaredFalloff = true;
+			HearthLight->SetSourceRadius(22.f);
+			HearthLight->SetSoftSourceRadius(36.f);
+			HearthLight->SetCastShadows(false);
+			HearthLight->SetCastVolumetricShadow(false);
+			HearthLight->SetVolumetricScatteringIntensity(0.45f);
+			HearthLight->SetAttenuationRadius(RadiusCm);
+			HearthLight->SetLightColor(AbyssWorldUtil::ColorFromRgb(Rgb), /*bSRGB*/ true);
+			const float ClampedCd = FMath::Clamp(IntensityCd, 0.f, AbyssChapter1PresentationRules::HardCandelaCeiling);
+			HearthLight->SetIntensity(ClampedCd);
+			HearthLight->SetWorldLocation(WorldPos);
+			HearthLight->SetupAttachment(SceneRoot);
+			HearthLight->RegisterComponent();
+			HearthLights.Add(HearthLight);
+			HearthBaseCandelas.Add(ClampedCd);
+			HearthPhaseOffsets.Add(PhaseRad);
+		};
+
+		const AbyssChapter1PresentationRules::FHearthBeaconSpec PitBeacon =
+			AbyssChapter1PresentationRules::BurnPitAwakeningBeacon();
+		const FVector PitPos = GroundPoint(PitBeacon.Col, PitBeacon.Row) + FVector(0.0, 0.0, static_cast<double>(PitBeacon.HeightCm));
+		FAbyssZoneEffectSpot PitEmberSpot;
+		PitEmberSpot.RecipeId = FName(TEXT("camp.torch"));
+		PitEmberSpot.Location = PitPos;
+		EffectSpots.Add(MoveTemp(PitEmberSpot));
+		SpawnWarmHearthLight(PitPos, PitBeacon.LightRgb, PitBeacon.IntensityCd, PitBeacon.RadiusCm, 0.4);
+
+		for (int32 CampIdx = 0; CampIdx < static_cast<int32>(Map->camps.size()) && CampIdx < 2; ++CampIdx)
+		{
+			const double Cx = static_cast<double>(Map->camps[CampIdx].pos.col);
+			const double Cy = static_cast<double>(Map->camps[CampIdx].pos.row);
+			const float CampCd = (CampIdx == 0)
+				? AbyssChapter1PresentationRules::KnellwatchHearthCd
+				: AbyssChapter1PresentationRules::CrowmarketHearthCd;
+			const float CampRadius = (CampIdx == 0) ? 740.f : 620.f;
+			SpawnWarmHearthLight(GroundPoint(Cx, Cy) + FVector(0.0, 0.0, 125.0), 0xFF8836u, CampCd, CampRadius,
+				1.3 + static_cast<double>(CampIdx) * 1.9);
 		}
 	}
 
@@ -2601,6 +2665,14 @@ void AAbyssZoneActor::ApplyQuality(const FAbyssQualityProfile& Quality)
 					AbyssChapter2PresentationRules::EvaluateChapter2Atmosphere(Ch2Profile);
 				SunVolScatter = Ch2Atmo.SunVolumetricScattering;
 			}
+			else if (const AbyssChapter1PresentationRules::EChapter1MoodProfile Ch1Profile =
+					static_cast<AbyssChapter1PresentationRules::EChapter1MoodProfile>(ResolveActiveChapter1MoodProfile());
+				Ch1Profile != AbyssChapter1PresentationRules::EChapter1MoodProfile::Default)
+			{
+				const AbyssChapter1PresentationRules::FChapter1AtmosphereProfile Ch1Atmo =
+					AbyssChapter1PresentationRules::EvaluateChapter1Atmosphere(Ch1Profile);
+				SunVolScatter = Ch1Atmo.SunVolumetricScattering;
+			}
 			else if (const FLateChapterAtmo LateAtmo = EvaluateLateChapterAtmo(Theme); LateAtmo.bValid)
 			{
 				SunVolScatter = LateAtmo.SunVolumetricScattering;
@@ -2755,6 +2827,18 @@ void AAbyssZoneActor::ApplyFog()
 			ExtinctionScale = FMath::Min(Ch2Atmo.VolumetricExtinctionScale,
 				AbyssChapter2PresentationRules::MaxChapter2ExtinctionScale);
 		}
+		else if (const AbyssChapter1PresentationRules::EChapter1MoodProfile Ch1Profile =
+				static_cast<AbyssChapter1PresentationRules::EChapter1MoodProfile>(ResolveActiveChapter1MoodProfile());
+			Ch1Profile != AbyssChapter1PresentationRules::EChapter1MoodProfile::Default)
+		{
+			const AbyssChapter1PresentationRules::FChapter1AtmosphereProfile Ch1Atmo =
+				AbyssChapter1PresentationRules::EvaluateChapter1Atmosphere(Ch1Profile);
+			ScatterAlbedo = AbyssWorldUtil::ColorFromRgb(Ch1Atmo.VolumetricAlbedoRgb);
+			EmissiveLift = FLinearColor(Ch1Atmo.VolumetricEmissiveRgb[0], Ch1Atmo.VolumetricEmissiveRgb[1],
+				Ch1Atmo.VolumetricEmissiveRgb[2], 1.f);
+			ScatteringDistribution = Ch1Atmo.VolumetricScatteringDistribution;
+			ExtinctionScale = Ch1Atmo.VolumetricExtinctionScale;
+		}
 		else if (const FLateChapterAtmo LateAtmo = EvaluateLateChapterAtmo(Theme); LateAtmo.bValid)
 		{
 			// Unified Dark-Fantasy Ch3-Ch5 volumetric mist: moody dark albedo & calibrated extinction (zero milky veil, zero cartoon flatness).
@@ -2849,9 +2933,19 @@ void AAbyssZoneActor::ApplySkyLight()
 	{
 		Ch2Atmo = AbyssChapter2PresentationRules::EvaluateChapter2Atmosphere(Ch2Profile);
 	}
+	const AbyssChapter1PresentationRules::EChapter1MoodProfile Ch1Profile = (bHasWave2Atmo || bHasCh2Atmo)
+		? AbyssChapter1PresentationRules::EChapter1MoodProfile::Default
+		: static_cast<AbyssChapter1PresentationRules::EChapter1MoodProfile>(ResolveActiveChapter1MoodProfile());
+	const bool bHasCh1Atmo = Ch1Profile != AbyssChapter1PresentationRules::EChapter1MoodProfile::Default;
+	AbyssChapter1PresentationRules::FChapter1AtmosphereProfile Ch1Atmo;
+	if (bHasCh1Atmo)
+	{
+		Ch1Atmo = AbyssChapter1PresentationRules::EvaluateChapter1Atmosphere(Ch1Profile);
+	}
 	const bool bUseSkyAtmo = !QualityProfile.bMobile && !bDarkSubDungeon
 		&& (!bHasWave2Atmo || Wave2Atmo.bEnableSkyAtmosphere)
-		&& (!bHasCh2Atmo || Ch2Atmo.bEnableSkyAtmosphere);
+		&& (!bHasCh2Atmo || Ch2Atmo.bEnableSkyAtmosphere)
+		&& (!bHasCh1Atmo || Ch1Atmo.bEnableSkyAtmosphere);
 	if (Sun != nullptr)
 	{
 		// Only feed Sun into SkyAtmosphere transmittance on Epic (Tier 3) where Lumen + Volumetric Fog are active;
@@ -2891,6 +2985,12 @@ void AAbyssZoneActor::ApplySkyLight()
 		SkyTint = AbyssWorldUtil::ColorFromRgb(Ch2Atmo.SkyTintRgb).GetClamped(0.14f, 1.0f);
 		GroundBounce = AbyssWorldUtil::ColorFromRgb(Ch2Atmo.GroundBounceRgb).GetClamped(0.06f, 0.55f);
 		BaseIntensity = bNextGenDesktop ? (Ch2Atmo.SkyIntensity * 1.08f) : Ch2Atmo.SkyIntensity;
+	}
+	else if (bHasCh1Atmo)
+	{
+		SkyTint = AbyssWorldUtil::ColorFromRgb(Ch1Atmo.SkyTintRgb).GetClamped(0.14f, 1.0f);
+		GroundBounce = AbyssWorldUtil::ColorFromRgb(Ch1Atmo.GroundBounceRgb).GetClamped(0.06f, 0.55f);
+		BaseIntensity = bNextGenDesktop ? (Ch1Atmo.SkyIntensity * 1.08f) : Ch1Atmo.SkyIntensity;
 	}
 	else if (const AbyssZonePrivate::FLateChapterAtmo LateAtmo = AbyssZonePrivate::EvaluateLateChapterAtmo(Theme);
 		LateAtmo.bValid)
@@ -3480,33 +3580,39 @@ void AAbyssZoneActor::ApplyWave2Atmosphere(bool bLive)
 			static_cast<AbyssChapter2PresentationRules::EChapter2MoodProfile>(ResolveActiveChapter2MoodProfile());
 		if (Ch2Profile == AbyssChapter2PresentationRules::EChapter2MoodProfile::Default)
 		{
-			if (const AbyssZonePrivate::FLateChapterAtmo LateAtmo = AbyssZonePrivate::EvaluateLateChapterAtmo(Theme);
-				LateAtmo.bValid)
+			ApplyChapter1Atmosphere(/*bLive*/ false);
+			const AbyssChapter1PresentationRules::EChapter1MoodProfile Ch1Profile =
+				static_cast<AbyssChapter1PresentationRules::EChapter1MoodProfile>(ResolveActiveChapter1MoodProfile());
+			if (Ch1Profile == AbyssChapter1PresentationRules::EChapter1MoodProfile::Default)
 			{
-				FColor KeyBytes = AbyssWorldUtil::ColorFromRgb(LateAtmo.KeyLightRgb).ToFColor(/*bSRGB*/ true);
-				KeyBytes.A = 255;
-				SunColor = FLinearColor(KeyBytes);
-				AmbientFill = AbyssWorldUtil::ColorFromRgb(LateAtmo.AmbientFillRgb);
-				BaseMoodRimColor = AbyssWorldUtil::ColorFromRgb(LateAtmo.RimLightRgb);
-				RimColor = BaseMoodRimColor;
-
-				Mood.FogColor = AbyssWorldUtil::ColorFromRgb(LateAtmo.FogColorRgb);
-				Mood.FogDensity = LateAtmo.FogDensity;
-				Mood.FogMaxOpacity = LateAtmo.FogMaxOpacity;
-				Mood.VignetteAlpha = LateAtmo.VignetteAlpha;
-				Mood.Contrast = LateAtmo.Contrast;
-				Mood.Saturation = LateAtmo.Saturation;
-
-				BaseAtmosphereSunColor = SunColor;
-				BaseAtmosphereAmbientFill = AmbientFill;
-				BaseAtmosphereSunIntensityScale = LateAtmo.KeyLightIntensityScale;
-				BaseAtmosphereVignetteAlpha = Mood.VignetteAlpha;
-				if (Sun != nullptr)
+				if (const AbyssZonePrivate::FLateChapterAtmo LateAtmo = AbyssZonePrivate::EvaluateLateChapterAtmo(Theme);
+					LateAtmo.bValid)
 				{
-					Sun->SetLightFColor(KeyBytes);
-					Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale);
-					const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
-					Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? LateAtmo.SunVolumetricScattering : 0.f);
+					FColor KeyBytes = AbyssWorldUtil::ColorFromRgb(LateAtmo.KeyLightRgb).ToFColor(/*bSRGB*/ true);
+					KeyBytes.A = 255;
+					SunColor = FLinearColor(KeyBytes);
+					AmbientFill = AbyssWorldUtil::ColorFromRgb(LateAtmo.AmbientFillRgb);
+					BaseMoodRimColor = AbyssWorldUtil::ColorFromRgb(LateAtmo.RimLightRgb);
+					RimColor = BaseMoodRimColor;
+
+					Mood.FogColor = AbyssWorldUtil::ColorFromRgb(LateAtmo.FogColorRgb);
+					Mood.FogDensity = LateAtmo.FogDensity;
+					Mood.FogMaxOpacity = LateAtmo.FogMaxOpacity;
+					Mood.VignetteAlpha = LateAtmo.VignetteAlpha;
+					Mood.Contrast = LateAtmo.Contrast;
+					Mood.Saturation = LateAtmo.Saturation;
+
+					BaseAtmosphereSunColor = SunColor;
+					BaseAtmosphereAmbientFill = AmbientFill;
+					BaseAtmosphereSunIntensityScale = LateAtmo.KeyLightIntensityScale;
+					BaseAtmosphereVignetteAlpha = Mood.VignetteAlpha;
+					if (Sun != nullptr)
+					{
+						Sun->SetLightFColor(KeyBytes);
+						Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale);
+						const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+						Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? LateAtmo.SunVolumetricScattering : 0.f);
+					}
 				}
 			}
 		}
@@ -3591,6 +3697,20 @@ void AAbyssZoneActor::TickAtmosphere(float DeltaSec)
 		{
 			EclipseBlendAlpha = NextAlpha;
 			ApplyEclipseAtmosphere(/*bLive*/ true);
+		}
+	}
+	if (HearthLights.Num() > 0)
+	{
+		HearthFlickerClockSec += static_cast<double>(DeltaSec);
+		for (int32 Index = 0; Index < HearthLights.Num(); ++Index)
+		{
+			if (UPointLightComponent* Light = HearthLights[Index].Get())
+			{
+				const float BaseCd = HearthBaseCandelas.IsValidIndex(Index) ? HearthBaseCandelas[Index] : 75.f;
+				const double Phase = HearthPhaseOffsets.IsValidIndex(Index) ? HearthPhaseOffsets[Index] : 0.0;
+				const float Flicker = AbyssChapter1PresentationRules::EvaluateHearthFlicker(HearthFlickerClockSec, Phase);
+				Light->SetIntensity(FMath::Clamp(BaseCd * Flicker, 0.f, AbyssChapter1PresentationRules::HardCandelaCeiling));
+			}
 		}
 	}
 }
@@ -4088,6 +4208,73 @@ void AAbyssZoneActor::ApplyChapter2Atmosphere(bool bLive)
 	if (bLive)
 	{
 		ApplyEclipseAtmosphere(/*bLive*/ false);
+		ApplyFog();
+		ApplySkyLight();
+		ApplyBreachRimOverlay();
+		ApplyPostProcess();
+	}
+}
+
+uint8 AAbyssZoneActor::ResolveActiveChapter1MoodProfile() const
+{
+	using namespace AbyssChapter1PresentationRules;
+	if (bLabyrinthActive || AbyssThemeRules::IsEmberTowerZone(ZoneMapId))
+	{
+		return static_cast<uint8>(EChapter1MoodProfile::Default);
+	}
+	const abyss::MapTheme ActiveTheme = bHasActiveMoodDominant ? ActiveMoodDominant : Theme;
+	switch (ActiveTheme)
+	{
+	case abyss::MapTheme::March:       return static_cast<uint8>(EChapter1MoodProfile::MarchAshDusk);
+	case abyss::MapTheme::BreachRim:   return static_cast<uint8>(EChapter1MoodProfile::MarchBreachRim);
+	case abyss::MapTheme::MarchDawn:   return static_cast<uint8>(EChapter1MoodProfile::MarchDawn);
+	case abyss::MapTheme::Pit:         return static_cast<uint8>(EChapter1MoodProfile::PitDark);
+	case abyss::MapTheme::PitCleansed: return static_cast<uint8>(EChapter1MoodProfile::PitCleansed);
+	default: break;
+	}
+	const bool bCleansed = SubDungeonState.IsValid() && SubDungeonState->Alpha >= 0.5;
+	return static_cast<uint8>(ResolveChapter1MoodProfile(ZoneMapId, bCleansed, bMoodRegionDominant));
+}
+
+void AAbyssZoneActor::ApplyChapter1Atmosphere(bool bLive)
+{
+	using namespace AbyssChapter1PresentationRules;
+	const EChapter1MoodProfile Profile = static_cast<EChapter1MoodProfile>(ResolveActiveChapter1MoodProfile());
+	if (Profile == EChapter1MoodProfile::Default)
+	{
+		return;
+	}
+	const FChapter1AtmosphereProfile Atmo = EvaluateChapter1Atmosphere(Profile);
+
+	FColor KeyBytes = AbyssWorldUtil::ColorFromRgb(Atmo.KeyLightRgb).ToFColor(/*bSRGB*/ true);
+	KeyBytes.A = 255;
+	SunColor = FLinearColor(KeyBytes);
+	AmbientFill = AbyssWorldUtil::ColorFromRgb(Atmo.AmbientFillRgb);
+	BaseMoodRimColor = AbyssWorldUtil::ColorFromRgb(Atmo.RimLightRgb);
+	RimColor = BaseMoodRimColor;
+
+	Mood.FogColor = AbyssWorldUtil::ColorFromRgb(Atmo.FogColorRgb);
+	Mood.FogDensity = Atmo.FogDensity;
+	Mood.FogMaxOpacity = Atmo.FogMaxOpacity;
+	Mood.VignetteAlpha = Atmo.VignetteAlpha;
+	Mood.Contrast = Atmo.Contrast;
+	Mood.Saturation = Atmo.Saturation;
+
+	BaseAtmosphereSunColor = SunColor;
+	BaseAtmosphereAmbientFill = AmbientFill;
+	BaseAtmosphereSunIntensityScale = Atmo.KeyLightIntensityScale;
+	BaseAtmosphereVignetteAlpha = Mood.VignetteAlpha;
+
+	if (Sun != nullptr)
+	{
+		Sun->SetLightFColor(KeyBytes);
+		Sun->SetIntensity(UE_PI * BaseAtmosphereSunIntensityScale);
+		const bool bVolumetricSun = AbyssQualityRules::UsesNextGenDesktop(QualityProfile.Tier, QualityProfile.bMobile);
+		Sun->SetVolumetricScatteringIntensity(bVolumetricSun ? Atmo.SunVolumetricScattering : 0.f);
+	}
+
+	if (bLive)
+	{
 		ApplyFog();
 		ApplySkyLight();
 		ApplyBreachRimOverlay();

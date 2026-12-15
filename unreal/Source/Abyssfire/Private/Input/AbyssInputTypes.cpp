@@ -76,6 +76,7 @@ const TCHAR* AbyssInputActionName(EAbyssInputAction Action)
 	case EAbyssInputAction::PanelSettings: return TEXT("IA_Panel_Settings");
 	case EAbyssInputAction::PanelPets: return TEXT("IA_Panel_Pets");
 	case EAbyssInputAction::PanelEmberTower: return TEXT("IA_Panel_EmberTower");
+	case EAbyssInputAction::ToggleCombatLog: return TEXT("IA_ToggleCombatLog");
 	case EAbyssInputAction::ToggleDebugHud: return TEXT("IA_ToggleDebugHud");
 	case EAbyssInputAction::Count: break;
 	}

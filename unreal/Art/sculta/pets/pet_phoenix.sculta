@@ -1,0 +1,25 @@
+# Abyssfire Ley-Beast Pet — Solar Ash-Phoenix (Pure-Rust Sculta-Pipe)
+# Radiant flame-plumed bird (~1.12m wingspan, ~0.78m tall) with solar crest and three trailing ember tail ribbons.
+
+_torso = sphere(0.15, segs=12, rings=8) | scale(0.85, 1.35, 1.15) | move(0, 0, 0.44)
+_neck = cyl(0.056, 0.18, segs=8) | rot(20, 0, 0) | move(0, 0.10, 0.62)
+_head = sphere(0.095, segs=10, rings=8) | scale(0.88, 1.15, 0.92) | move(0, 0.14, 0.72)
+_beak = cone(0.028, 0.004, 0.10, segs=6) | rot(94, 0, 0) | move(0, 0.25, 0.71)
+_crest1 = cone(0.028, 0.004, 0.18, segs=5) | rot(-48, 0, 0) | move(0, 0.06, 0.84)
+_crest2 = cone(0.022, 0.004, 0.15, segs=5) | rot(-62, -16, 0) | move(-0.04, 0.04, 0.81)
+_crest3 = cone(0.022, 0.004, 0.15, segs=5) | rot(-62, 16, 0) | move(0.04, 0.04, 0.81)
+
+_wing_l1 = box(0.30, 0.032, 0.24) | rot(0, -14, -10) | move(-0.24, -0.02, 0.52)
+_wing_l2 = box(0.28, 0.024, 0.16) | rot(0, -24, -18) | move(-0.48, -0.08, 0.56)
+_wing_r1 = box(0.30, 0.032, 0.24) | rot(0, 14, 10) | move(0.24, -0.02, 0.52)
+_wing_r2 = box(0.28, 0.024, 0.16) | rot(0, 24, 18) | move(0.48, -0.08, 0.56)
+
+_plume_c = box(0.075, 0.022, 0.46) | rot(-58, 0, 0) | move(0, -0.32, 0.24)
+_plume_l = box(0.055, 0.018, 0.40) | rot(-54, -14, 0) | move(-0.10, -0.28, 0.24)
+_plume_r = box(0.055, 0.018, 0.40) | rot(-54, 14, 0) | move(0.10, -0.28, 0.24)
+
+pet_mesh = (
+    _torso | add(_neck) | add(_head) | add(_beak) | add(_crest1) | add(_crest2) | add(_crest3)
+    | add(_wing_l1) | add(_wing_l2) | add(_wing_r1) | add(_wing_r2)
+    | add(_plume_c) | add(_plume_l) | add(_plume_r)
+) | mat("MI_AF_PBR_SK_Pet_Phoenix", color=(0.92, 0.42, 0.12), metallic=0.22, roughness=0.38)

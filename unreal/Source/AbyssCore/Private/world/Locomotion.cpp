@@ -500,7 +500,7 @@ bool HeroLocomotion::TickHold(double dtMs, double speedMul) {
     return true;
   }
 
-  // Direct-steer fast path: when line-of-walk to the continuous cursor is clear, steer directly in 360° without grid stairs.
+  // Direct-steer fast path: when line-of-walk to the continuous cursor is clear, steer directly in 360 deg without grid stairs.
   const double dtSec = dtMs / 1000.0;
   const double stepLen = (std::min)(dist, heroObj.GroundSpeedTilesPerSec() * speedMul * dtSec);
   if (stepLen > 1e-6 && HasLineOfWalk(*zone, hero, target)) {

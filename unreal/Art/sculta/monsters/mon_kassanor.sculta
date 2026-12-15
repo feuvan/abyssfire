@@ -1,0 +1,32 @@
+# Abyssfire Labyrinth Boss — Kassanor, the Abyssal Sovereign (Pure-Rust Sculta-Pipe)
+# Towering (~2.85m tall) crowned obsidian sovereign with 5-spire iron crown, wing-flanged pauldrons, tattered cape, and greatsword.
+
+_pelvis = box(0.68, 0.46, 0.36) | bevel("all", 0.05, segs=1) | move(0, 0, 1.14)
+_torso = box(0.96, 0.58, 0.92) | bevel("all", 0.08, segs=1) | move(0, 0, 1.76)
+_pauldron_l = cone(0.32, 0.06, 0.64, segs=6) | rot(0, -56, 0) | move(-0.74, 0, 2.24)
+_pauldron_r = cone(0.32, 0.06, 0.64, segs=6) | rot(0, 56, 0) | move(0.74, 0, 2.24)
+_cape = box(0.86, 0.06, 1.62) | rot(-12, 0, 0) | move(0, -0.38, 1.34)
+
+_head = sphere(0.20, segs=10, rings=8) | scale(0.92, 1.04, 1.18) | move(0, 0.04, 2.40)
+_crown_c = cone(0.055, 0.008, 0.42, segs=5) | move(0, 0.06, 2.74)
+_crown_l1 = cone(0.045, 0.008, 0.34, segs=5) | rot(0, -24, 0) | move(-0.14, 0.05, 2.68)
+_crown_r1 = cone(0.045, 0.008, 0.34, segs=5) | rot(0, 24, 0) | move(0.14, 0.05, 2.68)
+_crown_l2 = cone(0.040, 0.008, 0.28, segs=5) | rot(0, -44, 0) | move(-0.22, 0.02, 2.60)
+_crown_r2 = cone(0.040, 0.008, 0.28, segs=5) | rot(0, 44, 0) | move(0.22, 0.02, 2.60)
+
+_arm_l = cyl(0.14, 0.92, segs=8) | rot(18, -12, 0) | move(-0.66, 0.12, 1.62)
+_arm_r = cyl(0.14, 0.92, segs=8) | rot(24, 12, 0) | move(0.66, 0.16, 1.62)
+_blade = box(0.18, 1.72, 0.05) | bevel("all", 0.015, segs=1) | rot(16, 0, 0) | move(0.74, 1.12, 1.24)
+_guard = box(0.46, 0.08, 0.09) | move(0.74, 0.36, 1.04)
+
+_leg_l = cyl(0.16, 1.08, segs=8) | move(-0.24, 0, 0.56)
+_leg_r = cyl(0.16, 1.08, segs=8) | move(0.24, 0, 0.56)
+_boot_l = box(0.28, 0.44, 0.22) | bevel("all", 0.03, segs=1) | move(-0.24, 0.08, 0.11)
+_boot_r = box(0.28, 0.44, 0.22) | bevel("all", 0.03, segs=1) | move(0.24, 0.08, 0.11)
+
+mon_mesh = (
+    _pelvis | add(_torso) | add(_pauldron_l) | add(_pauldron_r) | add(_cape)
+    | add(_head) | add(_crown_c) | add(_crown_l1) | add(_crown_r1) | add(_crown_l2) | add(_crown_r2)
+    | add(_arm_l) | add(_arm_r) | add(_blade) | add(_guard)
+    | add(_leg_l) | add(_leg_r) | add(_boot_l) | add(_boot_r)
+) | mat("MI_AF_PBR_SK_Mon_Kassanor", color=(0.18, 0.12, 0.26), metallic=0.78, roughness=0.34)

@@ -345,7 +345,7 @@ TEST_SUITE("data") {
   TEST_CASE("C2 R1: the shipped table holds Chapters 1 and 2 and their conditional gates; FindChapter reads sub-dungeons") {
     const DataStore& d = test::RealData();
     const MonsterAiDef& ai = d.Monsters().ai;
-    REQUIRE(ai.chapters.size() == 4);  // Ch1-Ch4 chapter rows (M5 parity)
+    REQUIRE(ai.chapters.size() == 5);  // Full 5-act campaign chapter rows (Ch1-Ch5)
     const ChapterDef& row = ai.chapters[0];
     // The values M7, the finale and the dawn read before the table existed (Chapter 1's pins do not move).
     CHECK(row.zone == test::ch1::kZone);
@@ -377,28 +377,34 @@ TEST_SUITE("data") {
     }
     CHECK(d.FindChapter("anvil_mountains") != nullptr);
     CHECK(d.FindChapter("scorching_desert") != nullptr);
+    CHECK(d.FindChapter("abyss_rift") != nullptr);
     CHECK(d.FindChapter("no_such_zone") == nullptr);
     CHECK(ai.IsAnyStoryBoss(test::ch1::kStoryBoss));
     CHECK(ai.IsAnyStoryBoss(kCh2Boss));
     CHECK(ai.IsAnyStoryBoss("mountain_troll"));
     CHECK(ai.IsAnyStoryBoss("phoenix"));
+    CHECK(ai.IsAnyStoryBoss("demon_lord"));
     // [R4] defaults: 16 tiles, 5 s (monster_ai.json port.dormantRespawn).
     CHECK(ai.dormantRespawnHeroFartherThan == 16);
     CHECK(ai.dormantRespawnRetryMs == 5000);
-    // Both sealed gates carry conditional openWhen flags (Ch1 dawn -> Ch2, Ch2 dawn -> Ch3-5).
+    // All four inter-chapter sealed gates carry conditional openWhen dawn flags (Ch1->Ch2->Ch3->Ch4->Ch5).
     const WorldConstants& wc = d.World().constants;
-    REQUIRE(wc.sealedGates.size() == 2);
+    REQUIRE(wc.sealedGates.size() == 4);
     CHECK(wc.sealedGates[0].exitTo == kCh2Zone);
     CHECK(wc.sealedGates[0].hasOpenWhen);
     CHECK(wc.sealedGates[1].exitTo == "anvil_mountains");
     CHECK(wc.sealedGates[1].hasOpenWhen);
+    CHECK(wc.sealedGates[2].exitTo == "scorching_desert");
+    CHECK(wc.sealedGates[2].hasOpenWhen);
+    CHECK(wc.sealedGates[3].exitTo == "abyss_rift");
+    CHECK(wc.sealedGates[3].hasOpenWhen);
     CHECK(wc.SealedGateTo(kCh2Zone) == &wc.sealedGates[0]);
     CHECK(wc.SealedGateTo(kCh1Zone) == nullptr);
   }
 
   TEST_CASE("C2 R1: a second chapter loads; the questArea fix and the boss wind-up floor read its row") {
     const DataStore& d = test::RealData();
-    REQUIRE(d.Monsters().ai.chapters.size() == 4);
+    REQUIRE(d.Monsters().ai.chapters.size() == 5);
     const ChapterDef* ch2 = d.FindChapter(kCh2Zone);
     REQUIRE(ch2 != nullptr);
     CHECK(ch2->storyBossId == kCh2Boss);

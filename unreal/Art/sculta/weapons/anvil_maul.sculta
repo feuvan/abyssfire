@@ -1,0 +1,14 @@
+# Abyssfire Ch3 Boss Weapon — Gorm's Anvil Maul (Pure-Rust Sculta-Pipe)
+# Heavy chained iron war-maul (~1.85m long) with twin anvil strike faces and glowing slag core.
+
+_pommel = sphere(0.08, segs=10, rings=8) | move(0, 0, -0.32)
+_haft = cyl(0.042, 1.48, segs=10) | move(0, 0, 0.42)
+_collar = cyl(0.088, 0.16, segs=8) | move(0, 0, 1.12)
+_head_core = box(0.56, 0.34, 0.38) | bevel("all", 0.04, segs=1) | move(0, 0, 1.32)
+_face_l = box(0.10, 0.40, 0.44) | bevel("all", 0.02, segs=1) | move(-0.32, 0, 1.32)
+_face_r = box(0.10, 0.40, 0.44) | bevel("all", 0.02, segs=1) | move(0.32, 0, 1.32)
+_spike = cone(0.075, 0.012, 0.24, segs=6) | move(0, 0, 1.62)
+
+weapon_mesh = (
+    _pommel | add(_haft) | add(_collar) | add(_head_core) | add(_face_l) | add(_face_r) | add(_spike)
+) | mat("MI_AF_PBR_SM_MonWeapon_AnvilMaul", color=(0.24, 0.20, 0.18), metallic=0.88, roughness=0.38)

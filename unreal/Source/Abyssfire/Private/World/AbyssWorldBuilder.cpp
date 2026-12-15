@@ -3,6 +3,8 @@
 #include "Abyssfire.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -34,7 +36,9 @@
 #include "abyss/data/UiData.h"
 #include "abyss/items/Inventory.h"
 #include "abyss/items/Item.h"
+#include "abyss/quests/Dialogue.h"
 #include "abyss/quests/QuestGuide.h"
+#include "abyss/quests/QuestWorld.h"
 #include "abyss/sim/Events.h"
 #include "abyss/sim/Snapshot.h"
 
@@ -55,10 +59,12 @@
 #include "Input/AbyssInputSubsystem.h"
 #include "Platform/AbyssPlatform.h"
 #include "Platform/AbyssSettings.h"
+#include "Vfx/AbyssCombatSpectacleRules.h"
 #include "Vfx/AbyssTelegraphs.h"
 #include "Vfx/AbyssVfxSystem.h"
 #include "World/AbyssArtManifest.h"
 #include "World/AbyssAssetLibrary.h"
+#include "World/AbyssChapter1PresentationRules.h"
 #include "World/AbyssQualityRules.h"
 #include "World/AbyssSetPieceRules.h"
 #include "World/AbyssSubDungeonRules.h"
@@ -334,6 +340,7 @@ void UAbyssWorldBuilder::Deinitialize()
 		HelperActor->Destroy();
 		HelperActor = nullptr;
 	}
+	ExitTitleDiorama();
 	TargetRing = nullptr;
 	GuideArrow = nullptr;
 	WorldUi.Reset();
@@ -744,6 +751,7 @@ void UAbyssWorldBuilder::BuildZone(const abyss::Snapshot& Snap)
 	EnsureCameraRig();
 	EnsureHelpers();
 	EnsureThemeParents();
+	ExitTitleDiorama();
 	if (ZoneActor != nullptr)
 	{
 		ZoneActor->ClearZone();
@@ -2495,6 +2503,36 @@ void UAbyssWorldBuilder::UpdateCamera(const abyss::Snapshot& Snap, float RealDel
 			}
 		}
 	}
+	// Immersive v0.40: intimate 3D dialogue camera dolly whenever talking to an NPC or reading an NPC quest card.
+	bool bDialogueCam = false;
+	FVector DialogueNpcFocus = HeroFocus;
+	if (!Snap.cinematic && !bStoryFocusActive)
+	{
+		std::string ActiveNpcId;
+		if (Snap.dialogue != nullptr && Snap.dialogue->open && !Snap.dialogue->npcId.empty())
+		{
+			ActiveNpcId = Snap.dialogue->npcId;
+		}
+		else if (Snap.questCard != nullptr && Snap.questCard->open && !Snap.questCard->npcId.empty())
+		{
+			ActiveNpcId = Snap.questCard->npcId;
+		}
+		if (!ActiveNpcId.empty())
+		{
+			for (const abyss::NpcView& Npc : Snap.npcs)
+			{
+				if (Npc.npcId == ActiveNpcId)
+				{
+					const AAbyssCharacterActor* NpcActor = FindCharacter(Npc.id);
+					DialogueNpcFocus = (NpcActor != nullptr ? NpcActor->GetActorLocation() : GroundAt(Npc.pos))
+						+ FVector(0.0, 0.0, FocusZ);
+					bDialogueCam = true;
+					break;
+				}
+			}
+		}
+	}
+	CameraRig->SetDialogueFocus(bDialogueCam, HeroFocus, DialogueNpcFocus);
 	CameraRig->SetBossFramingActive(Snap.bossBar.show || !Snap.arenas.empty());
 	CameraRig->UpdateRig(RealDelta, HeroFocus, true);
 	// P10 / P14: the sun's CSM distance and the fog start follow the zoom (re-fitted past 2 %); look cvars apply live.
@@ -2596,10 +2634,17 @@ void UAbyssWorldBuilder::UpdateSelectionRims(const abyss::Snapshot& Snap)
 		}
 	}
 	RimmedCharacters.Reset();
+	const bool bHeroRimElevated = Snap.hero.inCombat
+		|| Snap.hero.target != abyss::kNoEntity
+		|| Snap.hero.indicator != abyss::kNoEntity;
 	for (const TPair<uint32, EAbyssSelectionRim>& Entry : Wanted)
 	{
 		if (AAbyssCharacterActor* Actor = FindCharacter(Entry.Key))
 		{
+			if (Entry.Value == EAbyssSelectionRim::Hero)
+			{
+				Actor->SetHeroRimElevated(bHeroRimElevated);
+			}
 			Actor->SetSelectionRim(Entry.Value);
 			RimmedCharacters.Add(Entry.Key);
 		}
@@ -2676,8 +2721,11 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 {
 	const float RealDelta = static_cast<float>(FMath::Clamp(Frame.RealDeltaMs / 1000.0, 0.0, 0.25));
 	const float VisualDelta = RealDelta * FMath::Max(0.f, Frame.VisualTimeDilation);
+	const double PrevTimeSec = TimeSec;
 	TimeSec += RealDelta;
 	LastFrame = Frame;
+	CachedHeroWeaponArchetype = Snap.hero.weaponArchetype;
+	CachedZoneMapId = Snap.zone.mapId;
 	if (HitSlotsFrame != Frame.FrameNumber)
 	{
 		HitSlots.Reset();
@@ -2786,6 +2834,7 @@ void UAbyssWorldBuilder::SyncFrame(const abyss::Snapshot& Snap, const FAbyssFram
 	{
 		Telegraphs->Tick(Frame, Snap);
 	}
+	TickCampMicroLife(Snap, PrevTimeSec, TimeSec);
 	if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 	{
 		Vfx->Tick(VisualDelta, Frame, Snap);
@@ -2865,6 +2914,68 @@ void UAbyssWorldBuilder::HandleCuePlayed(FName CueId)
 		TArray<FName, TInlineAllocator<4>> Recipes;
 		Spot.GetRecipes(Recipes);
 		Vfx->PlayFirst(Recipes, Context);
+	}
+}
+
+void UAbyssWorldBuilder::TickCampMicroLife(const abyss::Snapshot& Snap, double PrevTimeSec, double NowTimeSec)
+{
+	if (Snap.cinematic || Snap.frozen || ZoneActor == nullptr || !bZoneBuilt || NowTimeSec <= PrevTimeSec)
+	{
+		return;
+	}
+	UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this);
+	if (Vfx == nullptr)
+	{
+		return;
+	}
+	constexpr double MaxRangeSqTiles = 14.0 * 14.0;
+	constexpr int32 MaxBurstsPerFrame = 2;
+	int32 BurstsEmitted = 0;
+	for (const abyss::NpcView& Npc : Snap.npcs)
+	{
+		if (BurstsEmitted >= MaxBurstsPerFrame)
+		{
+			break;
+		}
+		const double Dx = Npc.pos.x - Snap.hero.pos.x;
+		const double Dy = Npc.pos.y - Snap.hero.pos.y;
+		if ((Dx * Dx + Dy * Dy) > MaxRangeSqTiles)
+		{
+			continue;
+		}
+		AAbyssCharacterActor* Actor = FindCharacter(Npc.id);
+		if (Actor == nullptr || Actor->IsHidden())
+		{
+			continue;
+		}
+		const bool bBlacksmith = AbyssCombatSpectacleRules::IsBlacksmithNpcId(Npc.npcId);
+		const AbyssCombatSpectacleRules::FLivingCampPulse Pulse = AbyssCombatSpectacleRules::EvaluateCampMicroLife(
+			CachedZoneMapId, bBlacksmith, NowTimeSec, PrevTimeSec, static_cast<int32_t>(Npc.id));
+		if (Pulse.bEmitAnvilSparks && !Npc.talking && BurstsEmitted < MaxBurstsPerFrame)
+		{
+			FAbyssVfxContext Context;
+			Context.Origin = Context.Target = Context.Point = Actor->GetActorLocation();
+			Context.OriginActor = Actor;
+			Vfx->Play(FName(TEXT("npc.FX_HammerStrike")), Context);
+			++BurstsEmitted;
+		}
+		if (Pulse.bEmitColdBreath && BurstsEmitted < MaxBurstsPerFrame)
+		{
+			const FVector2D Facing2D = Npc.heroNear
+				? AbyssWorldBuilderPrivate::DirectionTo(Npc.pos, Snap.hero.pos)
+				: AbyssWorldBuilderPrivate::ToFlat(Npc.facing).GetSafeNormal();
+			const FVector2D BlowDir = Facing2D.IsNearlyZero() ? FVector2D(1.0, 0.0) : Facing2D;
+			const FVector MouthPos = Actor->GetAnchorLocation(EAbyssAnchor::Head)
+				+ FVector(BlowDir.X * 16.0, BlowDir.Y * 16.0, -8.0);
+			FAbyssVfxContext Context;
+			Context.Origin = Context.Target = Context.Point = MouthPos;
+			Context.Blow = BlowDir;
+			Context.bHasColor = true;
+			Context.Color = AbyssWorldUtil::ColorFromRgb(Pulse.BreathColorRgb);
+			Vfx->PlayRuntimeRecipe(FName(TEXT("runtime.camp.cold_breath")),
+				AbyssCombatSpectacleRules::ColdBreathRecipeJson(), Context);
+			++BurstsEmitted;
+		}
 	}
 }
 
@@ -3016,23 +3127,48 @@ void UAbyssWorldBuilder::HandlePotionDropped(const abyss::EvPotionDropped& Event
 void UAbyssWorldBuilder::HandleHit(const abyss::EvHit& Event)
 {
 	HitSlots.Add(Event.target, Event.numberSlot);
-	// Directional camera strike kick on hero heavy hits, crits, and killing blows.
-	if (CameraRig != nullptr && bCameraShakeEnabled && Event.source == abyss::kHeroEntityId
-		&& (Event.crit || Event.killed || Event.weight == abyss::HitWeight::Heavy))
+	// Immersive v0.40: weapon-archetype kinesthetics (archetype-tuned directional kick, heavy-weapon hit-stop,
+	// and biome-matched ground impact shockwave dust/snow/sand/ash).
+	if (Event.source != abyss::kHeroEntityId)
 	{
-		const AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId);
-		const AAbyssCharacterActor* Target = FindCharacter(Event.target);
-		if (Hero != nullptr && Target != nullptr)
+		return;
+	}
+	const bool bHeavy = Event.weight == abyss::HitWeight::Heavy;
+	const AbyssCombatSpectacleRules::FWeaponKinesthetics Kin = AbyssCombatSpectacleRules::EvaluateWeaponKinesthetics(
+		CachedHeroWeaponArchetype, Event.crit, bHeavy, Event.killed);
+	const bool bBigImpact = Event.crit || Event.killed || bHeavy;
+	AAbyssCharacterActor* Hero = FindCharacter(abyss::kHeroEntityId);
+	AAbyssCharacterActor* Target = FindCharacter(Event.target);
+	if (Hero == nullptr || Target == nullptr)
+	{
+		return;
+	}
+	const FVector TargetPos = Target->GetActorLocation();
+	const FVector HeroPos = Hero->GetActorLocation();
+	const FVector2D HitDir(TargetPos.X - HeroPos.X, TargetPos.Y - HeroPos.Y);
+	if (CameraRig != nullptr && bCameraShakeEnabled && (bBigImpact || Kin.CameraKickCm >= 34.f) && !HitDir.IsNearlyZero())
+	{
+		CameraRig->AddDirectionalKick(HitDir, Kin.CameraKickCm, Kin.CameraKickSec);
+	}
+	if (bBigImpact && Kin.HitStopMs > 0.f)
+	{
+		Hero->ApplyHitStop(Kin.HitStopMs);
+		Target->ApplyHitStop(Kin.HitStopMs);
+	}
+	if (Kin.GroundDustRadiusCm > 0.f && (bBigImpact || Kin.CameraKickCm >= 34.f))
+	{
+		if (UAbyssVfxSystem* Vfx = UAbyssVfxSystem::Get(this))
 		{
-			const FVector TargetPos = Target->GetActorLocation();
-			const FVector HeroPos = Hero->GetActorLocation();
-			const FVector2D HitDir(TargetPos.X - HeroPos.X, TargetPos.Y - HeroPos.Y);
-			if (!HitDir.IsNearlyZero())
-			{
-				const float Amp = Event.killed ? 38.f : (Event.weight == abyss::HitWeight::Heavy ? 32.f : 24.f);
-				const float Dur = Event.killed ? 0.22f : 0.16f;
-				CameraRig->AddDirectionalKick(HitDir, Amp, Dur);
-			}
+			FAbyssVfxContext Context;
+			Context.Origin = HeroPos;
+			Context.Target = Context.Point = TargetPos;
+			Context.Blow = HitDir.IsNearlyZero() ? FVector2D(1.0, 0.0) : HitDir.GetSafeNormal();
+			Context.RadiusCm = Kin.GroundDustRadiusCm;
+			Context.bHasColor = true;
+			Context.Color = AbyssWorldUtil::ColorFromRgb(
+				AbyssCombatSpectacleRules::EvaluateBiomeShockwaveColor(CachedZoneMapId));
+			Vfx->PlayRuntimeRecipe(FName(TEXT("runtime.hit.biome_shockwave")),
+				AbyssCombatSpectacleRules::BiomeShockwaveRecipeJson(), Context);
 		}
 	}
 }
@@ -3184,6 +3320,14 @@ void UAbyssWorldBuilder::HandleQuestUpdate(const abyss::EvQuestUpdate& Event)
 	if (Event.kind == abyss::EvQuestUpdate::Kind::TurnedIn)
 	{
 		StoryNpcHolds->Rules.Expect(Data->Story(), abyss::StoryTriggerOn::QuestTurnedIn, Event.questId, TimeSec);
+		// Immersive v0.40: turning in a main quest in Knellwatch resonates the keep's bell frame.
+		if (const abyss::QuestDef* Quest = Data->FindQuest(Event.questId))
+		{
+			if (Quest->category == abyss::QuestCategory::Main && CachedZoneMapId == "emerald_plains")
+			{
+				HandleCuePlayed(FName(TEXT("bell_toll")));
+			}
+		}
 	}
 	else if (Event.kind == abyss::EvQuestUpdate::Kind::Accepted)
 	{
@@ -4624,4 +4768,211 @@ void UAbyssWorldBuilder::DestroyEchoes()
 		}
 	}
 	Echoes.Reset();
+}
+
+// =====================================================================================================================
+// Immersive v0.40: Living 3D Title Screen Diorama & Class-Select Hero Preview
+// =====================================================================================================================
+
+void UAbyssWorldBuilder::ExitTitleDiorama()
+{
+	bTitleDioramaActive = false;
+	if (TitlePreviewHero != nullptr)
+	{
+		TitlePreviewHero->Destroy();
+		TitlePreviewHero = nullptr;
+	}
+	TitleHearthLight = nullptr;
+	if (TitleDioramaActor != nullptr)
+	{
+		TitleDioramaActor->Destroy();
+		TitleDioramaActor = nullptr;
+	}
+}
+
+void UAbyssWorldBuilder::SetTitlePreviewClass(abyss::ClassId Class, bool bShowHero)
+{
+	const bool bChanged = (TitlePreviewClass != Class) || (bTitleHeroWanted != bShowHero);
+	TitlePreviewClass = Class;
+	bTitleHeroWanted = bShowHero;
+	if (!bChanged && (!bShowHero || TitlePreviewHero != nullptr))
+	{
+		return;
+	}
+	if (!bTitleDioramaActive)
+	{
+		return;
+	}
+	if (!bShowHero)
+	{
+		if (TitlePreviewHero != nullptr)
+		{
+			TitlePreviewHero->SetActorHiddenInGame(true);
+		}
+		return;
+	}
+	UWorld* OwningWorld = GetWorld();
+	UAbyssAssetLibrary* Assets = GetAssets();
+	const abyss::DataStore* Data = GetData();
+	if (OwningWorld == nullptr || Assets == nullptr || Data == nullptr)
+	{
+		return;
+	}
+	if (TitlePreviewHero != nullptr)
+	{
+		TitlePreviewHero->Destroy();
+		TitlePreviewHero = nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	TitlePreviewHero = OwningWorld->SpawnActor<AAbyssCharacterActor>(AAbyssCharacterActor::StaticClass(),
+		FVector(-95.0, -45.0, 0.0), FRotator::ZeroRotator, Params);
+	if (TitlePreviewHero == nullptr)
+	{
+		return;
+	}
+	const std::string ClassName(abyss::EnumName(Class));
+	FAbyssCharacterSetup Setup;
+	Setup.Id = abyss::kHeroEntityId;
+	Setup.Kind = abyss::EntityKind::Hero;
+	Setup.DefId = AbyssText::ToFString(ClassName);
+	Setup.ArtId = AbyssText::ToFString("hero_" + ClassName);
+	Setup.Art = ResolveCharacterArt(abyss::EntityKind::Hero, ClassName, "hero_" + ClassName, NAME_None);
+	Setup.VisualScale = 1.12f;
+	Setup.AnimTiming = &Data->Combat().anim;
+	FillRigSetup(abyss::HeroRig(Class), Setup);
+	TitlePreviewHero->InitCharacter(Setup, *Assets);
+	TitlePreviewHero->SetShadowMode(/*bBlob*/ true, /*bCastDynamic*/ false);
+	TitlePreviewHero->SnapTo(FVector(-95.0, -45.0, 0.0), FVector2D(0.75, 0.66).GetSafeNormal());
+	abyss::EvPlayAnim RiseEv;
+	RiseEv.entity = abyss::kHeroEntityId;
+	RiseEv.action = abyss::AnimAction::Rise;
+	RiseEv.durationMs = 900.0;
+	TitlePreviewHero->OnPlayAnim(RiseEv, LastFrame);
+}
+
+void UAbyssWorldBuilder::TickTitleDiorama(float RealDeltaSec)
+{
+	UWorld* OwningWorld = GetWorld();
+	UAbyssAssetLibrary* Assets = GetAssets();
+	if (OwningWorld == nullptr || !OwningWorld->HasBegunPlay() || Assets == nullptr)
+	{
+		return;
+	}
+	EnsureCameraRig();
+	if (CameraRig == nullptr)
+	{
+		return;
+	}
+	if (!bTitleDioramaActive)
+	{
+		bTitleDioramaActive = true;
+		TitleDioramaClockSec = 0.0;
+
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		TitleDioramaActor = OwningWorld->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+		if (TitleDioramaActor != nullptr)
+		{
+			USceneComponent* Root = NewObject<USceneComponent>(TitleDioramaActor, TEXT("DioramaRoot"));
+			Root->SetMobility(EComponentMobility::Movable);
+			TitleDioramaActor->SetRootComponent(Root);
+			Root->RegisterComponent();
+
+			auto AttachProp = [this, Assets, Root](const TCHAR* CompName, TConstArrayView<FName> Ids,
+				const FVector& Loc, float YawDeg, const FVector& Scale)
+			{
+				const FAbyssArtAsset* Art = Assets->GetManifest().ResolveFirst(Ids, 0u, FName(TEXT("march")));
+				UStaticMesh* Mesh = (Art != nullptr && !Art->IsSkeletal()) ? Assets->LoadStaticMesh(*Art) : nullptr;
+				if (Mesh == nullptr)
+				{
+					return;
+				}
+				UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(TitleDioramaActor, CompName);
+				Comp->SetMobility(EComponentMobility::Movable);
+				Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Comp->SetCastShadow(false);
+				Comp->SetStaticMesh(Mesh);
+				Comp->SetRelativeLocation(Loc);
+				Comp->SetRelativeRotation(FRotator(0.f, YawDeg, 0.f));
+				Comp->SetRelativeScale3D(Scale);
+				Comp->SetupAttachment(Root);
+				Comp->RegisterComponent();
+			};
+
+			// Subtle obsidian ground plane under the hearth
+			if (UStaticMesh* FloorMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+			{
+				UStaticMeshComponent* Ground = NewObject<UStaticMeshComponent>(TitleDioramaActor, TEXT("DioramaGround"));
+				Ground->SetMobility(EComponentMobility::Movable);
+				Ground->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Ground->SetCastShadow(false);
+				Ground->SetStaticMesh(FloorMesh);
+				Ground->SetRelativeLocation(FVector(0.0, 0.0, -5.0));
+				Ground->SetRelativeScale3D(FVector(18.f, 18.f, 0.1f));
+				Ground->SetupAttachment(Root);
+				Ground->RegisterComponent();
+			}
+
+			// Knellwatch hearth campfire + bell frame silhouette
+			const FName FireIds[] = { FName(TEXT("camp_campfire")), FName(TEXT("decor_camp_campfire")), FName(TEXT("campfire")) };
+			AttachProp(TEXT("DioramaCampfire"), FireIds, FVector(0.0, 0.0, 0.0), 0.f, FVector(1.15f));
+
+			const FName BellIds[] = { FName(TEXT("setpiece_knellwatch_bell")), FName(TEXT("setpiece_bell_frame")), FName(TEXT("camp_banner")) };
+			AttachProp(TEXT("DioramaBellFrame"), BellIds, FVector(185.0, 145.0, 0.0), -130.f, FVector(1.05f));
+
+			// Cool ash-slate dusk key light
+			UDirectionalLightComponent* DuskKey = NewObject<UDirectionalLightComponent>(TitleDioramaActor, TEXT("DioramaKeyLight"));
+			DuskKey->SetMobility(EComponentMobility::Movable);
+			DuskKey->SetCastShadows(false);
+			DuskKey->SetRelativeRotation(FRotator(-38.f, 135.f, 0.f));
+			DuskKey->SetLightColor(AbyssWorldUtil::ColorFromRgb(0x9EAEC4u), /*bSRGB*/ true);
+			DuskKey->SetIntensity(1.35f);
+			DuskKey->SetupAttachment(Root);
+			DuskKey->RegisterComponent();
+
+			// Warm flickering Knellwatch hearth light (<= 145 cd)
+			TitleHearthLight = NewObject<UPointLightComponent>(TitleDioramaActor, TEXT("DioramaHearthLight"));
+			TitleHearthLight->SetMobility(EComponentMobility::Movable);
+			TitleHearthLight->SetIntensityUnits(ELightUnits::Candelas);
+			TitleHearthLight->bUseInverseSquaredFalloff = true;
+			TitleHearthLight->SetCastShadows(false);
+			TitleHearthLight->SetAttenuationRadius(780.f);
+			TitleHearthLight->SetLightColor(AbyssWorldUtil::ColorFromRgb(0xFF7D2Eu), /*bSRGB*/ true);
+			TitleHearthLight->SetIntensity(95.f);
+			TitleHearthLight->SetRelativeLocation(FVector(0.0, 0.0, 88.0));
+			TitleHearthLight->SetupAttachment(Root);
+			TitleHearthLight->RegisterComponent();
+		}
+		if (bTitleHeroWanted)
+		{
+			SetTitlePreviewClass(TitlePreviewClass, true);
+		}
+	}
+
+	const float ClampedDt = FMath::Clamp(RealDeltaSec, 0.f, 0.1f);
+	TitleDioramaClockSec += static_cast<double>(ClampedDt);
+
+	if (TitleHearthLight != nullptr)
+	{
+		const float Flicker = AbyssChapter1PresentationRules::EvaluateHearthFlicker(TitleDioramaClockSec, 0.5);
+		TitleHearthLight->SetIntensity(FMath::Clamp(95.f * Flicker, 0.f, AbyssChapter1PresentationRules::HardCandelaCeiling));
+	}
+	if (TitlePreviewHero != nullptr && !TitlePreviewHero->IsHidden())
+	{
+		FAbyssCharacterFrame HeroFrame;
+		HeroFrame.Location = FVector(-95.0, -45.0, 0.0);
+		HeroFrame.Facing = FVector2D(0.75, 0.66).GetSafeNormal();
+		HeroFrame.CameraYawDeg = CameraRig->GetYawDegrees();
+		HeroFrame.bAlive = true;
+		TitlePreviewHero->PresentFrame(HeroFrame, LastFrame, ClampedDt, ClampedDt);
+	}
+	// Slow cinematic orbit around the Knellwatch hearth (or tighter framing during Class Select)
+	const float OrbitYaw = 42.f + 9.f * FMath::Sin(static_cast<float>(TitleDioramaClockSec * 0.14));
+	const FVector FocusPt = bTitleHeroWanted ? FVector(-40.0, -15.0, 82.0) : FVector(25.0, 20.0, 72.0);
+	const float DistCm = bTitleHeroWanted ? 430.f : 560.f;
+	const float Pitch = bTitleHeroWanted ? -18.f : -22.f;
+	CameraRig->SetTitleDioramaView(FocusPt, OrbitYaw, Pitch, DistCm, 38.f);
 }

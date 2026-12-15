@@ -134,6 +134,7 @@ namespace
 		EAbyssInputAction::PanelSettings,
 		EAbyssInputAction::PanelPets,
 		EAbyssInputAction::PanelEmberTower,
+		EAbyssInputAction::ToggleCombatLog,
 		EAbyssInputAction::ToggleDebugHud,
 	};
 }
@@ -818,6 +819,15 @@ void AAbyssPlayerController::HandleAbyssActionStarted(EAbyssInputAction Action)
 				TowerRequest.Device = Device;
 				InputSubsystem->RouteUiRequest(TowerRequest);
 			}
+		}
+		return;
+	case EAbyssInputAction::ToggleCombatLog:
+		if (InputSubsystem != nullptr)
+		{
+			FAbyssUiInputRequest LogRequest;
+			LogRequest.Kind = EAbyssUiRequest::ToggleCombatLog;
+			LogRequest.Device = Device;
+			InputSubsystem->RouteUiRequest(LogRequest);
 		}
 		return;
 	default:

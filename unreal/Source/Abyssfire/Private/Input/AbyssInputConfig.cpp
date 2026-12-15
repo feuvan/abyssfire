@@ -155,6 +155,7 @@ void UAbyssInputConfig::Build()
 		MapPlainKey(Kbm, EAbyssInputAction::PanelSettings, EKeys::O);
 		MapPlainKey(Kbm, EAbyssInputAction::PanelPets, EKeys::P);
 		MapPlainKey(Kbm, EAbyssInputAction::PanelEmberTower, EKeys::H);
+		MapPlainKey(Kbm, EAbyssInputAction::ToggleCombatLog, EKeys::L);
 	}
 
 	// ---- gamepad (save-ui-input 5.5 web layout + world 7.4 + P13) ----

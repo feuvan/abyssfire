@@ -232,4 +232,116 @@ namespace AbyssHudRules
 	{
 		return bBossBarVisible && TargetEntity != abyss::kNoEntity && TargetEntity == BossMonster;
 	}
+
+	// =================================================================================================================
+	// Immersive v0.40: Zero-clutter combat log, unified top-center bar layout, HUD breathing, dialogue camera framing
+	// =================================================================================================================
+
+	inline constexpr float Clamp01(float Value)
+	{
+		return Value < 0.f ? 0.f : (Value > 1.f ? 1.f : Value);
+	}
+
+	/** Desktop and touch both default to the frameless auto-fading combat feed; hotkey [L] opens the full history drawer. */
+	inline constexpr bool CombatLogDefaultExpanded(bool /*bTouch*/)
+	{
+		return false;
+	}
+
+	/**
+	 * Line alpha for the combat log feed:
+	 * - Expanded drawer: up to 8 lines with gentle age taper (>= 0.55).
+	 * - Collapsed desktop toast feed: 3 newest lines stay crisp for 4.0 s then fade out cleanly by 6.0 s.
+	 * - Collapsed touch feed: 3 newest lines over 12.0 s (preserving touch readability).
+	 */
+	inline float CombatLogLineAlpha(bool bExpanded, bool bTouch, int32_t IndexFromNewest, double AgeSec)
+	{
+		if (IndexFromNewest < 0)
+		{
+			return 0.f;
+		}
+		if (bExpanded)
+		{
+			const float Taper = 1.f - static_cast<float>(IndexFromNewest) * 0.07f;
+			return Taper < 0.55f ? 0.55f : Taper;
+		}
+		if (IndexFromNewest >= 3)
+		{
+			return 0.f;
+		}
+		static constexpr float Weights[3] = { 0.95f, 0.78f, 0.58f };
+		const double TotalSec = bTouch ? 12.0 : 6.0;
+		const double FadeSpanSec = bTouch ? 3.0 : 2.0;
+		const float Fade = Clamp01(static_cast<float>((TotalSec - AgeSec) / FadeSpanSec));
+		return Fade * Weights[IndexFromNewest];
+	}
+
+	struct FTopCenterBarLayout
+	{
+		float BossBarY = 12.f;
+		float TargetFrameY = 10.f;
+	};
+
+	/**
+	 * Unified top-center bar placement (720p design coordinates):
+	 * - Boss active: BossBar claims top-center at Y = 12 (no empty 48 px gap); if targeting a non-boss add, TargetFrame
+	 *   docks neatly underneath at Y = 86 without colliding with the BossBar's epithet.
+	 * - Normal combat: TargetFrame sits cleanly at Y = 10.
+	 */
+	inline FTopCenterBarLayout EvaluateTopCenterBarLayout(bool bBossBarVisible, bool bTargetVisible)
+	{
+		FTopCenterBarLayout Out;
+		Out.BossBarY = 12.f;
+		Out.TargetFrameY = (bBossBarVisible && bTargetVisible) ? 86.f : 10.f;
+		return Out;
+	}
+
+	/**
+	 * Ambient HUD breathing for peripheral chrome (DodgePlate, InfoPlate, etc.):
+	 * - Active dialogue / quest card: dims cleanly to 0.18 so the zoomed-in 3D conversation takes center stage.
+	 * - In combat or recent activity (< 6 s): crisp 1.00.
+	 * - Calm exploration (> 6 s idle out-of-combat): gently recedes to 0.52 over 2 s.
+	 */
+	inline float EvaluateAmbientHudAlpha(bool bInCombat, double CalmSec, bool bDialogueOpen)
+	{
+		if (bDialogueOpen)
+		{
+			return 0.18f;
+		}
+		if (bInCombat || CalmSec <= 6.0)
+		{
+			return 1.f;
+		}
+		const float T = Clamp01(static_cast<float>((CalmSec - 6.0) / 2.0));
+		return 1.f - 0.48f * T;
+	}
+
+	struct FDialogueCameraPlan
+	{
+		double FocusX = 0.0;
+		double FocusY = 0.0;
+		double FocusZ = 0.0;
+		float ZoomFactor = 0.72f;
+		float PitchDeg = -36.f;
+	};
+
+	/**
+	 * Computes an intimate 3D dialogue camera focus between Hero and NPC, shifted slightly along camera ground-right
+	 * so both characters stand clearly framed on the left/center while the dialogue panel docks on the lower-right.
+	 */
+	inline FDialogueCameraPlan EvaluateDialogueCameraPlan(
+		double HeroX, double HeroY, double HeroZ,
+		double NpcX, double NpcY, double NpcZ,
+		double CamRightX, double CamRightY)
+	{
+		constexpr double NpcWeight = 0.58;
+		constexpr double RightLeadCm = 52.0;
+		FDialogueCameraPlan Plan;
+		Plan.FocusX = HeroX + (NpcX - HeroX) * NpcWeight + CamRightX * RightLeadCm;
+		Plan.FocusY = HeroY + (NpcY - HeroY) * NpcWeight + CamRightY * RightLeadCm;
+		Plan.FocusZ = HeroZ + (NpcZ - HeroZ) * NpcWeight + 18.0;
+		Plan.ZoomFactor = 0.72f;
+		Plan.PitchDeg = -36.f;
+		return Plan;
+	}
 }

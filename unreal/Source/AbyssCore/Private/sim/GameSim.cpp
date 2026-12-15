@@ -468,7 +468,7 @@ int32_t GameSim::Frame(double realDtMs) {
   }
   AdvanceRealTime(realDtMs);
   // Skip full Snapshot rebuild on 0-step interpolated frames (e.g. 50% of frames on 120 Hz displays) when no sim step,
-  // event, frozen UI command, or cinematic beat needs a fresh copy — update interpolationAlpha and clock fields only.
+  // event, frozen UI command, or cinematic beat needs a fresh copy -- update interpolationAlpha and clock fields only.
   const bool needFullSnapshot = !s.snapshotBuilt || steps > 0 || frozenStepped || !s.events.Items().empty()
                                 || !s.hasSession || (s.story != nullptr && s.story->IsCinematic());
   if (needFullSnapshot) {

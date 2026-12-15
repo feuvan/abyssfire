@@ -363,6 +363,20 @@ export const CUTSCENES: Record<string, Cutscene> = {
       { kind: 'narrate', text: 'story.cs_ar_fall.14' },
     ],
   },
+  // Ch.5 chapter turn-in finale (q_kill_abyss_lord): across all five lands, every oath-bound dead lays down steel.
+  cs_ar_finale: {
+    id: 'cs_ar_finale',
+    steps: [
+      { kind: 'focus', target: { npc: 'quest_warden' } },
+      { kind: 'say', speaker: { npc: 'quest_warden' }, text: 'story.cs_ar_finale.2' },
+      { kind: 'narrate', text: 'story.cs_ar_finale.3' },
+      { kind: 'flash', color: 0xffe4a8, ms: 600 },
+      { kind: 'title', title: 'story.cs_ar_finale.5.title', subtitle: 'story.cs_ar_finale.5.subtitle' },
+      { kind: 'narrate', text: 'story.cs_ar_finale.6' },
+      { kind: 'say', speaker: 'hero', text: 'story.cs_ar_finale.7' },
+      { kind: 'say', speaker: { npc: 'quest_warden' }, text: 'story.cs_ar_finale.8' },
+    ],
+  },
   // Ch.2 — Volgan's cub finds the hero by its father's body (first volgan kill; grants pet_storm_wolf).
   cs_tf_moonfang: {
     id: 'cs_tf_moonfang',
@@ -547,6 +561,7 @@ export const STORY_TRIGGERS: StoryTrigger[] = [
   { on: 'quest_turned_in', questId: 'q_collect_demon_essence', cutscene: 'cs_ar_altar' },
   { on: 'quest_turned_in', questId: 'q_forge_seal', cutscene: 'cs_ar_seal' },
   { on: 'monster_killed', monsterId: 'demon_lord', cutscene: 'cs_ar_fall' },
+  { on: 'quest_turned_in', questId: 'q_kill_abyss_lord', cutscene: 'cs_ar_finale' },
   { on: 'zone_entered', zoneId: 'ember_tower', cutscene: 'cs_tower_home' },
 ];
 

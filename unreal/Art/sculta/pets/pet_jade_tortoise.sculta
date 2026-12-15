@@ -1,0 +1,23 @@
+# Abyssfire Ley-Beast Pet — Jade Ley-Tortoise (Pure-Rust Sculta-Pipe)
+# Heavily armored jade-carapace sanctuary tortoise (~0.88m long, ~0.48m tall) with faceted rune dome & stout legs.
+
+_shell_base = cyl(0.34, 0.14, segs=8) | scale(1.0, 1.22, 1.0) | move(0, 0, 0.22)
+_shell_dome = sphere(0.32, segs=8, rings=6) | scale(0.96, 1.18, 0.72) | move(0, 0, 0.28)
+_shell_crest = cyl(0.16, 0.08, segs=6) | scale(0.95, 1.15, 1.0) | move(0, 0, 0.45)
+_plastron = box(0.46, 0.62, 0.08) | bevel("all", 0.02, segs=1) | move(0, 0, 0.14)
+
+_neck = cyl(0.082, 0.20, segs=8) | rot(72, 0, 0) | move(0, 0.36, 0.24)
+_head = sphere(0.105, segs=10, rings=8) | scale(1.0, 1.28, 0.85) | move(0, 0.48, 0.28)
+_crest_h = cone(0.055, 0.015, 0.10, segs=6) | rot(-55, 0, 0) | move(0, 0.42, 0.35)
+
+_leg_fl = cyl(0.075, 0.20, segs=8) | move(-0.26, 0.22, 0.10)
+_leg_fr = cyl(0.075, 0.20, segs=8) | move(0.26, 0.22, 0.10)
+_leg_bl = cyl(0.078, 0.20, segs=8) | move(-0.25, -0.22, 0.10)
+_leg_br = cyl(0.078, 0.20, segs=8) | move(0.25, -0.22, 0.10)
+_tail = cone(0.055, 0.012, 0.18, segs=6) | rot(-82, 0, 0) | move(0, -0.44, 0.17)
+
+pet_mesh = (
+    _shell_base | add(_shell_dome) | add(_shell_crest) | add(_plastron)
+    | add(_neck) | add(_head) | add(_crest_h)
+    | add(_leg_fl) | add(_leg_fr) | add(_leg_bl) | add(_leg_br) | add(_tail)
+) | mat("MI_AF_PBR_SK_Pet_JadeTortoise", color=(0.18, 0.52, 0.38), metallic=0.28, roughness=0.42)

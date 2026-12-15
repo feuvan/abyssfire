@@ -100,6 +100,19 @@
         "chapterFinaleCutscene": "cs_sd_finale",
         "dawnFlag": "sd_chapter_dawn",
         "decision": "M7, DR18"
+      },
+      {
+        "zone": "abyss_rift",
+        "storyBoss": {
+          "monsterId": "demon_lord",
+          "oncePerVisit": true,
+          "notAfterQuestTurnIn": "q_kill_abyss_lord",
+          "farmableAfterChapter": true
+        },
+        "chapterCompleteQuest": "q_kill_abyss_lord",
+        "chapterFinaleCutscene": "cs_ar_finale",
+        "dawnFlag": "ar_chapter_dawn",
+        "decision": "M7, DR18"
       }
     ],
     "dormantRespawn": {"heroFartherThan": 16, "retryMs": 5000, "decision": "DR18"},

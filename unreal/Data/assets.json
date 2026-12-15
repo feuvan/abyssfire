@@ -4587,7 +4587,7 @@
         "category": "Monsters",
         "clipLibrary": "SK_Mon_Valdras",
         "fbx": "Monsters/SK_Mon_DemonLord.fbx",
-        "gameIds": ["monster_demon_lord", "demon_lord", "monster_dungeon_boss", "dungeon_abyss_lord"],
+        "gameIds": ["monster_demon_lord", "demon_lord", "monster_dungeon_boss"],
         "heightCm": 267.7,
         "kind": "SkeletalMesh",
         "lods": [
@@ -4737,7 +4737,7 @@
         "category": "Monsters",
         "clipLibrary": "SK_Mon_MoonHound",
         "fbx": "Monsters/SK_Mon_DesertScorpion.fbx",
-        "gameIds": ["monster_desert_scorpion", "desert_scorpion", "monster_sandworm", "sandworm"],
+        "gameIds": ["monster_desert_scorpion", "desert_scorpion", "monster_sandworm"],
         "heightCm": 181.3,
         "kind": "SkeletalMesh",
         "lods": [
@@ -5605,7 +5605,6 @@
           "monster_fire_elemental",
           "fire_elemental",
           "monster_phoenix",
-          "phoenix",
           "monster_sand_wraith",
           "monster_sub_altar_keeper"
         ],
@@ -6746,6 +6745,161 @@
         ],
         "triangles": {"outline": 6296, "toon": 8912}
       },
+      "SK_Mon_Gorm": {
+        "anims": [
+          {
+            "asset": "A_Mon_Gorm_Idle",
+            "fps": 30,
+            "frames": 42,
+            "glb": "Characters/A_Mon_Gorm_Idle.ue.glb",
+            "lengthMs": 1400,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Gorm_Walk",
+            "fps": 30,
+            "frames": 30,
+            "glb": "Characters/A_Mon_Gorm_Walk.ue.glb",
+            "lengthMs": 1000,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Mon_Gorm_Attack01",
+            "contactMs": 440,
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Gorm_Attack01.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 440, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Mon_Gorm_Cast01",
+            "fps": 30,
+            "frames": 27,
+            "glb": "Characters/A_Mon_Gorm_Cast01.ue.glb",
+            "lengthMs": 900,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 450, "name": "Release"}
+            ],
+            "releaseMs": 450
+          },
+          {
+            "asset": "A_Mon_Gorm_Hurt",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Mon_Gorm_Hurt.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Gorm_Death",
+            "fps": 30,
+            "frames": 30,
+            "glb": "Characters/A_Mon_Gorm_Death.ue.glb",
+            "lengthMs": 1000,
+            "loop": false,
+            "name": "Death",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 94.1,
+        "bones": 7,
+        "boundsCm": {
+          "max": [109, 153, 254.317],
+          "min": [-100.052, -38, 0]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Gorm, the Unforged", "zh-CN": "未锻者戈姆"},
+        "family": "immersion.mon_gorm",
+        "flyer": false,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["mountain_troll", "mon_mountain_troll", "miniboss_iron_guardian", "sub_mine_guardian"],
+        "glb": "Characters/SK_Mon_Gorm.ue.glb",
+        "heightCm": 254.3,
+        "hoverCm": 0,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Gorm",
+            "palette": "Monsters_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {"file": "Textures/T_AF_PBR_SK_Mon_Gorm_BC.png", "name": "T_AF_PBR_SK_Mon_Gorm_BC", "srgb": true},
+          "emissive": {"file": "Textures/T_AF_PBR_SK_Mon_Gorm_E.png", "name": "T_AF_PBR_SK_Mon_Gorm_E", "srgb": true},
+          "normal": {"file": "Textures/T_AF_PBR_SK_Mon_Gorm_N.png", "name": "T_AF_PBR_SK_Mon_Gorm_N", "srgb": false},
+          "orm": {"file": "Textures/T_AF_PBR_SK_Mon_Gorm_ORM.png", "name": "T_AF_PBR_SK_Mon_Gorm_ORM", "srgb": false},
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Mon_Gorm",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 127.2],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 127.2]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 223.8],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 223.8]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 288.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 288.3]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, 0, 306.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 306.3]
+          }
+        ],
+        "triangles": {"outline": 1194, "toon": 1194}
+      },
       "SK_Mon_Gravegnawer": {
         "anims": [
           {
@@ -7212,6 +7366,678 @@
         ],
         "triangles": {"outline": 10954, "toon": 10954}
       },
+      "SK_Mon_Helia": {
+        "anims": [
+          {
+            "asset": "A_Mon_Helia_Idle",
+            "fps": 30,
+            "frames": 33,
+            "glb": "Characters/A_Mon_Helia_Idle.ue.glb",
+            "lengthMs": 1100,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Helia_Walk",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Helia_Walk.ue.glb",
+            "lengthMs": 800,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Mon_Helia_Attack01",
+            "contactMs": 385,
+            "fps": 30,
+            "frames": 21,
+            "glb": "Characters/A_Mon_Helia_Attack01.ue.glb",
+            "lengthMs": 700,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 385, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Mon_Helia_Cast01",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Helia_Cast01.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 400, "name": "Release"}
+            ],
+            "releaseMs": 400
+          },
+          {
+            "asset": "A_Mon_Helia_Hurt",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Mon_Helia_Hurt.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Helia_Death",
+            "fps": 30,
+            "frames": 27,
+            "glb": "Characters/A_Mon_Helia_Death.ue.glb",
+            "lengthMs": 900,
+            "loop": false,
+            "name": "Death",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 156,
+        "bones": 5,
+        "boundsCm": {
+          "max": [173.305, 59.741, 260.265],
+          "min": [-173.305, -88.702, 18.799]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Helia, the Unquenched Pyre", "zh-CN": "不熄火棺赫丽亚"},
+        "family": "immersion.mon_helia",
+        "flyer": true,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["phoenix", "mon_phoenix"],
+        "glb": "Characters/SK_Mon_Helia.ue.glb",
+        "heightCm": 241.5,
+        "hoverCm": 42,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Helia",
+            "palette": "Monsters_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.7
+          }
+        ],
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.7},
+        "pbrTextures": {
+          "baseColor": {"file": "Textures/T_AF_PBR_SK_Mon_Helia_BC.png", "name": "T_AF_PBR_SK_Mon_Helia_BC", "srgb": true},
+          "emissive": {"file": "Textures/T_AF_PBR_SK_Mon_Helia_E.png", "name": "T_AF_PBR_SK_Mon_Helia_E", "srgb": true},
+          "normal": {"file": "Textures/T_AF_PBR_SK_Mon_Helia_N.png", "name": "T_AF_PBR_SK_Mon_Helia_N", "srgb": false},
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Helia_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_Helia_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Mon_Helia",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 120.8],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 120.8]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 212.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 212.5]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 275.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 275.5]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, 0, 293.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 293.5]
+          }
+        ],
+        "triangles": {"outline": 804, "toon": 804}
+      },
+      "SK_Mon_Hierarch": {
+        "anims": [
+          {
+            "asset": "A_Mon_Hierarch_Idle",
+            "fps": 30,
+            "frames": 45,
+            "glb": "Characters/A_Mon_Hierarch_Idle.ue.glb",
+            "lengthMs": 1500,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Hierarch_Walk",
+            "fps": 30,
+            "frames": 30,
+            "glb": "Characters/A_Mon_Hierarch_Walk.ue.glb",
+            "lengthMs": 1000,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Mon_Hierarch_Attack01",
+            "contactMs": 385,
+            "fps": 30,
+            "frames": 21,
+            "glb": "Characters/A_Mon_Hierarch_Attack01.ue.glb",
+            "lengthMs": 700,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 385, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Mon_Hierarch_Cast01",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Hierarch_Cast01.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 400, "name": "Release"}
+            ],
+            "releaseMs": 400
+          },
+          {
+            "asset": "A_Mon_Hierarch_Hurt",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Mon_Hierarch_Hurt.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Hierarch_Death",
+            "fps": 30,
+            "frames": 27,
+            "glb": "Characters/A_Mon_Hierarch_Death.ue.glb",
+            "lengthMs": 900,
+            "loop": false,
+            "name": "Death",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 61.6,
+        "bones": 5,
+        "boundsCm": {
+          "max": [68.438, 47.553, 255.273],
+          "min": [-68.438, -47.553, 3]
+        },
+        "category": "Characters",
+        "displayName": {"en": "The Hierarch", "zh-CN": "虚空使徒"},
+        "family": "immersion.mon_hierarch",
+        "flyer": false,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["miniboss_void_herald", "mon_void_herald", "dungeon_mid_boss"],
+        "glb": "Characters/SK_Mon_Hierarch.ue.glb",
+        "heightCm": 252.3,
+        "hoverCm": 0,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Hierarch",
+            "palette": "Monsters_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.7
+          }
+        ],
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.7},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Hierarch_BC.png",
+            "name": "T_AF_PBR_SK_Mon_Hierarch_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Hierarch_E.png",
+            "name": "T_AF_PBR_SK_Mon_Hierarch_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Hierarch_N.png",
+            "name": "T_AF_PBR_SK_Mon_Hierarch_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Hierarch_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_Hierarch_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Mon_Hierarch",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 126.2],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 126.2]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 222],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 222]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 286.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 286.3]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, 0, 304.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 304.3]
+          }
+        ],
+        "triangles": {"outline": 814, "toon": 814}
+      },
+      "SK_Mon_Kassanor": {
+        "anims": [
+          {
+            "asset": "A_Mon_Kassanor_Idle",
+            "fps": 30,
+            "frames": 42,
+            "glb": "Characters/A_Mon_Kassanor_Idle.ue.glb",
+            "lengthMs": 1400,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Kassanor_Walk",
+            "fps": 30,
+            "frames": 30,
+            "glb": "Characters/A_Mon_Kassanor_Walk.ue.glb",
+            "lengthMs": 1000,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Mon_Kassanor_Attack01",
+            "contactMs": 440,
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Kassanor_Attack01.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 440, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Mon_Kassanor_Cast01",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Kassanor_Cast01.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 400, "name": "Release"}
+            ],
+            "releaseMs": 400
+          },
+          {
+            "asset": "A_Mon_Kassanor_Hurt",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Mon_Kassanor_Hurt.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Kassanor_Death",
+            "fps": 30,
+            "frames": 30,
+            "glb": "Characters/A_Mon_Kassanor_Death.ue.glb",
+            "lengthMs": 1000,
+            "loop": false,
+            "name": "Death",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 113.7,
+        "bones": 7,
+        "boundsCm": {
+          "max": [103.884, 194.944, 295],
+          "min": [-103.884, -57.775, 0]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Kassanor, Abyssal Sovereign", "zh-CN": "深渊君王·卡萨诺"},
+        "family": "immersion.mon_kassanor",
+        "flyer": false,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["dungeon_abyss_lord", "mon_dungeon_abyss_lord"],
+        "glb": "Characters/SK_Mon_Kassanor.ue.glb",
+        "heightCm": 295,
+        "hoverCm": 0,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Kassanor",
+            "palette": "Monsters_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.8
+          }
+        ],
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.8},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Kassanor_BC.png",
+            "name": "T_AF_PBR_SK_Mon_Kassanor_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Kassanor_E.png",
+            "name": "T_AF_PBR_SK_Mon_Kassanor_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Kassanor_N.png",
+            "name": "T_AF_PBR_SK_Mon_Kassanor_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Kassanor_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_Kassanor_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Mon_Kassanor",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 147.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 147.5]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 259.6],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 259.6]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 329],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 329]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, 0, 347],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 347]
+          }
+        ],
+        "triangles": {"outline": 938, "toon": 938}
+      },
+      "SK_Mon_Keening": {
+        "anims": [
+          {
+            "asset": "A_Mon_Keening_Idle",
+            "fps": 30,
+            "frames": 42,
+            "glb": "Characters/A_Mon_Keening_Idle.ue.glb",
+            "lengthMs": 1400,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Keening_Walk",
+            "fps": 30,
+            "frames": 27,
+            "glb": "Characters/A_Mon_Keening_Walk.ue.glb",
+            "lengthMs": 900,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Mon_Keening_Attack01",
+            "contactMs": 330,
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Mon_Keening_Attack01.ue.glb",
+            "lengthMs": 600,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 330, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Mon_Keening_Cast01",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Keening_Cast01.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 400, "name": "Release"}
+            ],
+            "releaseMs": 400
+          },
+          {
+            "asset": "A_Mon_Keening_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Mon_Keening_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Keening_Death",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Keening_Death.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Death",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 47.5,
+        "bones": 6,
+        "boundsCm": {
+          "max": [46, 61.847, 211.799],
+          "min": [-46, -43.749, 16]
+        },
+        "category": "Characters",
+        "displayName": {"en": "The Keening", "zh-CN": "哭丧者"},
+        "family": "immersion.mon_keening",
+        "flyer": true,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["succubus", "mon_succubus", "miniboss_sand_wraith", "sub_altar_keeper"],
+        "glb": "Characters/SK_Mon_Keening.ue.glb",
+        "heightCm": 195.8,
+        "hoverCm": 22,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Keening",
+            "palette": "Monsters_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.5
+          }
+        ],
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.5},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Keening_BC.png",
+            "name": "T_AF_PBR_SK_Mon_Keening_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Keening_E.png",
+            "name": "T_AF_PBR_SK_Mon_Keening_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Keening_N.png",
+            "name": "T_AF_PBR_SK_Mon_Keening_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Keening_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_Keening_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Mon_Keening",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 97.9],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 97.9]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 172.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 172.3]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 229.8],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 229.8]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, 0, 247.8],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 247.8]
+          }
+        ],
+        "triangles": {"outline": 496, "toon": 496}
+      },
       "SK_Mon_LesserDemon": {
         "anims": [],
         "baseRig": "SK_Mon_RisenFootman",
@@ -7227,9 +8053,7 @@
           "monster_lesser_demon",
           "lesser_demon",
           "monster_imp",
-          "imp",
           "monster_succubus",
-          "succubus",
           "monster_dungeon_fiend",
           "monster_dungeon_shade",
           "monster_dungeon_mid_boss",
@@ -8703,6 +9527,177 @@
           "toon": 6979
         }
       },
+      "SK_Mon_RiftGrub": {
+        "anims": [
+          {
+            "asset": "A_Mon_RiftGrub_Idle",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_RiftGrub_Idle.ue.glb",
+            "lengthMs": 800,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_RiftGrub_Walk",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Mon_RiftGrub_Walk.ue.glb",
+            "lengthMs": 600,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Mon_RiftGrub_Attack01",
+            "contactMs": 220,
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Mon_RiftGrub_Attack01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 220, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Mon_RiftGrub_Cast01",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Mon_RiftGrub_Cast01.ue.glb",
+            "lengthMs": 600,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 300, "name": "Release"}
+            ],
+            "releaseMs": 300
+          },
+          {
+            "asset": "A_Mon_RiftGrub_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Mon_RiftGrub_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_RiftGrub_Death",
+            "fps": 30,
+            "frames": 21,
+            "glb": "Characters/A_Mon_RiftGrub_Death.ue.glb",
+            "lengthMs": 700,
+            "loop": false,
+            "name": "Death",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 66.9,
+        "bones": 6,
+        "boundsCm": {
+          "max": [74.31, 35.036, 121.951],
+          "min": [-74.31, -60.217, 5]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Rift-Grub", "zh-CN": "裂隙小鬼"},
+        "family": "immersion.mon_riftgrub",
+        "flyer": true,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["imp", "mon_imp", "dungeon_shade"],
+        "glb": "Characters/SK_Mon_RiftGrub.ue.glb",
+        "heightCm": 117,
+        "hoverCm": 36,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_RiftGrub",
+            "palette": "Monsters_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.8,
+            "palette": "Monsters_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "monster", "outlinePx1080": 2.8, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_RiftGrub_BC.png",
+            "name": "T_AF_PBR_SK_Mon_RiftGrub_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_RiftGrub_E.png",
+            "name": "T_AF_PBR_SK_Mon_RiftGrub_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_RiftGrub_N.png",
+            "name": "T_AF_PBR_SK_Mon_RiftGrub_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_RiftGrub_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_RiftGrub_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Mon_RiftGrub",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 58.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 58.5]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 103],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 103]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 151],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 151]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, 0, 169],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 169]
+          }
+        ],
+        "triangles": {"outline": 572, "toon": 572}
+      },
       "SK_Mon_RisenArbalest": {
         "anims": [
           {
@@ -10090,6 +11085,177 @@
           "toon": 6946
         }
       },
+      "SK_Mon_Sandworm": {
+        "anims": [
+          {
+            "asset": "A_Mon_Sandworm_Idle",
+            "fps": 30,
+            "frames": 39,
+            "glb": "Characters/A_Mon_Sandworm_Idle.ue.glb",
+            "lengthMs": 1300,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Sandworm_Walk",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Sandworm_Walk.ue.glb",
+            "lengthMs": 800,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Mon_Sandworm_Attack01",
+            "contactMs": 330,
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Mon_Sandworm_Attack01.ue.glb",
+            "lengthMs": 600,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 330, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Mon_Sandworm_Cast01",
+            "fps": 30,
+            "frames": 21,
+            "glb": "Characters/A_Mon_Sandworm_Cast01.ue.glb",
+            "lengthMs": 700,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 350, "name": "Release"}
+            ],
+            "releaseMs": 350
+          },
+          {
+            "asset": "A_Mon_Sandworm_Hurt",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Mon_Sandworm_Hurt.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          },
+          {
+            "asset": "A_Mon_Sandworm_Death",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Mon_Sandworm_Death.ue.glb",
+            "lengthMs": 800,
+            "loop": false,
+            "name": "Death",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 94.8,
+        "bones": 4,
+        "boundsCm": {
+          "max": [42.047, 85.039, 200.341],
+          "min": [-42.047, -125.709, -17.964]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Salt-Dune Sandworm", "zh-CN": "盐丘沙虫"},
+        "family": "immersion.mon_sandworm",
+        "flyer": false,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["sandworm", "mon_sandworm"],
+        "glb": "Characters/SK_Mon_Sandworm.ue.glb",
+        "heightCm": 218.3,
+        "hoverCm": 0,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Mon_Sandworm",
+            "palette": "Monsters_March",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 3,
+            "palette": "Monsters_March",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.6
+          }
+        ],
+        "outline": {"class": "monster", "outlinePx1080": 3, "widthCm": 1.6},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Sandworm_BC.png",
+            "name": "T_AF_PBR_SK_Mon_Sandworm_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Sandworm_E.png",
+            "name": "T_AF_PBR_SK_Mon_Sandworm_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Sandworm_N.png",
+            "name": "T_AF_PBR_SK_Mon_Sandworm_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Mon_Sandworm_ORM.png",
+            "name": "T_AF_PBR_SK_Mon_Sandworm_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Mon_Sandworm",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 109.2],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 109.2]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 192.1],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 192.1]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 252.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 252.3]
+          },
+          {
+            "bone": "root",
+            "name": "fx_elite",
+            "relLocCm": [0, 0, 270.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 270.3]
+          }
+        ],
+        "triangles": {"outline": 424, "toon": 424}
+      },
       "SK_Mon_Slime": {
         "anims": [
           {
@@ -10370,7 +11536,6 @@
           "monster_stone_golem",
           "stone_golem",
           "monster_mountain_troll",
-          "mountain_troll",
           "monster_iron_guardian",
           "monster_sub_mine_guardian"
         ],
@@ -18937,6 +20102,434 @@
         ],
         "triangles": {"outline": 6048, "toon": 11914}
       },
+      "SK_Pet_Cat": {
+        "anims": [
+          {
+            "asset": "A_Pet_Cat_Idle",
+            "fps": 30,
+            "frames": 33,
+            "glb": "Characters/A_Pet_Cat_Idle.ue.glb",
+            "lengthMs": 1100,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Pet_Cat_Walk",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Pet_Cat_Walk.ue.glb",
+            "lengthMs": 600,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Pet_Cat_Attack01",
+            "contactMs": 220,
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_Cat_Attack01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 220, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Pet_Cat_Cast01",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_Cat_Cast01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 200, "name": "Release"}
+            ],
+            "releaseMs": 200
+          },
+          {
+            "asset": "A_Pet_Cat_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Pet_Cat_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 36.4,
+        "bones": 7,
+        "boundsCm": {
+          "max": [12.7, 43.68, 61.19],
+          "min": [-12.7, -37.182, 0]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Shadow Cat", "zh-CN": "暗影猫"},
+        "family": "immersion.pet_cat",
+        "flyer": false,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["pet_cat", "beast_pet_cat"],
+        "glb": "Characters/SK_Pet_Cat.ue.glb",
+        "heightCm": 61.2,
+        "hoverCm": 0,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {"index": 0, "name": "MI_AF_PBR_SK_Pet_Cat", "palette": "Pets", "parent": "M_AF_StylizedPBR"},
+          {
+            "class": "small_monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.4,
+            "palette": "Pets",
+            "parent": "M_AF_Outline",
+            "widthCm": 0.9
+          }
+        ],
+        "outline": {"class": "small_monster", "outlinePx1080": 2.4, "widthCm": 0.9},
+        "pbrTextures": {
+          "baseColor": {"file": "Textures/T_AF_PBR_SK_Pet_Cat_BC.png", "name": "T_AF_PBR_SK_Pet_Cat_BC", "srgb": true},
+          "emissive": {"file": "Textures/T_AF_PBR_SK_Pet_Cat_E.png", "name": "T_AF_PBR_SK_Pet_Cat_E", "srgb": true},
+          "normal": {"file": "Textures/T_AF_PBR_SK_Pet_Cat_N.png", "name": "T_AF_PBR_SK_Pet_Cat_N", "srgb": false},
+          "orm": {"file": "Textures/T_AF_PBR_SK_Pet_Cat_ORM.png", "name": "T_AF_PBR_SK_Pet_Cat_ORM", "srgb": false},
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Pet_Cat",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 30.6],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 30.6]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 53.9],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 53.9]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 95.2],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 95.2]
+          }
+        ],
+        "triangles": {"outline": 958, "toon": 958}
+      },
+      "SK_Pet_Dragon": {
+        "anims": [
+          {
+            "asset": "A_Pet_Dragon_Idle",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Pet_Dragon_Idle.ue.glb",
+            "lengthMs": 800,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Pet_Dragon_Walk",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Pet_Dragon_Walk.ue.glb",
+            "lengthMs": 600,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Pet_Dragon_Attack01",
+            "contactMs": 220,
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_Dragon_Attack01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 220, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Pet_Dragon_Cast01",
+            "fps": 30,
+            "frames": 15,
+            "glb": "Characters/A_Pet_Dragon_Cast01.ue.glb",
+            "lengthMs": 500,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 250, "name": "Release"}
+            ],
+            "releaseMs": 250
+          },
+          {
+            "asset": "A_Pet_Dragon_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Pet_Dragon_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 59.5,
+        "bones": 5,
+        "boundsCm": {
+          "max": [66.146, 52, 83.189],
+          "min": [-66.146, -70.618, 16.002]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Ember Drake", "zh-CN": "烬火幼龙"},
+        "family": "immersion.pet_dragon",
+        "flyer": true,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["pet_dragon", "beast_pet_dragon"],
+        "glb": "Characters/SK_Pet_Dragon.ue.glb",
+        "heightCm": 67.2,
+        "hoverCm": 48,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {"index": 0, "name": "MI_AF_PBR_SK_Pet_Dragon", "palette": "Pets", "parent": "M_AF_StylizedPBR"},
+          {
+            "class": "small_monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.6,
+            "palette": "Pets",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.1
+          }
+        ],
+        "outline": {"class": "small_monster", "outlinePx1080": 2.6, "widthCm": 1.1},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Pet_Dragon_BC.png",
+            "name": "T_AF_PBR_SK_Pet_Dragon_BC",
+            "srgb": true
+          },
+          "emissive": {"file": "Textures/T_AF_PBR_SK_Pet_Dragon_E.png", "name": "T_AF_PBR_SK_Pet_Dragon_E", "srgb": true},
+          "normal": {"file": "Textures/T_AF_PBR_SK_Pet_Dragon_N.png", "name": "T_AF_PBR_SK_Pet_Dragon_N", "srgb": false},
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Pet_Dragon_ORM.png",
+            "name": "T_AF_PBR_SK_Pet_Dragon_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Pet_Dragon",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 33.6],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 33.6]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 59.1],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 59.1]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 101.2],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 101.2]
+          }
+        ],
+        "triangles": {"outline": 686, "toon": 686}
+      },
+      "SK_Pet_JadeTortoise": {
+        "anims": [
+          {
+            "asset": "A_Pet_JadeTortoise_Idle",
+            "fps": 30,
+            "frames": 42,
+            "glb": "Characters/A_Pet_JadeTortoise_Idle.ue.glb",
+            "lengthMs": 1400,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Pet_JadeTortoise_Walk",
+            "fps": 30,
+            "frames": 27,
+            "glb": "Characters/A_Pet_JadeTortoise_Walk.ue.glb",
+            "lengthMs": 900,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Pet_JadeTortoise_Attack01",
+            "contactMs": 275,
+            "fps": 30,
+            "frames": 15,
+            "glb": "Characters/A_Pet_JadeTortoise_Attack01.ue.glb",
+            "lengthMs": 500,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 275, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Pet_JadeTortoise_Cast01",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Pet_JadeTortoise_Cast01.ue.glb",
+            "lengthMs": 600,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 300, "name": "Release"}
+            ],
+            "releaseMs": 300
+          },
+          {
+            "asset": "A_Pet_JadeTortoise_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Pet_JadeTortoise_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 51.5,
+        "bones": 6,
+        "boundsCm": {
+          "max": [34, 60.782, 51.04],
+          "min": [-34, -53.575, 0]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Jade Tortoise", "zh-CN": "翡翠灵龟"},
+        "family": "immersion.pet_jadetortoise",
+        "flyer": false,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["pet_jade_tortoise", "beast_pet_jade_tortoise"],
+        "glb": "Characters/SK_Pet_JadeTortoise.ue.glb",
+        "heightCm": 51,
+        "hoverCm": 0,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Pet_JadeTortoise",
+            "palette": "Pets",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "small_monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.5,
+            "palette": "Pets",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.1
+          }
+        ],
+        "outline": {"class": "small_monster", "outlinePx1080": 2.5, "widthCm": 1.1},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Pet_JadeTortoise_BC.png",
+            "name": "T_AF_PBR_SK_Pet_JadeTortoise_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Pet_JadeTortoise_E.png",
+            "name": "T_AF_PBR_SK_Pet_JadeTortoise_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Pet_JadeTortoise_N.png",
+            "name": "T_AF_PBR_SK_Pet_JadeTortoise_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Pet_JadeTortoise_ORM.png",
+            "name": "T_AF_PBR_SK_Pet_JadeTortoise_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Pet_JadeTortoise",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 25.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 25.5]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 44.9],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 44.9]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 85],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 85]
+          }
+        ],
+        "triangles": {"outline": 762, "toon": 762}
+      },
       "SK_Pet_Lanternwisp": {
         "anims": [
           {
@@ -19799,6 +21392,288 @@
         "stage": 2,
         "triangles": {"outline": 2484, "toon": 3988}
       },
+      "SK_Pet_Owl": {
+        "anims": [
+          {
+            "asset": "A_Pet_Owl_Idle",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Pet_Owl_Idle.ue.glb",
+            "lengthMs": 800,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Pet_Owl_Walk",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Pet_Owl_Walk.ue.glb",
+            "lengthMs": 600,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Pet_Owl_Attack01",
+            "contactMs": 220,
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_Owl_Attack01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 220, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Pet_Owl_Cast01",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_Owl_Cast01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 200, "name": "Release"}
+            ],
+            "releaseMs": 200
+          },
+          {
+            "asset": "A_Pet_Owl_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Pet_Owl_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 52.1,
+        "bones": 5,
+        "boundsCm": {
+          "max": [57.859, 21.05, 82.092],
+          "min": [-57.859, -21.179, 10.583]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Ash-Feather Owl", "zh-CN": "灰羽猫头鹰"},
+        "family": "immersion.pet_owl",
+        "flyer": true,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["pet_owl", "beast_pet_owl"],
+        "glb": "Characters/SK_Pet_Owl.ue.glb",
+        "heightCm": 71.5,
+        "hoverCm": 46,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {"index": 0, "name": "MI_AF_PBR_SK_Pet_Owl", "palette": "Pets", "parent": "M_AF_StylizedPBR"},
+          {
+            "class": "small_monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.5,
+            "palette": "Pets",
+            "parent": "M_AF_Outline",
+            "widthCm": 1
+          }
+        ],
+        "outline": {"class": "small_monster", "outlinePx1080": 2.5, "widthCm": 1},
+        "pbrTextures": {
+          "baseColor": {"file": "Textures/T_AF_PBR_SK_Pet_Owl_BC.png", "name": "T_AF_PBR_SK_Pet_Owl_BC", "srgb": true},
+          "emissive": {"file": "Textures/T_AF_PBR_SK_Pet_Owl_E.png", "name": "T_AF_PBR_SK_Pet_Owl_E", "srgb": true},
+          "normal": {"file": "Textures/T_AF_PBR_SK_Pet_Owl_N.png", "name": "T_AF_PBR_SK_Pet_Owl_N", "srgb": false},
+          "orm": {"file": "Textures/T_AF_PBR_SK_Pet_Owl_ORM.png", "name": "T_AF_PBR_SK_Pet_Owl_ORM", "srgb": false},
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Pet_Owl",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 35.8],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 35.8]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 62.9],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 62.9]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 105.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 105.5]
+          }
+        ],
+        "triangles": {"outline": 600, "toon": 600}
+      },
+      "SK_Pet_Phoenix": {
+        "anims": [
+          {
+            "asset": "A_Pet_Phoenix_Idle",
+            "fps": 30,
+            "frames": 24,
+            "glb": "Characters/A_Pet_Phoenix_Idle.ue.glb",
+            "lengthMs": 800,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Pet_Phoenix_Walk",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Pet_Phoenix_Walk.ue.glb",
+            "lengthMs": 600,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Pet_Phoenix_Attack01",
+            "contactMs": 220,
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_Phoenix_Attack01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 220, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Pet_Phoenix_Cast01",
+            "fps": 30,
+            "frames": 15,
+            "glb": "Characters/A_Pet_Phoenix_Cast01.ue.glb",
+            "lengthMs": 500,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 250, "name": "Release"}
+            ],
+            "releaseMs": 250
+          },
+          {
+            "asset": "A_Pet_Phoenix_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Pet_Phoenix_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 57.3,
+        "bones": 5,
+        "boundsCm": {
+          "max": [63.629, 30.157, 90.305],
+          "min": [-63.629, -52.088, 10.879]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Ash Phoenix", "zh-CN": "灰燬凤凰"},
+        "family": "immersion.pet_phoenix",
+        "flyer": true,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["pet_phoenix", "beast_pet_phoenix"],
+        "glb": "Characters/SK_Pet_Phoenix.ue.glb",
+        "heightCm": 79.4,
+        "hoverCm": 50,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {"index": 0, "name": "MI_AF_PBR_SK_Pet_Phoenix", "palette": "Pets", "parent": "M_AF_StylizedPBR"},
+          {
+            "class": "small_monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.6,
+            "palette": "Pets",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.1
+          }
+        ],
+        "outline": {"class": "small_monster", "outlinePx1080": 2.6, "widthCm": 1.1},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Pet_Phoenix_BC.png",
+            "name": "T_AF_PBR_SK_Pet_Phoenix_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Pet_Phoenix_E.png",
+            "name": "T_AF_PBR_SK_Pet_Phoenix_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Pet_Phoenix_N.png",
+            "name": "T_AF_PBR_SK_Pet_Phoenix_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Pet_Phoenix_ORM.png",
+            "name": "T_AF_PBR_SK_Pet_Phoenix_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Pet_Phoenix",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 39.7],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 39.7]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 69.9],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 69.9]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 113.4],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 113.4]
+          }
+        ],
+        "triangles": {"outline": 596, "toon": 596}
+      },
       "SK_Pet_Sprite": {
         "anims": [
           {
@@ -20647,6 +22522,309 @@
         "supersededBy": "SK_Pet_Lanternwisp_E2",
         "supersededNote": "dark remake A11: pet_sprite is re-dressed as 灯魂 / the Lanternwisp everywhere (chapter1.md §14); the seed sprite's files stay, unreferenced",
         "triangles": {"outline": 1476, "toon": 3420}
+      },
+      "SK_Pet_StormWolf": {
+        "anims": [
+          {
+            "asset": "A_Pet_StormWolf_Idle",
+            "fps": 30,
+            "frames": 30,
+            "glb": "Characters/A_Pet_StormWolf_Idle.ue.glb",
+            "lengthMs": 1000,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Pet_StormWolf_Walk",
+            "fps": 30,
+            "frames": 18,
+            "glb": "Characters/A_Pet_StormWolf_Walk.ue.glb",
+            "lengthMs": 600,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Pet_StormWolf_Attack01",
+            "contactMs": 220,
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_StormWolf_Attack01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 220, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Pet_StormWolf_Cast01",
+            "fps": 30,
+            "frames": 15,
+            "glb": "Characters/A_Pet_StormWolf_Cast01.ue.glb",
+            "lengthMs": 500,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 250, "name": "Release"}
+            ],
+            "releaseMs": 250
+          },
+          {
+            "asset": "A_Pet_StormWolf_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Pet_StormWolf_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 64.1,
+        "bones": 7,
+        "boundsCm": {
+          "max": [22.05, 70.569, 78.743],
+          "min": [-22.05, -71.827, -0.77]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Storm Wolf", "zh-CN": "雷狼"},
+        "family": "immersion.pet_stormwolf",
+        "flyer": false,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["pet_storm_wolf", "beast_pet_storm_wolf"],
+        "glb": "Characters/SK_Pet_StormWolf.ue.glb",
+        "heightCm": 79.5,
+        "hoverCm": 0,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {"index": 0, "name": "MI_AF_PBR_SK_Pet_StormWolf", "palette": "Pets", "parent": "M_AF_StylizedPBR"},
+          {
+            "class": "small_monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.5,
+            "palette": "Pets",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.1
+          }
+        ],
+        "outline": {"class": "small_monster", "outlinePx1080": 2.5, "widthCm": 1.1},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Pet_StormWolf_BC.png",
+            "name": "T_AF_PBR_SK_Pet_StormWolf_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Pet_StormWolf_E.png",
+            "name": "T_AF_PBR_SK_Pet_StormWolf_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Pet_StormWolf_N.png",
+            "name": "T_AF_PBR_SK_Pet_StormWolf_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Pet_StormWolf_ORM.png",
+            "name": "T_AF_PBR_SK_Pet_StormWolf_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Pet_StormWolf",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 39.8],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 39.8]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 70],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 70]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 113.5],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 113.5]
+          }
+        ],
+        "triangles": {"outline": 1422, "toon": 1422}
+      },
+      "SK_Pet_VoidButterfly": {
+        "anims": [
+          {
+            "asset": "A_Pet_VoidButterfly_Idle",
+            "fps": 30,
+            "frames": 21,
+            "glb": "Characters/A_Pet_VoidButterfly_Idle.ue.glb",
+            "lengthMs": 700,
+            "loop": true,
+            "name": "Idle",
+            "notifies": []
+          },
+          {
+            "asset": "A_Pet_VoidButterfly_Walk",
+            "fps": 30,
+            "frames": 15,
+            "glb": "Characters/A_Pet_VoidButterfly_Walk.ue.glb",
+            "lengthMs": 500,
+            "loop": true,
+            "name": "Walk",
+            "notifies": [],
+            "refSpeedCmS": 360
+          },
+          {
+            "asset": "A_Pet_VoidButterfly_Attack01",
+            "contactMs": 220,
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_VoidButterfly_Attack01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Attack01",
+            "notifies": [
+              {"ms": 220, "name": "Contact"}
+            ]
+          },
+          {
+            "asset": "A_Pet_VoidButterfly_Cast01",
+            "fps": 30,
+            "frames": 12,
+            "glb": "Characters/A_Pet_VoidButterfly_Cast01.ue.glb",
+            "lengthMs": 400,
+            "loop": false,
+            "name": "Cast01",
+            "notifies": [
+              {"ms": 200, "name": "Release"}
+            ],
+            "releaseMs": 200
+          },
+          {
+            "asset": "A_Pet_VoidButterfly_Hurt",
+            "fps": 30,
+            "frames": 9,
+            "glb": "Characters/A_Pet_VoidButterfly_Hurt.ue.glb",
+            "lengthMs": 300,
+            "loop": false,
+            "name": "Hurt",
+            "notifies": []
+          }
+        ],
+        "attachments": [],
+        "blobShadowRadiusCm": 43.4,
+        "bones": 3,
+        "boundsCm": {
+          "max": [48.23, 14.142, 83.559],
+          "min": [-48.23, -6.874, 8.263]
+        },
+        "category": "Characters",
+        "displayName": {"en": "Void Butterfly", "zh-CN": "虚空幽蝶"},
+        "family": "immersion.pet_voidbutterfly",
+        "flyer": true,
+        "forge": "rust:sculta+hullyeah+bonedry",
+        "gameIds": ["pet_void_butterfly", "beast_pet_void_butterfly"],
+        "glb": "Characters/SK_Pet_VoidButterfly.ue.glb",
+        "heightCm": 75.3,
+        "hoverCm": 52,
+        "kind": "SkeletalMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SK_Pet_VoidButterfly",
+            "palette": "Pets",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "small_monster",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.4,
+            "palette": "Pets",
+            "parent": "M_AF_Outline",
+            "widthCm": 0.9
+          }
+        ],
+        "outline": {"class": "small_monster", "outlinePx1080": 2.4, "widthCm": 0.9},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SK_Pet_VoidButterfly_BC.png",
+            "name": "T_AF_PBR_SK_Pet_VoidButterfly_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SK_Pet_VoidButterfly_E.png",
+            "name": "T_AF_PBR_SK_Pet_VoidButterfly_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SK_Pet_VoidButterfly_N.png",
+            "name": "T_AF_PBR_SK_Pet_VoidButterfly_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SK_Pet_VoidButterfly_ORM.png",
+            "name": "T_AF_PBR_SK_Pet_VoidButterfly_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "skeleton": "SKEL_Pet_VoidButterfly",
+        "sockets": [
+          {
+            "bone": "root",
+            "name": "fx_feet",
+            "relLocCm": [0, 0, 0],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 0]
+          },
+          {
+            "bone": "root",
+            "name": "fx_chest",
+            "relLocCm": [0, 0, 37.6],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 37.6]
+          },
+          {
+            "bone": "root",
+            "name": "fx_head",
+            "relLocCm": [0, 0, 66.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 66.3]
+          },
+          {
+            "bone": "root",
+            "name": "fx_overhead",
+            "relLocCm": [0, 0, 109.3],
+            "relRotDeg": [0, 0, 0],
+            "restLocCm": [0, 0, 109.3]
+          }
+        ],
+        "triangles": {"outline": 544, "toon": 544}
       },
       "SK_Prop_March_Strongbox": {
         "anims": [
@@ -25637,6 +27815,64 @@
         ],
         "triangles": {"outline": 1256, "toon": 2932}
       },
+      "SM_MonWeapon_AnvilMaul": {
+        "boundsCm": {
+          "max": [38.138, 21.138, 174.916],
+          "min": [-38.138, -21.138, -41.3]
+        },
+        "category": "Weapons",
+        "forge": "rust:sculta+hullyeah",
+        "gameIds": ["mon_weapon_anvil_maul"],
+        "glb": "Weapons/SM_MonWeapon_AnvilMaul.glb",
+        "heightCm": 216.2,
+        "kind": "StaticMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_MonWeapon_AnvilMaul",
+            "palette": "Weapons",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "weapon",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.4,
+            "palette": "Weapons",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "weapon", "outlinePx1080": 2.4, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_AnvilMaul_BC.png",
+            "name": "T_AF_PBR_SM_MonWeapon_AnvilMaul_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_AnvilMaul_E.png",
+            "name": "T_AF_PBR_SM_MonWeapon_AnvilMaul_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_AnvilMaul_N.png",
+            "name": "T_AF_PBR_SM_MonWeapon_AnvilMaul_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_AnvilMaul_ORM.png",
+            "name": "T_AF_PBR_SM_MonWeapon_AnvilMaul_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 374, "toon": 374}
+      },
       "SM_MonWeapon_BellClapper": {
         "attachSocket": "weapon_r",
         "boundsCm": {
@@ -25947,6 +28183,64 @@
         ],
         "triangles": {"outline": 148, "toon": 472},
         "weaponType": "axe"
+      },
+      "SM_MonWeapon_KassanorBlade": {
+        "boundsCm": {
+          "max": [33.833, 6.608, 154.781],
+          "min": [-33.833, -6.608, -42.937]
+        },
+        "category": "Weapons",
+        "forge": "rust:sculta+hullyeah",
+        "gameIds": ["mon_weapon_kassanor_blade"],
+        "glb": "Weapons/SM_MonWeapon_KassanorBlade.glb",
+        "heightCm": 197.7,
+        "kind": "StaticMesh",
+        "lods": [],
+        "materialSlots": [
+          {
+            "index": 0,
+            "name": "MI_AF_PBR_SM_MonWeapon_KassanorBlade",
+            "palette": "Weapons",
+            "parent": "M_AF_StylizedPBR"
+          },
+          {
+            "class": "weapon",
+            "index": 1,
+            "name": "M_AF_Outline",
+            "outlineMix": 0.4,
+            "outlinePx1080": 2.4,
+            "palette": "Weapons",
+            "parent": "M_AF_Outline",
+            "widthCm": 1.3
+          }
+        ],
+        "outline": {"class": "weapon", "outlinePx1080": 2.4, "widthCm": 1.3},
+        "pbrTextures": {
+          "baseColor": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_KassanorBlade_BC.png",
+            "name": "T_AF_PBR_SM_MonWeapon_KassanorBlade_BC",
+            "srgb": true
+          },
+          "emissive": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_KassanorBlade_E.png",
+            "name": "T_AF_PBR_SM_MonWeapon_KassanorBlade_E",
+            "srgb": true
+          },
+          "normal": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_KassanorBlade_N.png",
+            "name": "T_AF_PBR_SM_MonWeapon_KassanorBlade_N",
+            "srgb": false
+          },
+          "orm": {
+            "file": "Textures/T_AF_PBR_SM_MonWeapon_KassanorBlade_ORM.png",
+            "name": "T_AF_PBR_SM_MonWeapon_KassanorBlade_ORM",
+            "srgb": false
+          },
+          "size": 256
+        },
+        "scale": 1,
+        "sockets": [],
+        "triangles": {"outline": 228, "toon": 228}
       },
       "SM_MonWeapon_LashedSpear": {
         "attachSocket": "weapon_r",

@@ -146,8 +146,28 @@ void SAbyssHud::RebuildLayout()
 		Place(EmberTowerButtonBox.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(178.0, 12.0), FVector2D(0.0, 0.0));
 		Place(Buffs.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 44.0), FVector2D(0.0, 0.0));
 		Place(DebugOverlay.ToSharedRef(), FAnchors(0.f, 0.f), FVector2D(12.0, 84.0), FVector2D(0.0, 0.0));
-		Place(TargetFrame.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 10.0), FVector2D(0.5, 0.0));
-		Place(BossBar.ToSharedRef(), FAnchors(0.5f, 0.f), FVector2D(0.0, 48.0), FVector2D(0.5, 0.0));
+		// Immersive v0.40: unified top-center bar layout (BossBar claims Y=12; non-boss TargetFrame docks below at Y=86).
+		Canvas->AddSlot()
+			.Anchors(FAnchors(0.5f, 0.f))
+			.Alignment(FVector2D(0.5, 0.0))
+			.AutoSize(true)
+			.Offset(TAttribute<FMargin>::CreateLambda([this]()
+			{
+				const AbyssHudRules::FTopCenterBarLayout Layout =
+					AbyssHudRules::EvaluateTopCenterBarLayout(State->bBossBar, State->bTargetFound);
+				return FMargin(0.f, Layout.TargetFrameY, 0.f, 0.f);
+			}))
+			[
+				TargetFrame.ToSharedRef()
+			];
+		Canvas->AddSlot()
+			.Anchors(FAnchors(0.5f, 0.f))
+			.Alignment(FVector2D(0.5, 0.0))
+			.AutoSize(true)
+			.Offset(FMargin(0.f, AbyssHudRules::EvaluateTopCenterBarLayout(true, false).BossBarY, 0.f, 0.f))
+			[
+				BossBar.ToSharedRef()
+			];
 		Place(InfoPlate.ToSharedRef(), FAnchors(1.f, 0.f), FVector2D(-222.0, 12.0), FVector2D(0.0, 0.0));
 		Place(Minimap.ToSharedRef(), FAnchors(1.f, 0.f), FVector2D(-125.0, 77.0), FVector2D(0.0, 0.0));
 		Place(PetMedallion.ToSharedRef(), FAnchors(1.f, 0.f), FVector2D(-163.0, 94.0), FVector2D(0.0, 0.0));
@@ -246,6 +266,39 @@ void SAbyssHud::Sync(const abyss::Snapshot& Snap, const FAbyssFrameInfo& Frame)
 	if (bLayoutTouch)
 	{
 		PlaceTargetFrame();
+	}
+	// Immersive v0.40: ambient HUD breathing (peripheral chrome recedes softly out-of-combat and during NPC dialogue).
+	{
+		const bool bDialogueOpen = (Snap.dialogue != nullptr && Snap.dialogue->open)
+			|| (Snap.questCard != nullptr && Snap.questCard->open);
+		const bool bInCombat = Snap.hero.inCombat || Snap.hero.target != abyss::kNoEntity || Snap.bossBar.show;
+		State->bDialogueOpen = bDialogueOpen;
+		if (bInCombat)
+		{
+			State->CalmSeconds = 0.0;
+		}
+		else
+		{
+			State->CalmSeconds += static_cast<double>(DeltaSeconds);
+		}
+		const float TargetAlpha = AbyssHudRules::EvaluateAmbientHudAlpha(bInCombat, State->CalmSeconds, bDialogueOpen);
+		State->AmbientHudAlpha = FMath::FInterpTo(State->AmbientHudAlpha, TargetAlpha, DeltaSeconds, bInCombat ? 12.f : 4.5f);
+		if (DodgePlate.IsValid())
+		{
+			DodgePlate->SetRenderOpacity(State->AmbientHudAlpha);
+		}
+		if (InfoPlate.IsValid())
+		{
+			InfoPlate->SetRenderOpacity(FMath::Lerp(0.72f, 1.f, State->AmbientHudAlpha));
+		}
+		if (Tracker.IsValid())
+		{
+			Tracker->SetRenderOpacity(bDialogueOpen ? 0.28f : 1.f);
+		}
+		if (Minimap.IsValid())
+		{
+			Minimap->SetRenderOpacity(bDialogueOpen ? 0.35f : 1.f);
+		}
 	}
 	State->bValid = true;
 }

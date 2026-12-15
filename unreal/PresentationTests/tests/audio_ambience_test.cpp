@@ -117,10 +117,14 @@ TEST_SUITE("audio")
 		CHECK(BedThemeName(Tower, "plains") == "plains");
 		CHECK(BedThemeName(nullptr, "abyss") == "abyss");  // labyrinth floors: no map def
 		CHECK(Bed("emerald_plains", BedThemeName(Plains, "plains")) == "SW_AMB_March");
-		CHECK(Bed("ember_tower", BedThemeName(Tower, "plains")) == "SW_AMB_Plains");
-		// A zone without a zone row takes its presentation theme's bed (march), else its theme's.
+		// Immersive v0.40: Ember Tower sanctuary & Chapters 2-5 each have dedicated biome ambience beds.
+		CHECK(Bed("ember_tower", BedThemeName(Tower, "plains")) == "SW_AMB_EmberTowerHearth");
 		CHECK(Bed("a_march_zone", "march") == "SW_AMB_March");
-		CHECK(Bed("twilight_forest", "forest").empty());  // no bed today: unchanged
+		CHECK(Bed("twilight_forest", "forest") == "SW_AMB_HangwoodRopes");
+		CHECK(Bed("anvil_mountains", "mountain") == "SW_AMB_AnvilBlizzardForge");
+		CHECK(Bed("scorching_desert", "desert") == "SW_AMB_SaltPyreWind");
+		CHECK(Bed("abyss_rift", "abyss") == "SW_AMB_AbyssWound");
+		CHECK(Bed("unmapped_zone", "unknown_theme").empty());
 	}
 
 	TEST_CASE("emitter attenuation: full inside, linear to silence")
@@ -229,5 +233,38 @@ TEST_SUITE("audio")
 		CHECK(W == doctest::Approx(0.5));
 		CHECK(AbyssAudioData::Ramp(0.2, false, 1.0, 0.0, 0.01) == 0.0);
 		CHECK(AbyssAudioData::Ramp(0.2, true, 0.0, 1.0, 0.01) == 1.0);
+	}
+
+	TEST_CASE("Immersive v0.40 real footstep banks & physiological low-HP / bullet-time audio sculpting")
+	{
+		using namespace AbyssAmbienceRules;
+		// Real surface banks (zero pitch-shifted grass/dirt hacks).
+		CHECK(std::string_view(FootstepForTileAndTheme("plains", "water", false).surfaceBank) == "water");
+		CHECK(std::string_view(FootstepForTileAndTheme("mountain", "grass", false).surfaceBank) == "snow");
+		CHECK(std::string_view(FootstepForTileAndTheme("desert", "dirt", false).surfaceBank) == "sand");
+		CHECK(std::string_view(FootstepForTileAndTheme("abyss", "dirt", false).surfaceBank) == "ash");
+		CHECK(std::string_view(FootstepForTileAndTheme("sanctuary", "camp", false).surfaceBank) == "wood");
+		CHECK(std::string_view(FootstepForTileAndTheme("plains", "stone", true).surfaceBank) == "stone");
+		CHECK(FootstepForTileAndTheme("plains", "stone", true).bSpatialReverb);
+
+		// Physiological low-HP & bullet-time acoustic mix.
+		const PhysiologicalAudioMix Healthy = EvaluatePhysiologicalAudio(0.85f, false, true);
+		CHECK(Healthy.worldLpfHz == doctest::Approx(20000.f));
+		CHECK_FALSE(Healthy.bHeartbeatActive);
+		CHECK(Healthy.heartbeatGain == doctest::Approx(0.f));
+
+		const PhysiologicalAudioMix BulletTime = EvaluatePhysiologicalAudio(0.85f, true, true);
+		CHECK(BulletTime.worldLpfHz == doctest::Approx(1200.f));
+		CHECK_FALSE(BulletTime.bHeartbeatActive);
+
+		const PhysiologicalAudioMix Critical = EvaluatePhysiologicalAudio(0.08f, false, true);
+		CHECK(Critical.bHeartbeatActive);
+		CHECK(Critical.worldLpfHz == doctest::Approx(950.f));
+		CHECK(Critical.heartbeatGain == doctest::Approx(0.68f));
+		CHECK(Critical.heartbeatPitch == doctest::Approx(1.42f));
+
+		const PhysiologicalAudioMix Dead = EvaluatePhysiologicalAudio(0.0f, false, false);
+		CHECK_FALSE(Dead.bHeartbeatActive);
+		CHECK(Dead.worldLpfHz == doctest::Approx(1800.f));
 	}
 }

@@ -470,4 +470,47 @@ TEST_SUITE("hud")
 		CHECK_FALSE(ShouldSuppressTargetFrameForBossBar(true, 99u, 42u));
 		CHECK_FALSE(ShouldSuppressTargetFrameForBossBar(true, abyss::kNoEntity, abyss::kNoEntity));
 	}
+
+	TEST_CASE("Immersive v0.40 HUD rules: frameless combat log, unified top bar, HUD breathing & dialogue camera")
+	{
+		using namespace AbyssHudRules;
+		// Combat log defaults collapsed (frameless auto-fading feed) on both desktop and touch.
+		CHECK_FALSE(CombatLogDefaultExpanded(/*bTouch*/ false));
+		CHECK_FALSE(CombatLogDefaultExpanded(/*bTouch*/ true));
+		CHECK(CombatLogLineAlpha(/*bExpanded*/ false, /*bTouch*/ false, 0, 1.0) == doctest::Approx(0.95f));
+		CHECK(CombatLogLineAlpha(false, false, 1, 1.0) == doctest::Approx(0.78f));
+		CHECK(CombatLogLineAlpha(false, false, 2, 1.0) == doctest::Approx(0.58f));
+		CHECK(CombatLogLineAlpha(false, false, 3, 1.0) == doctest::Approx(0.0f));
+		CHECK(CombatLogLineAlpha(false, false, 0, 5.0) == doctest::Approx(0.475f));
+		CHECK(CombatLogLineAlpha(false, false, 0, 6.5) == doctest::Approx(0.0f));
+		// Expanded drawer retains up to 8 lines with gentle age taper.
+		CHECK(CombatLogLineAlpha(true, false, 0, 99.0) == doctest::Approx(1.0f));
+		CHECK(CombatLogLineAlpha(true, false, 7, 99.0) == doctest::Approx(0.55f));
+
+		// Unified top-center layout: BossBar owns Y=12; non-boss TargetFrame docks below at Y=86 only when BossBar is up.
+		const FTopCenterBarLayout SoloTarget = EvaluateTopCenterBarLayout(false, true);
+		CHECK(SoloTarget.TargetFrameY == doctest::Approx(10.f));
+		const FTopCenterBarLayout BossOnly = EvaluateTopCenterBarLayout(true, false);
+		CHECK(BossOnly.BossBarY == doctest::Approx(12.f));
+		const FTopCenterBarLayout BossPlusAdd = EvaluateTopCenterBarLayout(true, true);
+		CHECK(BossPlusAdd.BossBarY == doctest::Approx(12.f));
+		CHECK(BossPlusAdd.TargetFrameY == doctest::Approx(86.f));
+		CHECK(BossPlusAdd.TargetFrameY > BossPlusAdd.BossBarY + 60.f);
+
+		// Ambient HUD breathing: crisp in combat, fades smoothly after 6 s calm, dims to 0.18 during NPC dialogue.
+		CHECK(EvaluateAmbientHudAlpha(/*bInCombat*/ true, 20.0, false) == doctest::Approx(1.f));
+		CHECK(EvaluateAmbientHudAlpha(false, 3.0, false) == doctest::Approx(1.f));
+		CHECK(EvaluateAmbientHudAlpha(false, 7.0, false) == doctest::Approx(0.76f));
+		CHECK(EvaluateAmbientHudAlpha(false, 12.0, false) == doctest::Approx(0.52f));
+		CHECK(EvaluateAmbientHudAlpha(false, 0.0, true) == doctest::Approx(0.18f));
+		CHECK(EvaluateAmbientHudAlpha(true, 0.0, true) == doctest::Approx(0.18f));
+
+		// Intimate 3D dialogue camera plan frames midpoint weighted toward NPC + camera-right offset for right-docked panel.
+		const FDialogueCameraPlan Plan = EvaluateDialogueCameraPlan(0.0, 0.0, 50.0, 100.0, 0.0, 50.0, 0.0, 1.0);
+		CHECK(Plan.FocusX == doctest::Approx(58.0));
+		CHECK(Plan.FocusY == doctest::Approx(52.0));
+		CHECK(Plan.FocusZ == doctest::Approx(68.0));
+		CHECK(Plan.ZoomFactor == doctest::Approx(0.72f));
+		CHECK(Plan.PitchDeg == doctest::Approx(-36.f));
+	}
 }

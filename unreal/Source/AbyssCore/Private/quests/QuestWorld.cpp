@@ -344,7 +344,7 @@ bool QuestWorld::TurnIn(std::string_view questId, int32_t choiceIndex) {
     const int32_t last = static_cast<int32_t>(choices.size()) - 1;
     const int32_t pick = (std::max)(0, (std::min)(last, choiceIndex));
     granted.push_back(choices[static_cast<size_t>(pick)]);
-    // M4.2: Moral choice world flags — persist the player's actual decision into SessionState::worldFlags.
+    // M4.2: Moral choice world flags -- persist the player's actual decision into SessionState::worldFlags.
     if (static_cast<size_t>(pick) < reward->choiceFlags.size() && !reward->choiceFlags[static_cast<size_t>(pick)].empty()) {
       const std::string& flag = reward->choiceFlags[static_cast<size_t>(pick)];
       if (ctx_.session.SetFlag(flag)) {

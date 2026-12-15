@@ -68,6 +68,18 @@
       "messageKey": "zone.exit.sealedChapter3",
       "openWhen": {"flag": "hw_chapter_dawn"},
       "decision": "W7, DR18, DR19 (remake string, GameData/i18n)"
+    },
+    {
+      "exitTo": "scorching_desert",
+      "messageKey": "zone.exit.sealedChapter4",
+      "openWhen": {"flag": "am_chapter_dawn"},
+      "decision": "W7, DR18, DR19 (remake string, GameData/i18n)"
+    },
+    {
+      "exitTo": "abyss_rift",
+      "messageKey": "zone.exit.sealedChapter5",
+      "openWhen": {"flag": "sd_chapter_dawn"},
+      "decision": "W7, DR18, DR19 (remake string, GameData/i18n)"
     }
   ],
   "remake": {

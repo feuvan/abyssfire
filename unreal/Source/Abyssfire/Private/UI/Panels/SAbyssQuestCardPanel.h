@@ -26,9 +26,10 @@ public:
 	virtual abyss::PanelId GetPanelId() const override { return abyss::PanelId::QuestCard; }
 	virtual void Refresh(const abyss::Snapshot& Snap) override;
 	virtual FVector2D GetDesignSize() const override { return FVector2D(420.0, Height); }
-	virtual FVector2D GetDesignPosition() const override { return FVector2D(-1.0, -1.0); }
+	/** Immersive v0.40: dock on the right so the zoomed-in 3D NPC conversation stays clearly visible on the left. */
+	virtual FVector2D GetDesignPosition() const override { return FVector2D(828.0, -1.0); }
 	virtual bool IsModal() const override { return true; }
-	virtual float GetBackdropAlpha() const override { return 0.7f; }
+	virtual float GetBackdropAlpha() const override { return 0.22f; }
 	virtual std::string GetNpcId() const override { return NpcId; }
 
 private:

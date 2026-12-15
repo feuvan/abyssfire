@@ -1,0 +1,21 @@
+# Abyssfire Ley-Beast Pet — Void-Rift Butterfly / Moth (Pure-Rust Sculta-Pipe)
+# Ornate 4-wing gothic abyss-moth (~0.96m wingspan, ~0.68m tall) with crescent upper/lower wings & feathery antennae.
+
+_abdomen = sphere(0.075, segs=10, rings=8) | scale(0.75, 0.78, 2.35) | move(0, 0, 0.36)
+_thorax = sphere(0.088, segs=10, rings=8) | scale(0.90, 0.90, 1.10) | move(0, 0.02, 0.54)
+_head = sphere(0.068, segs=10, rings=6) | move(0, 0.04, 0.65)
+_ant_l = cone(0.014, 0.003, 0.18, segs=5) | rot(26, -24, 0) | move(-0.055, 0.09, 0.76)
+_ant_r = cone(0.014, 0.003, 0.18, segs=5) | rot(26, 24, 0) | move(0.055, 0.09, 0.76)
+
+_upper_l = box(0.38, 0.020, 0.28) | rot(0, -18, -10) | move(-0.26, -0.02, 0.60)
+_upper_r = box(0.38, 0.020, 0.28) | rot(0, 18, 10) | move(0.26, -0.02, 0.60)
+_lower_l = box(0.26, 0.018, 0.24) | rot(0, 14, -8) | move(-0.19, -0.03, 0.34)
+_lower_r = box(0.26, 0.018, 0.24) | rot(0, -14, 8) | move(0.19, -0.03, 0.34)
+_tail_l = cone(0.026, 0.004, 0.20, segs=5) | rot(168, -10, 0) | move(-0.16, -0.03, 0.18)
+_tail_r = cone(0.026, 0.004, 0.20, segs=5) | rot(168, 10, 0) | move(0.16, -0.03, 0.18)
+
+pet_mesh = (
+    _abdomen | add(_thorax) | add(_head) | add(_ant_l) | add(_ant_r)
+    | add(_upper_l) | add(_upper_r) | add(_lower_l) | add(_lower_r)
+    | add(_tail_l) | add(_tail_r)
+) | mat("MI_AF_PBR_SK_Pet_VoidButterfly", color=(0.52, 0.22, 0.82), metallic=0.28, roughness=0.34)

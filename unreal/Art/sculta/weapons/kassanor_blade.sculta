@@ -1,0 +1,17 @@
+# Abyssfire Labyrinth Boss Weapon — Kassanor's Crown-Cleaver (Pure-Rust Sculta-Pipe)
+# Jagged abyssal greatsword (~1.85m long) with crown-horned crossguard and void core fuller.
+
+_pommel = cone(0.065, 0.015, 0.16, segs=6) | rot(180, 0, 0) | move(0, 0, -0.34)
+_grip = cyl(0.032, 0.36, segs=10) | move(0, 0, -0.10)
+_guard = box(0.46, 0.075, 0.085) | bevel("all", 0.015, segs=1) | move(0, 0, 0.10)
+_horn_l = cone(0.042, 0.008, 0.20, segs=6) | rot(0, -54, 0) | move(-0.24, 0, 0.18)
+_horn_r = cone(0.042, 0.008, 0.20, segs=6) | rot(0, 54, 0) | move(0.24, 0, 0.18)
+_blade = loft([
+    (0.14, [(-0.095, 0.0), (0.0, 0.030), (0.095, 0.0), (0.0, -0.030)]),
+    (1.18, [(-0.078, 0.0), (0.0, 0.024), (0.078, 0.0), (0.0, -0.024)]),
+    (1.54, [(-0.006, 0.0), (0.0, 0.006), (0.006, 0.0), (0.0, -0.006)]),
+])
+
+weapon_mesh = (
+    _pommel | add(_grip) | add(_guard) | add(_horn_l) | add(_horn_r) | add(_blade)
+) | mat("MI_AF_PBR_SM_MonWeapon_KassanorBlade", color=(0.24, 0.14, 0.36), metallic=0.88, roughness=0.30)

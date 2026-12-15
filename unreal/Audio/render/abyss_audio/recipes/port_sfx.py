@@ -55,7 +55,67 @@ def footstep_stone(v: int) -> Recipe:
     return r
 
 
-FOOTSTEPS = {"grass": footstep_grass, "dirt": footstep_dirt, "stone": footstep_stone}
+def footstep_snow(v: int) -> Recipe:
+    p = _p(v)
+    r = Recipe(f"fs_snow_{v + 1:02d}", 0.22, description="footstep on snow: crisp crystalline crunch + soft low pack", source=SRC)
+    r.adsr_osc("sine", [["set", 82 * p, 0], ["exp", 46 * p, 0.08]], 0, 0.11, adsr(0.005, 0.035, 0.22, 0.06, 0.11, 0))
+    r.layer([noise(0, 0.16)], [filt("bandpass", [["set", 4200 * p, 0], ["exp", 6800 * p, 0.13]], 1.4),
+                               gain(adsr(0.008, 0.045, 0.42, 0.08, 0.15, 0))])
+    r.layer([noise(0.015, 0.10)], [filt("highpass", 7200), gain(adsr(0.004, 0.025, 0.35, 0.05, 0.075, 0.015))])
+    return r
+
+
+def footstep_sand(v: int) -> Recipe:
+    p = _p(v)
+    r = Recipe(f"fs_sand_{v + 1:02d}", 0.22, description="footstep on dry desert sand: soft damped thump + shifting grit", source=SRC)
+    r.adsr_osc("sine", [["set", 90 * p, 0], ["exp", 48 * p, 0.07]], 0, 0.10, adsr(0.004, 0.03, 0.18, 0.055, 0.10, 0))
+    r.layer([noise(0, 0.18)], [filt("bandpass", [["set", 2600 * p, 0], ["exp", 4400 * p, 0.16]], 0.8),
+                               gain(adsr(0.010, 0.055, 0.45, 0.09, 0.14, 0))])
+    r.layer([noise(0.02, 0.12)], [filt("highpass", 5200), gain(adsr(0.008, 0.035, 0.3, 0.06, 0.055, 0.02))])
+    return r
+
+
+def footstep_ash(v: int) -> Recipe:
+    p = _p(v)
+    r = Recipe(f"fs_ash_{v + 1:02d}", 0.19, description="footstep on scorched ash & obsidian grit: dry papery crackle", source=SRC)
+    r.adsr_osc("sine", [["set", 130 * p, 0], ["exp", 66 * p, 0.055]], 0, 0.08, adsr(0.002, 0.022, 0.18, 0.045, 0.12, 0))
+    r.layer([noise(0, 0.13)], [filt("bandpass", [["set", 3100 * p, 0], ["exp", 5600 * p, 0.11]], 1.6),
+                               gain(adsr(0.003, 0.032, 0.32, 0.07, 0.15, 0))])
+    r.layer([noise(0.006, 0.07)], [filt("highpass", 6400), gain(adsr(0.002, 0.016, 0.28, 0.038, 0.065, 0.006))])
+    return r
+
+
+def footstep_water(v: int) -> Recipe:
+    p = _p(v)
+    r = Recipe(f"fs_water_{v + 1:02d}", 0.24, description="footstep in shallow water: wet splash + droplet chirp", source=SRC)
+    r.adsr_osc("sine", [["set", 240 * p, 0], ["exp", 620 * p, 0.045], ["exp", 190 * p, 0.10]], 0, 0.11,
+               adsr(0.003, 0.028, 0.25, 0.06, 0.085, 0))
+    r.layer([noise(0, 0.20)], [filt("bandpass", [["set", 1400 * p, 0], ["exp", 4600 * p, 0.14]], 1.1),
+                               gain(adsr(0.005, 0.055, 0.38, 0.11, 0.17, 0))])
+    r.layer([noise(0.025, 0.14)], [filt("highpass", 4200), gain(adsr(0.006, 0.04, 0.3, 0.07, 0.08, 0.025))])
+    return r
+
+
+def footstep_wood(v: int) -> Recipe:
+    p = _p(v)
+    r = Recipe(f"fs_wood_{v + 1:02d}", 0.18, description="footstep on timber floorboards: hollow resonant knock", source=SRC)
+    r.adsr_osc("sine", [["set", 165 * p, 0], ["exp", 92 * p, 0.06]], 0, 0.09, adsr(0.001, 0.025, 0.22, 0.05, 0.16, 0))
+    r.adsr_osc("triangle", [["set", 420 * p, 0], ["exp", 280 * p, 0.05]], 0, 0.075,
+               adsr(0.001, 0.018, 0.16, 0.042, 0.06, 0), [filt("bandpass", 390 * p, 3.5)])
+    r.layer([noise(0, 0.07)], [filt("bandpass", 1800 * p, 1.8), gain(adsr(0.002, 0.016, 0.22, 0.04, 0.11, 0))])
+    return r
+
+
+FOOTSTEPS = {
+    "grass": footstep_grass,
+    "dirt": footstep_dirt,
+    "stone": footstep_stone,
+    "snow": footstep_snow,
+    "sand": footstep_sand,
+    "ash": footstep_ash,
+    "water": footstep_water,
+    "wood": footstep_wood,
+}
 
 
 # ---------------------------------------------------------------------------------------------------------------------

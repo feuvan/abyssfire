@@ -468,6 +468,7 @@ export const AllQuests: QuestDefinition[] = [
     ],
     rewards: { exp: 1800, gold: 150 },
     level: 20,
+    progressKey: 'data.quest.q_explore_dwarf_ruins.progress',
   },
   {
     id: 'q_kill_gargoyles',
@@ -483,6 +484,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_explore_dwarf_ruins'],
     level: 22,
     questArea: { col: 46, row: 15, radius: 15 },
+    progressKey: 'data.quest.q_kill_gargoyles.progress',
   },
   {
     id: 'q_collect_dwarf_relics',
@@ -495,10 +497,15 @@ export const AllQuests: QuestDefinition[] = [
       { type: 'collect', targetId: 'mat_dwarf_ingot', targetName: '矮人秘银锭', required: 5, current: 0, source: { kind: 'drop', monsters: ['stone_golem'], chance: 0.4 }, itemKind: 'ingot' },
       { type: 'collect', targetId: 'mat_rune_fragment', targetName: '符文碎片', required: 10, current: 0, source: { kind: 'drop', monsters: ['gargoyle'], chance: 0.5 }, itemKind: 'rune' },
     ],
-    rewards: { exp: 2500, gold: 200, choices: ['weapon', 'offhand'] },
+    rewards: {
+      exp: 2500, gold: 200, choices: ['weapon', 'offhand'],
+      choiceLabels: ['data.questChoice.q_collect_dwarf_relics.free', 'data.questChoice.q_collect_dwarf_relics.keep'],
+      choiceFlags: ['am_s3_freed_smiths', 'am_s3_kept_forge'],
+    },
     prereqQuests: ['q_kill_gargoyles'],
     level: 25,
     questArea: { col: 35, row: 40, radius: 15 },
+    progressKey: 'data.quest.q_collect_dwarf_relics.progress',
   },
   {
     id: 'q_reforge_artifact',
@@ -514,6 +521,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_collect_dwarf_relics'],
     level: 27,
     questArea: { col: 55, row: 52, radius: 10 },
+    progressKey: 'data.quest.q_reforge_artifact.progress',
   },
   {
     id: 'q_kill_stone_guardian',
@@ -530,6 +538,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_reforge_artifact'],
     level: 28,
     questArea: { col: 45, row: 61, radius: 8 },
+    progressKey: 'data.quest.q_kill_stone_guardian.progress',
   },
 
   // --- Side Quests ---
@@ -546,6 +555,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: { exp: 1600, gold: 130, items: ['g_sapphire_1'] },
     level: 21,
     questArea: { col: 58, row: 16, radius: 10 },
+    progressKey: 'data.quest.q_crystal_mining.progress',
   },
   {
     id: 'q_trapped_miners',
@@ -563,6 +573,7 @@ export const AllQuests: QuestDefinition[] = [
     questArea: { col: 55, row: 53, radius: 8 },
     escortNpc: { name: '受伤的矿工', spriteKey: 'npc_escort_wounded_explorer', startCol: 66, startRow: 84, destCol: 55, destRow: 53 },
     reacceptable: true,
+    progressKey: 'data.quest.q_trapped_miners.progress',
   },
   {
     id: 'q_mountain_bandits',
@@ -581,6 +592,7 @@ export const AllQuests: QuestDefinition[] = [
     hunts: [
       { huntId: 'hunt_rockbreaker', monsterId: 'stone_golem', name: '碎岩者', col: 86, row: 76, hpMul: 3.5, dmgMul: 1.4, minions: { monsterId: 'gargoyle', count: 3 } },
     ],
+    progressKey: 'data.quest.q_mountain_bandits.progress',
   },
   {
     id: 'q_dragon_egg',
@@ -601,6 +613,7 @@ export const AllQuests: QuestDefinition[] = [
     hunts: [
       { huntId: 'hunt_roost_mother', monsterId: 'gargoyle', name: '巢母石像鬼', col: 86, row: 18, hpMul: 4, dmgMul: 1.4, minions: { monsterId: 'gargoyle', count: 3 } },
     ],
+    progressKey: 'data.quest.q_dragon_egg.progress',
   },
 
   // ═══════════════════════════════════════
@@ -621,6 +634,7 @@ export const AllQuests: QuestDefinition[] = [
     ],
     rewards: { exp: 2800, gold: 200 },
     level: 30,
+    progressKey: 'data.quest.q_explore_desert.progress',
   },
   {
     id: 'q_kill_fire_elementals',
@@ -636,6 +650,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_explore_desert'],
     level: 32,
     questArea: { col: 42, row: 16, radius: 15 },
+    progressKey: 'data.quest.q_kill_fire_elementals.progress',
   },
   {
     id: 'q_explore_oasis',
@@ -650,6 +665,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: { exp: 3200, gold: 220 },
     prereqQuests: ['q_kill_fire_elementals'],
     level: 35,
+    progressKey: 'data.quest.q_explore_oasis.progress',
   },
   {
     id: 'q_kill_sandworms',
@@ -661,10 +677,15 @@ export const AllQuests: QuestDefinition[] = [
     objectives: [
       { type: 'kill', targetId: 'sandworm', targetName: '沙虫', required: 8, current: 0 },
     ],
-    rewards: { exp: 5000, gold: 350, choices: ['weapon', 'armor'] },
+    rewards: {
+      exp: 5000, gold: 350, choices: ['weapon', 'armor'],
+      choiceLabels: ['data.questChoice.q_kill_sandworms.burn', 'data.questChoice.q_kill_sandworms.hide'],
+      choiceFlags: ['sd_s3_burned_lots', 'sd_s3_kept_rite'],
+    },
     prereqQuests: ['q_explore_oasis'],
     level: 36,
     questArea: { col: 49, row: 45, radius: 15 },
+    progressKey: 'data.quest.q_kill_sandworms.progress',
   },
   {
     id: 'q_seal_fire_rift',
@@ -681,6 +702,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_kill_sandworms'],
     level: 38,
     questArea: { col: 32, row: 70, radius: 8 },
+    progressKey: 'data.quest.q_seal_fire_rift.progress',
   },
 
   // --- Side Quests ---
@@ -704,6 +726,7 @@ export const AllQuests: QuestDefinition[] = [
     hunts: [
       { huntId: 'hunt_spring_eater', monsterId: 'sandworm', name: '吞泉者', col: 52, row: 84, hpMul: 3.5, dmgMul: 1.4, revealAfterPrevious: true },
     ],
+    progressKey: 'data.quest.q_water_supply.progress',
   },
   {
     id: 'q_scorpion_venom',
@@ -723,6 +746,7 @@ export const AllQuests: QuestDefinition[] = [
     hunts: [
       { huntId: 'hunt_venom_queen', monsterId: 'desert_scorpion', name: '毒后赛丝', col: 96, row: 68, hpMul: 4, dmgMul: 1.5, minions: { monsterId: 'desert_scorpion', count: 3 } },
     ],
+    progressKey: 'data.quest.q_scorpion_venom.progress',
   },
   {
     id: 'q_buried_treasure',
@@ -739,6 +763,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_explore_desert'],
     level: 30,
     questArea: { col: 64, row: 48, radius: 10 },
+    progressKey: 'data.quest.q_buried_treasure.progress',
   },
   {
     id: 'q_mirage_beasts',
@@ -760,6 +785,7 @@ export const AllQuests: QuestDefinition[] = [
       { huntId: 'hunt_mirage_twin_a', monsterId: 'fire_elemental', name: '蜃景火灵·昼', col: 82, row: 14, hpMul: 3, dmgMul: 1.3, revealAfterPrevious: true },
       { huntId: 'hunt_mirage_twin_b', monsterId: 'fire_elemental', name: '蜃景火灵·夜', col: 88, row: 18, hpMul: 3, dmgMul: 1.3, revealAfterPrevious: true },
     ],
+    progressKey: 'data.quest.q_mirage_beasts.progress',
   },
 
   // ═══════════════════════════════════════
@@ -781,6 +807,7 @@ export const AllQuests: QuestDefinition[] = [
     ],
     rewards: { exp: 6000, gold: 400 },
     level: 40,
+    progressKey: 'data.quest.q_explore_abyss.progress',
   },
   {
     id: 'q_kill_demons',
@@ -797,6 +824,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_explore_abyss'],
     level: 43,
     questArea: { col: 40, row: 30, radius: 15 },
+    progressKey: 'data.quest.q_kill_demons.progress',
   },
   {
     id: 'q_collect_demon_essence',
@@ -812,6 +840,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_kill_demons'],
     level: 45,
     questArea: { col: 45, row: 45, radius: 15 },
+    progressKey: 'data.quest.q_collect_demon_essence.progress',
   },
   {
     id: 'q_forge_seal',
@@ -827,6 +856,7 @@ export const AllQuests: QuestDefinition[] = [
     prereqQuests: ['q_collect_demon_essence'],
     level: 47,
     questArea: { col: 55, row: 55, radius: 10 },
+    progressKey: 'data.quest.q_forge_seal.progress',
   },
   {
     id: 'q_kill_abyss_lord',
@@ -838,10 +868,12 @@ export const AllQuests: QuestDefinition[] = [
     objectives: [
       { type: 'kill', targetId: 'demon_lord', targetName: '深渊领主', required: 1, current: 0 },
     ],
-    rewards: { exp: 15000, gold: 1000, choices: ['weapon', 'armor', 'jewelry'], embers: 15 },
+    rewards: { exp: 15000, gold: 1000, choices: ['weapon', 'armor', 'jewelry'], embers: 15, permanent: { maxLife: 80, skillPoints: 1 } },
+    setsFlags: ['ar_chapter_dawn'],
     prereqQuests: ['q_forge_seal'],
     level: 50,
     questArea: { col: 38, row: 70, radius: 8 },
+    progressKey: 'data.quest.q_kill_abyss_lord.progress',
   },
 
   // --- Side Quests ---
@@ -857,10 +889,15 @@ export const AllQuests: QuestDefinition[] = [
       { type: 'kill', targetId: 'hunt_oathbreaker_lyss', targetName: '背誓者莉丝', required: 1, current: 0 },
       { type: 'kill', targetId: 'hunt_oathbreaker_gig', targetName: '背誓者吉格', required: 1, current: 0 },
     ],
-    rewards: { exp: 7200, gold: 450, choices: ['weapon', 'armor'] },
+    rewards: {
+      exp: 7200, gold: 450, choices: ['weapon', 'armor'],
+      choiceLabels: ['data.questChoice.q_corrupted_souls.burn', 'data.questChoice.q_corrupted_souls.toll'],
+      choiceFlags: ['ar_s3_burned_oaths', 'ar_s3_tolled_oaths'],
+    },
     prereqQuests: ['q_explore_abyss'],
     level: 42,
     questArea: { col: 70, row: 38, radius: 30 },
+    progressKey: 'data.quest.q_corrupted_souls.progress',
     hunts: [
       { huntId: 'hunt_oathbreaker_karon', monsterId: 'lesser_demon', name: '背誓者卡隆', col: 70, row: 40, hpMul: 3, dmgMul: 1.3, minions: { monsterId: 'imp', count: 2 } },
       { huntId: 'hunt_oathbreaker_lyss', monsterId: 'succubus', name: '背誓者莉丝', col: 96, row: 58, hpMul: 3, dmgMul: 1.3, minions: { monsterId: 'imp', count: 2 } },
@@ -882,6 +919,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: { exp: 6500, gold: 400, items: ['g_diamond_2'] },
     prereqQuests: ['q_explore_abyss'],
     level: 44,
+    progressKey: 'data.quest.q_fallen_hero.progress',
   },
   {
     id: 'q_void_crystals',
@@ -896,6 +934,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: { exp: 6000, gold: 380, items: ['c_mp_potion_m', 'c_mp_potion_m'] },
     level: 42,
     questArea: { col: 80, row: 44, radius: 10 },
+    progressKey: 'data.quest.q_void_crystals.progress',
   },
   {
     id: 'q_demon_weaponry',
@@ -915,6 +954,7 @@ export const AllQuests: QuestDefinition[] = [
     hunts: [
       { huntId: 'hunt_quartermaster', monsterId: 'lesser_demon', name: '军械官莫拉克斯', col: 80, row: 82, hpMul: 4, dmgMul: 1.4, minions: { monsterId: 'imp', count: 4 } },
     ],
+    progressKey: 'data.quest.q_demon_weaponry.progress',
   },
 
   // ═══════════════════════════════════════
@@ -938,6 +978,7 @@ export const AllQuests: QuestDefinition[] = [
     hunts: [
       { huntId: 'hunt_jade_guardian', monsterId: 'stone_golem', name: '玄武守魂像', col: 42, row: 72, hpMul: 4, dmgMul: 1.3, revealAfterPrevious: true },
     ],
+    progressKey: 'data.quest.q_pet_jade_tortoise.progress',
   },
   // S5 (slot q_pet_sprite_friend), Brother Aldwin: the light that walks the Weeping Ditch, grave to grave. It is Pell's
   // lantern; the reward is the Lanternwisp (pet_sprite re-dressed, chapter1.md §14), the only Chapter 1 companion (Q3).
@@ -1010,6 +1051,7 @@ export const AllQuests: QuestDefinition[] = [
     rewards: { exp: 4200, gold: 320, petReward: 'pet_dragon', embers: 6 },
     prereqQuests: ['q_kill_stone_guardian'],
     level: 28,
+    progressKey: 'data.quest.q_pet_dragon.progress',
   },
 
   // ═══════════════════════════════════════
@@ -1053,6 +1095,7 @@ export const AllQuests: QuestDefinition[] = [
     questArea: { col: 45, row: 22, radius: 10 },
     escortNpc: { name: '受伤的探险者', spriteKey: 'npc_escort_wounded_explorer', startCol: 64, startRow: 48, destCol: 45, destRow: 22 },
     reacceptable: true,
+    progressKey: 'data.quest.q_escort_survivor_desert.progress',
   },
 
   // ═══════════════════════════════════════
@@ -1108,6 +1151,7 @@ export const AllQuests: QuestDefinition[] = [
       ],
     },
     reacceptable: true,
+    progressKey: 'data.quest.q_defend_seal_abyss.progress',
   },
 
   // ═══════════════════════════════════════
@@ -1136,6 +1180,7 @@ export const AllQuests: QuestDefinition[] = [
       { id: 'clue_rune_3', name: '矿洞符文石碑', col: 35, row: 50 },
       { id: 'clue_rune_4', name: '山顶符文石碑', col: 55, row: 65 },
     ],
+    progressKey: 'data.quest.q_investigate_ruins_mountains.progress',
   },
   {
     id: 'q_investigate_corruption_forest',
@@ -1191,6 +1236,7 @@ export const AllQuests: QuestDefinition[] = [
       craftNpc: 'blacksmith_advanced',
       deliverNpc: 'quest_dwarf',
     },
+    progressKey: 'data.quest.q_craft_dwarf_weapon.progress',
   },
   {
     id: 'q_craft_fire_ward',
@@ -1217,5 +1263,6 @@ export const AllQuests: QuestDefinition[] = [
       craftNpc: 'merchant_desert',
       deliverNpc: 'quest_nomad',
     },
+    progressKey: 'data.quest.q_craft_fire_ward.progress',
   },
 ];

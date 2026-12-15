@@ -1,0 +1,23 @@
+# Abyssfire Ley-Beast Pet — Shadow Cat (Pure-Rust Sculta-Pipe)
+# Lithe obsidian feline (~0.70m long, ~0.52m tall) with arched back, pointed lynx ears, and curling upright tail.
+
+_torso = sphere(0.13, segs=12, rings=8) | scale(0.85, 1.95, 0.92) | move(0, 0.0, 0.25)
+_chest = sphere(0.12, segs=10, rings=8) | move(0, 0.18, 0.28)
+_neck = cyl(0.068, 0.14, segs=10) | rot(30, 0, 0) | move(0, 0.25, 0.36)
+_head = sphere(0.105, segs=12, rings=8) | scale(1.05, 0.98, 0.92) | move(0, 0.30, 0.43)
+_muzzle = sphere(0.052, segs=8, rings=6) | scale(1.1, 0.9, 0.8) | move(0, 0.39, 0.40)
+_ear_l = cone(0.040, 0.006, 0.11, segs=6) | rot(0, -16, 0) | move(-0.065, 0.28, 0.54)
+_ear_r = cone(0.040, 0.006, 0.11, segs=6) | rot(0, 16, 0) | move(0.065, 0.28, 0.54)
+
+_leg_fl = cyl(0.036, 0.26, segs=8) | move(-0.08, 0.17, 0.13)
+_leg_fr = cyl(0.036, 0.26, segs=8) | move(0.08, 0.17, 0.13)
+_leg_bl = cyl(0.042, 0.26, segs=8) | move(-0.085, -0.17, 0.13)
+_leg_br = cyl(0.042, 0.26, segs=8) | move(0.085, -0.17, 0.13)
+
+_tail_1 = cyl(0.028, 0.22, segs=8) | rot(-32, 0, 0) | move(0, -0.28, 0.34)
+_tail_2 = cyl(0.022, 0.20, segs=8) | rot(18, 0, 0) | move(0, -0.32, 0.51)
+
+pet_mesh = (
+    _torso | add(_chest) | add(_neck) | add(_head) | add(_muzzle) | add(_ear_l) | add(_ear_r)
+    | add(_leg_fl) | add(_leg_fr) | add(_leg_bl) | add(_leg_br) | add(_tail_1) | add(_tail_2)
+) | mat("MI_AF_PBR_SK_Pet_Cat", color=(0.14, 0.12, 0.18), metallic=0.14, roughness=0.58)

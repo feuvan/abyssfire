@@ -1,0 +1,27 @@
+# Abyssfire Ley-Beast Pet — Ember Drake / Ley-Dragon (Pure-Rust Sculta-Pipe)
+# Winged miniature ember-wyrm (~1.16m wingspan, ~0.82m tall) with horned drake skull, spiked dorsal spine & whip tail.
+
+_torso = sphere(0.16, segs=12, rings=8) | scale(0.95, 1.55, 0.90) | move(0, 0.0, 0.44)
+_neck = cyl(0.075, 0.24, segs=8) | rot(36, 0, 0) | move(0, 0.22, 0.56)
+_head = sphere(0.115, segs=10, rings=8) | scale(0.92, 1.38, 0.82) | move(0, 0.34, 0.68)
+_jaw = box(0.10, 0.16, 0.055) | move(0, 0.44, 0.64)
+_horn_l = cone(0.030, 0.006, 0.19, segs=6) | rot(-58, -22, 0) | move(-0.075, 0.24, 0.78)
+_horn_r = cone(0.030, 0.006, 0.19, segs=6) | rot(-58, 22, 0) | move(0.075, 0.24, 0.78)
+
+_wing_l1 = box(0.32, 0.030, 0.24) | rot(0, -16, -12) | move(-0.26, -0.02, 0.54)
+_wing_l2 = box(0.28, 0.024, 0.18) | rot(0, -28, -18) | move(-0.50, -0.08, 0.56)
+_wing_r1 = box(0.32, 0.030, 0.24) | rot(0, 16, 12) | move(0.26, -0.02, 0.54)
+_wing_r2 = box(0.28, 0.024, 0.18) | rot(0, 28, 18) | move(0.50, -0.08, 0.56)
+
+_spine1 = cone(0.035, 0.006, 0.10, segs=5) | rot(-30, 0, 0) | move(0, 0.06, 0.58)
+_spine2 = cone(0.032, 0.006, 0.09, segs=5) | rot(-36, 0, 0) | move(0, -0.10, 0.54)
+_tail1 = cone(0.072, 0.036, 0.34, segs=8) | rot(-76, 0, 0) | move(0, -0.34, 0.36)
+_tail2 = cone(0.038, 0.008, 0.26, segs=6) | rot(-56, 0, 0) | move(0, -0.58, 0.26)
+_claw_l = cone(0.036, 0.012, 0.14, segs=6) | rot(158, 0, 0) | move(-0.10, 0.10, 0.26)
+_claw_r = cone(0.036, 0.012, 0.14, segs=6) | rot(158, 0, 0) | move(0.10, 0.10, 0.26)
+
+pet_mesh = (
+    _torso | add(_neck) | add(_head) | add(_jaw) | add(_horn_l) | add(_horn_r)
+    | add(_wing_l1) | add(_wing_l2) | add(_wing_r1) | add(_wing_r2)
+    | add(_spine1) | add(_spine2) | add(_tail1) | add(_tail2) | add(_claw_l) | add(_claw_r)
+) | mat("MI_AF_PBR_SK_Pet_Dragon", color=(0.56, 0.16, 0.14), metallic=0.35, roughness=0.44)

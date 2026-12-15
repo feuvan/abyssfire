@@ -26028,6 +26028,184 @@
    "description": "harsh buzz",
    "source": "src/systems/audio/SFXEngine.ts:936-950"
   },
+  "fs_ash_01": {
+   "id": "fs_ash_01",
+   "length": 0.19,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 130.0, 0], ["exp", 66.0, 0.055]], "start": 0.0, "stop": 0.08}
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.12, 0.002], ["exp", 0.021599999999999998, 0.024], ["exp", 0.001, 0.069]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.13}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 3100.0, 0], ["exp", 5600.0, 0.11]], "q": 1.6},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.15, 0.003], ["exp", 0.048, 0.035], ["exp", 0.001, 0.10500000000000001]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.006, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 6400},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.006], ["lin", 0.065, 0.008], ["exp", 0.0182, 0.024], ["exp", 0.001, 0.062]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on scorched ash & obsidian grit: dry papery crackle",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_ash_02": {
+   "id": "fs_ash_02",
+   "length": 0.19,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 123.5, 0], ["exp", 62.699999999999996, 0.055]],
+       "start": 0.0,
+       "stop": 0.08
+      }
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.12, 0.002], ["exp", 0.021599999999999998, 0.024], ["exp", 0.001, 0.069]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.13}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 2945.0, 0], ["exp", 5320.0, 0.11]], "q": 1.6},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.15, 0.003], ["exp", 0.048, 0.035], ["exp", 0.001, 0.10500000000000001]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.006, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 6400},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.006], ["lin", 0.065, 0.008], ["exp", 0.0182, 0.024], ["exp", 0.001, 0.062]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on scorched ash & obsidian grit: dry papery crackle",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_ash_03": {
+   "id": "fs_ash_03",
+   "length": 0.19,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 137.8, 0], ["exp", 69.96000000000001, 0.055]],
+       "start": 0.0,
+       "stop": 0.08
+      }
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.12, 0.002], ["exp", 0.021599999999999998, 0.024], ["exp", 0.001, 0.069]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.13}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 3286.0, 0], ["exp", 5936.0, 0.11]], "q": 1.6},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.15, 0.003], ["exp", 0.048, 0.035], ["exp", 0.001, 0.10500000000000001]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.006, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 6400},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.006], ["lin", 0.065, 0.008], ["exp", 0.0182, 0.024], ["exp", 0.001, 0.062]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on scorched ash & obsidian grit: dry papery crackle",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_ash_04": {
+   "id": "fs_ash_04",
+   "length": 0.19,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 127.39999999999999, 0], ["exp", 64.67999999999999, 0.055]],
+       "start": 0.0,
+       "stop": 0.08
+      }
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.12, 0.002], ["exp", 0.021599999999999998, 0.024], ["exp", 0.001, 0.069]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.13}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 3038.0, 0], ["exp", 5488.0, 0.11]], "q": 1.6},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.15, 0.003], ["exp", 0.048, 0.035], ["exp", 0.001, 0.10500000000000001]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.006, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 6400},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.006], ["lin", 0.065, 0.008], ["exp", 0.0182, 0.024], ["exp", 0.001, 0.062]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on scorched ash & obsidian grit: dry papery crackle",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
   "fs_dirt_01": {
    "id": "fs_dirt_01",
    "length": 0.2,
@@ -26368,6 +26546,308 @@
    "description": "footstep on grass: soft thump + leaf swish",
    "source": "unreal/Docs/DECISIONS.md A7 (new content)"
   },
+  "fs_sand_01": {
+   "id": "fs_sand_01",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 90.0, 0], ["exp", 48.0, 0.07]], "start": 0.0, "stop": 0.1}
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.1, 0.004], ["exp", 0.018, 0.034], ["exp", 0.001, 0.089]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.18}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 2600.0, 0], ["exp", 4400.0, 0.16]], "q": 0.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.14, 0.01], ["exp", 0.06300000000000001, 0.065], ["exp", 0.001, 0.155]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.02, "stop": 0.12}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 5200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.02], ["lin", 0.055, 0.028], ["exp", 0.0165, 0.063], ["exp", 0.001, 0.123]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on dry desert sand: soft damped thump + shifting grit",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_sand_02": {
+   "id": "fs_sand_02",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 85.5, 0], ["exp", 45.599999999999994, 0.07]],
+       "start": 0.0,
+       "stop": 0.1
+      }
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.1, 0.004], ["exp", 0.018, 0.034], ["exp", 0.001, 0.089]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.18}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 2470.0, 0], ["exp", 4180.0, 0.16]], "q": 0.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.14, 0.01], ["exp", 0.06300000000000001, 0.065], ["exp", 0.001, 0.155]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.02, "stop": 0.12}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 5200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.02], ["lin", 0.055, 0.028], ["exp", 0.0165, 0.063], ["exp", 0.001, 0.123]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on dry desert sand: soft damped thump + shifting grit",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_sand_03": {
+   "id": "fs_sand_03",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 95.4, 0], ["exp", 50.88, 0.07]], "start": 0.0, "stop": 0.1}
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.1, 0.004], ["exp", 0.018, 0.034], ["exp", 0.001, 0.089]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.18}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 2756.0, 0], ["exp", 4664.0, 0.16]], "q": 0.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.14, 0.01], ["exp", 0.06300000000000001, 0.065], ["exp", 0.001, 0.155]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.02, "stop": 0.12}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 5200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.02], ["lin", 0.055, 0.028], ["exp", 0.0165, 0.063], ["exp", 0.001, 0.123]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on dry desert sand: soft damped thump + shifting grit",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_sand_04": {
+   "id": "fs_sand_04",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 88.2, 0], ["exp", 47.04, 0.07]], "start": 0.0, "stop": 0.1}
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.1, 0.004], ["exp", 0.018, 0.034], ["exp", 0.001, 0.089]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.18}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 2548.0, 0], ["exp", 4312.0, 0.16]], "q": 0.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.14, 0.01], ["exp", 0.06300000000000001, 0.065], ["exp", 0.001, 0.155]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.02, "stop": 0.12}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 5200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.02], ["lin", 0.055, 0.028], ["exp", 0.0165, 0.063], ["exp", 0.001, 0.123]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on dry desert sand: soft damped thump + shifting grit",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_snow_01": {
+   "id": "fs_snow_01",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 82.0, 0], ["exp", 46.0, 0.08]], "start": 0.0, "stop": 0.11}
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.11, 0.005], ["exp", 0.0242, 0.04], ["exp", 0.001, 0.1]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.16}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 4200.0, 0], ["exp", 6800.0, 0.13]], "q": 1.4},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.15, 0.008], ["exp", 0.063, 0.053], ["exp", 0.001, 0.133]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.015, "stop": 0.1}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 7200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.015], ["lin", 0.075, 0.019], ["exp", 0.02625, 0.044], ["exp", 0.001, 0.094]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on snow: crisp crystalline crunch + soft low pack",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_snow_02": {
+   "id": "fs_snow_02",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 77.89999999999999, 0], ["exp", 43.699999999999996, 0.08]],
+       "start": 0.0,
+       "stop": 0.11
+      }
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.11, 0.005], ["exp", 0.0242, 0.04], ["exp", 0.001, 0.1]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.16}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 3990.0, 0], ["exp", 6460.0, 0.13]], "q": 1.4},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.15, 0.008], ["exp", 0.063, 0.053], ["exp", 0.001, 0.133]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.015, "stop": 0.1}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 7200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.015], ["lin", 0.075, 0.019], ["exp", 0.02625, 0.044], ["exp", 0.001, 0.094]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on snow: crisp crystalline crunch + soft low pack",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_snow_03": {
+   "id": "fs_snow_03",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 86.92, 0], ["exp", 48.760000000000005, 0.08]],
+       "start": 0.0,
+       "stop": 0.11
+      }
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.11, 0.005], ["exp", 0.0242, 0.04], ["exp", 0.001, 0.1]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.16}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 4452.0, 0], ["exp", 7208.0, 0.13]], "q": 1.4},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.15, 0.008], ["exp", 0.063, 0.053], ["exp", 0.001, 0.133]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.015, "stop": 0.1}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 7200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.015], ["lin", 0.075, 0.019], ["exp", 0.02625, 0.044], ["exp", 0.001, 0.094]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on snow: crisp crystalline crunch + soft low pack",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_snow_04": {
+   "id": "fs_snow_04",
+   "length": 0.22,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 80.36, 0], ["exp", 45.08, 0.08]], "start": 0.0, "stop": 0.11}
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.11, 0.005], ["exp", 0.0242, 0.04], ["exp", 0.001, 0.1]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.16}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 4116.0, 0], ["exp", 6664.0, 0.13]], "q": 1.4},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.15, 0.008], ["exp", 0.063, 0.053], ["exp", 0.001, 0.133]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.015, "stop": 0.1}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 7200},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0.015], ["lin", 0.075, 0.019], ["exp", 0.02625, 0.044], ["exp", 0.001, 0.094]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on snow: crisp crystalline crunch + soft low pack",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
   "fs_stone_01": {
    "id": "fs_stone_01",
    "length": 0.16,
@@ -26554,6 +27034,410 @@
     }
    ],
    "description": "footstep on stone: hard heel tap",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_water_01": {
+   "id": "fs_water_01",
+   "length": 0.24,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 240.0, 0], ["exp", 620.0, 0.045], ["exp", 190.0, 0.1]],
+       "start": 0.0,
+       "stop": 0.11
+      }
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.085, 0.003], ["exp", 0.02125, 0.031], ["exp", 0.001, 0.091]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.2}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 1400.0, 0], ["exp", 4600.0, 0.14]], "q": 1.1},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.17, 0.005], ["exp", 0.0646, 0.06], ["exp", 0.001, 0.16999999999999998]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.025, "stop": 0.14}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 4200},
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0.025],
+        ["lin", 0.08, 0.031],
+        ["exp", 0.024, 0.07100000000000001],
+        ["exp", 0.001, 0.14100000000000001]
+       ]
+      }
+     ]
+    }
+   ],
+   "description": "footstep in shallow water: wet splash + droplet chirp",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_water_02": {
+   "id": "fs_water_02",
+   "length": 0.24,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 228.0, 0], ["exp", 589.0, 0.045], ["exp", 180.5, 0.1]],
+       "start": 0.0,
+       "stop": 0.11
+      }
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.085, 0.003], ["exp", 0.02125, 0.031], ["exp", 0.001, 0.091]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.2}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 1330.0, 0], ["exp", 4370.0, 0.14]], "q": 1.1},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.17, 0.005], ["exp", 0.0646, 0.06], ["exp", 0.001, 0.16999999999999998]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.025, "stop": 0.14}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 4200},
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0.025],
+        ["lin", 0.08, 0.031],
+        ["exp", 0.024, 0.07100000000000001],
+        ["exp", 0.001, 0.14100000000000001]
+       ]
+      }
+     ]
+    }
+   ],
+   "description": "footstep in shallow water: wet splash + droplet chirp",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_water_03": {
+   "id": "fs_water_03",
+   "length": 0.24,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 254.4, 0], ["exp", 657.2, 0.045], ["exp", 201.4, 0.1]],
+       "start": 0.0,
+       "stop": 0.11
+      }
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.085, 0.003], ["exp", 0.02125, 0.031], ["exp", 0.001, 0.091]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.2}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 1484.0, 0], ["exp", 4876.0, 0.14]], "q": 1.1},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.17, 0.005], ["exp", 0.0646, 0.06], ["exp", 0.001, 0.16999999999999998]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.025, "stop": 0.14}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 4200},
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0.025],
+        ["lin", 0.08, 0.031],
+        ["exp", 0.024, 0.07100000000000001],
+        ["exp", 0.001, 0.14100000000000001]
+       ]
+      }
+     ]
+    }
+   ],
+   "description": "footstep in shallow water: wet splash + droplet chirp",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_water_04": {
+   "id": "fs_water_04",
+   "length": 0.24,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 235.2, 0], ["exp", 607.6, 0.045], ["exp", 186.2, 0.1]],
+       "start": 0.0,
+       "stop": 0.11
+      }
+     ],
+     "chain": [
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.085, 0.003], ["exp", 0.02125, 0.031], ["exp", 0.001, 0.091]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.2}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": [["set", 1372.0, 0], ["exp", 4508.0, 0.14]], "q": 1.1},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.17, 0.005], ["exp", 0.0646, 0.06], ["exp", 0.001, 0.16999999999999998]]
+      }
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.025, "stop": 0.14}],
+     "chain": [
+      {"type": "filter", "kind": "highpass", "freq": 4200},
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0.025],
+        ["lin", 0.08, 0.031],
+        ["exp", 0.024, 0.07100000000000001],
+        ["exp", 0.001, 0.14100000000000001]
+       ]
+      }
+     ]
+    }
+   ],
+   "description": "footstep in shallow water: wet splash + droplet chirp",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_wood_01": {
+   "id": "fs_wood_01",
+   "length": 0.18,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 165.0, 0], ["exp", 92.0, 0.06]], "start": 0.0, "stop": 0.09}
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0],
+        ["lin", 0.16, 0.001],
+        ["exp", 0.0352, 0.026000000000000002],
+        ["exp", 0.001, 0.07600000000000001]
+       ]
+      }
+     ]
+    },
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "triangle",
+       "freq": [["set", 420.0, 0], ["exp", 280.0, 0.05]],
+       "start": 0.0,
+       "stop": 0.075
+      }
+     ],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 390.0, "q": 3.5},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.06, 0.001], ["exp", 0.0096, 0.019], ["exp", 0.001, 0.061]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 1800.0, "q": 1.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.11, 0.002], ["exp", 0.0242, 0.018000000000000002], ["exp", 0.001, 0.058]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on timber floorboards: hollow resonant knock",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_wood_02": {
+   "id": "fs_wood_02",
+   "length": 0.18,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 156.75, 0], ["exp", 87.39999999999999, 0.06]],
+       "start": 0.0,
+       "stop": 0.09
+      }
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0],
+        ["lin", 0.16, 0.001],
+        ["exp", 0.0352, 0.026000000000000002],
+        ["exp", 0.001, 0.07600000000000001]
+       ]
+      }
+     ]
+    },
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "triangle",
+       "freq": [["set", 399.0, 0], ["exp", 266.0, 0.05]],
+       "start": 0.0,
+       "stop": 0.075
+      }
+     ],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 370.5, "q": 3.5},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.06, 0.001], ["exp", 0.0096, 0.019], ["exp", 0.001, 0.061]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 1710.0, "q": 1.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.11, 0.002], ["exp", 0.0242, 0.018000000000000002], ["exp", 0.001, 0.058]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on timber floorboards: hollow resonant knock",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_wood_03": {
+   "id": "fs_wood_03",
+   "length": 0.18,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "sine",
+       "freq": [["set", 174.9, 0], ["exp", 97.52000000000001, 0.06]],
+       "start": 0.0,
+       "stop": 0.09
+      }
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0],
+        ["lin", 0.16, 0.001],
+        ["exp", 0.0352, 0.026000000000000002],
+        ["exp", 0.001, 0.07600000000000001]
+       ]
+      }
+     ]
+    },
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "triangle",
+       "freq": [["set", 445.20000000000005, 0], ["exp", 296.8, 0.05]],
+       "start": 0.0,
+       "stop": 0.075
+      }
+     ],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 413.40000000000003, "q": 3.5},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.06, 0.001], ["exp", 0.0096, 0.019], ["exp", 0.001, 0.061]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 1908.0, "q": 1.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.11, 0.002], ["exp", 0.0242, 0.018000000000000002], ["exp", 0.001, 0.058]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on timber floorboards: hollow resonant knock",
+   "source": "unreal/Docs/DECISIONS.md A7 (new content)"
+  },
+  "fs_wood_04": {
+   "id": "fs_wood_04",
+   "length": 0.18,
+   "channels": 1,
+   "layers": [
+    {
+     "sources": [
+      {"kind": "osc", "wave": "sine", "freq": [["set", 161.7, 0], ["exp", 90.16, 0.06]], "start": 0.0, "stop": 0.09}
+     ],
+     "chain": [
+      {
+       "type": "gain",
+       "gain": [
+        ["set", 0, 0],
+        ["lin", 0.16, 0.001],
+        ["exp", 0.0352, 0.026000000000000002],
+        ["exp", 0.001, 0.07600000000000001]
+       ]
+      }
+     ]
+    },
+    {
+     "sources": [
+      {
+       "kind": "osc",
+       "wave": "triangle",
+       "freq": [["set", 411.59999999999997, 0], ["exp", 274.4, 0.05]],
+       "start": 0.0,
+       "stop": 0.075
+      }
+     ],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 382.2, "q": 3.5},
+      {"type": "gain", "gain": [["set", 0, 0], ["lin", 0.06, 0.001], ["exp", 0.0096, 0.019], ["exp", 0.001, 0.061]]}
+     ]
+    },
+    {
+     "sources": [{"kind": "noise", "start": 0.0, "stop": 0.07}],
+     "chain": [
+      {"type": "filter", "kind": "bandpass", "freq": 1764.0, "q": 1.8},
+      {
+       "type": "gain",
+       "gain": [["set", 0, 0], ["lin", 0.11, 0.002], ["exp", 0.0242, 0.018000000000000002], ["exp", 0.001, 0.058]]
+      }
+     ]
+    }
+   ],
+   "description": "footstep on timber floorboards: hollow resonant knock",
    "source": "unreal/Docs/DECISIONS.md A7 (new content)"
   },
   "hit": {

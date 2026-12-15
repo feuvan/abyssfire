@@ -902,7 +902,7 @@ void CombatSystem::OnMonsterBoltArrived(const Projectile& p) {
     Shake(110, 0.006);
     return;
   }
-  // M2: Spatial dodgeable MonsterBolt — if the hero walked/rolled > 1.35 tiles away from the aimed landing point, it whiffs!
+  // M2: Spatial dodgeable MonsterBolt -- if the hero walked/rolled > 1.35 tiles away from the aimed landing point, it whiffs!
   if (DistSq(ctx_.sys.hero->Position(), p.spec.to) > 1.35 * 1.35) {
     EmitMiss(kHeroEntityId, Faction::Hero, p.spec.source, std::string(), false);
     return;

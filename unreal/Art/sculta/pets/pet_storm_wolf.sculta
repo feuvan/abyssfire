@@ -1,0 +1,34 @@
+# Abyssfire Ley-Beast Pet — Storm Wolf (Pure-Rust Sculta-Pipe)
+# Compact dark-fantasy storm-hound (~0.95m long, ~0.72m tall at ears) with jagged lightning mane & sweeping tail.
+
+_torso = sphere(0.20, segs=12, rings=8) | scale(0.90, 1.85, 0.88) | move(0, 0.0, 0.36)
+_chest = sphere(0.21, segs=12, rings=8) | scale(1.05, 1.10, 1.05) | move(0, 0.24, 0.42)
+_mane_top = cone(0.14, 0.02, 0.24, segs=7) | rot(-52, 0, 0) | move(0, 0.20, 0.62)
+_mane_l = cone(0.10, 0.015, 0.20, segs=6) | rot(-35, -35, 0) | move(-0.15, 0.24, 0.54)
+_mane_r = cone(0.10, 0.015, 0.20, segs=6) | rot(-35, 35, 0) | move(0.15, 0.24, 0.54)
+
+_neck = cyl(0.11, 0.22, segs=10) | rot(38, 0, 0) | move(0, 0.36, 0.50)
+_head = sphere(0.135, segs=12, rings=8) | scale(0.95, 1.15, 0.92) | move(0, 0.44, 0.58)
+_snout = cone(0.085, 0.042, 0.20, segs=8) | rot(86, 0, 0) | move(0, 0.60, 0.54)
+_ear_l = cone(0.048, 0.008, 0.14, segs=6) | rot(-14, -18, 0) | move(-0.085, 0.40, 0.72)
+_ear_r = cone(0.048, 0.008, 0.14, segs=6) | rot(-14, 18, 0) | move(0.085, 0.40, 0.72)
+
+_leg_fl = cyl(0.052, 0.36, segs=8) | move(-0.13, 0.24, 0.18)
+_leg_fr = cyl(0.052, 0.36, segs=8) | move(0.13, 0.24, 0.18)
+_leg_bl = cyl(0.058, 0.36, segs=8) | move(-0.13, -0.24, 0.18)
+_leg_br = cyl(0.058, 0.36, segs=8) | move(0.13, -0.24, 0.18)
+_paw_fl = sphere(0.058, segs=8, rings=6) | scale(1.0, 1.3, 0.65) | move(-0.13, 0.27, 0.03)
+_paw_fr = sphere(0.058, segs=8, rings=6) | scale(1.0, 1.3, 0.65) | move(0.13, 0.27, 0.03)
+_paw_bl = sphere(0.058, segs=8, rings=6) | scale(1.0, 1.3, 0.65) | move(-0.13, -0.21, 0.03)
+_paw_br = sphere(0.058, segs=8, rings=6) | scale(1.0, 1.3, 0.65) | move(0.13, -0.21, 0.03)
+
+_tail_a = cone(0.078, 0.038, 0.32, segs=8) | rot(-62, 0, 0) | move(0, -0.44, 0.44)
+_tail_b = cone(0.045, 0.010, 0.20, segs=6) | rot(-45, 0, 0) | move(0, -0.62, 0.56)
+
+pet_mesh = (
+    _torso | add(_chest) | add(_mane_top) | add(_mane_l) | add(_mane_r)
+    | add(_neck) | add(_head) | add(_snout) | add(_ear_l) | add(_ear_r)
+    | add(_leg_fl) | add(_leg_fr) | add(_leg_bl) | add(_leg_br)
+    | add(_paw_fl) | add(_paw_fr) | add(_paw_bl) | add(_paw_br)
+    | add(_tail_a) | add(_tail_b)
+) | mat("MI_AF_PBR_SK_Pet_StormWolf", color=(0.34, 0.44, 0.58), metallic=0.18, roughness=0.62)

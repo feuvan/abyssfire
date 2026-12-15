@@ -30,14 +30,19 @@ public:
 	virtual abyss::PanelId GetPanelId() const override { return abyss::PanelId::Dialogue; }
 	virtual void Refresh(const abyss::Snapshot& Snap) override;
 	virtual FVector2D GetDesignSize() const override { return FVector2D(480.0, Height); }
+	/** Immersive v0.40: dock cleanly on the right/lower-right so the zoomed-in 3D Hero & NPC stay visible on the left. */
+	virtual FVector2D GetDesignPosition() const override { return FVector2D(768.0, -1.0); }
 	virtual bool IsModal() const override { return true; }
-	virtual float GetBackdropAlpha() const override { return 0.7f; }
+	virtual float GetBackdropAlpha() const override { return 0.22f; }
 	virtual std::string GetNpcId() const override { return NpcId; }
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 
 private:
 	TSharedPtr<SBox> Content;
 	std::string NpcId;
 	double Height = 360.0;
+	int32 ChoiceButtonCount = 0;
 };
 
 class SAbyssMiniBossPanel : public SAbyssPanelBase

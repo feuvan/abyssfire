@@ -292,6 +292,13 @@ void StoryDirector::FinishBeat() {
   progress_.Add(done.id);
   ctx_.events.Emit(EvStoryBeat{EvStoryBeat::Phase::Ended, done.id, done.kind});
   ctx_.bus.Publish(StoryBeatFinishedMsg{done.id, done.grantPet});
+  // Cold-open burn-pit awakening beat: the instant Chapter 1's opening card clears for a fresh level-1 hero,
+  // play a non-blocking Rise action so the hero rises from the ash pit (any movement input immediately interrupts it).
+  if (done.kind == StoryBeatKind::Chapter && done.contentId == ctx_.data.World().defaultMap &&
+      ctx_.sys.hero != nullptr && ctx_.sys.hero->Life() == HeroLife::Alive && ctx_.sys.hero->Level() == 1) {
+    ctx_.events.Emit(EvPlayAnim{kHeroEntityId, AnimAction::Rise, std::string(), ctx_.Now(), 0.0, 0.0, 1100.0, 1.0,
+                                false, Vec2()});
+  }
   // The sequence's music ends with it: the zone's explore track returns and the lock is released (audio 10.4 rule 2).
   if (sequenceMusic_) PublishStoryState(false, done.id, std::string());
   current_ = StoryBeat{};

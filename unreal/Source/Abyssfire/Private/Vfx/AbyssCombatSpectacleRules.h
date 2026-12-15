@@ -4,8 +4,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <string_view>
+
+#include "abyss/data/CombatData.h"
 
 namespace AbyssCombatSpectacleRules
 {
@@ -214,5 +217,219 @@ namespace AbyssCombatSpectacleRules
 			bUpperNext = false;
 		}
 		return Out;
+	}
+
+	// ---- Immersive v0.40: 3A Weapon-Archetype Kinesthetics & Living Camp Micro-Life ----
+
+	/** Per-hit kinesthetic feel profile scaled by hero weapon archetype and impact severity. */
+	struct FWeaponKinesthetics
+	{
+		float HitStopMs = 40.f;
+		float CameraKickCm = 24.f;
+		float CameraKickSec = 0.15f;
+		float SlashRibbonScale = 1.05f;
+		float GroundDustRadiusCm = 0.f;
+	};
+
+	inline FWeaponKinesthetics EvaluateWeaponKinesthetics(
+		abyss::WeaponArchetypeId Archetype, bool bCrit, bool bHeavy, bool bKilled)
+	{
+		FWeaponKinesthetics Out;
+		switch (Archetype)
+		{
+		case abyss::WeaponArchetypeId::Dagger:
+			Out = FWeaponKinesthetics{ 22.f, 14.f, 0.11f, 0.72f, 0.f };
+			break;
+		case abyss::WeaponArchetypeId::Bow:
+			Out = FWeaponKinesthetics{ 26.f, 16.f, 0.12f, 0.80f, 0.f };
+			break;
+		case abyss::WeaponArchetypeId::Wand:
+			Out = FWeaponKinesthetics{ 28.f, 16.f, 0.13f, 0.85f, 0.f };
+			break;
+		case abyss::WeaponArchetypeId::Staff:
+			Out = FWeaponKinesthetics{ 34.f, 20.f, 0.14f, 1.00f, 0.f };
+			break;
+		case abyss::WeaponArchetypeId::Shield:
+			Out = FWeaponKinesthetics{ 54.f, 30.f, 0.17f, 1.15f, 88.f };
+			break;
+		case abyss::WeaponArchetypeId::Axe:
+			Out = FWeaponKinesthetics{ 64.f, 38.f, 0.19f, 1.40f, 112.f };
+			break;
+		case abyss::WeaponArchetypeId::Mace:
+			Out = FWeaponKinesthetics{ 72.f, 44.f, 0.21f, 1.32f, 135.f };
+			break;
+		case abyss::WeaponArchetypeId::Sword:
+		case abyss::WeaponArchetypeId::Unarmed:
+		default:
+			Out = FWeaponKinesthetics{ 40.f, 24.f, 0.15f, 1.05f, 0.f };
+			break;
+		}
+		if (bHeavy)
+		{
+			Out.HitStopMs += 20.f;
+			Out.CameraKickCm *= 1.28f;
+			Out.CameraKickSec = (std::max)(Out.CameraKickSec, 0.18f);
+			Out.SlashRibbonScale *= 1.18f;
+			Out.GroundDustRadiusCm = (std::max)(Out.GroundDustRadiusCm, 100.f);
+		}
+		if (bCrit)
+		{
+			Out.HitStopMs += 16.f;
+			Out.CameraKickCm *= 1.22f;
+			Out.SlashRibbonScale *= 1.12f;
+		}
+		if (bKilled)
+		{
+			Out.HitStopMs += 24.f;
+			Out.CameraKickCm *= 1.30f;
+			Out.CameraKickSec = (std::max)(Out.CameraKickSec, 0.22f);
+			Out.GroundDustRadiusCm = (std::max)(Out.GroundDustRadiusCm, 118.f);
+		}
+		Out.HitStopMs = (std::min)(Out.HitStopMs, 140.f);
+		Out.CameraKickCm = (std::min)(Out.CameraKickCm, 72.f);
+		Out.CameraKickSec = (std::min)(Out.CameraKickSec, 0.28f);
+		Out.GroundDustRadiusCm = (std::min)(Out.GroundDustRadiusCm, 185.f);
+		return Out;
+	}
+
+	inline bool ContainsAsciiInsensitive(std::string_view Haystack, std::string_view Needle)
+	{
+		if (Needle.empty() || Needle.size() > Haystack.size())
+		{
+			return false;
+		}
+		auto Lower = [](char C) -> char
+		{
+			return (C >= 'A' && C <= 'Z') ? static_cast<char>(C - 'A' + 'a') : C;
+		};
+		for (size_t i = 0; i + Needle.size() <= Haystack.size(); ++i)
+		{
+			bool bMatch = true;
+			for (size_t j = 0; j < Needle.size(); ++j)
+			{
+				if (Lower(Haystack[i + j]) != Lower(Needle[j]))
+				{
+					bMatch = false;
+					break;
+				}
+			}
+			if (bMatch)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Biome-matched ground shockwave dust/snow/sand/ash RGB hex tint for heavy/crit/kill impacts. */
+	inline uint32_t EvaluateBiomeShockwaveColor(std::string_view MapOrTheme)
+	{
+		if (ContainsAsciiInsensitive(MapOrTheme, "mountain") || ContainsAsciiInsensitive(MapOrTheme, "anvil"))
+		{
+			return 0xDCE8F4u; // Alpine frost snow
+		}
+		if (ContainsAsciiInsensitive(MapOrTheme, "desert") || ContainsAsciiInsensitive(MapOrTheme, "salt")
+			|| ContainsAsciiInsensitive(MapOrTheme, "scorching"))
+		{
+			return 0xDEC498u; // Sun-bleached salt & ochre sand
+		}
+		if (ContainsAsciiInsensitive(MapOrTheme, "abyss") || ContainsAsciiInsensitive(MapOrTheme, "rift"))
+		{
+			return 0xC87A52u; // Cinder & abyssal ash
+		}
+		if (ContainsAsciiInsensitive(MapOrTheme, "forest") || ContainsAsciiInsensitive(MapOrTheme, "hangwood")
+			|| ContainsAsciiInsensitive(MapOrTheme, "twilight") || ContainsAsciiInsensitive(MapOrTheme, "barrow"))
+		{
+			return 0x787464u; // Damp Hangwood loam & moss
+		}
+		return 0xB4A898u; // Pale Burning March soot & gravel
+	}
+
+	/** Living-camp micro-life edge triggers evaluated deterministically per NPC per frame. */
+	struct FLivingCampPulse
+	{
+		bool bEmitAnvilSparks = false;
+		bool bEmitColdBreath = false;
+		uint32_t BreathColorRgb = 0xCAD8E6u;
+	};
+
+	inline bool IsColdBreathZone(std::string_view MapOrTheme)
+	{
+		if (ContainsAsciiInsensitive(MapOrTheme, "desert") || ContainsAsciiInsensitive(MapOrTheme, "salt")
+			|| ContainsAsciiInsensitive(MapOrTheme, "scorching") || ContainsAsciiInsensitive(MapOrTheme, "abyss")
+			|| ContainsAsciiInsensitive(MapOrTheme, "rift") || ContainsAsciiInsensitive(MapOrTheme, "ember_tower")
+			|| ContainsAsciiInsensitive(MapOrTheme, "homestead"))
+		{
+			return false;
+		}
+		return ContainsAsciiInsensitive(MapOrTheme, "mountain") || ContainsAsciiInsensitive(MapOrTheme, "anvil")
+			|| ContainsAsciiInsensitive(MapOrTheme, "forest") || ContainsAsciiInsensitive(MapOrTheme, "hangwood")
+			|| ContainsAsciiInsensitive(MapOrTheme, "twilight") || ContainsAsciiInsensitive(MapOrTheme, "barrow")
+			|| ContainsAsciiInsensitive(MapOrTheme, "plains") || ContainsAsciiInsensitive(MapOrTheme, "march")
+			|| ContainsAsciiInsensitive(MapOrTheme, "pit");
+	}
+
+	inline bool IsBlacksmithNpcId(std::string_view NpcId)
+	{
+		return ContainsAsciiInsensitive(NpcId, "blacksmith")
+			|| ContainsAsciiInsensitive(NpcId, "smith")
+			|| ContainsAsciiInsensitive(NpcId, "harl");
+	}
+
+	inline FLivingCampPulse EvaluateCampMicroLife(
+		std::string_view MapOrTheme, bool bBlacksmithNpc, double TimeSec, double PrevTimeSec, int32_t EntitySeed)
+	{
+		FLivingCampPulse Out;
+		if (TimeSec <= PrevTimeSec || PrevTimeSec < 0.0)
+		{
+			return Out;
+		}
+		const uint32_t HashA = static_cast<uint32_t>(EntitySeed) * 2654435761u;
+		const uint32_t HashB = (static_cast<uint32_t>(EntitySeed) ^ 0x9E3779B9u) * 2246822519u;
+		const double AnvilPeriodSec = 3.8;
+		const double BreathPeriodSec = 3.2;
+		const double OffsetA = static_cast<double>(HashA % 1000u) * (AnvilPeriodSec / 1000.0);
+		const double OffsetB = static_cast<double>(HashB % 1000u) * (BreathPeriodSec / 1000.0);
+
+		if (bBlacksmithNpc)
+		{
+			const int64_t PrevBucket = static_cast<int64_t>(std::floor((PrevTimeSec + OffsetA) / AnvilPeriodSec));
+			const int64_t CurBucket = static_cast<int64_t>(std::floor((TimeSec + OffsetA) / AnvilPeriodSec));
+			Out.bEmitAnvilSparks = CurBucket > PrevBucket;
+		}
+		if (IsColdBreathZone(MapOrTheme))
+		{
+			const int64_t PrevBucket = static_cast<int64_t>(std::floor((PrevTimeSec + OffsetB) / BreathPeriodSec));
+			const int64_t CurBucket = static_cast<int64_t>(std::floor((TimeSec + OffsetB) / BreathPeriodSec));
+			Out.bEmitColdBreath = CurBucket > PrevBucket;
+			Out.BreathColorRgb = (ContainsAsciiInsensitive(MapOrTheme, "mountain") || ContainsAsciiInsensitive(MapOrTheme, "anvil"))
+				? 0xDCECF8u : 0xCAD8E6u;
+		}
+		return Out;
+	}
+
+	/** One-shot biome-tinted ground shockwave ring + outward dust/snow/sand spray (for UAbyssVfxSystem::PlayRuntimeRecipe). */
+	inline std::string_view BiomeShockwaveRecipeJson()
+	{
+		return "{\"palette\":\"event\",\"layers\":["
+			"{\"sprite\":\"Ring\",\"orient\":\"ground\",\"blend\":\"translucent\",\"at\":\"target\",\"height\":9.0,"
+			"\"unit\":\"radius\",\"sizeCm\":0.52,\"grow\":2.35,\"sizePow\":2.2,\"lifeMs\":260,\"alpha\":[0.48,0],"
+			"\"fadeIn\":0.05,\"alphaPow\":1.5,\"color\":\"event\"},"
+			"{\"sprite\":\"Dust\",\"orient\":\"billboard\",\"blend\":\"translucent\",\"at\":\"target\",\"height\":8.0,"
+			"\"count\":5,\"spawnRadiusCm\":22,\"onRing\":true,\"dir\":\"out\",\"speedCmS\":[70,155],"
+			"\"gravityCmS2\":-18,\"drag\":2.8,\"lifeMs\":[280,440],\"sizeCm\":[24,38],\"grow\":1.5,\"sizePow\":1.4,"
+			"\"alpha\":[0.52,0],\"fadeIn\":0.08,\"alphaPow\":1.4,\"color\":\"event\"}"
+			"]}";
+	}
+
+	/** One-shot subtle cold-biome breath mist exhaled in front of camp NPCs (for UAbyssVfxSystem::PlayRuntimeRecipe). */
+	inline std::string_view ColdBreathRecipeJson()
+	{
+		return "{\"palette\":\"event\",\"layers\":["
+			"{\"sprite\":\"Dust\",\"orient\":\"billboard\",\"blend\":\"translucent\",\"at\":\"origin\",\"height\":0.0,"
+			"\"count\":2,\"spawnRadiusCm\":4,\"dir\":\"blow\",\"coneDeg\":32,\"speedCmS\":[16,30],\"upCmS\":[14,24],"
+			"\"gravityCmS2\":-10,\"drag\":1.8,\"lifeMs\":[520,780],\"sizeCm\":[13,19],\"grow\":1.55,\"sizePow\":1.2,"
+			"\"alpha\":[0.34,0],\"fadeIn\":0.20,\"alphaPow\":1.3,\"color\":\"event\"}"
+			"]}";
 	}
 }

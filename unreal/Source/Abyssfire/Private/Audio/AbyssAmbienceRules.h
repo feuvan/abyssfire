@@ -327,31 +327,82 @@ namespace AbyssAmbienceRules
 	{
 		if (TileName == "water")
 		{
-			return FootstepSpec{ "grass", 1.24f, 0.88f, bInSubDungeon };
+			return FootstepSpec{ "water", 1.0f, 0.94f, bInSubDungeon };
+		}
+		if (TileName == "wood")
+		{
+			return FootstepSpec{ "wood", 1.0f, 0.96f, bInSubDungeon };
 		}
 		if (bInSubDungeon || TileName == "stone" || TileName == "wall")
 		{
 			return FootstepSpec{ "stone", bInSubDungeon ? 0.94f : 1.0f, bInSubDungeon ? 1.05f : 1.0f, bInSubDungeon };
 		}
+		if (ThemeName == "sanctuary" && (TileName == "camp" || TileName == "dirt"))
+		{
+			return FootstepSpec{ "wood", 1.0f, 0.92f, false };
+		}
 		if (ThemeName == "mountain")
 		{
-			// Crisp snow crunch on non-stone mountain tiles.
-			return FootstepSpec{ "grass", 0.82f, 0.90f, false };
+			// Immersive v0.40: genuine synthesized snow-crunch bank.
+			return FootstepSpec{ "snow", 1.0f, 0.94f, false };
 		}
 		if (ThemeName == "desert")
 		{
-			// Soft granular sand on non-stone desert tiles.
-			return FootstepSpec{ "dirt", 1.12f, 0.80f, false };
+			// Immersive v0.40: genuine synthesized dry desert sand bank.
+			return FootstepSpec{ "sand", 1.0f, 0.88f, false };
 		}
 		if (ThemeName == "abyss")
 		{
-			// Scorched ash / obsidian gravel.
-			return FootstepSpec{ "stone", 0.88f, 0.95f, true };
+			// Immersive v0.40: genuine synthesized scorched ash / obsidian grit bank.
+			return FootstepSpec{ "ash", 1.0f, 0.96f, true };
 		}
 		if (TileName == "dirt" || TileName == "camp" || TileName == "campWall")
 		{
 			return FootstepSpec{ "dirt", 1.0f, 1.0f, false };
 		}
 		return FootstepSpec{ "grass", 1.0f, 1.0f, false };
+	}
+
+	// ---- Immersive v0.40: Physiological Low-HP & Bullet-Time Acoustic Sculpting ------------------------------------
+
+	struct PhysiologicalAudioMix
+	{
+		float worldLpfHz = 20000.f;
+		float heartbeatGain = 0.f;
+		float heartbeatPitch = 1.f;
+		bool bHeartbeatActive = false;
+	};
+
+	/**
+	 * Evaluates dynamic low-pass muffling & anatomical heartbeat gain/tempo:
+	 * - Below 28% HP (while alive): world audio smoothly low-passes down toward 950 Hz and heartbeat rises to 0.68 gain
+	 *   while accelerating tempo from 1.0x (60 BPM) up to 1.42x (~85 BPM).
+	 * - During Parry / Perfect-Dodge bullet-time (bBulletTime): crisp dramatic LPF sweep down to 1200 Hz.
+	 */
+	inline PhysiologicalAudioMix EvaluatePhysiologicalAudio(float HpRatio, bool bBulletTime, bool bAlive)
+	{
+		PhysiologicalAudioMix Out;
+		if (!bAlive)
+		{
+			Out.worldLpfHz = 1800.f;
+			return Out;
+		}
+		const float ClampedHp = HpRatio < 0.f ? 0.f : (HpRatio > 1.f ? 1.f : HpRatio);
+		float LpfHz = 20000.f;
+		if (ClampedHp < 0.28f)
+		{
+			const float Severity = (0.28f - ClampedHp) / 0.20f;
+			const float T = Severity > 1.f ? 1.f : Severity;
+			LpfHz = 4800.f - (4800.f - 950.f) * T;
+			Out.heartbeatGain = 0.14f + 0.54f * T;
+			Out.heartbeatPitch = 1.0f + 0.42f * T;
+			Out.bHeartbeatActive = true;
+		}
+		if (bBulletTime && LpfHz > 1200.f)
+		{
+			LpfHz = 1200.f;
+		}
+		Out.worldLpfHz = LpfHz;
+		return Out;
 	}
 }

@@ -36,27 +36,27 @@
     "miniboss_iron_guardian": {
       "startNodeId": "line1",
       "nodes": {
-        "line1": {"id": "line1", "text": "矮人的铁砧……已经沉寂了千年。你踏入这古老的领地，就必须面对守卫者的审判。", "nextNodeId": "line2"},
-        "line2": {"id": "line2", "text": "我是远古矮人锻造的铁甲守卫，被赋予了守护山脉遗迹的使命。任何入侵者都将化为废铁。", "nextNodeId": "line3"},
-        "line3": {"id": "line3", "text": "在这座山脉的深处，沉睡着矮人王朝最后的秘宝。而你，绝不能活着离开这里！", "isEnd": true}
+        "line1": {"id": "line1", "text": "军需官的印还在我胸口。仗没赢，谁都不许下班。", "nextNodeId": "line2"},
+        "line2": {"id": "line2", "text": "铁匠死在砧前，骨头也得继续敲。这是最后一道军令。", "nextNodeId": "line3"},
+        "line3": {"id": "line3", "text": "你要砸断锁链？那先过我这面盾。", "isEnd": true}
       }
     },
     "miniboss_sand_wraith": {
       "startNodeId": "line1",
       "nodes": {
-        "line1": {"id": "line1", "text": "灼热的沙风中……你听到了吗？那是千年前毁灭的沙漠王国中亡魂的哀嚎。", "nextNodeId": "line2"},
-        "line2": {"id": "line2", "text": "我曾是沙漠王国的大祭司，如今化为不死的亡灵。火焰裂隙的力量让我重生，也让我永受诅咒。", "nextNodeId": "line3"},
-        "line3": {"id": "line3", "text": "这片沙漠之下埋藏着王国覆灭的真相。你想知道？那就用你的鲜血来换取答案吧！", "nextNodeId": "line4"},
-        "line4": {"id": "line4", "text": "沙漠的怒火将吞噬一切……准备好了吗，冒险者？", "isEnd": true}
+        "line1": {"id": "line1", "text": "九百年前，我在柴堆里听见了第一声圣音。它说：守火，便不会死。", "nextNodeId": "line2"},
+        "line2": {"id": "line2", "text": "我砸碎了日印，把神鸟锁在祭坛上。王国烧成盐海，可我活了下来。", "nextNodeId": "line3"},
+        "line3": {"id": "line3", "text": "经文是我亲手写下的。整个守焰教会，跪拜的都是那道火里的声音。", "nextNodeId": "line4"},
+        "line4": {"id": "line4", "text": "你掌心的火太亮了。来，替柴堆添最后一把薪。", "isEnd": true}
       }
     },
     "miniboss_void_herald": {
       "startNodeId": "line1",
       "nodes": {
-        "line1": {"id": "line1", "text": "深渊之门即将完全打开……你来得太迟了，凡人。虚空的意志不可阻挡。", "nextNodeId": "line2"},
-        "line2": {"id": "line2", "text": "我是虚空先驱，深渊裂隙的第一使者。在魔王降临之前，我的使命是清除所有障碍。", "nextNodeId": "line3"},
-        "line3": {"id": "line3", "text": "你以为封印深渊就能拯救这个世界？天真。深渊的力量早已渗透到了每一个角落。", "nextNodeId": "line4"},
-        "line4": {"id": "line4", "text": "来吧，让我看看人类最后的挣扎！虚空的黑暗将是你的归宿！", "isEnd": true}
+        "line1": {"id": "line1", "text": "九百年了。我是第一个在柴堆里听见他声音的人，也是最后一个替他传令的人。", "nextNodeId": "line2"},
+        "line2": {"id": "line2", "text": "赤幡原的军令、绳林的执灯令、锁砧山的铁链——全盖着我的圣主印。", "nextNodeId": "line3"},
+        "line3": {"id": "line3", "text": "我领着圣战最后的旗队走下创口，只为把五盏灯带回他手里。", "nextNodeId": "line4"},
+        "line4": {"id": "line4", "text": "你已经替他点亮了四盏。把手交出来，孩子——世界该重铸了。", "isEnd": true}
       }
     }
   },

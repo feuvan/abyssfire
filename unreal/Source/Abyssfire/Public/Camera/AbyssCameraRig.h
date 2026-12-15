@@ -86,6 +86,11 @@ public:
 	/** Automatic tactical pull-back (1.08x) during boss encounters / active arenas. */
 	void SetBossFramingActive(bool bActive);
 	bool IsBossFramingActive() const { return bBossFraming; }
+	/** Immersive v0.40: smooth intimate 3D dialogue dolly & framing between Hero and talking NPC. */
+	void SetDialogueFocus(bool bActive, const FVector& HeroWorld, const FVector& NpcWorld);
+	bool IsDialogueFocusActive() const { return bDialogueFocusActive; }
+	/** Immersive v0.40: direct cinematic camera placement for the living 3D Title Screen diorama. */
+	void SetTitleDioramaView(const FVector& FocusWorld, float YawDegIn, float PitchDegIn, float DistanceCmIn, float FovDegIn);
 
 	// ---- shake / fades ----
 	void SetShakeEnabled(bool bEnabled)
@@ -209,4 +214,10 @@ private:
 	FVector StoryTarget = FVector::ZeroVector;
 	float StoryDurationSec = 0.f;
 	float StoryElapsedSec = 0.f;
+
+	// Immersive v0.40: intimate NPC dialogue camera dolly
+	bool bDialogueFocusActive = false;
+	FVector DialogueHeroWorld = FVector::ZeroVector;
+	FVector DialogueNpcWorld = FVector::ZeroVector;
+	float DialogueBlend = 0.f;
 };

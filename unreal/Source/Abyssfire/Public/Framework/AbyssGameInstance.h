@@ -81,6 +81,8 @@ public:
 
 	// ---- app state ----
 	EAbyssAppState GetAppState() const { return AppState; }
+	/** Immersive v0.40: true when this platform & quality tier run the lightweight 3D Knellwatch Title Diorama. */
+	bool SupportsLiveTitleDiorama() const;
 	FOnAbyssAppStateChanged OnAppStateChanged;
 
 	// ---- data ----

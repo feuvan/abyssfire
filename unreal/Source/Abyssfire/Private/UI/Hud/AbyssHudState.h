@@ -173,5 +173,9 @@ struct FAbyssHudState
 	abyss::Vec2 HeroPos;
 	abyss::Vec2 HeroFacing{1, 0};
 	float CameraYawDeg = 45.f;
+	// Immersive v0.40: ambient HUD breathing & dialogue chrome softening
+	double CalmSeconds = 0.0;
+	float AmbientHudAlpha = 1.f;
+	bool bDialogueOpen = false;
 	FAbyssMinimapMarkers Minimap;
 };

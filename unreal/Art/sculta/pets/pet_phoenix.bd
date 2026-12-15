@@ -1,0 +1,37 @@
+// Abyssfire Ley-Beast Pet — Solar Ash-Phoenix (BoneDry-Pipe -> UE 5 .ue.glb)
+asm = load("-")
+rig = skeleton("SKEL_Pet_Phoenix")
+  | bone("root", head=(0, 0, 0.36), tail=(0, 0.08, 0.58))
+  | bone("head", parent="root", head=(0, 0.10, 0.60), tail=(0, 0.20, 0.84))
+  | bone("wing_L", parent="root", head=(-0.10, -0.02, 0.50), tail=(-0.58, -0.08, 0.58))
+  | bone("wing_R", parent="root", head=(0.10, -0.02, 0.50), tail=(0.58, -0.08, 0.58))
+  | bone("tail", parent="root", head=(0, -0.14, 0.36), tail=(0, -0.52, 0.12))
+  | joint("j_head", parent="root", child="head", type="hinge", anchor=(0, 0.10, 0.60), axis=(1, 0, 0), range=(-30, 30))
+  | joint("j_wing_L", parent="root", child="wing_L", type="hinge", anchor=(-0.10, -0.02, 0.50), axis=(0, 1, 0), range=(-55, 55))
+  | joint("j_wing_R", parent="root", child="wing_R", type="hinge", anchor=(0.10, -0.02, 0.50), axis=(0, 1, 0), range=(-55, 55))
+  | joint("j_tail", parent="root", child="tail", type="hinge", anchor=(0, -0.14, 0.36), axis=(1, 0, 0), range=(-30, 30))
+  | bind_skin(mesh=asm, res=24, mode="lbs")
+
+idle = rig | animate(name="Idle", duration=0.80, fps=30, loop=true)
+  | actuate("j_wing_L", from=-26, to=30, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=26, to=-30, ease="smoothstep", cyclic=true)
+  | actuate("j_tail", from=-14, to=14, ease="smoothstep", cyclic=true)
+
+walk = rig | animate(name="Walk", duration=0.60, fps=30, loop=true)
+  | actuate("j_wing_L", from=-34, to=34, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=34, to=-34, ease="smoothstep", cyclic=true)
+  | actuate("j_tail", from=-18, to=18, ease="smoothstep", cyclic=true)
+
+attack = rig | animate(name="Attack01", duration=0.40, fps=30, loop=false)
+  | actuate("j_wing_L", from=38, to=-42, ease="cubic", cyclic=false)
+  | actuate("j_wing_R", from=-38, to=42, ease="cubic", cyclic=false)
+
+cast = rig | animate(name="Cast01", duration=0.50, fps=30, loop=false)
+  | actuate("j_wing_L", from=-15, to=44, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=15, to=-44, ease="smoothstep", cyclic=true)
+  | actuate("j_head", from=0, to=-24, ease="smoothstep", cyclic=true)
+
+hurt = rig | animate(name="Hurt", duration=0.30, fps=30, loop=false)
+  | actuate("j_head", from=0, to=24, ease="cubic", cyclic=false)
+
+pack = pack_clips([idle, walk, attack, cast, hurt]) | lint(swept_collision=false)

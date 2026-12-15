@@ -146,9 +146,24 @@ void FAbyssAudioManifest::MakeDefaults(const abyss::AudioTables* CoreCues)
 	Stingers.CutsceneIn = FName(TEXT("SW_STG_CutsceneIn"));
 
 	Ambience.ByTheme.Add(FName(TEXT("plains")), FName(TEXT("SW_AMB_Plains")));
+	Ambience.ByTheme.Add(FName(TEXT("forest")), FName(TEXT("SW_AMB_HangwoodRopes")));
+	Ambience.ByTheme.Add(FName(TEXT("hangwood")), FName(TEXT("SW_AMB_HangwoodRopes")));
+	Ambience.ByTheme.Add(FName(TEXT("mountain")), FName(TEXT("SW_AMB_AnvilBlizzardForge")));
+	Ambience.ByTheme.Add(FName(TEXT("desert")), FName(TEXT("SW_AMB_SaltPyreWind")));
+	Ambience.ByTheme.Add(FName(TEXT("abyss")), FName(TEXT("SW_AMB_AbyssWound")));
+	Ambience.ByTheme.Add(FName(TEXT("sanctuary")), FName(TEXT("SW_AMB_EmberTowerHearth")));
+	Ambience.ByTheme.Add(FName(TEXT("heartbeat")), FName(TEXT("SW_AMB_HeartbeatLoop")));
 	Ambience.ByZone.Add(FName(TEXT("emerald_plains")), FName(TEXT("SW_AMB_Plains")));
+	Ambience.ByZone.Add(FName(TEXT("twilight_forest")), FName(TEXT("SW_AMB_HangwoodRopes")));
+	Ambience.ByZone.Add(FName(TEXT("sub_hw_barrow")), FName(TEXT("SW_AMB_HangwoodRopes")));
+	Ambience.ByZone.Add(FName(TEXT("anvil_mountains")), FName(TEXT("SW_AMB_AnvilBlizzardForge")));
+	Ambience.ByZone.Add(FName(TEXT("sub_dwarf_mine")), FName(TEXT("SW_AMB_AnvilBlizzardForge")));
+	Ambience.ByZone.Add(FName(TEXT("scorching_desert")), FName(TEXT("SW_AMB_SaltPyreWind")));
+	Ambience.ByZone.Add(FName(TEXT("sub_demon_altar")), FName(TEXT("SW_AMB_SaltPyreWind")));
+	Ambience.ByZone.Add(FName(TEXT("abyss_rift")), FName(TEXT("SW_AMB_AbyssWound")));
+	Ambience.ByZone.Add(FName(TEXT("ember_tower")), FName(TEXT("SW_AMB_EmberTowerHearth")));
 
-	for (const TCHAR* Surface : { TEXT("grass"), TEXT("dirt"), TEXT("stone") })
+	for (const TCHAR* Surface : { TEXT("grass"), TEXT("dirt"), TEXT("stone"), TEXT("snow"), TEXT("sand"), TEXT("ash"), TEXT("water"), TEXT("wood") })
 	{
 		TArray<FName>& Variants = Footsteps.Surfaces.Add(FName(Surface));
 		const FString Pascal = AbyssAudioManifestPrivate::PascalCase(FString(Surface));
@@ -169,10 +184,10 @@ void FAbyssAudioManifest::MakeDefaults(const abyss::AudioTables* CoreCues)
 	Footsteps.Notifies.Add(FName(TEXT("FootL")));
 	Footsteps.Notifies.Add(FName(TEXT("FootR")));
 
-	// audio.md 11 zoneOverrides (QUIRK Q8): the Ember Tower plays the procedural plains score.
+	// Immersive v0.40: Ember Tower sanctuary plays its warm hearth & antique harp theme.
 	TMap<FName, FName>& Tower = ZoneOverrides.Add(FName(TEXT("ember_tower")));
-	Tower.Add(FName(TEXT("emerald_plains_explore")), FName(TEXT("emerald_plains_explore_score")));
-	Tower.Add(FName(TEXT("emerald_plains_combat")), FName(TEXT("emerald_plains_combat_score")));
+	Tower.Add(FName(TEXT("emerald_plains_explore")), FName(TEXT("ember_tower_hearth")));
+	Tower.Add(FName(TEXT("emerald_plains_combat")), FName(TEXT("ember_tower_hearth")));
 
 	// Wave 2: 4-stem adaptive Labyrinth combat track (`labyrinth_combat`) alongside `march`, plus 8 Wave 2 SFX cues.
 	{
@@ -271,6 +286,49 @@ void FAbyssAudioManifest::MakeDefaults(const abyss::AudioTables* CoreCues)
 			Cue.Gain = Spec.Gain;
 			Cues.Add(Cue.Id, MoveTemp(Cue));
 		}
+	}
+
+	// Immersive v0.40: Full-campaign Ch3-5 4-stem adaptive suites (`anvil_forge`, `salt_pyre`, `abyss_wound`) + Ember Tower hearth.
+	{
+		auto Add4StemSuite = [this](const TCHAR* KeyName, const TCHAR* Prefix)
+		{
+			FAbyssMusicTrackDef Track;
+			Track.Key = FName(KeyName);
+			Track.Asset = FName(FString::Printf(TEXT("%s_Ambient"), Prefix));
+			Track.StemAssets[0] = FName(FString::Printf(TEXT("%s_Ambient"), Prefix));
+			Track.StemAssets[1] = FName(FString::Printf(TEXT("%s_Tension"), Prefix));
+			Track.StemAssets[2] = FName(FString::Printf(TEXT("%s_Percussion"), Prefix));
+			Track.StemAssets[3] = FName(FString::Printf(TEXT("%s_Choir"), Prefix));
+			Track.bLoop = true;
+			Track.LengthSec = 32.0f;
+			Track.Gain = 1.0f;
+			Tracks.Add(Track.Key, Track);
+		};
+		Add4StemSuite(TEXT("anvil_forge"), TEXT("SW_MUS_AnvilStem"));
+		Add4StemSuite(TEXT("salt_pyre"), TEXT("SW_MUS_SaltPyreStem"));
+		Add4StemSuite(TEXT("abyss_wound"), TEXT("SW_MUS_AbyssStem"));
+
+		FAbyssMusicTrackDef HearthTrack;
+		HearthTrack.Key = FName(TEXT("ember_tower_hearth"));
+		HearthTrack.Asset = FName(TEXT("SW_MUS_EmberTowerHearth"));
+		HearthTrack.bLoop = true;
+		HearthTrack.LengthSec = 32.0f;
+		HearthTrack.Gain = 1.0f;
+		Tracks.Add(HearthTrack.Key, HearthTrack);
+
+		auto OverrideZone = [this](const TCHAR* ZoneName, const TCHAR* TargetSuite)
+		{
+			TMap<FName, FName>& Map = ZoneOverrides.FindOrAdd(FName(ZoneName));
+			const FString Z(ZoneName);
+			Map.Add(FName(*(Z + TEXT("_explore"))), FName(TargetSuite));
+			Map.Add(FName(*(Z + TEXT("_combat"))), FName(TargetSuite));
+			Map.Add(FName(*(Z + TEXT("_boss"))), FName(TargetSuite));
+		};
+		OverrideZone(TEXT("anvil_mountains"), TEXT("anvil_forge"));
+		OverrideZone(TEXT("sub_dwarf_mine"), TEXT("anvil_forge"));
+		OverrideZone(TEXT("scorching_desert"), TEXT("salt_pyre"));
+		OverrideZone(TEXT("sub_demon_altar"), TEXT("salt_pyre"));
+		OverrideZone(TEXT("abyss_rift"), TEXT("abyss_wound"));
 	}
 
 	// audio.md 8.3: the Chapter 1 soundtrack (tracks that are packaged and have a menu.jukebox.track.* title).

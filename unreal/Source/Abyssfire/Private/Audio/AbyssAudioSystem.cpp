@@ -385,7 +385,7 @@ void UAbyssAudioSystem::Deinitialize()
 	StopAllMusic();
 	StopRemakeAmbience(0.f);
 	for (UAudioComponent* Comp : { StingerComponent.Get(), WhisperComponent.Get(), AmbienceComponent.Get(),
-			 EncounterStingerComponent.Get() })
+			 EncounterStingerComponent.Get(), HeartbeatComponent.Get() })
 	{
 		if (IsValid(Comp))
 		{
@@ -396,6 +396,7 @@ void UAbyssAudioSystem::Deinitialize()
 	WhisperComponent = nullptr;
 	AmbienceComponent = nullptr;
 	EncounterStingerComponent = nullptr;
+	HeartbeatComponent = nullptr;
 	AreaLoopComponents.Reset();
 	EmitterComponents.Reset();
 	Remake.Reset();
@@ -698,6 +699,7 @@ void UAbyssAudioSystem::HandleSessionEnded()
 	EndStoryAudio();
 	StopAmbience(Manifest.Ambience.FadeOutSec);
 	StopRemakeAmbience(Manifest.Ambience.FadeOutSec);
+	StopHeartbeat();
 	ResetRemakeSession();
 	if (AAbyssCharacterActor* Hero = BoundHero.Get())
 	{
@@ -2300,6 +2302,7 @@ void UAbyssAudioSystem::HandleFrame(const abyss::Snapshot& Snap, const FAbyssFra
 		SetLabyrinthMusicContext(Snap.labyrinth.active, Snap.labyrinth.cursed, Snap.labyrinth.wardenFloor);
 	}
 	UpdateCombatThreat(Snap);
+	UpdatePhysiologicalAudio(Snap, Frame);
 	TickFootstepFallback(Snap, static_cast<float>(Frame.RealDeltaMs / 1000.0));
 	TickRemake(Snap, static_cast<float>(FMath::Max(0.0, Frame.RealDeltaMs) / 1000.0));
 }
@@ -2621,6 +2624,121 @@ void UAbyssAudioSystem::PlayFootstep()
 		Comp->SetPitchMultiplier(Spec.pitchMul * Random.FRandRange(0.94f, 1.06f));
 	}
 	LastFootstepSec = NowSec;
+}
+
+void UAbyssAudioSystem::StopHeartbeat()
+{
+	if (IsValid(HeartbeatComponent) && HeartbeatComponent->IsPlaying())
+	{
+		HeartbeatComponent->Stop();
+	}
+	CurrentHeartbeatGain = 0.f;
+	AppliedWorldLpfHz = 20000.f;
+	for (UAudioComponent* Comp : MusicComponents)
+	{
+		if (IsValid(Comp))
+		{
+			Comp->SetLowPassFilterEnabled(false);
+		}
+	}
+	for (UAudioComponent* Comp : MusicStemComponents)
+	{
+		if (IsValid(Comp))
+		{
+			Comp->SetLowPassFilterEnabled(false);
+		}
+	}
+}
+
+void UAbyssAudioSystem::UpdatePhysiologicalAudio(const abyss::Snapshot& Snap, const FAbyssFrameInfo& Frame)
+{
+	if (bSuspended || Snap.cinematic)
+	{
+		if (IsValid(HeartbeatComponent) && HeartbeatComponent->IsPlaying())
+		{
+			HeartbeatComponent->SetVolumeMultiplier(0.0001f);
+		}
+		return;
+	}
+	const float HpRatio = static_cast<float>(Snap.hero.hp / FMath::Max(1.0, Snap.hero.maxHp));
+	const bool bBulletTime = Frame.VisualTimeDilation < 0.85;
+	const bool bAlive = Snap.hero.life == abyss::HeroLife::Alive;
+	const AbyssAmbienceRules::PhysiologicalAudioMix Mix =
+		AbyssAmbienceRules::EvaluatePhysiologicalAudio(HpRatio, bBulletTime, bAlive);
+
+	const float Dt = static_cast<float>(FMath::Clamp(Frame.RealDeltaMs / 1000.0, 0.0, 0.25));
+	AppliedWorldLpfHz = FMath::FInterpTo(AppliedWorldLpfHz, Mix.worldLpfHz, Dt, bBulletTime ? 14.f : 5.f);
+	const bool bApplyLpf = AppliedWorldLpfHz < 16000.f;
+
+	for (UAudioComponent* Comp : MusicComponents)
+	{
+		if (IsValid(Comp))
+		{
+			Comp->SetLowPassFilterEnabled(bApplyLpf);
+			if (bApplyLpf)
+			{
+				Comp->SetLowPassFilterFrequency(AppliedWorldLpfHz);
+			}
+		}
+	}
+	for (UAudioComponent* Comp : MusicStemComponents)
+	{
+		if (IsValid(Comp))
+		{
+			Comp->SetLowPassFilterEnabled(bApplyLpf);
+			if (bApplyLpf)
+			{
+				Comp->SetLowPassFilterFrequency(AppliedWorldLpfHz);
+			}
+		}
+	}
+	if (IsValid(AmbienceComponent))
+	{
+		const float EffectiveAmbLpf = FMath::Min(CurrentAmbienceLpfHz, AppliedWorldLpfHz);
+		const bool bAmbLpf = EffectiveAmbLpf < 16000.f;
+		AmbienceComponent->SetLowPassFilterEnabled(bAmbLpf);
+		if (bAmbLpf)
+		{
+			AmbienceComponent->SetLowPassFilterFrequency(EffectiveAmbLpf);
+		}
+	}
+
+	// Anatomical low-HP heartbeat loop (`SW_AMB_HeartbeatLoop`)
+	const float TargetHbGain = Mix.bHeartbeatActive ? (Mix.heartbeatGain * SfxBusGain()) : 0.f;
+	CurrentHeartbeatGain = FMath::FInterpTo(CurrentHeartbeatGain, TargetHbGain, Dt, Mix.bHeartbeatActive ? 6.f : 4.f);
+	if (CurrentHeartbeatGain > 0.01f)
+	{
+		if (!IsValid(HeartbeatComponent))
+		{
+			UWorld* AudioWorld = GetAudioWorld();
+			USoundBase* HbSound = AudioWorld != nullptr
+				? GetSound(FName(TEXT("SW_AMB_HeartbeatLoop")), AbyssAudioSystemPrivate::AmbienceFolder)
+				: nullptr;
+			if (HbSound != nullptr)
+			{
+				HeartbeatComponent = UGameplayStatics::CreateSound2D(AudioWorld, HbSound, CurrentHeartbeatGain, 1.f, 0.f, nullptr, true, false);
+				if (IsValid(HeartbeatComponent))
+				{
+					HeartbeatComponent->bIsUISound = true;
+					HeartbeatComponent->bAllowSpatialization = false;
+					HeartbeatComponent->Play();
+				}
+			}
+		}
+		if (IsValid(HeartbeatComponent))
+		{
+			if (!HeartbeatComponent->IsPlaying())
+			{
+				HeartbeatComponent->Play();
+			}
+			HeartbeatComponent->SetVolumeMultiplier(FMath::Max(0.0001f, CurrentHeartbeatGain));
+			HeartbeatComponent->SetPitchMultiplier(Mix.heartbeatPitch);
+		}
+	}
+	else if (IsValid(HeartbeatComponent) && HeartbeatComponent->IsPlaying())
+	{
+		HeartbeatComponent->Stop();
+	}
 }
 
 // =====================================================================================================================

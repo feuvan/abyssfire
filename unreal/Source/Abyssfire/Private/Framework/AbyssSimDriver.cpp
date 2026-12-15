@@ -15,6 +15,7 @@
 #include "Framework/AbyssPerfProbe.h"
 #include "Framework/AbyssPresenter.h"
 #include "Framework/AbyssUiRoot.h"
+#include "World/AbyssWorldBuilder.h"
 
 UAbyssSimDriver* UAbyssSimDriver::Get(const UObject* WorldContextObject)
 {
@@ -107,6 +108,17 @@ void UAbyssSimDriver::Tick(float DeltaTime)
 		if (bSessionActive)
 		{
 			EndSession();
+		}
+		if (UAbyssWorldBuilder* Builder = UAbyssWorldBuilder::Get(this))
+		{
+			if (GameInstance->GetAppState() == EAbyssAppState::MainMenu && GameInstance->SupportsLiveTitleDiorama())
+			{
+				Builder->TickTitleDiorama(static_cast<float>(RealDeltaMs / 1000.0));
+			}
+			else
+			{
+				Builder->ExitTitleDiorama();
+			}
 		}
 		return;
 	}

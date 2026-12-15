@@ -301,6 +301,8 @@ public:
 	 */
 	void SetSelectionRim(EAbyssSelectionRim Kind);
 	EAbyssSelectionRim GetSelectionRim() const { return RimKind; }
+	/** Ambient-adaptive hero rim: soft warm outline in calm exploration, crisp high-contrast rim in combat/occlusion. */
+	void SetHeroRimElevated(bool bElevated);
 
 	// ---- AActor ----
 	virtual void Tick(float DeltaSeconds) override;
@@ -703,8 +705,9 @@ private:
 	/** The sun casts a CSM on this tier (SetShadowMode): the blob draws at 0.7 of its alpha (DECISIONS P10 revised). */
 	bool bBlobUnderSunShadow = false;
 
-	// selection rim (DECISIONS R16)
+	// selection rim (DECISIONS R16 + ambient-adaptive hero grounding)
 	EAbyssSelectionRim RimKind = EAbyssSelectionRim::None;
+	bool bHeroRimElevated = false;
 	bool bRimBudgetHeld = false;
 	bool bRimShown = false;
 	/** MI_AF_SelectRim is missing (older content build): logged once, never retried. */

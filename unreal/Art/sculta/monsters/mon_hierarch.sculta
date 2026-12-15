@@ -1,0 +1,23 @@
+# Abyssfire Ch5 Mini-Boss — The Hierarch / Void Herald (Pure-Rust Sculta-Pipe)
+# Tall robed abyssal priest (~2.35m tall) with cathedral shoulder mantle, split mitre-horns, and void ritual staff.
+
+_robe = cone(0.50, 0.26, 1.38, segs=10) | move(0, 0, 0.72)
+_torso = box(0.66, 0.44, 0.64) | bevel("all", 0.06, segs=1) | move(0, 0, 1.54)
+_mantle_l = box(0.42, 0.48, 0.24) | bevel("all", 0.04, segs=1) | rot(0, -24, 0) | move(-0.46, 0, 1.84)
+_mantle_r = box(0.42, 0.48, 0.24) | bevel("all", 0.04, segs=1) | rot(0, 24, 0) | move(0.46, 0, 1.84)
+_halo_back = cyl(0.38, 0.04, segs=12) | rot(90, 0, 0) | move(0, -0.24, 2.04)
+
+_head = sphere(0.17, segs=10, rings=8) | scale(0.88, 0.96, 1.15) | move(0, 0.04, 2.02)
+_mitre_l = cone(0.085, 0.012, 0.44, segs=6) | rot(-8, -16, 0) | move(-0.10, 0.02, 2.34)
+_mitre_r = cone(0.085, 0.012, 0.44, segs=6) | rot(-8, 16, 0) | move(0.10, 0.02, 2.34)
+
+_arm_l = cyl(0.09, 0.70, segs=8) | rot(26, -12, 0) | move(-0.44, 0.14, 1.44)
+_arm_r = cyl(0.09, 0.70, segs=8) | rot(26, 12, 0) | move(0.44, 0.14, 1.44)
+_staff_shaft = cyl(0.036, 2.05, segs=8) | move(0.52, 0.34, 1.15)
+_staff_orb = sphere(0.14, segs=10, rings=8) | move(0.52, 0.34, 2.26)
+
+mon_mesh = (
+    _robe | add(_torso) | add(_mantle_l) | add(_mantle_r) | add(_halo_back)
+    | add(_head) | add(_mitre_l) | add(_mitre_r)
+    | add(_arm_l) | add(_arm_r) | add(_staff_shaft) | add(_staff_orb)
+) | mat("MI_AF_PBR_SK_Mon_Hierarch", color=(0.24, 0.12, 0.34), metallic=0.42, roughness=0.44)

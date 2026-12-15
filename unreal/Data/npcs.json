@@ -151,9 +151,20 @@
     },
     "blacksmith_advanced": {
       "id": "blacksmith_advanced",
-      "name": "高级铁匠",
+      "name": "末门铸匠·柯兰",
       "type": "blacksmith",
-      "dialogue": ["只有最好的材料才配得上我的手艺。"],
+      "dialogue": ["从赤幡原逃出来后，我只剩一双能拉风箱的手。铁拿来，我替你打。"],
+      "lines": [
+        {
+          "key": "data.npc.blacksmith_advanced.choice.am_s3_freed_smiths",
+          "when": {"flag": "am_s3_freed_smiths"}
+        },
+        {
+          "key": "data.npc.blacksmith_advanced.choice.am_s3_kept_forge",
+          "when": {"flag": "am_s3_kept_forge"}
+        },
+        {"key": "data.npc.blacksmith_advanced.dialogue.0"}
+      ],
       "shopItems": [
         "w_battle_axe",
         "w_arcane_staff",
@@ -169,9 +180,20 @@
     },
     "quest_dwarf": {
       "id": "quest_dwarf",
-      "name": "矮人长老",
+      "name": "末门长老·托林",
       "type": "quest",
-      "dialogue": ["这些山脉曾是我族的家园...", "帮助我们夺回先祖的遗迹吧。"],
+      "dialogue": ["末门从里面闩了四十天。外面不是雪，是没下班的死人。"],
+      "lines": [
+        {
+          "key": "data.npc.quest_dwarf.choice.am_s3_freed_smiths",
+          "when": {"flag": "am_s3_freed_smiths"}
+        },
+        {
+          "key": "data.npc.quest_dwarf.choice.am_s3_kept_forge",
+          "when": {"flag": "am_s3_kept_forge"}
+        },
+        {"key": "data.npc.quest_dwarf.dialogue.0"}
+      ],
       "quests": [
         "q_explore_dwarf_ruins",
         "q_kill_gargoyles",
@@ -187,9 +209,20 @@
     },
     "quest_nomad": {
       "id": "quest_nomad",
-      "name": "沙漠游牧民",
+      "name": "盐井长老·拉希德",
       "type": "quest",
-      "dialogue": ["灼热的沙漠中危机四伏...", "只有最勇敢的人才能在这里生存。"],
+      "dialogue": ["盐井里的人都是旧祭司的后代。我们躲进枯井，是为了不再点柴堆。"],
+      "lines": [
+        {
+          "key": "data.npc.quest_nomad.choice.sd_s3_burned_lots",
+          "when": {"flag": "sd_s3_burned_lots"}
+        },
+        {
+          "key": "data.npc.quest_nomad.choice.sd_s3_kept_rite",
+          "when": {"flag": "sd_s3_kept_rite"}
+        },
+        {"key": "data.npc.quest_nomad.dialogue.0"}
+      ],
       "quests": [
         "q_explore_desert",
         "q_kill_fire_elementals",
@@ -205,9 +238,20 @@
     },
     "quest_warden": {
       "id": "quest_warden",
-      "name": "深渊守望者",
+      "name": "守望者·艾莉亚",
       "type": "quest",
-      "dialogue": ["深渊裂隙正在扩大，恶魔即将涌入...", "我们需要你的力量来封印它。"],
+      "dialogue": ["艾瑟琳的哨所只剩我一个人。只要钟架还立着，门就还没彻底开。"],
+      "lines": [
+        {
+          "key": "data.npc.quest_warden.choice.ar_s3_burned_oaths",
+          "when": {"flag": "ar_s3_burned_oaths"}
+        },
+        {
+          "key": "data.npc.quest_warden.choice.ar_s3_tolled_oaths",
+          "when": {"flag": "ar_s3_tolled_oaths"}
+        },
+        {"key": "data.npc.quest_warden.dialogue.0"}
+      ],
       "quests": [
         "q_explore_abyss",
         "q_kill_demons",
@@ -533,12 +577,19 @@
     },
     "desert_water_diviner": {
       "id": "desert_water_diviner",
-      "name": "寻水者",
+      "name": "寻水人·萨拉",
       "type": "quest",
-      "dialogue": [
-        "在灼热荒漠中，水就是生命。",
-        "我能感应到地下水脉的流向。这片沙漠并非一直如此荒芜——千年前这里曾有绿洲和花园。",
-        "在北方有一处被沙暴掩埋的古老绿洲遗址，如果你仔细寻找，也许能找到远古泉眼的遗迹。"
+      "dialogue": ["井水干了九百年，可杖尖还记得暗河走过的路。"],
+      "lines": [
+        {
+          "key": "data.npc.desert_water_diviner.choice.sd_s3_burned_lots",
+          "when": {"flag": "sd_s3_burned_lots"}
+        },
+        {
+          "key": "data.npc.desert_water_diviner.choice.sd_s3_kept_rite",
+          "when": {"flag": "sd_s3_kept_rite"}
+        },
+        {"key": "data.npc.desert_water_diviner.dialogue.0"}
       ],
       "quests": ["q_water_supply", "q_mirage_beasts"],
       "dialogueTreeId": null,
@@ -546,12 +597,19 @@
     },
     "abyss_fallen_knight": {
       "id": "abyss_fallen_knight",
-      "name": "堕落骑士",
+      "name": "断誓骑士·马库斯",
       "type": "quest",
-      "dialogue": [
-        "不要靠近我……我已经被虚空腐蚀了。",
-        "我曾是封印守护者之一。深渊的低语日夜不停，侵蚀着每一个守护者的意志。",
-        "在裂谷的最深处，有一座恶魔祭坛。如果不摧毁它，封印永远无法修复。但去那里……等于送死。"
+      "dialogue": ["别离我太近。我胸口这枚渊甲还在往骨头里长。"],
+      "lines": [
+        {
+          "key": "data.npc.abyss_fallen_knight.choice.ar_s3_burned_oaths",
+          "when": {"flag": "ar_s3_burned_oaths"}
+        },
+        {
+          "key": "data.npc.abyss_fallen_knight.choice.ar_s3_tolled_oaths",
+          "when": {"flag": "ar_s3_tolled_oaths"}
+        },
+        {"key": "data.npc.abyss_fallen_knight.dialogue.0"}
       ],
       "quests": ["q_corrupted_souls", "q_fallen_hero"],
       "dialogueTreeId": null,

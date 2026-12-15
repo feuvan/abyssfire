@@ -73,6 +73,7 @@ class UAbyssGameInstance;
 class UAbyssVfxSystem;
 class UMaterialInterface;
 class UMaterialParameterCollectionInstance;
+class UPointLightComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 struct FAbyssArtAsset;
@@ -165,6 +166,14 @@ public:
 	void SetEclipseArenaState(bool bActive, const FVector& CenterWorld, float RadiusCm);
 	/** Forwards Root Barrow Gate prop placement/seal state (`SM_Prop_RootBarrowGate`) to the active zone actor. */
 	void SpawnOrUpdateRootBarrowGate(const FVector& WorldPos, bool bSealed);
+
+	// ---- Immersive v0.40: Living 3D Title Screen Diorama & Class-Select Hero Preview ----
+	/** Advances the lightweight Knellwatch hearth & bell-frame 3D diorama while in EAbyssAppState::MainMenu. */
+	void TickTitleDiorama(float RealDeltaSec);
+	/** Shows or swaps the live 3D hero class preview in the title diorama (Warrior / Mage / Rogue). */
+	void SetTitlePreviewClass(abyss::ClassId Class, bool bShowHero);
+	/** Destroys all transient title diorama actors before a game session builds its zone. */
+	void ExitTitleDiorama();
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -342,6 +351,8 @@ private:
 	void HandleVfxDirectionalKick(FVector2D GroundDir, float AmplitudeCm, float DurationSec);
 	/** U4: a played audio cue ripples the set-piece sockets that listen for it (the bells). */
 	void HandleCuePlayed(FName CueId);
+	/** Immersive v0.40: subtle camp micro-life pulses (blacksmith anvil sparks & cold-biome NPC breath mist). */
+	void TickCampMicroLife(const abyss::Snapshot& Snap, double PrevTimeSec, double NowTimeSec);
 
 	UPROPERTY(Transient)
 	TObjectPtr<AAbyssZoneActor> ZoneActor;
@@ -371,6 +382,16 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> GhostMaterial;
+
+	/** Immersive v0.40: transient living 3D Title Screen diorama actors (destroyed on zone entry). */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> TitleDioramaActor;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UPointLightComponent> TitleHearthLight;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AAbyssCharacterActor> TitlePreviewHero;
 
 	TArray<FLeaving> Leaving;
 	TMap<uint32, FTrack> Tracks;
@@ -477,4 +498,12 @@ private:
 	float EclipseVisualRadiusCm = 0.f;
 	bool bRootBarrowGateSynced = false;
 	bool bRootBarrowGateSealed = true;
+
+	// ---- Immersive v0.40: Title Diorama & Weapon Kinesthetics / Living Camp runtime state ----
+	bool bTitleDioramaActive = false;
+	bool bTitleHeroWanted = false;
+	abyss::ClassId TitlePreviewClass = abyss::ClassId::Warrior;
+	double TitleDioramaClockSec = 0.0;
+	abyss::WeaponArchetypeId CachedHeroWeaponArchetype = abyss::WeaponArchetypeId::Unarmed;
+	std::string CachedZoneMapId;
 };

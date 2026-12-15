@@ -187,4 +187,101 @@ TEST_SUITE("combat3a_present")
 		CHECK(Cur.Gain[3] == doctest::Approx(1.f));
 		CHECK(Cur.Gain[0] == doctest::Approx(0.55f));
 	}
+
+	TEST_CASE("weapon kinesthetics: archetype hit-stop/kick ordering, modifiers, and biome shockwaves")
+	{
+		using namespace AbyssCombatSpectacleRules;
+
+		const FWeaponKinesthetics Dagger = EvaluateWeaponKinesthetics(abyss::WeaponArchetypeId::Dagger, false, false, false);
+		const FWeaponKinesthetics Sword = EvaluateWeaponKinesthetics(abyss::WeaponArchetypeId::Sword, false, false, false);
+		const FWeaponKinesthetics Axe = EvaluateWeaponKinesthetics(abyss::WeaponArchetypeId::Axe, false, false, false);
+		const FWeaponKinesthetics Mace = EvaluateWeaponKinesthetics(abyss::WeaponArchetypeId::Mace, false, false, false);
+
+		CHECK(Mace.HitStopMs > Axe.HitStopMs);
+		CHECK(Axe.HitStopMs > Sword.HitStopMs);
+		CHECK(Sword.HitStopMs > Dagger.HitStopMs);
+
+		CHECK(Mace.CameraKickCm > Axe.CameraKickCm);
+		CHECK(Axe.CameraKickCm > Sword.CameraKickCm);
+		CHECK(Sword.CameraKickCm > Dagger.CameraKickCm);
+
+		CHECK(Dagger.GroundDustRadiusCm == doctest::Approx(0.f));
+		CHECK(Axe.GroundDustRadiusCm >= 100.f);
+		CHECK(Mace.GroundDustRadiusCm > Axe.GroundDustRadiusCm);
+
+		// Heavy + Crit + Kill escalates cleanly and respects safety caps
+		const FWeaponKinesthetics MaceKill = EvaluateWeaponKinesthetics(abyss::WeaponArchetypeId::Mace, true, true, true);
+		CHECK(MaceKill.HitStopMs > Mace.HitStopMs);
+		CHECK(MaceKill.HitStopMs <= 140.f);
+		CHECK(MaceKill.CameraKickCm <= 72.f);
+		CHECK(MaceKill.GroundDustRadiusCm <= 185.f);
+
+		const FWeaponKinesthetics DaggerCritKill = EvaluateWeaponKinesthetics(abyss::WeaponArchetypeId::Dagger, true, false, true);
+		CHECK(DaggerCritKill.GroundDustRadiusCm >= 115.f);
+
+		// Distinct biome shockwave colors for all 5 chapters
+		const uint32_t MarchCol = EvaluateBiomeShockwaveColor("emerald_plains");
+		const uint32_t ForestCol = EvaluateBiomeShockwaveColor("twilight_forest");
+		const uint32_t MountainCol = EvaluateBiomeShockwaveColor("anvil_mountains");
+		const uint32_t DesertCol = EvaluateBiomeShockwaveColor("scorching_desert");
+		const uint32_t AbyssCol = EvaluateBiomeShockwaveColor("abyss_rift");
+		CHECK(MarchCol == 0xB4A898u);
+		CHECK(ForestCol == 0x787464u);
+		CHECK(MountainCol == 0xDCE8F4u);
+		CHECK(DesertCol == 0xDEC498u);
+		CHECK(AbyssCol == 0xC87A52u);
+		CHECK(BiomeShockwaveRecipeJson().find("\"palette\":\"event\"") != std::string_view::npos);
+	}
+
+	TEST_CASE("living camp micro-life: blacksmith anvil sparks and cold-biome NPC breath cadence")
+	{
+		using namespace AbyssCombatSpectacleRules;
+
+		CHECK(IsBlacksmithNpcId("blacksmith_harl"));
+		CHECK(IsBlacksmithNpcId("camp_smith"));
+		CHECK_FALSE(IsBlacksmithNpcId("elder_maren"));
+
+		CHECK(IsColdBreathZone("emerald_plains"));
+		CHECK(IsColdBreathZone("twilight_forest"));
+		CHECK(IsColdBreathZone("anvil_mountains"));
+		CHECK_FALSE(IsColdBreathZone("scorching_desert"));
+		CHECK_FALSE(IsColdBreathZone("abyss_rift"));
+		CHECK_FALSE(IsColdBreathZone("ember_tower"));
+
+		// Walk 12 seconds in 0.1s steps for a blacksmith in Anvil Mountains: must emit both anvil sparks and frost breath
+		int AnvilPulses = 0;
+		int BreathPulses = 0;
+		for (int Step = 0; Step < 120; ++Step)
+		{
+			const double PrevT = Step * 0.1;
+			const double CurT = (Step + 1) * 0.1;
+			const FLivingCampPulse Pulse = EvaluateCampMicroLife("anvil_mountains", true, CurT, PrevT, 42);
+			if (Pulse.bEmitAnvilSparks)
+			{
+				++AnvilPulses;
+			}
+			if (Pulse.bEmitColdBreath)
+			{
+				++BreathPulses;
+				CHECK(Pulse.BreathColorRgb == 0xDCECF8u);
+			}
+		}
+		CHECK(AnvilPulses >= 3);
+		CHECK(AnvilPulses <= 4);
+		CHECK(BreathPulses >= 3);
+		CHECK(BreathPulses <= 4);
+
+		// Desert non-smith emits neither anvil sparks nor cold breath
+		int DesertAnvil = 0;
+		int DesertBreath = 0;
+		for (int Step = 0; Step < 120; ++Step)
+		{
+			const FLivingCampPulse Pulse = EvaluateCampMicroLife("scorching_desert", false, (Step + 1) * 0.1, Step * 0.1, 7);
+			DesertAnvil += Pulse.bEmitAnvilSparks ? 1 : 0;
+			DesertBreath += Pulse.bEmitColdBreath ? 1 : 0;
+		}
+		CHECK(DesertAnvil == 0);
+		CHECK(DesertBreath == 0);
+		CHECK(ColdBreathRecipeJson().find("\"sprite\":\"Dust\"") != std::string_view::npos);
+	}
 }

@@ -256,6 +256,7 @@ def forge_skeletal_clips(
     clip_vars: dict[str, str],
     out_dir: Path,
     *,
+    in_glb: Path | None = None,
     strict: bool = True,
     deny_warnings: bool = True,
 ) -> dict[str, SkeletalForgeResult]:
@@ -283,6 +284,7 @@ def forge_skeletal_clips(
             results[asset_name] = forge_skeletal(
                 clip_bd,
                 out_dir / f"{asset_name}.ue.glb",
+                in_glb=in_glb,
                 strict=strict,
                 deny_warnings=deny_warnings,
             )
@@ -771,6 +773,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="Verify toolchain installation and print JSON status")
     parser.add_argument("--demo", action="store_true", help="Build E2E static + skeletal demo assets")
     parser.add_argument("--ship-ch5-props", action="store_true", help="Forge and register Ch5 Abyss props (.glb) into manifest.json")
+    parser.add_argument("--build-immersion-pack", action="store_true", help="Forge all 7 missing pets + 7 Ch3-5 bosses/mobs + 2 boss weapons (.ue.glb/.glb) and register in manifest.json")
     parser.add_argument(
         "--out-dir",
         type=Path,
@@ -800,6 +803,12 @@ def main(argv: list[str] | None = None) -> int:
             ),
         ]
         print(json.dumps(shipped, indent=2))
+        return 0
+
+    if args.build_immersion_pack:
+        import immersion_pack
+        summary = immersion_pack.build_immersion_pack()
+        print(json.dumps(summary, indent=2))
         return 0
 
     if args.demo:

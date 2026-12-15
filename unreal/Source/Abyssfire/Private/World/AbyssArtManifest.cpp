@@ -87,6 +87,10 @@ namespace AbyssArtManifestPrivate
 		Out.Folder = FolderOfFbx(Json.Get("fbx"));
 		if (Out.Folder.IsEmpty())
 		{
+			Out.Folder = FolderOfFbx(Json.Get("glb"));
+		}
+		if (Out.Folder.IsEmpty())
+		{
 			Out.Folder = AssetFolder;
 		}
 		Out.LengthSec = JsonFloat(Json.Get("lengthMs"), 0.f) / 1000.f;
@@ -246,6 +250,10 @@ namespace AbyssArtManifestPrivate
 		Out.Kind = JsonName(Json.Get("kind"));
 		Out.Category = JsonName(Json.Get("category"));
 		Out.Folder = FolderOfFbx(Json.Get("fbx"));
+		if (Out.Folder.IsEmpty())
+		{
+			Out.Folder = FolderOfFbx(Json.Get("glb"));
+		}
 		if (Out.Folder.IsEmpty())
 		{
 			Out.Folder = Out.Category.ToString();

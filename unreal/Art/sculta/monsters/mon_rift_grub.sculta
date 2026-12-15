@@ -1,0 +1,22 @@
+# Abyssfire Ch5 Monster — Rift-Grub / Abyssal Imp (Pure-Rust Sculta-Pipe)
+# Hunched jagged winged abyss-fiend (~1.25m wingspan, ~1.12m tall) with curved void horns and clawed grasping limbs.
+
+_torso = sphere(0.22, segs=10, rings=8) | scale(0.95, 1.15, 1.35) | move(0, 0, 0.62)
+_head = sphere(0.17, segs=10, rings=8) | scale(1.05, 1.12, 0.92) | move(0, 0.14, 0.94)
+_horn_l = cone(0.048, 0.008, 0.28, segs=6) | rot(-36, -34, 0) | move(-0.14, 0.08, 1.12)
+_horn_r = cone(0.048, 0.008, 0.28, segs=6) | rot(-36, 34, 0) | move(0.14, 0.08, 1.12)
+
+_wing_l = box(0.56, 0.032, 0.36) | rot(0, -24, -14) | move(-0.42, -0.14, 0.86)
+_wing_r = box(0.56, 0.032, 0.36) | rot(0, 24, 14) | move(0.42, -0.14, 0.86)
+
+_arm_l = cyl(0.058, 0.42, segs=8) | rot(36, -12, 0) | move(-0.24, 0.18, 0.54)
+_arm_r = cyl(0.058, 0.42, segs=8) | rot(36, 12, 0) | move(0.24, 0.18, 0.54)
+_leg_l = cyl(0.064, 0.38, segs=8) | move(-0.12, -0.02, 0.24)
+_leg_r = cyl(0.064, 0.38, segs=8) | move(0.12, -0.02, 0.24)
+_tail = cone(0.052, 0.008, 0.48, segs=6) | rot(-72, 0, 0) | move(0, -0.36, 0.38)
+
+mon_mesh = (
+    _torso | add(_head) | add(_horn_l) | add(_horn_r)
+    | add(_wing_l) | add(_wing_r) | add(_arm_l) | add(_arm_r)
+    | add(_leg_l) | add(_leg_r) | add(_tail)
+) | mat("MI_AF_PBR_SK_Mon_RiftGrub", color=(0.34, 0.14, 0.46), metallic=0.22, roughness=0.52)

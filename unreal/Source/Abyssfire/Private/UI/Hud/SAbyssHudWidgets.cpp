@@ -31,7 +31,7 @@ void SAbyssCombatLog::Construct(const FArguments& InArgs, const TSharedRef<FAbys
 {
 	Ctx = InContext;
 	bTouch = InContext->IsTouch();
-	bExpanded = !bTouch;
+	bExpanded = AbyssHudRules::CombatLogDefaultExpanded(bTouch);
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 	Rebuild();
 }
@@ -40,7 +40,7 @@ FVector2D SAbyssCombatLog::GetDesignSize() const
 {
 	if (!bTouch)
 	{
-		return FVector2D(290.0, 150.0);
+		return bExpanded ? FVector2D(290.0, 150.0) : FVector2D(320.0, 86.0);
 	}
 	return bExpanded ? FVector2D(470.0, 300.0) : FVector2D(470.0, 120.0);
 }
@@ -60,14 +60,7 @@ FLinearColor SAbyssCombatLog::TypeColor(abyss::LogType Type) const
 
 float SAbyssCombatLog::LineAlpha(int32 IndexFromNewest, double Age) const
 {
-	if (bExpanded)
-	{
-		return FMath::Max(0.55f, 1.f - IndexFromNewest * 0.07f);
-	}
-	// collapsed: alpha clamp((12000 - age) / 3000, 0, 1) x [0.95, 0.75, 0.55][i]
-	static const float Weights[3] = { 0.95f, 0.75f, 0.55f };
-	const float Fade = FMath::Clamp(static_cast<float>((12.0 - Age) / 3.0), 0.f, 1.f);
-	return IndexFromNewest < 3 ? Fade * Weights[IndexFromNewest] : 0.f;
+	return AbyssHudRules::CombatLogLineAlpha(bExpanded, bTouch, IndexFromNewest, Age);
 }
 
 // AddLine / AddLocalLine / Clear / SetExpanded / SetTouch only mark the log dirty; Tick rebuilds the text blocks once
@@ -121,7 +114,7 @@ void SAbyssCombatLog::SetTouch(bool bInTouch)
 	if (bTouch != bInTouch)
 	{
 		bTouch = bInTouch;
-		bExpanded = !bTouch;
+		bExpanded = AbyssHudRules::CombatLogDefaultExpanded(bTouch);
 		bStructureDirty = true;
 		bDirty = true;
 	}
@@ -192,7 +185,8 @@ void SAbyssCombatLog::Rebuild()
 				];
 		}
 
-		const FText Header = Ctx->LocOr("ui.hud.combatLog", TEXT("Combat log"));
+		const FString BaseHeader = Ctx->LocOrStr("ui.hud.combatLog", TEXT("Combat log"));
+		const FText Header = FText::AsCultureInvariant(!bTouch ? (BaseHeader + TEXT(" [L]")) : BaseHeader);
 		const float HeaderPx = bTouch ? 16.f : 12.f;
 		const double HeaderH = FMath::Max(18.0, HeaderPx + 6.0);   // AbyssUi::SectionHeader's height
 		const TSharedRef<FAbyssUiContext> Context = Ctx.ToSharedRef();

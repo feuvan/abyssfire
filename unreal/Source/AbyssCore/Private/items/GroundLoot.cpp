@@ -91,7 +91,7 @@ EntityId GroundLootSystem::Drop(ItemInstance item, Vec2 pos, bool despawns) {
   ev.cacheDrop = g.cacheDrop;
   ev.fallInMs = g.cacheDrop ? l.cacheDropFallInMs : 0.0;
   ctx_.events.Emit(std::move(ev));
-  // M3: Drop-moment tiered loot audio — distinct chimes for Magic, Rare & Legendary/Set drops!
+  // M3: Drop-moment tiered loot audio -- distinct chimes for Magic, Rare & Legendary/Set drops!
   if (g.item.quality == ItemQuality::Legendary || g.item.quality == ItemQuality::Set) {
     ctx_.events.Sfx(SfxId::LootLegendary, true, pos, g.id);
   } else if (g.item.quality == ItemQuality::Rare) {
@@ -243,7 +243,7 @@ void GroundLootSystem::AutoLoot() {
   const Vec2 pos = hero->Position();
   bool blocked = false;
   for (size_t i = items_.size(); i-- > 0;) {
-    // M3: Smart Auto-Vacuum — when Auto-Loot is enabled (any mode != Off), always vacuum stackable consumables,
+    // M3: Smart Auto-Vacuum -- when Auto-Loot is enabled (any mode != Off), always vacuum stackable consumables,
     // gems & crafting materials regardless of the gear quality filter!
     const ItemBaseDef* base = ctx_.data.Items().FindBase(items_[i].item.baseId);
     const bool isUtilityStack = base != nullptr &&

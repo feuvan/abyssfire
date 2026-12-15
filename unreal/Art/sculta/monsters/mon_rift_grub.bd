@@ -1,0 +1,41 @@
+// Abyssfire Ch5 Monster — Rift-Grub / Abyssal Imp (BoneDry-Pipe -> UE 5 .ue.glb)
+asm = load("-")
+rig = skeleton("SKEL_Mon_RiftGrub")
+  | bone("root", head=(0, 0, 0.42), tail=(0, 0, 0.82))
+  | bone("head", parent="root", head=(0, 0.08, 0.82), tail=(0, 0.18, 1.18))
+  | bone("wing_L", parent="root", head=(-0.18, -0.10, 0.78), tail=(-0.70, -0.16, 0.96))
+  | bone("wing_R", parent="root", head=(0.18, -0.10, 0.78), tail=(0.70, -0.16, 0.96))
+  | bone("arm_L", parent="root", head=(-0.20, 0.10, 0.70), tail=(-0.28, 0.32, 0.38))
+  | bone("arm_R", parent="root", head=(0.20, 0.10, 0.70), tail=(0.28, 0.32, 0.38))
+  | joint("j_head", parent="root", child="head", type="hinge", anchor=(0, 0.08, 0.82), axis=(1, 0, 0), range=(-35, 35))
+  | joint("j_wing_L", parent="root", child="wing_L", type="hinge", anchor=(-0.18, -0.10, 0.78), axis=(0, 1, 0), range=(-55, 55))
+  | joint("j_wing_R", parent="root", child="wing_R", type="hinge", anchor=(0.18, -0.10, 0.78), axis=(0, 1, 0), range=(-55, 55))
+  | joint("j_arm_L", parent="root", child="arm_L", type="hinge", anchor=(-0.20, 0.10, 0.70), axis=(1, 0, 0), range=(-60, 60))
+  | joint("j_arm_R", parent="root", child="arm_R", type="hinge", anchor=(0.20, 0.10, 0.70), axis=(1, 0, 0), range=(-60, 60))
+  | bind_skin(mesh=asm, res=24, mode="lbs")
+
+idle = rig | animate(name="Idle", duration=0.80, fps=30, loop=true)
+  | actuate("j_wing_L", from=-28, to=30, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=28, to=-30, ease="smoothstep", cyclic=true)
+
+walk = rig | animate(name="Walk", duration=0.60, fps=30, loop=true)
+  | actuate("j_wing_L", from=-38, to=36, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=38, to=-36, ease="smoothstep", cyclic=true)
+
+attack = rig | animate(name="Attack01", duration=0.40, fps=30, loop=false)
+  | actuate("j_arm_L", from=-45, to=48, ease="cubic", cyclic=false)
+  | actuate("j_arm_R", from=-45, to=48, ease="cubic", cyclic=false)
+
+cast = rig | animate(name="Cast01", duration=0.60, fps=30, loop=false)
+  | actuate("j_wing_L", from=-18, to=44, ease="smoothstep", cyclic=true)
+  | actuate("j_wing_R", from=18, to=-44, ease="smoothstep", cyclic=true)
+
+hurt = rig | animate(name="Hurt", duration=0.30, fps=30, loop=false)
+  | actuate("j_head", from=0, to=-28, ease="cubic", cyclic=false)
+
+death = rig | animate(name="Death", duration=0.70, fps=30, loop=false)
+  | actuate("j_wing_L", from=0, to=-50, ease="cubic", cyclic=false)
+  | actuate("j_wing_R", from=0, to=50, ease="cubic", cyclic=false)
+  | actuate("j_head", from=0, to=34, ease="cubic", cyclic=false)
+
+pack = pack_clips([idle, walk, attack, cast, hurt, death]) | lint(swept_collision=false)

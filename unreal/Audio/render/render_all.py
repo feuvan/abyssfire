@@ -127,12 +127,22 @@ LATER_RECORDINGS = [
 
 # zone -> {core track key -> track key played instead} (audio.md 11 music_tracks.json zoneOverrides).
 ZONE_OVERRIDES = {
-    "ember_tower": {"emerald_plains_explore": "emerald_plains_explore_score",
-                    "emerald_plains_combat": "emerald_plains_combat_score"},
+    "ember_tower": {"emerald_plains_explore": "ember_tower_hearth",
+                    "emerald_plains_combat": "ember_tower_hearth"},
     "twilight_forest": {"twilight_forest_explore": "hangwood_eclipse",
                         "twilight_forest_combat": "hangwood_eclipse"},
     "sub_hw_barrow": {"sub_hw_barrow_explore": "hangwood_eclipse",
                       "sub_hw_barrow_combat": "hangwood_eclipse"},
+    "anvil_mountains": {"anvil_mountains_explore": "anvil_forge",
+                        "anvil_mountains_combat": "anvil_forge"},
+    "sub_dwarf_mine": {"sub_dwarf_mine_explore": "anvil_forge",
+                       "sub_dwarf_mine_combat": "anvil_forge"},
+    "scorching_desert": {"scorching_desert_explore": "salt_pyre",
+                         "scorching_desert_combat": "salt_pyre"},
+    "sub_demon_altar": {"sub_demon_altar_explore": "salt_pyre",
+                        "sub_demon_altar_combat": "salt_pyre"},
+    "abyss_rift": {"abyss_rift_explore": "abyss_wound",
+                   "abyss_rift_combat": "abyss_wound"},
 }
 
 
@@ -284,10 +294,14 @@ def render_foley3a() -> list[Asset]:
 
 
 def render_stems() -> list[Asset]:
-    """Wave 1 + Wave 2 + Wave 4 3A 4-stem sample-synchronized seamless looping combat music stems."""
+    """Wave 1 + Wave 2 + Wave 4 + Immersive v0.40 4-stem sample-synchronized combat suites & Ember Tower sanctuary."""
     stems_audio = foley_3a.render_march_stems()
     stems_audio.update(foley_3a.render_labyrinth_stems())
     stems_audio.update(foley_3a.render_hangwood_stems())
+    stems_audio.update(foley_3a.render_anvil_stems())
+    stems_audio.update(foley_3a.render_salt_pyre_stems())
+    stems_audio.update(foley_3a.render_abyss_stems())
+    stems_audio["ember_tower_hearth"] = foley_3a.render_ember_tower_hearth()
     out: list[Asset] = []
     for st in foley_3a.ALL_STEM_ENTRIES:
         y = stems_audio[st["key"]]
@@ -423,6 +437,14 @@ def render_ambience(recipes_dump: dict) -> list[Asset]:
                          {"ambience": role, "seed": seed, "recipe": r.id, **lv,
                           "seamRendered": round(loops.seam_ratio(y), 3), "decision": "AU2"}))
         log(f"  {name}: {y.shape[1] / SR:.1f} s, {y.shape[0]} ch ({time.time() - t0:.1f} s)")
+    # Immersive v0.40: 5 full-campaign biome ambience beds + physiological low-HP heartbeat loop.
+    imm_ambs = foley_3a.render_immersion_ambiences()
+    for name, target_lufs, role, row in foley_3a.IMMERSION_AMBIENCE_SPECS:
+        y = imm_ambs[name]
+        out.append(Asset(name, "Ambience", "ambience", y.astype(np.float32).astype(np.float64), True,
+                         {"ambience": role, "theme": row["theme"], "targetLufs": float(target_lufs),
+                          "seamRendered": round(loops.seam_ratio(y), 3), "decision": "v0.40"}))
+        log(f"  {name}: {y.shape[1] / SR:.1f} s, {y.shape[0]} ch (v0.40)")
     return out
 
 
@@ -770,6 +792,14 @@ def ambience_table(assets: dict) -> dict:
             e = emitters.setdefault(row["id"], {"assets": [], "spatial": "3d", "attenuation": spec["attenuation"],
                                                 "placement": spec["placement"], "use": spec["use"]})
             e["assets"].append(name)
+    for name, _target_lufs, role, row in foley_3a.IMMERSION_AMBIENCE_SPECS:
+        if name not in assets:
+            continue
+        if role == "bed":
+            themes[row["theme"]] = name
+            zones.update({z: name for z in row["zones"]})
+        elif role == "physiological":
+            themes["heartbeat"] = name
     table = {"themes": themes, "zones": zones, "fadeInSec": 2.5, "fadeOutSec": 1.5, "gain": 1.0,
              "duckInCinematicDb": -6.0}
     if regions or layers or emitters:
@@ -955,6 +985,39 @@ def build_manifest(assets: dict, levels: dict, cue_table: dict, music_entries: l
             "tracks": ["hangwood_eclipse"],
             "stems": hw_stem_assets,
         }
+    for suite_key, suite_entries, suite_use in (
+        ("anvil_forge", foley_3a.ANVIL_STEM_ENTRIES,
+         "Chapter 3 Locked Anvil 4-stem adaptive combat suite (D Dorian blizzard, iron forge & Gorm boss choir)"),
+        ("salt_pyre", foley_3a.SALT_PYRE_STEM_ENTRIES,
+         "Chapter 4 Salt Pyre 4-stem adaptive combat suite (E Hijaz desert wind, oud ostinato & Helia solar choir)"),
+        ("abyss_wound", foley_3a.ABYSS_STEM_ENTRIES,
+         "Chapter 5 Open Wound 4-stem adaptive combat suite (C Locrian gravity drone, tritone drive & Ignaroth requiem)"),
+    ):
+        s_assets = {st["stem"]: st["asset"] for st in suite_entries if st["asset"] in assets}
+        if len(s_assets) == len(suite_entries):
+            s_lower = {k.lower(): v for k, v in s_assets.items()}
+            s_amb = assets[s_assets["Ambient"]]
+            music[suite_key] = {
+                "asset": s_assets["Ambient"],
+                "loop": True,
+                "lengthSec": s_amb["lengthSec"],
+                "loopStartSample": 0,
+                "loopEndSample": s_amb["loopEndSample"],
+                "gain": 1.0,
+                "source": "hybridStem",
+                "credit": None,
+                "use": suite_use,
+                "decision": "3A",
+                "stems": dict(s_lower),
+            }
+            music_stems[suite_key] = {
+                "bpm": foley_3a.STEM_BPM,
+                "bars": foley_3a.STEM_BARS,
+                "lengthSec": foley_3a.STEM_SECONDS,
+                "frames": foley_3a.STEM_FRAMES,
+                "tracks": [suite_key],
+                "stems": s_assets,
+            }
     footsteps = {s: [f"SW_SFX_Footstep_{pascal(s)}_{v:02d}" for v in range(1, 5)] for s in port_sfx.FOOTSTEPS}
     return {
         "schemaVersion": 1,

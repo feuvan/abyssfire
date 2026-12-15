@@ -60,6 +60,7 @@ enum class EAbyssInputAction : uint8
 	PanelSettings,
 	PanelPets,
 	PanelEmberTower, // H: Ember Tower Sanctuary & Abyss Labyrinth 2.0 Meta-Hub
+	ToggleCombatLog, // L: Expand / collapse framed combat log drawer on desktop
 	ToggleDebugHud,  // F3: Toggle runtime FPS & performance debug overlay
 
 	Count

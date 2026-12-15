@@ -60,7 +60,7 @@ private:
 	TSharedPtr<SVerticalBox> Lines;
 	TSharedPtr<STextBlock> PooledSlots[8];
 	TArray<FLine> Buffer;
-	bool bExpanded = true;
+	bool bExpanded = false;
 	bool bTouch = false;
 	bool bStructureDirty = true;
 	double NextCollapsedRefresh = 0.0;

@@ -702,15 +702,39 @@ FBX_KTIME_PER_SECOND = 46186158000
 
 
 def fbx_anim_stack_seconds(path: Path) -> tuple[float, float] | None:
-    """(LocalStart, LocalStop) of the animation stack of a binary FBX in seconds; None when unreadable.
+    """(LocalStart, LocalStop) of the animation stack of a binary FBX or binary glTF 2.0 (.glb/.ue.glb) in seconds;
+    None when unreadable.
 
-    Reads the AnimationStack's Properties70 records `P: "LocalStop", "KTime", "Time", "", <int64 ticks>` directly (the
-    last occurrence: the Definitions template that precedes the objects holds the defaults). A record left at its
-    template default (0) is not written."""
+    For binary FBX: reads the AnimationStack's Properties70 records `P: "LocalStop", "KTime", "Time", "", <int64 ticks>`
+    directly (the last occurrence: the Definitions template that precedes the objects holds the defaults).
+    For binary glTF 2.0 (`.ue.glb` from BoneDry): reads `animations[].samplers[].input` accessor min/max times."""
     try:
         data = path.read_bytes()
     except OSError:
         return None
+    if data.startswith(b"glTF") and len(data) >= 20:
+        jlen = int.from_bytes(data[12:16], "little")
+        jtype = int.from_bytes(data[16:20], "little")
+        if jtype != 0x4E4F534A or 20 + jlen > len(data):
+            return None
+        try:
+            gltf = json.loads(data[20:20 + jlen].decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        accessors = gltf.get("accessors") or []
+        lo: float | None = None
+        hi: float | None = None
+        for anim in gltf.get("animations") or []:
+            for sampler in anim.get("samplers") or []:
+                inp = sampler.get("input")
+                if isinstance(inp, int) and 0 <= inp < len(accessors):
+                    acc = accessors[inp]
+                    mn = acc.get("min")
+                    mx = acc.get("max")
+                    if isinstance(mn, list) and mn and isinstance(mx, list) and mx:
+                        lo = float(mn[0]) if lo is None else min(lo, float(mn[0]))
+                        hi = float(mx[0]) if hi is None else max(hi, float(mx[0]))
+        return (lo, hi) if (lo is not None and hi is not None) else None
     if not data.startswith(b"Kaydara FBX Binary"):
         return None
     span: list[float] = []

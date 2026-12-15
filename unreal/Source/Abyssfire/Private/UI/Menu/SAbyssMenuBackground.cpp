@@ -1,5 +1,6 @@
 #include "UI/Menu/SAbyssMenuBackground.h"
 
+#include "Framework/AbyssGameInstance.h"
 #include "UI/AbyssUiStyle.h"
 #include "UI/Core/AbyssUiDraw.h"
 
@@ -35,8 +36,28 @@ int32 SAbyssMenuBackground::OnPaint(const FPaintArgs& Args, const FGeometry& All
 	const double W = Size.X;
 	const double H = Size.Y;
 
-	// gradient 0x050508 -> 0x1a0808
-	P.VerticalGradient(FVector2D::ZeroVector, Size, FAbyssUiStyle::Rgb(0x050508), FAbyssUiStyle::Rgb(0x1a0808), 24);
+	// Immersive v0.40: when the live 3D Knellwatch Title Diorama is rendering behind the menu, let the 3D scene
+	// shine through a translucent obsidian framing wash instead of painting an opaque 2D rectangle over it.
+	const UAbyssGameInstance* GameInstance = Context.IsValid() ? Context->GetGameInstance() : nullptr;
+	const bool bLiveDiorama = GameInstance != nullptr
+		&& GameInstance->GetAppState() == EAbyssAppState::MainMenu
+		&& GameInstance->SupportsLiveTitleDiorama();
+
+	if (!bLiveDiorama)
+	{
+		// Fallback 2D painted backdrop: gradient 0x050508 -> 0x1a0808
+		P.VerticalGradient(FVector2D::ZeroVector, Size, FAbyssUiStyle::Rgb(0x050508), FAbyssUiStyle::Rgb(0x1a0808), 24);
+	}
+	else
+	{
+		// Translucent cinematic framing wash preserving crisp title legibility over the 3D hearth diorama
+		const FLinearColor TopWash(0.02f, 0.02f, 0.03f, 0.62f);
+		const FLinearColor MidClear(0.02f, 0.02f, 0.03f, 0.14f);
+		const FLinearColor BottomWash(0.06f, 0.02f, 0.015f, 0.56f);
+		P.ColoredQuad(FVector2D::ZeroVector, FVector2D(W, H * 0.36), TopWash, TopWash, MidClear, MidClear);
+		P.ColoredQuad(FVector2D(0.0, H * 0.36), FVector2D(W, H * 0.30), MidClear, MidClear, MidClear, MidClear);
+		P.ColoredQuad(FVector2D(0.0, H * 0.66), FVector2D(W, H * 0.34), MidClear, MidClear, BottomWash, BottomWash);
+	}
 
 	// fire glow at the bottom: alpha 0.15 <-> 0.30 over 8 s, scale +-5 % over 10 s
 	{

@@ -1426,4 +1426,379 @@ HANGWOOD_STEM_ENTRIES = [
      "use": "Interactive 4-stem Hanging Wood & Volgan Eclipse music: Volgan Act-3/4 Eclipse dark cathedral choir"},
 ]
 
-ALL_STEM_ENTRIES = STEM_ENTRIES + LABYRINTH_STEM_ENTRIES + HANGWOOD_STEM_ENTRIES
+
+def _render_campaign_4stems(
+    prefix: str,
+    seed_base: int,
+    drone_notes: tuple[tuple[int, float, float, int], ...],
+    wind_center_hz: float,
+    wind_bw_hz: float,
+    chime_bars: tuple[tuple[int, int], ...],
+    ostinato_roots: list[int],
+    choir_phrases: list[tuple[int, tuple[int, ...]]],
+    metallic_accent: float = 0.25,
+) -> dict[str, np.ndarray]:
+    """Synthesize a sample-synchronized 32.0 s stereo 4-stem adaptive chapter suite (120 BPM, seamless circular loops)."""
+    t = np.arange(STEM_FRAMES, dtype=np.float64) / SR
+    beat_sec = 60.0 / STEM_BPM
+    bar_sec = beat_sec * 4.0
+    samples = ensure_foley_samples()
+
+    # 1. Ambient Stem
+    amb = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    for midi, amp, pan, lfo_cycles in drone_notes:
+        f = _periodic_phase_hz(_midi_hz(midi))
+        swell = 0.60 + 0.40 * np.sin(2.0 * math.pi * lfo_cycles * t / STEM_SECONDS)
+        wave = (np.sin(2.0 * math.pi * f * t) + 0.28 * np.sin(4.0 * math.pi * f * t) + 0.12 * np.sin(6.0 * math.pi * f * t)) * swell * amp
+        gl = math.cos((pan + 1.0) * math.pi * 0.25)
+        gr = math.sin((pan + 1.0) * math.pi * 0.25)
+        amb[0] += wave * gl
+        amb[1] += wave * gr
+    r = _rng(seed_base + 1)
+    w_raw = r.standard_normal(STEM_FRAMES)
+    freqs_fft = np.fft.rfftfreq(STEM_FRAMES, 1.0 / SR)
+    bp_mask = np.exp(-0.5 * ((freqs_fft - wind_center_hz) / wind_bw_hz) ** 2) * (freqs_fft > 90.0)
+    wind_l = np.fft.irfft(np.fft.rfft(w_raw) * bp_mask, n=STEM_FRAMES)
+    wind_l /= (np.std(wind_l) + 1e-9)
+    wind_mod = 0.5 + 0.5 * np.sin(2.0 * math.pi * 2.0 * t / STEM_SECONDS)
+    amb[0] += wind_l * wind_mod * 0.10
+    amb[1] += np.roll(wind_l, 1520) * wind_mod * 0.10
+    for bar_i, midi in chime_bars:
+        n_ch = int(2.0 * SR)
+        tc = np.arange(n_ch, dtype=np.float64) / SR
+        hz = _midi_hz(midi)
+        chime = (np.sin(2.0 * math.pi * hz * tc) + 0.32 * np.sin(3.0 * math.pi * hz * tc)) * (1.0 - np.exp(-tc * 48.0)) * np.exp(-tc * 1.9)
+        _place_wrapped(amb, chime * 0.14, int((bar_i + 0.5) * bar_sec * SR), pan=-0.30 if bar_i % 8 == 0 else 0.30)
+    amb = _circular_convolve_stereo(amb, wet=0.42, ir_sec=1.6, seed=seed_base + 11)
+
+    # 2. Tension Stem
+    ten = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    anvil_tick = samples["foley_steel_clang"][: int(0.18 * SR)] * metallic_accent
+    for bar, root in enumerate(ostinato_roots):
+        for eighth in range(8):
+            start_s = int((bar * bar_sec + eighth * (beat_sec * 0.5)) * SR)
+            vel = 1.0 if eighth in (0, 3, 6) else 0.56
+            n_note = int(0.22 * SR)
+            tn = np.arange(n_note, dtype=np.float64) / SR
+            step = 12 if eighth == 6 else (7 if eighth == 3 else 0)
+            hz = _midi_hz(root + step)
+            saw = np.tanh(2.4 * (np.sin(2.0 * math.pi * hz * tn) + 0.55 * np.sin(4.0 * math.pi * hz * tn) + 0.30 * np.sin(6.0 * math.pi * hz * tn)))
+            env = (1.0 - np.exp(-tn * 95.0)) * np.exp(-tn * 9.2)
+            note = _lowpass(saw * env, 980.0 + 480.0 * vel) * vel * 0.42
+            _place_wrapped(ten, note, start_s, pan=-0.22 if eighth % 2 == 0 else 0.22)
+        if metallic_accent > 0.05 and bar % 2 == 0:
+            _place_wrapped(ten, anvil_tick, int((bar * bar_sec + 2.0 * beat_sec) * SR), pan=0.25 if bar % 4 == 0 else -0.25)
+    ten = _circular_convolve_stereo(ten, wet=0.30, ir_sec=1.25, seed=seed_base + 22)
+
+    # 3. Percussion Stem
+    perc = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    drum_lo = _sub_impact(0.58, 88.0, 28.0, decay=4.8)
+    drum_hi = _sub_impact(0.40, 146.0, 50.0, decay=6.8)
+    r_p = _rng(seed_base + 33)
+    snare_n = int(0.16 * SR)
+    ts = np.arange(snare_n, dtype=np.float64) / SR
+    snare = (_bandpass(r_p.standard_normal(snare_n), 980.0, 5600.0) * np.exp(-ts * 25.0) * 0.65
+             + np.sin(2.0 * math.pi * 195.0 * ts) * np.exp(-ts * 30.0) * 0.40)
+    strike = samples["foley_steel_clang"][: int(0.24 * SR)] * (metallic_accent * 1.4)
+    for bar in range(STEM_BARS):
+        base = bar * bar_sec
+        for b_off, drum, gain_v, pan in (
+            (0.00, drum_lo, 0.98,  0.00),
+            (0.75, drum_hi, 0.64, -0.22),
+            (1.50, drum_lo, 0.82,  0.10),
+            (2.00, drum_lo, 0.92, -0.06),
+            (2.50, drum_hi, 0.70,  0.22),
+            (3.00, drum_lo, 0.88,  0.04),
+            (3.50, drum_hi, 0.72, -0.16),
+        ):
+            _place_wrapped(perc, drum * gain_v, int((base + b_off * beat_sec) * SR), pan=pan)
+        for sb, sg in ((1.0, 0.62), (3.0, 0.72)):
+            _place_wrapped(perc, snare * sg, int((base + sb * beat_sec) * SR), pan=-0.10)
+        if metallic_accent > 0.05:
+            _place_wrapped(perc, strike, int((base + 1.0 * beat_sec) * SR), pan=0.30 if bar % 2 == 0 else -0.30)
+    perc = _circular_convolve_stereo(perc, wet=0.28, ir_sec=1.05, seed=seed_base + 39)
+
+    # 4. Choir Stem
+    choir = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    formants = [(400.0, 780.0, 2260.0), (540.0, 940.0, 2480.0)]
+    for idx, (bar_start, notes) in enumerate(choir_phrases):
+        dur = bar_sec * 1.92
+        n_ph = int(dur * SR)
+        tp = np.arange(n_ph, dtype=np.float64) / SR
+        env = (1.0 - np.exp(-tp * 3.5)) * (1.0 - np.exp(-(dur - tp) * 4.2))
+        f1, f2, f3 = formants[idx % 2]
+        for vi, midi in enumerate(notes):
+            hz = _midi_hz(midi)
+            vib = 1.0 + 0.0052 * np.sin(2.0 * math.pi * (4.6 + vi * 0.30) * tp)
+            sig = np.zeros(n_ph, dtype=np.float64)
+            for det in (-0.0030, 0.0, 0.0030):
+                ph = 2.0 * math.pi * hz * (1.0 + det) * np.cumsum(vib) / SR
+                sig += (np.sin(ph) + 0.65 * np.sin(2.0 * ph) + 0.44 * np.sin(3.0 * ph) + 0.24 * np.sin(4.0 * ph))
+            voiced = (_bandpass(sig, f1 * 0.78, f1 * 1.25) * 0.85
+                      + _bandpass(sig, f2 * 0.80, f2 * 1.22) * 0.55
+                      + _bandpass(sig, f3 * 0.85, f3 * 1.18) * 0.22)
+            pan = -0.45 + 0.30 * vi
+            _place_wrapped(choir, voiced * env * 0.16, int(bar_start * bar_sec * SR), pan=pan)
+    choir = _circular_convolve_stereo(choir, wet=0.42, ir_sec=1.65, seed=seed_base + 44)
+
+    freqs_hp = np.fft.rfftfreq(STEM_FRAMES, 1.0 / SR)
+    hp_mask = (freqs_hp >= 24.0).astype(np.float64)
+    edge_n = int(0.008 * SR)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0.0, math.pi, edge_n))
+    out: dict[str, np.ndarray] = {}
+    for suffix, buf in (("ambient", amb), ("tension", ten), ("percussion", perc), ("choir", choir)):
+        key = f"{prefix}_{suffix}"
+        c0 = np.fft.irfft(np.fft.rfft(buf[0]) * hp_mask, n=STEM_FRAMES)
+        c1 = np.fft.irfft(np.fft.rfft(buf[1]) * hp_mask, n=STEM_FRAMES)
+        if suffix == "ambient":
+            c0[:edge_n] *= ramp
+            c0[-edge_n:] *= ramp[::-1]
+            c1[:edge_n] *= ramp
+            c1[-edge_n:] *= ramp[::-1]
+        out[key] = np.stack([c0, c1], axis=0)
+    return out
+
+
+def render_anvil_stems() -> dict[str, np.ndarray]:
+    """Immersive v0.40 Ch3 Locked Anvil (D Dorian): blizzard cavern drone, rhythmic iron anvil clangs, dwarven bass choir."""
+    return _render_campaign_4stems(
+        prefix="anvil_stem",
+        seed_base=6100,
+        drone_notes=((38, 0.40, -0.18, 2), (45, 0.25, 0.20, 3), (50, 0.18, -0.22, 4), (53, 0.14, 0.24, 2)),
+        wind_center_hz=320.0,
+        wind_bw_hz=160.0,
+        chime_bars=((0, 62), (4, 69), (8, 65), (12, 67)),
+        ostinato_roots=[38, 38, 41, 38, 43, 41, 40, 38, 38, 45, 43, 41, 40, 38, 36, 38],
+        choir_phrases=[
+            (0, (38, 45, 50, 53)), (2, (41, 48, 53, 57)), (4, (43, 50, 55, 58)), (6, (40, 47, 52, 55)),
+            (8, (38, 45, 50, 53)), (10, (45, 52, 57, 60)), (12, (43, 50, 55, 57)), (14, (45, 50, 57, 61)),
+        ],
+        metallic_accent=0.38,
+    )
+
+
+def render_salt_pyre_stems() -> dict[str, np.ndarray]:
+    """Immersive v0.40 Ch4 Salt Pyre (E Hijaz / Phrygian Dominant): scorching salt-wind, oud ostinato, solar pyre choir."""
+    return _render_campaign_4stems(
+        prefix="salt_pyre_stem",
+        seed_base=7100,
+        drone_notes=((40, 0.36, -0.22, 2), (47, 0.24, 0.22, 3), (52, 0.18, -0.20, 4), (56, 0.15, 0.25, 2), (53, 0.10, 0.0, 1)),
+        wind_center_hz=680.0,
+        wind_bw_hz=260.0,
+        chime_bars=((0, 76), (4, 77), (8, 80), (12, 79)),
+        ostinato_roots=[40, 41, 44, 41, 40, 45, 44, 41, 40, 47, 45, 44, 41, 40, 38, 40],
+        choir_phrases=[
+            (0, (52, 56, 59, 64)), (2, (53, 57, 60, 65)), (4, (52, 56, 59, 64)), (6, (50, 53, 57, 62)),
+            (8, (55, 59, 62, 67)), (10, (53, 57, 60, 65)), (12, (52, 56, 59, 64)), (14, (53, 56, 59, 64)),
+        ],
+        metallic_accent=0.14,
+    )
+
+
+def render_abyss_stems() -> dict[str, np.ndarray]:
+    """Immersive v0.40 Ch5 Open Wound (C Locrian / diminished): sub-bass void gravity, tritone ostinato, apocalyptic requiem."""
+    return _render_campaign_4stems(
+        prefix="abyss_stem",
+        seed_base=8100,
+        drone_notes=((36, 0.42, -0.15, 2), (42, 0.26, 0.22, 3), (48, 0.20, -0.24, 4), (49, 0.14, 0.20, 1)),
+        wind_center_hz=220.0,
+        wind_bw_hz=120.0,
+        chime_bars=((0, 60), (4, 66), (8, 61), (12, 63)),
+        ostinato_roots=[36, 37, 42, 37, 36, 39, 42, 43, 36, 42, 41, 37, 36, 39, 37, 36],
+        choir_phrases=[
+            (0, (48, 54, 60, 63)), (2, (49, 55, 61, 64)), (4, (48, 54, 60, 63)), (6, (46, 52, 58, 61)),
+            (8, (51, 57, 63, 66)), (10, (49, 55, 61, 64)), (12, (47, 53, 59, 62)), (14, (48, 55, 60, 63)),
+        ],
+        metallic_accent=0.30,
+    )
+
+
+def render_ember_tower_hearth() -> np.ndarray:
+    """Immersive v0.40 Ember Tower Sanctuary: warm 32.0 s seamless stereo hearth pad + antique G-Dorian plucked harp."""
+    t = np.arange(STEM_FRAMES, dtype=np.float64) / SR
+    beat_sec = 60.0 / STEM_BPM
+    bar_sec = beat_sec * 4.0
+    buf = np.zeros((2, STEM_FRAMES), dtype=np.float64)
+    # Warm sanctuary fifths pad (G2, D3, A3, B3/Bb3)
+    for midi, amp, pan, cyc in ((43, 0.30, -0.18, 2), (50, 0.22, 0.18, 3), (57, 0.14, -0.22, 4), (58, 0.10, 0.22, 2)):
+        f = _periodic_phase_hz(_midi_hz(midi))
+        swell = 0.65 + 0.35 * np.sin(2.0 * math.pi * cyc * t / STEM_SECONDS)
+        w = (np.sin(2.0 * math.pi * f * t) + 0.22 * np.sin(4.0 * math.pi * f * t)) * swell * amp
+        gl = math.cos((pan + 1.0) * math.pi * 0.25)
+        gr = math.sin((pan + 1.0) * math.pi * 0.25)
+        buf[0] += w * gl
+        buf[1] += w * gr
+    # Gentle antique harp arpeggio in G Dorian across 16 bars
+    arp = [55, 62, 65, 69, 67, 62, 58, 62, 57, 64, 67, 70, 69, 65, 62, 58]
+    for bar in range(STEM_BARS):
+        root = arp[bar % len(arp)]
+        for step, offset in ((0.0, 0), (1.0, 7), (2.0, 12), (3.0, 7)):
+            n_plk = int(1.6 * SR)
+            tp = np.arange(n_plk, dtype=np.float64) / SR
+            hz = _midi_hz(root + offset)
+            plk = (np.sin(2.0 * math.pi * hz * tp) + 0.35 * np.sin(4.0 * math.pi * hz * tp)
+                   + 0.14 * np.sin(6.0 * math.pi * hz * tp)) * (1.0 - np.exp(-tp * 140.0)) * np.exp(-tp * 2.8)
+            _place_wrapped(buf, plk * 0.15, int((bar * bar_sec + step * beat_sec) * SR),
+                           pan=-0.26 if int(step) % 2 == 0 else 0.26)
+    buf = _circular_convolve_stereo(buf, wet=0.38, ir_sec=1.4, seed=9011)
+    freqs_hp = np.fft.rfftfreq(STEM_FRAMES, 1.0 / SR)
+    hp = (freqs_hp >= 24.0).astype(np.float64)
+    c0 = np.fft.irfft(np.fft.rfft(buf[0]) * hp, n=STEM_FRAMES)
+    c1 = np.fft.irfft(np.fft.rfft(buf[1]) * hp, n=STEM_FRAMES)
+    edge_n = int(0.008 * SR)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0.0, math.pi, edge_n))
+    c0[:edge_n] *= ramp
+    c0[-edge_n:] *= ramp[::-1]
+    c1[:edge_n] *= ramp
+    c1[-edge_n:] *= ramp[::-1]
+    return np.stack([c0, c1], axis=0)
+
+
+def render_immersion_ambiences() -> dict[str, np.ndarray]:
+    """Immersive v0.40: 5 seamless 16.0 s stereo biome ambience beds + 2.0 s physiological low-HP heartbeat loop."""
+    amb_sec = 16.0
+    n_amb = int(amb_sec * SR)
+    t = np.arange(n_amb, dtype=np.float64) / SR
+    freqs = np.fft.rfftfreq(n_amb, 1.0 / SR)
+    edge_n = int(0.012 * SR)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0.0, math.pi, edge_n))
+
+    def _band_noise(seed: int, center_hz: float, bw_hz: float, mod_cycles: float, pan_shift: int) -> np.ndarray:
+        r = _rng(seed)
+        raw = r.standard_normal(n_amb)
+        mask = np.exp(-0.5 * ((freqs - center_hz) / bw_hz) ** 2) * (freqs > 40.0)
+        sig = np.fft.irfft(np.fft.rfft(raw) * mask, n=n_amb)
+        sig /= (np.std(sig) + 1e-9)
+        mod = 0.65 + 0.35 * np.sin(2.0 * math.pi * mod_cycles * t / amb_sec)
+        return np.stack([sig * mod, np.roll(sig, pan_shift) * mod], axis=0)
+
+    def _finish_loop(buf: np.ndarray) -> np.ndarray:
+        hp = (freqs >= 24.0).astype(np.float64)
+        c0 = np.fft.irfft(np.fft.rfft(buf[0]) * hp, n=n_amb)
+        c1 = np.fft.irfft(np.fft.rfft(buf[1]) * hp, n=n_amb)
+        c0[:edge_n] *= ramp
+        c0[-edge_n:] *= ramp[::-1]
+        c1[:edge_n] *= ramp
+        c1[-edge_n:] *= ramp[::-1]
+        return np.stack([c0, c1], axis=0)
+
+    out: dict[str, np.ndarray] = {}
+
+    # 1. Hanging Wood: damp hemlock canopy breeze + subtle creaking timber/hemp rope groans
+    hw = _band_noise(9101, 420.0, 210.0, 2.0, 1800) * 0.32 + _band_noise(9102, 1600.0, 650.0, 3.0, 950) * 0.14
+    for pos_sec, f0 in ((2.5, 190.0), (7.8, 165.0), (12.4, 210.0)):
+        nc = int(0.65 * SR)
+        tc = np.arange(nc, dtype=np.float64) / SR
+        creak = np.sin(2.0 * math.pi * (f0 + 28.0 * np.sin(2.0 * math.pi * 6.0 * tc)) * tc) * np.sin(math.pi * tc / 0.65)
+        _place_wrapped(hw, _bandpass(creak, 140.0, 650.0) * 0.16, int(pos_sec * SR), pan=-0.35 if pos_sec < 8.0 else 0.35)
+    out["SW_AMB_HangwoodRopes"] = _finish_loop(hw)
+
+    # 2. Anvil Mountains: howling alpine blizzard + low volcanic forge rumble + distant rhythmic anvil tap
+    anv = _band_noise(9201, 560.0, 320.0, 3.0, 2100) * 0.34 + _band_noise(9202, 120.0, 65.0, 1.0, 1300) * 0.28
+    samples = ensure_foley_samples()
+    clang = _lowpass(samples["foley_steel_clang"][: int(0.30 * SR)], 1400.0) * 0.16
+    for pos_sec in (1.5, 5.5, 9.5, 13.5):
+        _place_wrapped(anv, clang, int(pos_sec * SR), pan=0.28)
+    out["SW_AMB_AnvilBlizzardForge"] = _finish_loop(anv)
+
+    # 3. Salt Pyre Desert: dry whistling salt wind + fine high sand hiss + sun-haze sub-hum
+    sp = _band_noise(9301, 920.0, 420.0, 2.0, 1600) * 0.30 + _band_noise(9302, 3400.0, 1200.0, 4.0, 700) * 0.16
+    hum_hz = max(1, int(round(73.42 * amb_sec))) / amb_sec
+    sp[0] += np.sin(2.0 * math.pi * hum_hz * t) * 0.08
+    sp[1] += np.sin(2.0 * math.pi * hum_hz * t + 0.4) * 0.08
+    out["SW_AMB_SaltPyreWind"] = _finish_loop(sp)
+
+    # 4. Abyss Rift: deep subterranean gravity rumble + crackling volcanic embers
+    ab = _band_noise(9401, 95.0, 52.0, 1.0, 2400) * 0.42 + _band_noise(9402, 260.0, 110.0, 2.0, 1500) * 0.22
+    r_cr = _rng(9409)
+    for idx in range(22):
+        nc = int(0.03 * SR)
+        tc = np.arange(nc, dtype=np.float64) / SR
+        pop = _bandpass(r_cr.standard_normal(nc), 1800.0, 6200.0) * np.exp(-tc * 110.0) * 0.22
+        _place_wrapped(ab, pop, int((idx * 0.71 % amb_sec) * SR), pan=float(r_cr.uniform(-0.6, 0.6)))
+    out["SW_AMB_AbyssWound"] = _finish_loop(ab)
+
+    # 5. Ember Tower Hearth: cozy warm fire crackle + soft distant castle wind outside the walls
+    et = _band_noise(9501, 240.0, 120.0, 2.0, 1900) * 0.24 + _band_noise(9502, 1150.0, 550.0, 3.0, 1100) * 0.14
+    r_et = _rng(9509)
+    for idx in range(44):
+        nc = int(0.025 * SR)
+        tc = np.arange(nc, dtype=np.float64) / SR
+        crackle = _bandpass(r_et.standard_normal(nc), 2400.0, 7800.0) * np.exp(-tc * 140.0) * 0.28
+        _place_wrapped(et, crackle, int((idx * 0.357 % amb_sec) * SR), pan=float(r_et.uniform(-0.45, 0.45)))
+    out["SW_AMB_EmberTowerHearth"] = _finish_loop(et)
+
+    # 6. Physiological Low-HP Heartbeat Loop: 2.0 s seamless stereo anatomical lub-dub (60 BPM base; pitch scales up to 1.42x)
+    hb_sec = 2.0
+    n_hb = int(hb_sec * SR)
+    hb = np.zeros((2, n_hb), dtype=np.float64)
+    for beat_base in (0.0, 1.0):
+        # Lub (S1) + Dub (S2, +0.26 s)
+        for offset, f_hi, f_lo, amp in ((0.08, 68.0, 38.0, 0.85), (0.34, 82.0, 46.0, 0.62)):
+            nb = int(0.24 * SR)
+            tb = np.arange(nb, dtype=np.float64) / SR
+            f_inst = f_lo + (f_hi - f_lo) * np.exp(-tb * 18.0)
+            ph = 2.0 * math.pi * np.cumsum(f_inst) / SR
+            thump = np.sin(ph) * (1.0 - np.exp(-tb * 90.0)) * np.exp(-tb * 14.0) * amp
+            start_s = int((beat_base + offset) * SR)
+            hb[0, start_s:start_s + nb] += thump
+            hb[1, start_s:start_s + nb] += thump
+    out["SW_AMB_HeartbeatLoop"] = hb
+    return out
+
+
+ANVIL_STEM_ENTRIES = [
+    {"key": "anvil_stem_ambient", "asset": "SW_MUS_AnvilStem_Ambient", "stem": "Ambient", "targetLufs": -19.0,
+     "use": "Ch3 Locked Anvil 4-stem adaptive music: D-Dorian mountain cavern drone & alpine wind"},
+    {"key": "anvil_stem_tension", "asset": "SW_MUS_AnvilStem_Tension", "stem": "Tension", "targetLufs": -18.0,
+     "use": "Ch3 Locked Anvil 4-stem adaptive music: forged iron ostinato & anvil clanks"},
+    {"key": "anvil_stem_percussion", "asset": "SW_MUS_AnvilStem_Percussion", "stem": "Percussion", "targetLufs": -17.0,
+     "use": "Ch3 Locked Anvil 4-stem adaptive music: colossal forge war drums & hammer strikes"},
+    {"key": "anvil_stem_choir", "asset": "SW_MUS_AnvilStem_Choir", "stem": "Choir", "targetLufs": -17.5,
+     "use": "Ch3 Locked Anvil 4-stem adaptive music: deep dwarven bass forge litany for Gorm"},
+]
+
+SALT_PYRE_STEM_ENTRIES = [
+    {"key": "salt_pyre_stem_ambient", "asset": "SW_MUS_SaltPyreStem_Ambient", "stem": "Ambient", "targetLufs": -19.0,
+     "use": "Ch4 Salt Pyre 4-stem adaptive music: E-Hijaz salt-wind & sun-haze drone"},
+    {"key": "salt_pyre_stem_tension", "asset": "SW_MUS_SaltPyreStem_Tension", "stem": "Tension", "targetLufs": -18.0,
+     "use": "Ch4 Salt Pyre 4-stem adaptive music: desert Hijaz ostinato"},
+    {"key": "salt_pyre_stem_percussion", "asset": "SW_MUS_SaltPyreStem_Percussion", "stem": "Percussion", "targetLufs": -17.0,
+     "use": "Ch4 Salt Pyre 4-stem adaptive music: frame-drum ritual percussion"},
+    {"key": "salt_pyre_stem_choir", "asset": "SW_MUS_SaltPyreStem_Choir", "stem": "Choir", "targetLufs": -17.5,
+     "use": "Ch4 Salt Pyre 4-stem adaptive music: solar-pyre choir chant for Helia"},
+]
+
+ABYSS_STEM_ENTRIES = [
+    {"key": "abyss_stem_ambient", "asset": "SW_MUS_AbyssStem_Ambient", "stem": "Ambient", "targetLufs": -19.0,
+     "use": "Ch5 Open Wound 4-stem adaptive music: C-Locrian abyssal sub-bass gravity drone"},
+    {"key": "abyss_stem_tension", "asset": "SW_MUS_AbyssStem_Tension", "stem": "Tension", "targetLufs": -18.0,
+     "use": "Ch5 Open Wound 4-stem adaptive music: tritone dark cello/brass ostinato"},
+    {"key": "abyss_stem_percussion", "asset": "SW_MUS_AbyssStem_Percussion", "stem": "Percussion", "targetLufs": -17.0,
+     "use": "Ch5 Open Wound 4-stem adaptive music: apocalyptic abyssal war drums"},
+    {"key": "abyss_stem_choir", "asset": "SW_MUS_AbyssStem_Choir", "stem": "Choir", "targetLufs": -17.5,
+     "use": "Ch5 Open Wound 4-stem adaptive music: cathedral requiem choir for Ignaroth"},
+]
+
+EMBER_TOWER_TRACK_ENTRY = {
+    "key": "ember_tower_hearth",
+    "asset": "SW_MUS_EmberTowerHearth",
+    "stem": "Sanctuary",
+    "targetLufs": -18.5,
+    "use": "Ember Tower Sanctuary warm hearth & G-Dorian antique harp theme",
+}
+
+IMMERSION_AMBIENCE_SPECS = (
+    ("SW_AMB_HangwoodRopes", -28.0, "bed", {"theme": "forest", "zones": ["twilight_forest", "sub_hw_barrow"]}),
+    ("SW_AMB_AnvilBlizzardForge", -28.0, "bed", {"theme": "mountain", "zones": ["anvil_mountains", "sub_dwarf_mine"]}),
+    ("SW_AMB_SaltPyreWind", -28.0, "bed", {"theme": "desert", "zones": ["scorching_desert", "sub_demon_altar"]}),
+    ("SW_AMB_AbyssWound", -28.0, "bed", {"theme": "abyss", "zones": ["abyss_rift"]}),
+    ("SW_AMB_EmberTowerHearth", -27.0, "bed", {"theme": "sanctuary", "zones": ["ember_tower"]}),
+    ("SW_AMB_HeartbeatLoop", -20.0, "physiological", {"theme": "heartbeat", "zones": []}),
+)
+
+ALL_STEM_ENTRIES = (
+    STEM_ENTRIES + LABYRINTH_STEM_ENTRIES + HANGWOOD_STEM_ENTRIES
+    + ANVIL_STEM_ENTRIES + SALT_PYRE_STEM_ENTRIES + ABYSS_STEM_ENTRIES
+    + [EMBER_TOWER_TRACK_ENTRY]
+)

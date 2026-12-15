@@ -1,0 +1,22 @@
+# Abyssfire Ch4/5 Monster — The Keening / Salt-Wraith (Pure-Rust Sculta-Pipe)
+# Hovering lamenting spectral maiden (~1.95m tall) with tattered funeral shroud, crescent veil horns, and reaching arms.
+
+_gown_lower = cone(0.46, 0.22, 0.96, segs=10) | move(0, 0, 0.64)
+_waist = cyl(0.18, 0.34, segs=10) | move(0, 0, 1.24)
+_chest = sphere(0.22, segs=10, rings=8) | scale(1.05, 0.85, 1.15) | move(0, 0, 1.48)
+_collar = cone(0.28, 0.36, 0.22, segs=8) | move(0, -0.06, 1.66)
+_head = sphere(0.145, segs=10, rings=8) | scale(0.88, 0.96, 1.12) | move(0, 0.04, 1.78)
+_veil_l = cone(0.055, 0.008, 0.34, segs=6) | rot(-22, -32, 0) | move(-0.14, 0.0, 1.98)
+_veil_r = cone(0.055, 0.008, 0.34, segs=6) | rot(-22, 32, 0) | move(0.14, 0.0, 1.98)
+
+_arm_l = cyl(0.055, 0.68, segs=8) | rot(46, -18, 0) | move(-0.32, 0.22, 1.38)
+_arm_r = cyl(0.055, 0.68, segs=8) | rot(46, 18, 0) | move(0.32, 0.22, 1.38)
+_claw_l = cone(0.055, 0.008, 0.22, segs=5) | rot(78, -10, 0) | move(-0.38, 0.50, 1.18)
+_claw_r = cone(0.055, 0.008, 0.22, segs=5) | rot(78, 10, 0) | move(0.38, 0.50, 1.18)
+
+_shroud_back = box(0.44, 0.04, 0.92) | rot(-16, 0, 0) | move(0, -0.24, 1.12)
+
+mon_mesh = (
+    _gown_lower | add(_waist) | add(_chest) | add(_collar) | add(_head) | add(_veil_l) | add(_veil_r)
+    | add(_arm_l) | add(_arm_r) | add(_claw_l) | add(_claw_r) | add(_shroud_back)
+) | mat("MI_AF_PBR_SK_Mon_Keening", color=(0.56, 0.24, 0.44), metallic=0.18, roughness=0.46)

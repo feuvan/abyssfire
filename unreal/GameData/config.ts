@@ -83,7 +83,7 @@ export const CHAPTER_CONFIG: ChapterConfig = {
       chapterFinaleCutscene: 'cs_am_finale',
       dawnFlag: 'am_chapter_dawn',
     },
-    // Chapter 4, Scorching Desert (M5 parity): defeats Solar Phoenix Helia & relights the Sun Seal.
+    // Chapter 4, Scorching Desert (The Salt Pyre): frees Helia & relights the Sun Seal.
     {
       zone: 'scorching_desert',
       storyBoss: { monsterId: 'phoenix', notAfterQuestTurnIn: 'q_seal_fire_rift' },
@@ -91,11 +91,22 @@ export const CHAPTER_CONFIG: ChapterConfig = {
       chapterFinaleCutscene: 'cs_sd_finale',
       dawnFlag: 'sd_chapter_dawn',
     },
+    // Chapter 5, Abyss Rift (The Open Wound): returns the Heartflame & ends Ignaroth's thousand-year cage.
+    {
+      zone: 'abyss_rift',
+      storyBoss: { monsterId: 'demon_lord', notAfterQuestTurnIn: 'q_kill_abyss_lord' },
+      chapterCompleteQuest: 'q_kill_abyss_lord',
+      chapterFinaleCutscene: 'cs_ar_finale',
+      dawnFlag: 'ar_chapter_dawn',
+    },
   ],
-  // Wave 4 campaign unsealing: Chapter 2 opens on Chapter 1 dawn (`rf_chapter_dawn`); Chapters 3-5 open on Chapter 2 dawn (`hw_chapter_dawn`).
+  finalBoss: 'demon_lord',
+  // Full 5-act campaign progression gates: each chapter opens on the previous act's dawn flag.
   sealedGates: [
     { exitTo: 'twilight_forest', messageKey: 'zone.exit.sealedChapter2', openWhen: { flag: 'rf_chapter_dawn' } },
     { exitTo: 'anvil_mountains', messageKey: 'zone.exit.sealedChapter3', openWhen: { flag: 'hw_chapter_dawn' } },
+    { exitTo: 'scorching_desert', messageKey: 'zone.exit.sealedChapter4', openWhen: { flag: 'am_chapter_dawn' } },
+    { exitTo: 'abyss_rift', messageKey: 'zone.exit.sealedChapter5', openWhen: { flag: 'sd_chapter_dawn' } },
   ],
   // The remade prologue (six slides) and the Red Field's chapter card keep their web beat ids.
   contentUpgrade: { version: 2, replayBeats: ['prologue', 'chapter_emerald_plains'] },

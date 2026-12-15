@@ -38,10 +38,11 @@ SR = 48000
 
 pytestmark = pytest.mark.skipif(not MANIFEST.exists(), reason="no rendered exports in this checkout")
 
-# Chapter 1 + Wave 2 + Wave 4 package budget (Wave 4 adds 4-stem hangwood_eclipse adaptive music + 6 Ch2 SFX).
-BUDGET_OGG_MB = {"Music": 26.0, "Ambience": 4.0, "SFX": 3.2, "Stingers": 1.2, "Footsteps": 0.1}
-BUDGET_TOTAL_OGG_MB = 34.0
-BUDGET_RETAINED_MB = 3.3  # RETAIN_ON_LOAD ADPCM, resident for the whole session (4 bits per sample)
+# Full-Campaign 5-Act package budget (v0.40 adds Ch3-5 4-stem adaptive suites, Ember Tower hearth, 5 biome ambiences,
+# 5 real footstep banks & physiological heartbeat loop).
+BUDGET_OGG_MB = {"Music": 34.0, "Ambience": 7.5, "SFX": 3.2, "Stingers": 1.2, "Footsteps": 0.25}
+BUDGET_TOTAL_OGG_MB = 45.0
+BUDGET_RETAINED_MB = 3.8  # RETAIN_ON_LOAD ADPCM, resident for the whole session (4 bits per sample)
 
 
 @pytest.fixture(scope="module")
@@ -402,3 +403,40 @@ def test_wave4_hangwood_stems_and_sfx_cues(manifest):
         assert e["sampleRate"] == 48000 and e["channels"] == 1 and e["loop"] is False, asset_name
         assert -3.5 <= e["peakDbfs"] <= -2.5, f"{asset_name}: peak {e['peakDbfs']} dBFS outside -3.5..-2.5 dBFS"
         assert e["truePeakDbtp"] <= -1.0 and e["limiterGainReductionDb"] == 0.0, asset_name
+
+
+def test_v040_full_campaign_stems_ambience_and_footsteps(manifest):
+    """Immersive v0.40: Ch3-5 4-stem adaptive suites, Ember Tower hearth, 5 biome ambiences, 8 footstep banks & heartbeat."""
+    rules = _import_rules()
+    for suite_key, prefix in (
+        ("anvil_forge", "SW_MUS_AnvilStem"),
+        ("salt_pyre", "SW_MUS_SaltPyreStem"),
+        ("abyss_wound", "SW_MUS_AbyssStem"),
+    ):
+        group = manifest["musicStems"][suite_key]
+        assert group["lengthSec"] == 32.0, suite_key
+        assert manifest["music"][suite_key]["loop"] is True, suite_key
+        frame_counts = set()
+        for stem in ("Ambient", "Tension", "Percussion", "Choir"):
+            asset_name = f"{prefix}_{stem}"
+            assert group["stems"][stem] == asset_name
+            e = manifest["assets"][asset_name]
+            assert e["kind"] == "music" and e["channels"] == 2 and e["loop"] is True
+            assert rules.settings_for(e)[3] is True, f"{asset_name} must import with PLAY_WHEN_SILENT"
+            frame_counts.add(e["frames"])
+        assert frame_counts == {1536000}, (suite_key, frame_counts)
+
+    assert "SW_MUS_EmberTowerHearth" in manifest["assets"]
+    for amb_name in (
+        "SW_AMB_HangwoodRopes", "SW_AMB_AnvilBlizzardForge", "SW_AMB_SaltPyreWind",
+        "SW_AMB_AbyssWound", "SW_AMB_EmberTowerHearth", "SW_AMB_HeartbeatLoop",
+    ):
+        e = manifest["assets"][amb_name]
+        assert e["kind"] == "ambience" and e["channels"] == 2 and e["loop"] is True, amb_name
+
+    for surface in ("grass", "dirt", "stone", "snow", "sand", "ash", "water", "wood"):
+        variants = manifest["footsteps"]["surfaces"][surface]
+        assert len(variants) == 4, surface
+        for vname in variants:
+            e = manifest["assets"][vname]
+            assert e["kind"] == "footstep" and e["channels"] == 1 and e["loop"] is False, vname

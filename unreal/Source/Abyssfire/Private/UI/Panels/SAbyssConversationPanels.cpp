@@ -154,6 +154,10 @@ void SAbyssDialoguePanel::Refresh(const abyss::Snapshot& Snap)
 			Kind = EAbyssButtonKind::Ghost;
 			break;
 		}
+		if (!bTouch && Index < 5)
+		{
+			Label = FText::AsCultureInvariant(FString::Printf(TEXT("[%d] %s"), Index + 1, *Label.ToString()));
+		}
 		Buttons->AddSlot()
 			.AutoHeight()
 			.HAlign(HAlign_Center)
@@ -169,6 +173,7 @@ void SAbyssDialoguePanel::Refresh(const abyss::Snapshot& Snap)
 			];
 		++ButtonCount;
 	}
+	ChoiceButtonCount = ButtonCount;
 	const bool bLinear = View.buttons.empty();
 	const FSlateFontInfo TextFont = Ctx->Style().Body(14.f, false, 1);
 	const double TextH = AbyssConversation_TextHeight(Text, TextFont, WrapWidth);
@@ -228,6 +233,25 @@ void SAbyssDialoguePanel::Refresh(const abyss::Snapshot& Snap)
 		[
 			Column
 		]);
+}
+
+FReply SAbyssDialoguePanel::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+{
+	const FKey Key = InKeyEvent.GetKey();
+	int32 Picked = INDEX_NONE;
+	if (Key == EKeys::One || Key == EKeys::NumPadOne) Picked = 0;
+	else if (Key == EKeys::Two || Key == EKeys::NumPadTwo) Picked = 1;
+	else if (Key == EKeys::Three || Key == EKeys::NumPadThree) Picked = 2;
+	else if (Key == EKeys::Four || Key == EKeys::NumPadFour) Picked = 3;
+	else if (Key == EKeys::Five || Key == EKeys::NumPadFive) Picked = 4;
+	else if ((Key == EKeys::SpaceBar || Key == EKeys::Enter) && ChoiceButtonCount == 1) Picked = 0;
+	if (Picked != INDEX_NONE && Picked < ChoiceButtonCount)
+	{
+		Ctx->PlaySound(abyss::SfxId::Click);
+		Ctx->Submit(abyss::CmdDialogueChoose{ Picked });
+		return FReply::Handled();
+	}
+	return SAbyssPanelBase::OnKeyDown(MyGeometry, InKeyEvent);
 }
 
 // =====================================================================================================================
